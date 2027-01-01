@@ -1,0 +1,615 @@
+package releaseshttp
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/weaveplatform/artifactweave/internal/access/accesstest"
+	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
+	"github.com/weaveplatform/artifactweave/internal/access/api/accessapitest"
+	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
+	"github.com/weaveplatform/artifactweave/internal/kernel"
+	lifecyclegen "github.com/weaveplatform/artifactweave/internal/platform/gen/lifecycle"
+	"github.com/weaveplatform/artifactweave/internal/platform/httpkit"
+	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/apierror"
+	"github.com/weaveplatform/artifactweave/internal/platform/tx/memtx"
+	relinmem "github.com/weaveplatform/artifactweave/internal/releases/adapters/inmem"
+	"github.com/weaveplatform/artifactweave/internal/releases/core/authority"
+	"github.com/weaveplatform/artifactweave/internal/releases/core/bundlev2"
+	"github.com/weaveplatform/artifactweave/internal/releases/core/model"
+	"github.com/weaveplatform/artifactweave/internal/releases/core/port"
+)
+
+// bundlePorts stands in for the artifacts module's ports and the queue: one
+// file, libs-local/app/a.txt, can be a source; every put and work item is
+// taken; and each storing repository exists.
+type bundlePorts struct {
+	artifactsapi.BundleItems
+	// BundleSources is nil: the handler's tests read no build, package or
+	// manifest, which the server tests do against the real module.
+	artifactsapi.BundleSources
+	put, queued []string
+	// content is what was put with its bytes, the signed statements.
+	content map[string][]byte
+}
+
+func (p *bundlePorts) Put(_ context.Context, in artifactsapi.BundlePut) error {
+	p.put = append(p.put, in.Repository+"/"+in.Path)
+	if in.Content != nil {
+		if p.content == nil {
+			p.content = map[string][]byte{}
+		}
+		p.content[in.Repository+"/"+in.Path] = in.Content
+	}
+	return nil
+}
+
+func (p *bundlePorts) Open(_ context.Context, repository, path string) (io.ReadCloser, error) {
+	content, ok := p.content[repository+"/"+path]
+	if !ok {
+		return nil, kernel.ErrNotFound
+	}
+	return io.NopCloser(bytes.NewReader(content)), nil
+}
+
+func (p *bundlePorts) File(_ context.Context, repository, path string) (artifactsapi.BundleSource, error) {
+	if repository+"/"+path != "libs-local/app/a.txt" {
+		return artifactsapi.BundleSource{}, fmt.Errorf("%s:%s: %w", repository, path, kernel.ErrNotFound)
+	}
+	return artifactsapi.BundleSource{
+		BundleItem: artifactsapi.BundleItem{
+			Repository: repository, Path: path, Size: 5, Checksums: kernel.Checksums{SHA256: "sha-a"},
+		},
+		PackageType: repo.Generic, Class: repo.Local,
+	}, nil
+}
+
+func (p *bundlePorts) Query(context.Context, string) ([]artifactsapi.BundleSource, error) {
+	return nil, nil
+}
+
+func (p *bundlePorts) Ensure(_ context.Context, project string) (repo.Config, error) {
+	return repo.Config{
+		Key: repo.StoringRepositoryKey(project), Class: repo.Local, PackageType: repo.ReleaseBundles, ProjectKey: project,
+	}, nil
+}
+
+func (p *bundlePorts) Find(ctx context.Context, project string) (repo.Config, error) {
+	return p.Ensure(ctx, project)
+}
+
+func (p *bundlePorts) Enqueue(_ context.Context, _, key string, _ []byte) error {
+	p.queued = append(p.queued, key)
+	return nil
+}
+
+// failingVersions is a store whose version reads fail.
+type failingVersions struct{ port.Store }
+
+func (failingVersions) Versions() port.VersionStore { return failingVersionStore{} }
+
+type failingVersionStore struct{ port.VersionStore }
+
+func (failingVersionStore) Get(context.Context, model.VersionKey) (model.Version, error) {
+	return model.Version{}, errors.New("the store is unavailable")
+}
+
+// newBundles is the Lifecycle partial over a release bundle v2 service
+// that works: a memory store, the key pairs of an access module, an
+// authority that allows everything and bundlePorts.
+func newBundles(t *testing.T) (LifecycleAPI, port.Store, *bundlePorts) {
+	t.Helper()
+	access := accesstest.New(t).API()
+	store := relinmem.New(memtx.New())
+	ports := &bundlePorts{}
+	current := authority.Authority{
+		Authenticator: &accessapitest.Authenticator{},
+		Authorizer: &accessapitest.Authorizer{DecideFunc: func(context.Context, accessapi.Subject, bool) (accessapi.Decider, error) {
+			return &accessapitest.Decider{Admin: true}, nil
+		}},
+	}
+	return LifecycleAPI{Authority: current, Bundles: &bundlev2.Service{
+		Store: store, Authority: current,
+		Signer:  bundlev2.Signer{Keys: access.Keys, Ensurer: access.KeypairEnsurer},
+		Sources: ports, Items: ports, Storing: ports, Work: ports,
+		Snapshot:   bundlev2.Snapshotter{Store: store, Items: ports},
+		InstanceID: "jfrt@unit",
+		Now:        func() time.Time { return time.Date(2026, 12, 30, 19, 24, 33, 91_000_000, time.UTC) },
+	}}, store, ports
+}
+
+func adminCaller(t *testing.T) context.Context {
+	t.Helper()
+	return accessapi.WithCaller(t.Context(), kernel.Principal{Name: "admin"}, &accessapitest.Decider{Admin: true})
+}
+
+// createRequest is a create with body decoded as the generated server
+// decodes it.
+func createRequest(t *testing.T, body string, params lifecyclegen.CreateBundleVersionParams) lifecyclegen.CreateBundleVersionRequestObject {
+	t.Helper()
+	var decoded lifecyclegen.CreateBundleVersionJSONRequestBody
+	if err := json.Unmarshal([]byte(body), &decoded); err != nil {
+		t.Fatalf("decode %s: %v", body, err)
+	}
+	return lifecyclegen.CreateBundleVersionRequestObject{Params: params, Body: &decoded}
+}
+
+const (
+	fromArtifact = `"source_type":"artifacts","source":{"artifacts":[{"path":"libs-local/app/a.txt","sha256":"sha-a"}]}`
+	validCreate  = `{"release_bundle_name":"app","release_bundle_version":"1.0.0",` + fromArtifact + `}`
+)
+
+// TestUnitLifecycleCreateForm: each refusal of a create's form has its
+// status and text, comes before the caller's permission is asked and
+// before the service is reached, and so records nothing. The forms a
+// request may have are accepted.
+func TestUnitLifecycleCreateForm(t *testing.T) {
+	type params = lifecyclegen.CreateBundleVersionParams
+	resolution := func(s string) params {
+		r := lifecyclegen.CreateBundleVersionParamsConflictResolution(s)
+		return params{ConflictResolution: &r}
+	}
+	named := func(name, version string) string {
+		return `{"release_bundle_name":"` + name + `","release_bundle_version":"` + version + `",` + fromArtifact + `}`
+	}
+	const (
+		badName    = "Bad request: [`Release Bundle name must begin with a {letter | _ | digit} and consist of {letters | _ | . | - | digits}`]"
+		badVersion = "Bad request: [`Release Bundle version must begin with a {letter | _ | digit} and consist of {letters | _ | . | - | + | digits}`]"
+		badSource  = "Bad request: [`Supported values for 'source_type': {aql, builds, artifacts, release_bundles, packages}`]"
+		badTag     = "Bad request: [`Release Bundle tag must consist of {letters | _ | . | - | digits} and be at most 128 characters`]"
+	)
+	long := strings.Repeat("a", 256)
+	of := func(sourceType, source string) string {
+		return `{"release_bundle_name":"app","release_bundle_version":"1","source_type":"` + sourceType + `","source":` + source + `}`
+	}
+	missing := func(member string) string { return "Bad request: [`The '" + member + "' must be non-null`]" }
+	// A caller who holds nothing, and a service that fails if it is reached.
+	nobody := accessapi.WithCaller(t.Context(), kernel.Principal{Name: "bob"}, &accessapitest.Decider{})
+	api := LifecycleAPI{Bundles: &bundlev2.Service{}}
+	for name, c := range map[string]struct {
+		body   string
+		params params
+		status int
+		text   string
+	}{
+		"no query":                 {`{"release_bundle_name":"app","release_bundle_version":"1","source_type":"aql","source":{}}`, params{}, 400, "Bad request: [`The 'aql' must be non-blank`]"},
+		"a blank query":            {`{"release_bundle_name":"app","release_bundle_version":"1","source_type":"aql","source":{"aql":"  "}}`, params{}, 400, "Bad request: [`The 'aql' must be non-blank`]"},
+		"an empty query in a list": {`{"release_bundle_name":"app","release_bundle_version":"1","sources":[{"source_type":"aql","aql":""}]}`, params{}, 400, "Bad request: [`The 'aql' must be non-blank`]"},
+		"no name":                  {`{"release_bundle_version":"1",` + fromArtifact + `}`, params{}, 400, "Bad request: [`The 'release_bundle_name' must be non-null`]"},
+		"a null name":              {`{"release_bundle_name":null,"release_bundle_version":"1",` + fromArtifact + `}`, params{}, 400, "Bad request: [`The 'release_bundle_name' must be non-null`]"},
+		"no version":               {`{"release_bundle_name":"app",` + fromArtifact + `}`, params{}, 400, "Bad request: [`The 'release_bundle_version' must be non-null`]"},
+		"a name from a hyphen":     {named("-app", "1"), params{}, 400, badName},
+		"a name with a space":      {named("my app", "1"), params{}, 400, badName},
+		"a name with a slash":      {named("a/b", "1"), params{}, 400, badName},
+		"a name with a plus":       {named("a+b", "1"), params{}, 400, badName},
+		"a name too long":          {named(long, "1"), params{}, 400, badName},
+		"a version from a dot":     {named("app", ".1"), params{}, 400, badVersion},
+		"a version with a colon":   {named("app", "1:0"), params{}, 400, badVersion},
+		"a version too long":       {named("app", long), params{}, 400, badVersion},
+		"no source type":           {`{"release_bundle_name":"app","release_bundle_version":"1"}`, params{}, 400, badSource},
+		"an unknown source type":   {`{"release_bundle_name":"app","release_bundle_version":"1","source_type":"files"}`, params{}, 400, badSource},
+		"a build without a name":   {of("builds", `{"builds":[{"build_number":"1"}]}`), params{}, 400, missing("build_name")},
+		"a build without a number": {of("builds", `{"builds":[{"build_name":"b"}]}`), params{}, 400, missing("build_number")},
+		"a build started in words": {of("builds", `{"builds":[{"build_name":"b","build_number":"1","build_started":"today"}]}`), params{}, 400, "Bad request: [`Invalid 'build_started': today`]"},
+		"a build started in the far future": {
+			of("builds", `{"builds":[{"build_name":"b","build_number":"1","build_started":"99999999999999999999"}]}`),
+			params{},
+			400,
+			"Bad request: [`Invalid 'build_started': 99999999999999999999`]",
+		},
+		"a package without a name":       {of("packages", `{"packages":[{"package_version":"1","package_type":"npm","repository_key":"r"}]}`), params{}, 400, missing("package_name")},
+		"a package without a version":    {of("packages", `{"packages":[{"package_name":"p","package_type":"npm","repository_key":"r"}]}`), params{}, 400, missing("package_version")},
+		"a package without a type":       {of("packages", `{"packages":[{"package_name":"p","package_version":"1","repository_key":"r"}]}`), params{}, 400, missing("package_type")},
+		"a package without a repository": {of("packages", `{"packages":[{"package_name":"p","package_version":"1","package_type":"npm"}]}`), params{}, 400, missing("repository_key")},
+		"a source bundle without a name": {
+			of("release_bundles", `{"release_bundles":[{"release_bundle_version":"1"}]}`), params{}, 400, missing("release_bundle_name"),
+		},
+		"a source bundle without a version": {
+			of("release_bundles", `{"release_bundles":[{"release_bundle_name":"a"}]}`), params{}, 400, missing("release_bundle_version"),
+		},
+		"an empty list of sources": {
+			`{"release_bundle_name":"app","release_bundle_version":"1","sources":[]}`, params{}, 400, "Bad request: [`The 'sources' must not be empty`]",
+		},
+		"a list of sources and a source type": {
+			`{"release_bundle_name":"app","release_bundle_version":"1","sources":[{"source_type":"aql","aql":"q"}],"source_type":"aql"}`,
+			params{},
+			400, "Bad request: [`Only one of 'sources' and 'source_type' may be given`]",
+		},
+		"a list of sources and a source": {
+			`{"release_bundle_name":"app","release_bundle_version":"1","sources":[{"source_type":"aql","aql":"q"}],"source":{"aql":"q"}}`,
+			params{},
+			400, "Bad request: [`Only one of 'sources' and 'source_type' may be given`]",
+		},
+		"a list with an unknown source type": {
+			`{"release_bundle_name":"app","release_bundle_version":"1","sources":[{"source_type":"files"}]}`, params{}, 400, badSource,
+		},
+		"a draft from a list": {
+			`{"release_bundle_name":"app","release_bundle_version":"1","draft":true,"sources":[{"source_type":"aql","aql":"q"}]}`,
+			params{},
+			501, "Draft Release Bundles are not available yet",
+		},
+		"a draft": {
+			`{"release_bundle_name":"app","release_bundle_version":"1","draft":true,` + fromArtifact + `}`,
+			params{},
+			501,
+			"Draft Release Bundles are not available yet",
+		},
+		"an unknown conflict resolution": {
+			validCreate, resolution("newest"), 400, "Bad request: [`Supported values for 'conflict_resolution': {automatic, manual}`]",
+		},
+		"a tag with a space": {`{"release_bundle_name":"app","release_bundle_version":"1","tag":"a b",` + fromArtifact + `}`, params{}, 400, badTag},
+		"a tag too long": {
+			`{"release_bundle_name":"app","release_bundle_version":"1","tag":"` + long[:129] + `",` + fromArtifact + `}`, params{}, 400, badTag,
+		},
+	} {
+		_, err := api.CreateBundleVersion(nobody, createRequest(t, c.body, c.params))
+		var typed *apierror.Error
+		if !errors.As(err, &typed) || typed.Status != c.status || typed.Message != c.text {
+			t.Errorf("%s: %v, want %d %q", name, err, c.status, c.text)
+		}
+	}
+	_, err := api.CreateBundleVersion(nobody, lifecyclegen.CreateBundleVersionRequestObject{})
+	wantAnswer(t, err, http.StatusBadRequest, "An error has occurred while attempting to parse the sent JSON")
+
+	// What a form may be reaches the permission check, which refuses bob.
+	for name, c := range map[string]struct {
+		body   string
+		params params
+	}{
+		"a name of every allowed character": {named("_App-1.x", "1.0.0-rc+build_7"), params{}},
+		"a name of 255 characters":          {named(long[:255], long[:255]), params{}},
+		"automatic":                         {validCreate, resolution("automatic")},
+		"manual":                            {validCreate, resolution("manual")},
+		"an AQL source":                     {`{"release_bundle_name":"app","release_bundle_version":"1","source_type":"aql","source":{"aql":"items.find()"}}`, params{}},
+		"artifacts without a list":          {`{"release_bundle_name":"app","release_bundle_version":"1","source_type":"artifacts","source":{}}`, params{}},
+		"a tag of 128 characters":           {`{"release_bundle_name":"app","release_bundle_version":"1","tag":"` + long[:128] + `",` + fromArtifact + `}`, params{}},
+		"draft false":                       {`{"release_bundle_name":"app","release_bundle_version":"1","draft":false,` + fromArtifact + `}`, params{}},
+		"builds without a list":             {`{"release_bundle_name":"app","release_bundle_version":"1","source_type":"builds"}`, params{}},
+		"packages without a list":           {of("packages", `{}`), params{}},
+		"release bundles without a list":    {of("release_bundles", `{}`), params{}},
+		"a list of every source type": {`{"release_bundle_name":"app","release_bundle_version":"1","sources":[
+			{"source_type":"aql","aql":"q"},{"source_type":"artifacts","artifacts":[{"path":"r/p"}]},
+			{"source_type":"builds","builds":[{"build_name":"b","build_number":"1"}],"skip_docker_manifest_resolution":true},
+			{"source_type":"packages","packages":[{"package_name":"p","package_version":"1","package_type":"npm","repository_key":"r"}]},
+			{"source_type":"release_bundles","release_bundles":[{"release_bundle_name":"a","release_bundle_version":"1"}]}]}`, params{}},
+	} {
+		_, err := api.CreateBundleVersion(nobody, createRequest(t, c.body, c.params))
+		if !errors.Is(err, kernel.ErrForbidden) {
+			t.Errorf("%s: %v, want the permission's refusal", name, err)
+		}
+	}
+	for name, ctx := range map[string]context.Context{
+		"no caller": t.Context(),
+		"anonymous": accessapi.WithCaller(t.Context(), kernel.Anonymous, &accessapitest.Decider{}),
+	} {
+		_, err := api.CreateBundleVersion(ctx, createRequest(t, validCreate, params{}))
+		if !errors.Is(err, kernel.ErrUnauthenticated) {
+			t.Errorf("%s: %v, want 401", name, err)
+		}
+	}
+	_, err = LifecycleAPI{}.CreateBundleVersion(adminCaller(t), createRequest(t, validCreate, params{}))
+	wantAnswer(t, err, http.StatusNotImplemented, "")
+}
+
+// TestUnitLifecycleCreateAnswers: a create answers 200 once the version is
+// recorded and 201 when async=false let the copy finish, with the captured
+// body: the storing repository the query selects, the name, the version,
+// draft false, the creation time and the tag when it has one. A dry run
+// answers 200 whatever async says. The key pair header, fail_fast and the
+// project reach the service, whose refusals are the answer.
+func TestUnitLifecycleCreateAnswers(t *testing.T) {
+	type params = lifecyclegen.CreateBundleVersionParams
+	yes, no := true, false
+	str := func(s string) *string { return &s }
+	answer := func(t *testing.T, got lifecyclegen.CreateBundleVersionResponseObject) (int, map[string]any) {
+		t.Helper()
+		rec := httptest.NewRecorder()
+		if err := got.VisitCreateBundleVersionResponse(rec); err != nil {
+			t.Fatal(err)
+		}
+		var body map[string]any
+		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+			t.Fatalf("decode %s: %v", rec.Body, err)
+		}
+		return rec.Code, body
+	}
+	captured := func(repository string) map[string]any {
+		return map[string]any{
+			"repository_key": repository, "release_bundle_name": "app", "release_bundle_version": "1.0.0",
+			"draft": false, "created": "2026-12-30T19:24:33.091Z",
+		}
+	}
+	same := func(got, want map[string]any) bool {
+		if len(got) != len(want) {
+			return false
+		}
+		for k, v := range want {
+			if got[k] != v {
+				return false
+			}
+		}
+		return true
+	}
+	for name, c := range map[string]struct {
+		params     params
+		status     int
+		repository string
+		put        int
+	}{
+		"the default":          {params{}, 200, "release-bundles-v2", 1},
+		"async=true":           {params{Async: &yes, FailFast: &no}, 200, "release-bundles-v2", 1},
+		"async=false":          {params{Async: &no, FailFast: &yes}, 201, "release-bundles-v2", 2},
+		"a project":            {params{Project: str("alpha"), Async: &no}, 201, "alpha-release-bundles-v2", 2},
+		"the default project":  {params{Project: str("default")}, 200, "release-bundles-v2", 1},
+		"a dry run":            {params{DryRun: &yes}, 200, "release-bundles-v2", 0},
+		"a dry run that waits": {params{DryRun: &yes, Async: &no}, 200, "release-bundles-v2", 0},
+		"dry_run=false":        {params{DryRun: &no, XJFrogSigningKeyName: str("")}, 200, "release-bundles-v2", 1},
+	} {
+		api, store, ports := newBundles(t)
+		got, err := api.CreateBundleVersion(adminCaller(t), createRequest(t, validCreate, c.params))
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		status, body := answer(t, got)
+		if status != c.status || !same(body, captured(c.repository)) {
+			t.Fatalf("%s: %d %v, want %d %v", name, status, body, c.status, captured(c.repository))
+		}
+		if len(ports.put) != c.put {
+			t.Fatalf("%s: put %q", name, ports.put)
+		}
+		key := model.VersionKey{Repository: c.repository, Name: "app", Version: "1.0.0"}
+		v, err := store.Versions().Get(t.Context(), key)
+		switch {
+		case c.put == 0 && !errors.Is(err, kernel.ErrNotFound):
+			t.Fatalf("%s: a dry run recorded %+v (%v)", name, v, err)
+		case c.put == 1 && (err != nil || v.Status != model.VersionStarted || v.CreatedBy != "admin"):
+			t.Fatalf("%s: recorded %+v (%v)", name, v, err)
+		case c.put == 2 && (err != nil || v.Status != model.VersionCompleted):
+			t.Fatalf("%s: recorded %+v (%v)", name, v, err)
+		}
+	}
+
+	api, store, _ := newBundles(t)
+	ctx := adminCaller(t)
+	tagged := `{"release_bundle_name":"app","release_bundle_version":"1.0.0","tag":"rc-1",` + fromArtifact + `}`
+	got, err := api.CreateBundleVersion(ctx, createRequest(t, tagged, params{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := captured("release-bundles-v2")
+	want["tag"] = "rc-1"
+	if status, body := answer(t, got); status != 200 || !same(body, want) {
+		t.Fatalf("a tagged create answered %d %v", status, body)
+	}
+
+	_, err = api.CreateBundleVersion(ctx, createRequest(t, validCreate, params{}))
+	wantAnswer(t, err, http.StatusConflict, "Release Bundle version already exists: release-bundles-v2/app/1.0.0")
+	other := strings.Replace(validCreate, "1.0.0", "2.0.0", 1)
+	_, err = api.CreateBundleVersion(ctx, createRequest(t, other, params{XJFrogSigningKeyName: str("nope")}))
+	wantAnswer(t, err, http.StatusNotFound, "Key-pair nope not found")
+	if _, err := store.Versions().Get(t.Context(), model.VersionKey{Repository: "release-bundles-v2", Name: "app", Version: "2.0.0"}); !errors.Is(err, kernel.ErrNotFound) {
+		t.Fatalf("an unknown key pair left a record (%v)", err)
+	}
+	wrong := strings.Replace(strings.Replace(validCreate, "1.0.0", "3.0.0", 1), `"sha256":"sha-a"`, `"sha256":"sha-b"`, 1)
+	_, err = api.CreateBundleVersion(ctx, createRequest(t, wrong, params{}))
+	wantAnswer(t, err, http.StatusBadRequest, "Invalid source artifact: libs-local/app/a.txt; mismatched checksums")
+}
+
+// TestUnitLifecycleStatus: the status read answers a version's status, with
+// its messages when it has any, from the storing repository the query
+// names; an unknown version is the captured 404; a caller without Read is
+// refused the same way for a version that exists and for one that does
+// not; and a fault names no cause.
+func TestUnitLifecycleStatus(t *testing.T) {
+	api, store, _ := newBundles(t)
+	ctx := adminCaller(t)
+	str := func(s string) *string { return &s }
+	for _, v := range []model.Version{
+		{Key: model.VersionKey{Repository: "release-bundles-v2", Name: "app", Version: "1.0.0"}, Status: model.VersionCompleted},
+		{
+			Key:    model.VersionKey{Repository: "release-bundles-v2", Name: "app", Version: "2.0.0"},
+			Status: model.VersionFailed, Messages: []string{"Source artifacts not found", "another"},
+		},
+		{Key: model.VersionKey{Repository: "alpha-release-bundles-v2", Name: "app", Version: "3.0.0"}, Status: model.VersionStarted},
+	} {
+		if err := store.Versions().Create(t.Context(), v); err != nil {
+			t.Fatal(err)
+		}
+	}
+	request := func(version string, p lifecyclegen.GetBundleVersionStatusParams) lifecyclegen.GetBundleVersionStatusRequestObject {
+		return lifecyclegen.GetBundleVersionStatusRequestObject{Name: "app", Version: version, Params: p}
+	}
+	type params = lifecyclegen.GetBundleVersionStatusParams
+	for name, c := range map[string]struct {
+		version string
+		params  params
+		want    string
+	}{
+		"completed":           {"1.0.0", params{}, `{"status":"COMPLETED"}`},
+		"failed":              {"2.0.0", params{}, `{"messages":[{"text":"Source artifacts not found"},{"text":"another"}],"status":"FAILED"}`},
+		"in a project":        {"3.0.0", params{Project: str("alpha")}, `{"status":"STARTED"}`},
+		"by its repository":   {"3.0.0", params{RepositoryKey: str("alpha-release-bundles-v2")}, `{"status":"STARTED"}`},
+		"the default project": {"1.0.0", params{Project: str("default")}, `{"status":"COMPLETED"}`},
+	} {
+		got, err := api.GetBundleVersionStatus(ctx, request(c.version, c.params))
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		rec := httptest.NewRecorder()
+		if err := got.VisitGetBundleVersionStatusResponse(rec); err != nil {
+			t.Fatal(err)
+		}
+		if rec.Code != http.StatusOK || strings.TrimSpace(rec.Body.String()) != c.want {
+			t.Fatalf("%s: %d %s, want %s", name, rec.Code, rec.Body, c.want)
+		}
+	}
+
+	_, err := api.GetBundleVersionStatus(ctx, request("3.0.0", params{}))
+	wantAnswer(t, err, http.StatusNotFound, "Record not found, repository: release-bundles-v2, name: app, version: 3.0.0")
+	_, err = api.GetBundleVersionStatus(ctx, request("1.0.0", params{Project: str("alpha")}))
+	wantAnswer(t, err, http.StatusNotFound, "Record not found, repository: alpha-release-bundles-v2, name: app, version: 1.0.0")
+
+	nobody := accessapi.WithCaller(t.Context(), kernel.Principal{Name: "bob"}, &accessapitest.Decider{})
+	for _, version := range []string{"1.0.0", "9.9.9"} {
+		_, err := api.GetBundleVersionStatus(nobody, request(version, params{}))
+		wantAnswer(t, err, http.StatusForbidden, "")
+	}
+	if _, err := api.GetBundleVersionStatus(t.Context(), request("1.0.0", params{})); !errors.Is(err, kernel.ErrUnauthenticated) {
+		t.Fatalf("no caller: %v, want 401", err)
+	}
+	_, err = LifecycleAPI{}.GetBundleVersionStatus(ctx, request("1.0.0", params{}))
+	wantAnswer(t, err, http.StatusNotImplemented, "")
+
+	api.Bundles.Store = failingVersions{Store: store}
+	_, err = api.GetBundleVersionStatus(ctx, request("1.0.0", params{}))
+	wantAnswer(t, err, http.StatusInternalServerError, "internal error")
+}
+
+// TestUnitLifecycleCreateBindingError: the two refusals a create gets while
+// its request is bound have the captured text and its form; a body that is
+// too large or too slow, a typed refusal, any other error and every other
+// route's errors reach the next handler unchanged.
+func TestUnitLifecycleCreateBindingError(t *testing.T) {
+	var seen error
+	handler := CreateBindingError(func(_ http.ResponseWriter, _ *http.Request, err error) { seen = err })
+	create := httptest.NewRequest(http.MethodPost, "/lifecycle/api/v2/release_bundle?async=maybe", nil)
+	decode := fmt.Errorf("can't decode JSON body: %w", errors.New("unexpected end of JSON input"))
+	format := func(name string) error {
+		return &lifecyclegen.InvalidParamFormatError{ParamName: name, Err: errors.New("not a boolean")}
+	}
+	tooLarge := fmt.Errorf("can't decode JSON body: %w", &http.MaxBytesError{Limit: 1})
+	tooSlow := fmt.Errorf("can't decode JSON body: %w", &httpkit.BodyTimeoutError{After: time.Second})
+	typed := fmt.Errorf("can't decode JSON body: %w", apierror.New(http.StatusTeapot, "typed"))
+	other := errors.New("another failure")
+
+	for name, c := range map[string]struct {
+		err    error
+		status int
+		text   string
+	}{
+		"a body that is not JSON": {decode, 400, "An error has occurred while attempting to parse the sent JSON"},
+		"async":                   {format("async"), 400, "Bad request: [`The 'async' must be true or false`]"},
+		"fail_fast":               {format("fail_fast"), 400, "Bad request: [`The 'fail_fast' must be true or false`]"},
+		"dry_run":                 {format("dry_run"), 400, "Bad request: [`The 'dry_run' must be true or false`]"},
+	} {
+		handler(httptest.NewRecorder(), create, c.err)
+		var got *apierror.Error
+		if !errors.As(seen, &got) || got.Status != c.status || got.Message != c.text {
+			t.Errorf("%s: %v, want %d %q", name, seen, c.status, c.text)
+		}
+	}
+	for name, err := range map[string]error{
+		"a body too large": tooLarge, "a body too slow": tooSlow, "a typed refusal": typed,
+		"another parameter": format("project"), "another failure": other,
+	} {
+		handler(httptest.NewRecorder(), create, err)
+		if !errors.Is(seen, err) || errors.Is(seen, errMalformedJSON) {
+			t.Errorf("%s: %v reached the next handler as %v", name, err, seen)
+		}
+	}
+	for name, r := range map[string]*http.Request{
+		"another method":       httptest.NewRequest(http.MethodGet, "/lifecycle/api/v2/release_bundle", nil),
+		"another route":        httptest.NewRequest(http.MethodPost, "/lifecycle/api/v2/release_bundle/records/app/1/tag", nil),
+		"another route's POST": httptest.NewRequest(http.MethodPost, "/lifecycle/api/v2/promotion/app/1", nil),
+	} {
+		for _, err := range []error{decode, format("async")} {
+			handler(httptest.NewRecorder(), r, err)
+			if !errors.Is(seen, err) || errors.Is(seen, errMalformedJSON) {
+				t.Errorf("%s: %v reached the next handler as %v", name, err, seen)
+			}
+		}
+	}
+	handler(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/lifecycle/api/v2/release_bundle/", nil), decode)
+	if !errors.Is(seen, errMalformedJSON) {
+		t.Errorf("the create route with a trailing slash: %v", seen)
+	}
+}
+
+// TestUnitLifecycleCreateSources: the handler passes each source on as the
+// request gave it. A build's start is read from the build-info form and
+// from epoch milliseconds, and an empty one means the latest run; a source
+// bundle's repository comes from repository_key, then project_key, then
+// the member jf names project, then the default; a skip flag of an item is
+// kept apart from the request's, so the service can tell unset from false;
+// and the list form gives one item per member, in order.
+func TestUnitLifecycleCreateSources(t *testing.T) {
+	api := LifecycleAPI{}
+	parse := func(body string) bundlev2.CreateRequest {
+		t.Helper()
+		in, err := api.createRequest(createRequest(t, body, lifecyclegen.CreateBundleVersionParams{}))
+		if err != nil {
+			t.Fatalf("%s: %v", body, err)
+		}
+		return in
+	}
+	in := parse(`{"release_bundle_name":"app","release_bundle_version":"1","skip_docker_manifest_resolution":true,
+		"source_type":"builds","source":{"builds":[
+		{"build_name":"b","build_number":"1","build_started":"2026-12-30T19:24:33.091+0100","build_repository":"p1-build-info","include_dependencies":true},
+		{"build_name":"b","build_number":"2","build_started":"1798654173091"},
+		{"build_name":"b","build_number":"3","build_started":""}]}}`)
+	at := time.Date(2026, 12, 30, 18, 24, 33, 91_000_000, time.UTC)
+	builds := in.Items[0].Builds
+	if len(in.Items) != 1 || in.Items[0].Type != bundlev2.TypeBuilds || len(builds) != 3 ||
+		!builds[0].Started.Equal(at) || builds[0].Repository != "p1-build-info" || !builds[0].Dependencies ||
+		builds[1].Started.UnixMilli() != 1798654173091 || builds[1].Repository != "" || builds[1].Dependencies ||
+		!builds[2].Started.IsZero() || builds[2].Number != "3" {
+		t.Fatalf("builds %+v", in.Items)
+	}
+	if !in.Items[0].SkipManifestResolution {
+		t.Fatalf("the skip flag beside source_type is lost: %+v", in)
+	}
+
+	in = parse(`{"release_bundle_name":"app","release_bundle_version":"1","skip_oci_manifest_resolution":true,
+		"source_type":"release_bundles","source":{"release_bundles":[
+		{"release_bundle_name":"a","release_bundle_version":"1"},
+		{"release_bundle_name":"a","release_bundle_version":"2","project_key":"p1"},
+		{"release_bundle_name":"a","release_bundle_version":"3","project":"p2"},
+		{"release_bundle_name":"a","release_bundle_version":"4","project_key":"p1","project":"p2"},
+		{"release_bundle_name":"a","release_bundle_version":"5","project_key":"p1","repository_key":"mine"},
+		{"release_bundle_name":"a","release_bundle_version":"6","project_key":"default"}]}}`)
+	var from []string
+	for _, b := range in.Items[0].ReleaseBundles {
+		from = append(from, b.Repository+"/"+b.Name+"/"+b.Version)
+	}
+	want := []string{
+		"release-bundles-v2/a/1", "p1-release-bundles-v2/a/2", "p2-release-bundles-v2/a/3", "p1-release-bundles-v2/a/4",
+		"mine/a/5", "release-bundles-v2/a/6",
+	}
+	if strings.Join(from, " ") != strings.Join(want, " ") || in.Items[0].SkipManifestResolution {
+		t.Fatalf("source bundles %q, want %q (%+v)", from, want, in)
+	}
+
+	in = parse(`{"release_bundle_name":"app","release_bundle_version":"1","skip_docker_manifest_resolution":true,"sources":[
+		{"source_type":"packages","packages":[{"package_name":"p","package_version":"1.0.0","package_type":"npm","repository_key":"npm-local"}],
+		 "skip_docker_manifest_resolution":false,"skip_oci_manifest_resolution":true},
+		{"source_type":"aql","aql":"items.find()","skip_docker_manifest_resolution":true},
+		{"source_type":"artifacts","artifacts":[{"path":"libs-local/app/a.txt","sha256":"sha-a"}]},
+		{"source_type":"builds","builds":[{"build_name":"b","build_number":"1"}]},
+		{"source_type":"release_bundles","release_bundles":[{"release_bundle_name":"a","release_bundle_version":"1"}]}]}`)
+	if len(in.Items) != 5 {
+		t.Fatalf("items %+v", in.Items)
+	}
+	first := in.Items[0]
+	if first.Type != bundlev2.TypePackages || len(first.Packages) != 1 ||
+		first.Packages[0] != (bundlev2.SourcePackageRef{Repository: "npm-local", Type: "npm", Name: "p", Version: "1.0.0"}) ||
+		first.SkipManifestResolution {
+		t.Fatalf("the packages item is %+v", first)
+	}
+	if in.Items[1].AQL != "items.find()" || !in.Items[1].SkipManifestResolution ||
+		in.Items[2].Artifacts[0] != (bundlev2.SourceArtifact{Path: "libs-local/app/a.txt", SHA256: "sha-a"}) ||
+		in.Items[3].Builds[0].Name != "b" ||
+		in.Items[3].SkipManifestResolution ||
+		in.Items[4].ReleaseBundles[0].Version != "1" {
+		t.Fatalf("items %+v", in.Items)
+	}
+}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 
 	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/item"
@@ -30,6 +31,14 @@ func (b bundleItems) Put(ctx context.Context, p artifactsapi.BundlePut) error {
 		return fmt.Errorf("%w: %w", artifactsapi.ErrNoContent, err)
 	}
 	return err //nolint:wrapcheck // the item service names the item
+}
+
+func (b bundleItems) Open(ctx context.Context, repository, path string) (io.ReadCloser, error) {
+	c, err := b.store.Repos().Get(ctx, repository)
+	if err != nil {
+		return nil, fmt.Errorf("bundle repository %s: %w", repository, err)
+	}
+	return b.items.OpenBundle(ctx, c, path) //nolint:wrapcheck // the item service names the item
 }
 
 func (b bundleItems) Delete(ctx context.Context, repository, path string) error {

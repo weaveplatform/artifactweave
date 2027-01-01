@@ -7,8 +7,8 @@ operation ("Operations" to "GraphQL"); and the register of artifactweave's choic
 
 Labels:
 
-- **Captured**: recorded on the audit date from a JFrog SaaS trial running Artifactory
-  7.184.0 with an **Enterprise** licence, through `jf` 2.138.1 (`jf api`). Every test object
+- **Captured**: recorded on the audit date, or on the day given with the fact, from a JFrog
+  SaaS trial running Artifactory 7.184.0 with an **Enterprise** licence, through `jf` 2.138.1. Every test object
   was deleted afterwards. The host, account and tokens are not recorded.
 - **Documented**: read on 2026-12-30 from JFrog's public documentation. The reference has
   one page per operation, `https://docs.jfrog.com/governance/reference/<lower-case
@@ -125,9 +125,12 @@ A build source is recorded as `sourceType` `BUILDS` with `buildName`, `buildNumb
   RSA 2048 pair, `sig` is the base64 of a 256-byte RSASSA-PKCS1-v1_5 signature with SHA-256
   over the DSSE pre-authentication encoding
   (`DSSEv1 <len> application/vnd.in-toto+json <len> <payload>`); it verified against the
-  pair's public key with `openssl dgst -sha256 -verify`. A GPG pair was not exercised.
+  pair's public key with `openssl dgst -sha256 -verify`. A GPG pair was not uploaded.
 - With no header, creation succeeds and `keyid` is `default-lifecycle-key`, a pair the
-  platform created itself. **Documented** pages disagree on its name (`default-rsa-key` in
+  platform created itself. It is a pair of type `GPG` with that name as its alias: an RSA
+  2048 key without expiry, made within seconds of the first bundle of the audit date.
+  `sig` is the base64 of an ASCII-armoured detached signature (read 2026-12-31).
+  **Documented** pages disagree on its name (`default-rsa-key` in
   the reference, `default-lifecycle-key` from 7.101.2 in the setup guide).
 - An unknown name answers 404 `Key-pair <name> not found`.
 - A key pair that signed bundles can be deleted (200).
@@ -142,7 +145,7 @@ answers 200, both with:
 ```
 
 Sources `artifacts`, `builds`, `aql` and `release_bundles` each produced a version. `packages`
-was not exercised.
+was exercised with images only, on 2026-12-31 ("Image manifests and the skip flags").
 
 | Case | Answer |
 |---|---|
@@ -165,6 +168,32 @@ have the same checksum, with `fail_fast=false`, and with an AQL source. With
 `conflict_resolution=manual` creation answers 400
 `Conflicting source artifacts: multiple source repositories for the same package type and path: <repo b>/<path> vs <repo a>/<path>`,
 whether or not the checksums match.
+
+**Image manifests and the skip flags** (2026-12-31). A `manifest.json` or
+`list.manifest.json` brings the files it refers to, and a list its platform images. Docker
+and OCI images and indexes and a Helm OCI chart were tried in docker, oci and helmoci
+repositories, pushed and deployed as plain files, also with `docker.manifest.type` set to the
+other kind. The answer never depended on the kind. Those
+forms were named as `artifacts`; `aql` was tried with an OCI image, `builds` with a Docker and
+an OCI one, and `packages` with one of each:
+
+| Source | `skip_docker_manifest_resolution` | `skip_oci_manifest_resolution` |
+|---|---|---|
+| `artifacts`, `aql`, `builds` | The named manifest alone, for OCI and Helm too | No effect |
+| `packages` | No effect | No effect |
+
+With `source_type` and `source` the flag is read from the top level. With `sources` it is read
+from each entry, and one at the top level is ignored.
+
+A `packages` source gave the manifest and the files it refers to.
+
+**AQL sources** (2026-12-31). An `items.find` with any `.include(...)`, or none, gives the files it
+selects; `.sort`, `.offset` and `.limit` apply. A query that does not parse, names an unknown
+field or operator, is of another domain or has an action such as `.delete()` answers 400
+`Invalid AQL query for Release Bundle creation`, whatever is wrong with it, and leaves a FAILED
+version with that text. An `aql` that is missing, empty or blank answers 400
+``Bad request: [`The 'aql' must be non-blank`]`` and leaves no version. A `.limit(-1)` is accepted
+as no limit.
 
 ### Drafts
 
@@ -667,9 +696,40 @@ come with the DST tickets that build them, and distribution evidence with DST-02
 
 | Point | Rule | Source | Ticket |
 |---|---|---|---|
-| Type of the default key pair | With no signing header the key pair `default-lifecycle-key` is used, and created on first use as RSA 2048. The name is captured ("Signing"); the type is the choice. | [I] | [RB-01](https://github.com/weaveplatform/artifactweave/issues/2839) |
+| Bytes of a statement and its envelope | The statement is written as compact JSON with its members in the order of the example in "What a version is", a subject's properties ordered by key, and every empty list as `[]`. The envelope is compact JSON with `payload`, `payloadType`, `signatures` in that order and one signature. JFrog's stored spacing is not known; the order is fixed so that two instances write equal bytes for equal input. | [I] | [RB-01](https://github.com/weaveplatform/artifactweave/issues/2839) |
+| Sources other than `ARTIFACTS` in a statement | Only an `ARTIFACTS` source was captured. An `AQL` source holds the query as sent in `aql`. A `BUILDS` source holds `builds`, each with `buildName`, `buildNumber`, `buildRepository`, `buildStarted` (UTC, as `2026-12-30T19:20:00.000+0000`) and the `sha256` of its build-info document. A `RELEASE_BUNDLES` source holds `releaseBundles`, each with `releaseBundleName`, `releaseBundleVersion` and `repositoryKey`. A `PACKAGES` source holds `packages`, each with `packageName`, `packageVersion`, `packageType` and `repositoryKey`. Each has `upstreamSourceIds`, always empty. | [I] | [RB-01](https://github.com/weaveplatform/artifactweave/issues/2839) |
+| Key pair that cannot sign a release bundle | RSA and GPG key pairs sign. A pair of another type answers 400 `Key-pair <name> of type <type> cannot sign a Release Bundle`, a GPG pair whose key has expired 400 `Key-pair <name> has expired`, and a pair whose stored key fails to sign (a wrong stored passphrase, unreadable key text) 400 `Key-pair <name> cannot sign a Release Bundle`. Each text names the pair alone. | [I] | [RB-01](https://github.com/weaveplatform/artifactweave/issues/2839) |
+| Contents of the default key pair | The pair created on first use has no passphrase, its key's user ID is `default-lifecycle-key`, and the key has no encryption subkey. Type, size, expiry and alias are captured ("Signing"). | [I] | [RB-01](https://github.com/weaveplatform/artifactweave/issues/2839) |
+| Signature read without the file | `GET /lifecycle/api/v2/release_bundle/signatures/{name}/{version}` answers the stored bytes of `release-bundle.json.evd` unchanged. For a caller with Read, a version without the file answers 404 `Path not found: <repository>/<name>/<version>/release-bundle.json.evd`: the text is captured on the record read ("Reads"), its use here is the choice. | [I] | [RB-01](https://github.com/weaveplatform/artifactweave/issues/2839) |
+| Caller refused by a Lifecycle operation | Read on the bundle is asked before anything is looked up, so the refusal is the same for a version that exists and one that does not: 403 for a user without the permission, 401 for a request without a user (anonymous access included), the split the other routes of this server make. | [I] | [RB-01](https://github.com/weaveplatform/artifactweave/issues/2839) |
+| Envelope a receiver refuses | An envelope is trusted only when its one signature verifies against the trusted key stored under its `keyid`, and that key's type alone decides the algorithm. No signature, more than one, another `payloadType`, an unknown `keyid`, a GPG signature made by another trusted key and a trusted key that is neither RSA nor GPG are refused. | [I] | [RB-01](https://github.com/weaveplatform/artifactweave/issues/2839) |
+| Members of a create body that are not known | They are ignored: a body with an unknown member creates the version as if it were absent. | [I] | [RB-02](https://github.com/weaveplatform/artifactweave/issues/2840) |
+| Refusals of a create's form that were not captured | Each follows the captured form ``Bad request: [`…`]`` with 400: no version, `The 'release_bundle_version' must be non-null`; a version that is not `^\w[\w\-.+]*$`, `Release Bundle version must begin with a {letter \| _ \| digit} and consist of {letters \| _ \| . \| - \| + \| digits}`; a `conflict_resolution` other than `automatic` or `manual`, `Supported values for 'conflict_resolution': {automatic, manual}`; an `async`, `fail_fast` or `dry_run` that is not `true` or `false`, `The '<parameter>' must be true or false`; a `tag` that is not `^[\w\-.]*$` or is longer than 128 characters, `Release Bundle tag must consist of {letters \| _ \| . \| - \| digits} and be at most 128 characters`. All are checked before anything is read or written, so none leaves a FAILED version. | [I] | [RB-02](https://github.com/weaveplatform/artifactweave/issues/2840) |
+| Drafts a create does not serve yet | Until RB-05 `"draft": true` answers 501 `Draft Release Bundles are not available yet`. | [I] | [RB-02](https://github.com/weaveplatform/artifactweave/issues/2840) |
+| Repository that cannot be a source | A named file of a repository that is not local or federated, or that stores release bundles, answers 400 `Invalid source artifact: <repository>/<path>; only local and federated repositories can be a source` to a caller who may read in that repository, and as a missing file to one who may not. A file an AQL source selects from such a repository is refused with the same text as one failing source; a remote's cached file is named `<remote>-cache/<path>`. The rule is documented; the text and its use for AQL are the choice. | [I] | [RB-02](https://github.com/weaveplatform/artifactweave/issues/2840) |
+| Empty `artifacts` list | 404 `Source artifacts not found`, the captured answer of an AQL source that matches nothing. | [I] | [RB-02](https://github.com/weaveplatform/artifactweave/issues/2840) |
+| Answer with `fail_fast=false` | Every source is checked. The answer carries the status of the first failure and the texts of all of them joined by `; `; the FAILED version holds one message for each. | [I] | [RB-02](https://github.com/weaveplatform/artifactweave/issues/2840) |
+| Collision of two source files | Two files collide when their package type and path are equal. A file named twice from one repository with the same content is one file. Automatic resolution keeps the file deployed later and, when the times are equal, the one named later. Manual resolution names first the repository automatic resolution would keep (ruling R32). | [I] | [RB-02](https://github.com/weaveplatform/artifactweave/issues/2840) |
+| Sources of a create that does not wait | Sources are resolved, as the caller, before the 200 of a create without `async=false`: a refusal of the sources is the request's answer, and only the copy of the files is left to the queue. | [I] | [RB-02](https://github.com/weaveplatform/artifactweave/issues/2840) |
+| `dry_run=true` on a create | It checks the form, the permission, the key pair and the sources and answers 200 with the body of a create, writing nothing: no version, FAILED or other, no storing repository and no key pair. It does not report an unknown project. | [I] | [RB-02](https://github.com/weaveplatform/artifactweave/issues/2840) |
+| Create in a project that does not exist | 404 `Project '<key>' does not exist`, the text the repositories API gives an unknown project. Nothing is recorded. | [I] | [RB-02](https://github.com/weaveplatform/artifactweave/issues/2840) |
+| Create with a `repository_key` that is not the scope's own | A `repository_key` other than `release-bundles-v2`, or `<project>-release-bundles-v2` for the request's project, is used only when it is already a local or federated repository that stores release bundles; it is never created. Otherwise 404 `Release Bundles repository <key> not found`. The key of the scope's own repository held by another kind (the FND-03 row) answers 409 `Repository <key> exists and cannot store this Release Bundle`. | [I] | [RB-02](https://github.com/weaveplatform/artifactweave/issues/2840) |
+| What a refused create leaves behind | The storing repository and the default key pair are made on first use before the version is recorded, each in a transaction of its own. A create that is refused afterwards (other than a dry run) leaves them, and for a refusal of its sources the captured FAILED version. | [I] | [RB-02](https://github.com/weaveplatform/artifactweave/issues/2840) |
+| Copy of a version's files that cannot finish | A source file whose content is no longer stored when the copy runs fails the version: FAILED with `Release Bundle source artifact content is no longer stored: <repository>/<path>`, and the files already copied are removed. A copy that still fails on the queue's last attempt marks the version FAILED with the failure's text. A FAILED version can be deleted and then created again. A create with `async=false` whose copy fails answers 500 and leaves the version STARTED for the queue, or FAILED when content was gone. | [I] | [RB-02](https://github.com/weaveplatform/artifactweave/issues/2840) |
+| `tag` in the answer of a create | The captured body has no `tag`; a create that sets one answers with `tag` added, and one that sets none answers the captured body. | [I] | [RB-02](https://github.com/weaveplatform/artifactweave/issues/2840) |
 | Cleanup policy without criteria | An empty or incomplete cleanup `searchCriteria` answers 400, not JFrog's 500 ("Cleanup policies"): the contract is mirrored, not its bugs. | [I] | [CLN-01b](https://github.com/weaveplatform/artifactweave/issues/2856), [CLN-02](https://github.com/weaveplatform/artifactweave/issues/2858) |
 | Create over a failed version | A failed create leaves a FAILED version that answers 409 to a new create until it is deleted. | [I] | [RB-02](https://github.com/weaveplatform/artifactweave/issues/2840) |
+| Build source: which run, and where it is read | Without `build_started` the latest run of the number is taken. `build_started` is read in the build-info form `yyyy-MM-dd'T'HH:mm:ss.SSSZ` or as epoch milliseconds; any other value answers 400 ``Bad request: [`Invalid 'build_started': <value>`]``. A `build_repository` names the project whose builds are read, whatever `?project=` says; without one the request's project is read. | [I] | [RB-03](https://github.com/weaveplatform/artifactweave/issues/2841) |
+| Build source that cannot be used | A build or run that does not exist, a `build_repository` that is no project's build-info repository and a build the caller may not read all answer 404 `Release Bundle source build not found: <name>/<number>`. A run with an artifact, or with `include_dependencies` a dependency, that has checksums and is found as no file the caller may read answers 404 `Release Bundle source artifact not found: <name>/<number>:<artifact name or dependency id>`. A run that yields no file, and an empty `builds` list, answer 404 `Source artifacts not found`. | [I] | [RB-03](https://github.com/weaveplatform/artifactweave/issues/2841) |
+| Files of a build source | They are found as a build promotion finds them (decision 0014). An entry without checksums is skipped, as there. A second entry for a file another entry of the run already gave, as two modules that list one artifact are, adds nothing and fails nothing. | [I] | [RB-03](https://github.com/weaveplatform/artifactweave/issues/2841) |
+| Build document of a version | The document of each build is copied to `builds/<build repository>/<name>/<number>-<started millis>.json` after the version's files and before it is COMPLETED, by the SHA-256 the `BUILDS` source records. A document whose content is no longer stored fails the version as a file's does. | [I] | [RB-03](https://github.com/weaveplatform/artifactweave/issues/2841) |
+| Release bundle source | The files are those the source version recorded, in its order, each with its source repository, checksum, properties and package; its build documents are not carried over, and a manifest among them is not resolved again. A version that does not exist, one that is not COMPLETED and one the caller may not read all answer 404 `Release Bundle source version not found: <repository>/<name>/<version>`. An entry's repository is its `repository_key`, else the storing repository of its `project_key` or, as the JFrog CLI sends it, `project`, else the global one. An empty `release_bundles` list answers 404 `Source artifacts not found`. | [I] | [RB-03](https://github.com/weaveplatform/artifactweave/issues/2841) |
+| Package source | The files are those the package index links to the version the package's lead file belongs to, in the repository that holds the lead file, so a virtual repository gives its member's files. When the lead file belongs to several versions the one spelled as the request spells it is taken, else the first. A lead file of no indexed version is the package alone. The stored rows carry the name and version as the index spells them; the statement's source keeps the request's. | [I] | [RB-03](https://github.com/weaveplatform/artifactweave/issues/2841) |
+| Package source that cannot be used | A package that is not found, a repository that does not exist and a package with a file the caller may not read answer 404 `Release Bundle source package not found: <repository_key>:<name>/<version>`. A `package_type` that is not the type of the repository holding the package answers 400 `Invalid source package: <repository_key>:<name>/<version>; repository package type is <type>`, told only once the package was found there. A package type without a lead file answers 400 `Invalid source package: <repository_key>:<name>/<version>; package type <type> cannot be a source`. A package in a remote repository's cache is refused as a file of that repository is. | [I] | [RB-03](https://github.com/weaveplatform/artifactweave/issues/2841) |
+| Entries of a source without a required member | 400 in the captured form: ``Bad request: [`The '<member>' must be non-null`]`` for `build_name`, `build_number`, `package_name`, `package_version`, `package_type`, a package's `repository_key`, and a source bundle's `release_bundle_name` and `release_bundle_version`. | [I] | [RB-03](https://github.com/weaveplatform/artifactweave/issues/2841) |
+| `sources` beside `source_type` | A body with `sources` and also `source_type` or `source` answers 400 ``Bad request: [`Only one of 'sources' and 'source_type' may be given`]``; an empty `sources` list answers 400 ``Bad request: [`The 'sources' must not be empty`]``. An entry of `sources` with an unknown or missing `source_type` answers the captured 400 of an unknown `source_type`. | [I] | [RB-03](https://github.com/weaveplatform/artifactweave/issues/2841) |
+| Manifest resolution | A `manifest.json` or `list.manifest.json` of a docker, oci or helmoci repository, supplied by any source but another release bundle, brings its config and layers and, for a list, each platform manifest with its own, placed right after it under the same `sourceId`. The skip flags are captured ("Create"). A linked file that is missing, or that the caller may not read, answers 404 `Release Bundle source artifact not found: <repository>:<path it would have>`. | [I] | [RB-03](https://github.com/weaveplatform/artifactweave/issues/2841) |
+| Collision with a file of a release bundle source | A release bundle source records no deployment time for its files, so under automatic resolution a file from a repository wins over a release bundle source's file of the same package type and path from another repository, and of two such files of release bundle sources the one named later is kept. The same holds within one repository when the contents differ, as when two versions recorded a file before and after it changed; manual resolution then names that repository twice. | [I] | [RB-03](https://github.com/weaveplatform/artifactweave/issues/2841) |
 | Protected file in a policy run | Cleanup policies, archive policies and trash operations skip a file a promotion placed and report it: a policy run records it as skipped. | [I] | [CLN-03](https://github.com/weaveplatform/artifactweave/issues/2857) |
 | Deleting a whole repository | Deleting a whole repository is allowed and removes its promoted files. For a storing repository it drops its versions, promotions and protection. | [I] | [CLN-03](https://github.com/weaveplatform/artifactweave/issues/2857), [RB-06](https://github.com/weaveplatform/artifactweave/issues/2844) |
 | Limits on stages | Stages and environments are one record in the existing `environments` table, and the existing limits on environments stay. | [I] | [STG-01](https://github.com/weaveplatform/artifactweave/issues/2836) |

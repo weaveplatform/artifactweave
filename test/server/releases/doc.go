@@ -1,0 +1,67 @@
+// Package releases qualifies the release bundle v2 operations of the
+// Lifecycle service through the assembled application router, over the
+// releases module built on the suite's own store.
+//
+// # Role
+//
+// Server-assembly tests owned by shared CI in test_ownership.json.
+//
+// # Inputs
+//
+// The production router from test/server/support/harness over isolated
+// in-memory, SQLite and PostgreSQL metadata stores, with a blob store and
+// the access and artifacts modules over the same store. The world builds
+// the releases module itself (worldDeps holds the one Deps literal) and
+// passes it to the router, with a work queue the test runs on demand, so a
+// version's copy happens when a test says. Its users are the seeded
+// administrator, releaser (Read and Write on release bundles, Read on the
+// source repositories), partial (the same on release bundles, and Read on
+// one folder of one source repository) and reader (Read on a source
+// repository and nothing on release bundles). Its repositories are two
+// local ones, a federated one and a remote one with a cached file. A test
+// may replace a dependency of the module before it is built, to fail a
+// store write or to hold a request at a chosen point.
+//
+// # Outputs
+//
+// Assertions on the answer to each request and on what it left: the
+// version's record and files, the signed statement read back from the
+// storing repository and verified, the copies under the version's folder,
+// the storing repository and the default key pair a first create makes, and
+// that a refusal leaves none of them, or exactly the FAILED record research
+// 47 captured.
+//
+// # References
+//
+//   - api/src/lifecycle/paths-releasebundles.yaml.
+//   - docs/research/47-release-lifecycle.md.
+//   - Decision 0046: docs/research/decisions/0046-release-bundles-v2-and-lifecycle.md.
+//   - https://github.com/weaveplatform/artifactweave/issues/2840.
+//   - https://github.com/weaveplatform/artifactweave/issues/2841.
+//
+// # Status
+//
+// P24 RB-02 (#2840): the create from artifacts and from an AQL query, and
+// the status read. RB-03 (#2841): the create from builds, packages and
+// release bundles, from a list of sources, and with the files a registry
+// manifest links. RB-04 to RB-06 and PRO-01 add their suites here.
+//
+// # Testing
+//
+// Every suite runs through overStores: the in-memory store and, through
+// sqltest.RunModule with owned scratch schemas, SQLite and PostgreSQL.
+// create_test.go: TestAccBundleV2CreateFromArtifactsAndAQL,
+// TestAccBundleV2CreateRefusals, TestAccBundleV2CreateFailedVersion,
+// TestAccBundleV2CreateConflict, TestAccBundleV2CreateCollision,
+// TestAccBundleV2CreateFailFastAndDryRun, TestAccBundleV2CreateInProject,
+// TestAccBundleV2CreateSurvivesSourceDeletion, TestAccBundleV2CreateRights
+// and TestAccBundleV2CreateFirstKeyConcurrent. sources_test.go:
+// TestAccBundleV2FromBuild, TestAccBundleV2FromBuildOfProject,
+// TestAccBundleV2FromBuildRefusals, TestAccBundleV2FromBundles,
+// TestAccBundleV2FromPackage, TestAccBundleV2SourcesMixed,
+// TestAccBundleV2ManifestResolution and TestAccBundleV2ClientBodies, the
+// last over the bodies in testdata as jf sends them. The wiring of the module in
+// internal/app/modules.go is not covered here; internal/app's status and
+// permission tables send the same operations through the application's own
+// modules.
+package releases

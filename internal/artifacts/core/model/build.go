@@ -1,11 +1,9 @@
 package model
 
 import (
-	"strconv"
-	"strings"
 	"time"
-	"unicode"
 
+	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 )
 
@@ -51,13 +49,7 @@ func (b Build) Run() BuildRun {
 // with AQL $match on these encoded segments, for LATEST and build-append
 // (research 22 §3.3), so the encoding must equal the CLI's byte for byte.
 func (b Build) DocumentItem() (repoKey, fullPath string) {
-	file := EncodeBuildInfoSegment(
-		b.Number,
-	) + "-" + strconv.FormatInt(
-		b.Started.UnixMilli(),
-		10,
-	) + ".json"
-	return BuildInfoRepo(b.ProjectKey), EncodeBuildInfoSegment(b.Name) + "/" + file
+	return BuildInfoRepo(b.ProjectKey), artifactsapi.BuildDocumentPath(b.Name, b.Number, b.Started)
 }
 
 // BuildInfoRepo returns the repository holding a project's build-info
@@ -70,42 +62,10 @@ func BuildInfoRepo(projectKey string) string {
 	return EncodeBuildInfoSegment(projectKey) + "-build-info"
 }
 
-// buildInfoEncoding is jfrog-client-go's specialAqlCharacters
-// (artifactory/services/utils/aqlquerybuilder.go). The apostrophe maps to
-// %22, not %27, in the client; it is kept, because the item path must match
-// what the CLI queries for.
-var buildInfoEncoding = map[rune]string{
-	'/':  "%2F",
-	'\\': "%5C",
-	'|':  "%7C",
-	'*':  "%2A",
-	'?':  "%3F",
-	'\'': "%22",
-	':':  "%3A",
-	';':  "%3B",
-	'%':  "%25",
-}
-
 // EncodeBuildInfoSegment encodes a build name, number or project key as the
-// CLI's encodeForBuildInfoRepository does: every whitespace rune becomes a
-// space, the AQL-special characters are percent-encoded, and a space next
-// to an encoded slash becomes %20.
-func EncodeBuildInfoSegment(s string) string {
-	var b strings.Builder
-	for _, r := range s {
-		if unicode.IsSpace(r) {
-			r = ' '
-		}
-		if enc, ok := buildInfoEncoding[r]; ok {
-			b.WriteString(enc)
-			continue
-		}
-		b.WriteRune(r)
-	}
-	slash := buildInfoEncoding['/']
-	out := strings.ReplaceAll(b.String(), slash+" ", slash+"%20")
-	return strings.ReplaceAll(out, " "+slash, "%20"+slash)
-}
+// CLI's encodeForBuildInfoRepository does. The rules are artifacts/api's
+// EncodeBuildSegment, beside the decoder they must stay the reverse of.
+func EncodeBuildInfoSegment(s string) string { return artifactsapi.EncodeBuildSegment(s) }
 
 // BuildRun is one run's identity and timestamps, as listings return it.
 type BuildRun struct {

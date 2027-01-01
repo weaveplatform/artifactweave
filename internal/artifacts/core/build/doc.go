@@ -103,7 +103,10 @@
 // warning header. Only a publish is a save: Append, rename, promotion,
 // deletion and retention ask nothing [I]. The document item's write stays a
 // server write (WithServerWrite), so it asks no BEFORE_UPLOAD or
-// BEFORE_CREATE. P23 EVD-03 (#2771) added DocumentOf.
+// BEFORE_CREATE. P23 EVD-03 (#2771) added DocumentOf. P24 RB-03 (#2841)
+// added BundleFiles and BundleRun (bundle.go): a run's files as a promotion
+// finds them, with the entries found as no file named, for a release
+// bundle v2 made from the build (TestUnitBundleFiles, TestUnitBundleRun).
 //
 // # Testing
 //

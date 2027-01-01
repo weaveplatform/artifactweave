@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"slices"
 	"testing"
 	"time"
@@ -42,6 +43,10 @@ type fakeItems struct {
 }
 
 func (*fakeItems) Put(context.Context, artifactsapi.BundlePut) error { return nil }
+
+func (*fakeItems) Open(context.Context, string, string) (io.ReadCloser, error) {
+	return nil, kernel.ErrNotFound
+}
 
 func (*fakeItems) Delete(context.Context, string, string) error { return nil }
 

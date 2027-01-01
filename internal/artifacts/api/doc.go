@@ -115,6 +115,7 @@
 //     project kernel.ErrNotFound.
 //   - BundleItems, with BundlePut: release bundle content placed or removed
 //     by SHA-256, or from given bytes (Content) such as a signed manifest,
+//     and a stored file read back (Open),
 //     for signing and distribution, as an ordinary local change
 //     under the bundle-write marker, in the caller's transaction and
 //     without a caller permission check (its callers authorise the bundle
@@ -127,6 +128,21 @@
 //     their checksums, sizes and properties, through the same find path as
 //     POST /api/search/aql, which the releases module freezes into a bundle.
 //     A query over the AQL cap fails rather than being trimmed.
+//   - BundleSources, with BundleSource: the files a release bundle v2
+//     version is made from, read as the caller in the context. File reads
+//     one file of a local or federated repository; Query resolves an
+//     items.find query as BundleQueries does and refuses no repository.
+//     Build returns one run of a build with its stored document and the
+//     files a promotion would move (BundleBuild); Package every file the
+//     package index links to a package version (BundlePackage); and
+//     ManifestFiles the files a registry manifest links (IsManifest).
+//     ProjectOfBuildRepository names the project of a build-info
+//     repository key.
+//     Each file comes with its repository's package type and class and the
+//     time it was last deployed, which settle a collision between two
+//     sources. A file that is absent and one the caller may not read both
+//     match kernel.ErrNotFound; a repository that cannot be a source
+//     matches kernel.ErrInvalid.
 //   - StoragePolicies, with StoragePolicy, StoragePolicyChange,
 //     StoragePolicyResult and StoragePolicyInvalid: the garbage collection
 //     schedule and trash can policy that the configuration descriptor's
@@ -199,7 +215,13 @@
 // core/search's BundleQuery. ReleaseBundleRepositories implemented P24
 // (FND-03, issue #2835). BundleItems implemented P15 (RB-04, issue
 // #2083); its DeleteFolder by RB-06 (#2089), Hold and Release by
-// DIST-03 (#2095), and PruneFolder by DIST-06 (#2100). EvidenceFiles
+// DIST-03 (#2095), and PruneFolder by DIST-06 (#2100). P24 RB-01 (issue
+// #2839) adds its Open, and EncodeBuildSegment and BuildDocumentPath, the
+// writer BuildOfDocument reads back (TestUnitBuildDocumentPath). RB-02
+// (issue #2840) adds BundleSources (TestUnitBundleSourcesFile), and RB-03
+// (issue #2841) its Build, Package and ManifestFiles with
+// ProjectOfBuildRepository (TestUnitProjectOfBuildRepository,
+// TestUnitBundleSourceIsManifest and TestUnitBundleSourceErrors). EvidenceFiles
 // implemented P23 (FND-03, issue #2763), its LockSubject by EVD-01 (issue
 // #2767), and LeadFiles P23 (EVD-02, issue #2770). EVD-04 (issue #2772)
 // adds EvidenceFiles.CurrentDigests, PackageIndex.VersionsOfFile and

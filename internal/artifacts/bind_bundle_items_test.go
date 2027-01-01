@@ -2,6 +2,7 @@ package artifacts
 
 import (
 	"errors"
+	"io"
 	"log/slog"
 	"strings"
 	"testing"
@@ -142,5 +143,49 @@ func TestUnitBundleItems(t *testing.T) {
 	}
 	if err := bi.PruneFolder(ctx, "missing", "a"); !errors.Is(err, kernel.ErrNotFound) {
 		t.Fatalf("prune in a missing repository: %v", err)
+	}
+}
+
+// TestUnitBundleItemsOpen: Open returns the bytes of a file a bundle put,
+// and answers a path that holds nothing, a folder and a repository that
+// does not exist alike, as not found.
+func TestUnitBundleItemsOpen(t *testing.T) {
+	ctx := t.Context()
+	st := inmem.New()
+	blobs, err := fs.New(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, err := New(Deps{Store: st, Blobs: blobs, Access: accesstest.Over(t, st).API(), Log: slog.New(slog.DiscardHandler)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := repo.Config{Key: "release-bundles-v2", Class: repo.Local, PackageType: repo.ReleaseBundles}
+	if err := st.Repos().Create(ctx, *repo.Defaults(&c)); err != nil {
+		t.Fatal(err)
+	}
+	bi := m.API().BundleItems
+	const envelope = `{"payload":"e30=","payloadType":"application/vnd.in-toto+json","signatures":[]}`
+	if err := bi.Put(ctx, artifactsapi.BundlePut{
+		Repository: "release-bundles-v2", Path: "app/1/release-bundle.json.evd", Content: []byte(envelope),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	rc, err := bi.Open(ctx, "release-bundles-v2", "app/1/release-bundle.json.evd")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := io.ReadAll(rc)
+	if cerr := rc.Close(); err != nil || cerr != nil || string(got) != envelope {
+		t.Fatalf("Open read %q, %v, %v", got, err, cerr)
+	}
+	for name, at := range map[string][2]string{
+		"a path that holds nothing": {"release-bundles-v2", "app/2/release-bundle.json.evd"},
+		"a folder":                  {"release-bundles-v2", "app/1"},
+		"a missing repository":      {"missing", "app/1/release-bundle.json.evd"},
+	} {
+		if rc, err := bi.Open(ctx, at[0], at[1]); !errors.Is(err, kernel.ErrNotFound) || rc != nil {
+			t.Errorf("Open of %s = %v, %v; want kernel.ErrNotFound", name, rc, err)
+		}
 	}
 }

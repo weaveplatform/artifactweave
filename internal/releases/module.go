@@ -24,6 +24,7 @@ import (
 	releasesapi "github.com/weaveplatform/artifactweave/internal/releases/api"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/authority"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/bundlev1"
+	"github.com/weaveplatform/artifactweave/internal/releases/core/bundlev2"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/distribution"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/model"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/retention"
@@ -61,9 +62,12 @@ type Deps struct {
 	BundleItems artifactsapi.BundleItems
 	// BundleRepositories finds and creates the storing repositories of
 	// release bundles v2 (decision 0046), the whole of what the module asks
-	// about repositories of its own. No operation reads it yet: RB-02
-	// onwards do.
+	// about repositories of its own.
 	BundleRepositories artifactsapi.ReleaseBundleRepositories
+	// BundleSources reads the files a release bundle v2 is created from, as
+	// its author. Without it, BundleItems, BundleRepositories or Work the
+	// create and status operations answer 501.
+	BundleSources artifactsapi.BundleSources
 	// BundleKeys keeps the bundle signing keys. Without it the keys/pgp
 	// operations answer 501.
 	BundleKeys accessapi.BundleSigningKeys
@@ -264,7 +268,7 @@ func (m *Module) HTTP() (*releaseshttp.DistributionAPI, *releaseshttp.ReleaseBun
 	if view.View != nil && m.metrics != nil {
 		view.View.Metrics = m.metrics
 	}
-	return dist, view, &releaseshttp.LifecycleAPI{}
+	return dist, view, m.lifecycle()
 }
 
 // exporter is the export service, nil without the blob store, the queue
@@ -349,7 +353,8 @@ func (m *Module) bundles() *bundlev1.Service {
 }
 
 // RegisterWork registers the handler that stores signed versions
-// (bundlev1.StoreKind), when the module can receive the completion of
+// (bundlev1.StoreKind), the one that copies the files of a release bundle v2
+// version (bundlev2.SnapshotKind), when the module can receive the completion of
 // received distribution jobs (distribution.ReceiveKind), and when it can
 // export and import those (bundlev1.ExportKind, bundlev1.ImportKind),
 // before the application starts the queue. It leases no work and starts
@@ -361,6 +366,9 @@ func (m *Module) RegisterWork(queue *work.Queue) error {
 	storer := bundlev1.Storer{Store: m.deps.Store, Items: m.deps.BundleItems, Log: m.deps.Log}
 	if err := queue.Handle(bundlev1.StoreKind, storer.Run); err != nil {
 		return fmt.Errorf("register release bundle storing: %w", err)
+	}
+	if err := queue.Handle(bundlev2.SnapshotKind, m.snapshotter().Handle); err != nil {
+		return fmt.Errorf("register release bundle v2 snapshots: %w", err)
 	}
 	if r := m.receiver(); r != nil {
 		if err := queue.Handle(distribution.ReceiveKind, r.Run); err != nil {

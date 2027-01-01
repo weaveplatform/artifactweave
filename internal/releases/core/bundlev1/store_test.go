@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"slices"
 	"strings"
@@ -51,6 +52,10 @@ func (f *storedItems) Put(ctx context.Context, p artifactsapi.BundlePut) error {
 		f.onPut(ctx, f.calls)
 	}
 	return nil
+}
+
+func (f *storedItems) Open(context.Context, string, string) (io.ReadCloser, error) {
+	return nil, kernel.ErrNotFound
 }
 
 func (f *storedItems) Delete(context.Context, string, string) error { return nil }

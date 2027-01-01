@@ -57,3 +57,15 @@ type Keys interface {
 	// kernel.ErrNotFound when there is none.
 	Certificate(ctx context.Context, alias string) (Certificate, error)
 }
+
+// KeypairEnsurer stores k when no pair has its name and returns the stored
+// pair either way.
+//
+// It is apart from Keys because it writes: the one caller, release bundle v2
+// signing, creates its default pair on first use. The write is a plain
+// insert that joins the transaction in ctx, so a caller that may lose a race
+// for the name calls it outside one: on PostgreSQL the loser's transaction
+// is aborted by the unique violation and nothing can be read in it after.
+type KeypairEnsurer interface {
+	EnsureKeypair(ctx context.Context, k Keypair) (Keypair, error)
+}
