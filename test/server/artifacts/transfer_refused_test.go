@@ -65,16 +65,17 @@ func allow(t *testing.T, w *itemWorld, name, key string, a api.Actions, include,
 
 // refusedTransfer is a copy and a move of from in libs-local to to, by a
 // caller with every right but Delete on other-local, which mayDelete and
-// notDelete grant it there.
+// notDelete grant it there, or by an administrator. A file there holds
+// other content than the source's unless same is set.
 type refusedTransfer struct {
-	name                 string
-	from, to             string
-	failFast             bool
-	source, target       []string
-	include, exclude     string
-	mayDelete, notDelete []string
-	status               int
-	messages             []string
+	name                  string
+	from, to              string
+	failFast, admin, same bool
+	source, target        []string
+	include, exclude      string
+	mayDelete, notDelete  []string
+	status                int
+	messages              []string
 	// there is other-local afterwards, and left libs-local after the move.
 	there, left []string
 }
@@ -96,6 +97,13 @@ var refusedTransfers = []refusedTransfer{
 	},
 	{
 		name: "patterns reject a folder", from: "f", to: "f",
+		source: []string{"f/ok.txt", "f/sub/a.txt", "f/sub/b.txt"}, exclude: "**/sub/**",
+		status: 400, messages: []string{rejectedByTarget("f/sub"), skippedFolder("f/sub")},
+		there: []string{"f/", "f/ok.txt"},
+		left:  []string{"f/", "f/sub/", "f/sub/a.txt", "f/sub/b.txt"},
+	},
+	{
+		name: "patterns reject a folder, for an administrator", from: "f", to: "f", admin: true,
 		source: []string{"f/ok.txt", "f/sub/a.txt", "f/sub/b.txt"}, exclude: "**/sub/**",
 		status: 400, messages: []string{rejectedByTarget("f/sub"), skippedFolder("f/sub")},
 		there: []string{"f/", "f/ok.txt"},
@@ -155,6 +163,26 @@ var refusedTransfers = []refusedTransfer{
 		source: []string{"g/a.txt", "g/b.txt"}, target: []string{"g/a.txt"},
 		status: 403, messages: []string{notReplaced("g")},
 		there: []string{"g/", "g/a.txt"}, left: []string{"g/", "g/a.txt", "g/b.txt"},
+	},
+	{
+		name: "a folder with the same files exists", from: "g", to: "", same: true,
+		source: []string{"g/a.txt", "g/b.txt"}, target: []string{"g/a.txt", "g/b.txt"},
+		status: 403, messages: []string{notReplaced("g")},
+		there: []string{"g/", "g/a.txt", "g/b.txt"}, left: []string{"g/", "g/a.txt", "g/b.txt"},
+	},
+	{
+		name: "a file below with the same content exists", from: "g", to: "", same: true,
+		source: []string{"g/a.txt", "g/b.txt"}, target: []string{"g/a.txt", "g/b.txt"},
+		mayDelete: []string{"**"}, notDelete: []string{"g/b.txt"},
+		status: 403, messages: []string{notReplaced("g/b.txt")},
+		there: []string{"g/", "g/a.txt", "g/b.txt"}, left: []string{"g/", "g/b.txt"},
+	},
+	{
+		// Without a slash the source lands inside the folder that exists,
+		// where nothing is yet.
+		name: "into a folder that exists", from: "g", to: "g",
+		source: []string{"g/a.txt"}, target: []string{"g/a.txt"},
+		status: 200, there: []string{"g/", "g/a.txt", "g/g/", "g/g/a.txt"},
 	},
 	{
 		name: "an empty folder exists", from: "g", to: "",
@@ -221,6 +249,9 @@ func (c refusedTransfer) run(t *testing.T, verb string, dry bool) {
 	fill := func(key string, paths []string) {
 		for _, p := range paths {
 			body := key + " " + p
+			if c.same {
+				body = p
+			}
 			if strings.HasSuffix(p, "/") {
 				body = ""
 			}
@@ -250,7 +281,11 @@ func (c refusedTransfer) run(t *testing.T, verb string, dry bool) {
 	if dry {
 		query += "&dry=1"
 	}
-	rec := w.do(http.MethodPost, "/artifactory/api/"+verb+"/libs-local/"+c.from+query, "user", "")
+	as := "user"
+	if c.admin {
+		as = "admin"
+	}
+	rec := w.do(http.MethodPost, "/artifactory/api/"+verb+"/libs-local/"+c.from+query, as, "")
 	wantStatus(t, rec, c.status)
 	if got := rec.Header().Get("Content-Type"); got != copyOrMoveType {
 		t.Errorf("content type %q", got)
@@ -293,7 +328,8 @@ func TestAccCopyAndMoveRefusedInPart(t *testing.T) {
 	}
 }
 
-// Delete is asked on a file alone, not on the checksum file beside it.
+// Delete and Write are asked on a file alone, not on the checksum file
+// beside it.
 func TestAccCopyAndMoveRefusedChecksumFile(t *testing.T) {
 	for _, c := range []struct {
 		mayDelete string
@@ -318,6 +354,30 @@ func TestAccCopyAndMoveRefusedChecksumFile(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+// A caller who may not write a checksum file's path still copies and moves
+// the file it belongs to: a checksum is no item of its own.
+func TestAccCopyAndMoveWithoutWriteOnChecksumFile(t *testing.T) {
+	for _, verb := range []string{"copy", "move"} {
+		t.Run(verb, func(t *testing.T) {
+			w := newItemWorld(t, false)
+			w.put("/artifactory/libs-local/a/x.jar", "jar")
+			w.put("/artifactory/libs-local/a/x.jar.sha1", sha1Hex("jar"))
+			allow(t, w, "source", "libs-local", api.ActionRead|api.ActionDelete, []string{"**"}, nil)
+			allow(t, w, "target", "other-local", api.ActionRead|api.ActionWrite, []string{"**"}, []string{"**/*.sha1"})
+			wantStatus(t, w.do(http.MethodPost,
+				"/artifactory/api/"+verb+"/libs-local/a/x.jar?to=/other-local/a/x.jar", "user", ""), http.StatusOK)
+			rec := w.do(http.MethodGet, "/artifactory/other-local/a/x.jar.sha1", "admin", "")
+			wantStatus(t, rec, http.StatusOK)
+			if rec.Body.String() != sha1Hex("jar") {
+				t.Errorf("checksum %q", rec.Body)
+			}
+			if got := w.paths("other-local"); !slices.Equal(got, []string{"a/", "a/x.jar"}) {
+				t.Errorf("target %q", got)
+			}
+		})
 	}
 }
 
