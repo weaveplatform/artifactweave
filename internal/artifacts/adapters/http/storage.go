@@ -1066,6 +1066,9 @@ func (v storageView) list(
 	if err != nil {
 		return nil, err
 	}
+	if err := v.listServed(ctx, walk); err != nil {
+		return nil, err
+	}
 	walk.self, walk.root = f.Item, l.shouldIncludeRootPath
 	// A constant document, which always splits.
 	env, _ := httpkit.EnvelopeOf(map[string]any{
@@ -1114,6 +1117,50 @@ func (v storageView) mergedWalk(
 	return walk, nil
 }
 
+// listServed keeps walk to the files a download serves: those the tree's own
+// patterns accept and, for a virtual repository, that a route to the member
+// accepts at every virtual repository on it, and none of a blacked-out
+// member. A member can be reached through several nested virtual
+// repositories, and one that rejects a path does not hide it from another,
+// as virtual.Members finds the member through either for a download.
+func (v storageView) listServed(ctx context.Context, walk *fileListWalk) error {
+	routes := map[string][][]repo.RepoPatterns{}
+	if v.repo.Class == repo.Virtual {
+		err := virtual.Walk(ctx, v.st.Repos(), v.repo,
+			func(chain []repo.Config, m repo.Config) error {
+				if m.Class == repo.Virtual {
+					return nil
+				}
+				route := make([]repo.RepoPatterns, len(chain))
+				for n, c := range chain {
+					route[n] = repo.PatternsOf(c)
+				}
+				routes[m.Key] = append(routes[m.Key], route)
+				return nil
+			})
+		if err != nil {
+			return fmt.Errorf("routes to the members of %s: %w", v.repo.Key, err)
+		}
+	}
+	for _, t := range walk.trees {
+		own := repo.PatternsOf(t.t.Repo)
+		isBlackedOut := generic.CheckBlackedOut(t.t.Repo, "") != nil
+		reached := routes[t.t.Repo.Key]
+		t.serves = func(path string) bool {
+			if isBlackedOut || !own.AcceptsRequest(path, false) {
+				return false
+			}
+			return v.repo.Class != repo.Virtual ||
+				slices.ContainsFunc(reached, func(route []repo.RepoPatterns) bool {
+					return !slices.ContainsFunc(route, func(p repo.RepoPatterns) bool {
+						return !p.AcceptsRequest(path, false)
+					})
+				})
+		}
+	}
+	return nil
+}
+
 // fileListEntry is an entry a file list's walk yields: an item below the
 // folder, from the tree at index tree, or (self) the folder itself, which
 // includeRootPath lists first.
@@ -1124,9 +1171,8 @@ type fileListEntry struct {
 }
 
 // fileListWalk merges the walks of a file list's trees in full path order.
-// Where several trees hold an item at one path, the first tree's that the
-// caller may read is listed and the others are skipped, as below keeps the
-// first readable one.
+// Where several trees hold an item at one path, the first tree's that serves
+// it and that the caller may read is listed and the others are skipped.
 type fileListWalk struct {
 	v      storageView
 	folder string
@@ -1142,6 +1188,10 @@ type treeWalk struct {
 	pages *kernel.Pages[model.Item]
 	rows  []model.Item
 	done  bool
+	// serves leaves out the files it refuses, before a path that several
+	// trees hold picks its tree; nil, as for the last modified view, leaves
+	// out none.
+	serves func(path string) bool
 }
 
 // head is the tree's next item, reading its next page when the current
@@ -1193,7 +1243,8 @@ func (m *fileListWalk) read(ctx context.Context, p kernel.Page) ([]fileListEntry
 			w.rows = w.rows[1:]
 			// What the caller may not see is left out; a folder shows when
 			// something below it is readable.
-			if !picked && m.v.acc.Item(w.t.Repo, least, it.Folder, api.ActionRead) {
+			if !picked && (it.Folder || w.serves == nil || w.serves(least)) &&
+				m.v.acc.Item(w.t.Repo, least, it.Folder, api.ActionRead) {
 				out, picked = append(
 					out,
 					fileListEntry{listed: listed{path: least, item: it}, tree: i},

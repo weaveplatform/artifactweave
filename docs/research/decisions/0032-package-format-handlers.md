@@ -167,7 +167,12 @@ Where the policy applies:
   left out of the archive, as a folder listing leaves it out, and does not count towards the
   download limits [I].
 - The storage API's file list (`?list`) of a blacked-out repository
-  (`ArtifactResource.writeStreamingFileList` maps `BlackedOutException` to 404).
+  (`ArtifactResource.writeStreamingFileList` maps `BlackedOutException` to 404). The list
+  also leaves out the files the repository's patterns reject and, through a virtual
+  repository, the files that its own patterns reject and those of a blacked-out member, as
+  captured on JFrog 7.184.0, so it names only files a download serves. A nested virtual
+  repository's patterns apply to the files found through it [I], and folders are listed
+  whatever the patterns say or a member's blackout [I].
 - The read paths of later formats, which find items through the same download lookup or call
   `generic.CheckDownload` themselves (#269).
 - Docker, OCI and Helm OCI pulls and listings under `/v2` (R11), and Maven's version tokens
@@ -188,7 +193,8 @@ Where the policy applies:
   member out of a virtual merge (R5).
 
 Where it does not apply, as in 6.20:
-- The storage API's item info and its other views describe the item: `ArtifactResource`
+- The storage API's item info, a folder's children included, and its views other than the
+  file list describe the item: `ArtifactResource`
   checks read permission alone.
 - AQL and the search APIs do not hide a blacked-out repository's items: `AqlRestResult.canRead`
   and `SearcherBase.isResultAcceptable` check permissions and patterns only. Both already hide
