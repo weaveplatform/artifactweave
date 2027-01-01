@@ -334,13 +334,42 @@ behaviour below is documented or seen in its clients; where neither shows it, th
   itself, so pushing needs no Annotate.
 - **[D]** Anonymous pulls work when anonymous access is on and the anonymous user can read
   (research 04, research 17).
-- **[S]** A pull without Read answers 403, an anonymous caller's included: 7.161.26 sends a
+- **[S]** A pull by tag without Read answers 403, an anonymous caller's included: 7.161.26 sends a
   manifest read through its download with a response whose authorization-required answer
   is a 403, not a challenge (`DockerManifestResponse.sendAuthorizationRequired`). While
   `hideUnauthorizedResources` is on globally, or through a virtual whose own flag is on,
   the download answers 404 in its place (`DownloadServiceImpl.shouldHideUnauthorisedResponse`,
   `respondResourceNotFound`). The registry envelope of that 404 is closed code **[I]**;
   artifactweave answers `MANIFEST_UNKNOWN` or `BLOB_UNKNOWN` (decision 0031, #2498).
+
+### Permissions compared with 7.184.0
+
+Captured on 7.184.0 on 2027-01-01 with users limited by patterns. artifactweave follows it
+in these points:
+
+- A manifest or blob asked for by digest that no readable folder holds answers 404
+  `MANIFEST_UNKNOWN` or `BLOB_UNKNOWN`, the same as an absent one. A tag without Read
+  answers 403, whether or not it exists.
+- Read on `img/multi/**` resolves a multi-architecture tag and none of its platforms. With
+  `img/sha256:*/**` as well the whole image is pulled.
+- A promotion needs Deploy on the target and Annotate on the target tag, and is refused
+  without the latter with 403 "User doesn't have permissions to annotate/write in
+  '<image>/<tag>'. Promotion aborted".
+- A push to a tag that exists needs Delete, the manifest it already holds included.
+
+It keeps its own answer in these:
+
+| 7.184.0 | artifactweave | Reason |
+|---|---|---|
+| A move whose Delete is missing answers 206, writes the target and leaves the source | 403, nothing is copied | A caller who asked for a move is not left with the image in both places, and `jf rt docker-promote` fails on the 206 too |
+| A promotion of a whole image leaves out a tag the caller may not read and answers 200 | 403, nothing is copied | An incomplete copy would be reported as a complete one |
+| A delete by digest removes the copies the caller may delete and answers 202 | 403, nothing is removed | A 202 would say that a manifest is gone which a tag still serves |
+| A delete by tag without Delete answers 404 `MANIFEST_UNKNOWN` | 403 `UNAUTHORIZED` | The caller learns that a right is missing. The answer is the same for a tag that does not exist, so it tells nothing of what exists |
+| A delete by tag and a move ask Delete on the folder alone | On the folder and on its manifest | An exclude pattern such as `img/2.0/*` covers the files of a folder and not the folder |
+| Refusals have their own wording for each operation | The wording in decision 0031 | Status and code are the same, which clients read |
+| A generic `PUT` that the deployment repository's patterns refuse answers 409 before the permission is asked | The permission is asked first, 403 | A caller without Deploy is not told a repository's patterns |
+
+A generic `PUT` to a virtual repository does not ask the virtual's own patterns, on either.
 
 ## 5. Storage layout
 

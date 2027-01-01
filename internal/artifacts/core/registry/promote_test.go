@@ -586,6 +586,7 @@ func TestAccPromoteAsksEachFolder(t *testing.T) {
 			{name: "delete a platform", from: "app/" + platform + "/manifest.json", right: accessapi.ActionDelete, into: staging},
 			{name: "delete a descriptive tag", from: "app/" + derived + "/", right: accessapi.ActionDelete, into: staging},
 			{name: "replace a tag", to: "app/old/manifest.json", right: accessapi.ActionDelete, copies: true, into: prod},
+			{name: "annotate the target tag", to: "app/old/", right: accessapi.ActionAnnotate, copies: true, into: staging},
 		} {
 			err := w.svc.Promote(ctx, registry.Promotion{
 				From: guard(w.owner("app"), c.from, c.right),

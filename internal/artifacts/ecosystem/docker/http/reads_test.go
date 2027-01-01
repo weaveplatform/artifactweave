@@ -86,9 +86,11 @@ func TestAccPullReadsTheTagFolder(t *testing.T) {
 				if got.Code == http.StatusOK || answer(got, held) != answer(missing, absent) {
 					t.Errorf("%s %s%s: %d %s, absent %d %s", key, kind, who, got.Code, got.Body, missing.Code, missing.Body)
 				}
-				if who == "one" {
-					expect(t, got, http.StatusForbidden, CodeUnauthorized)
+				unknown := CodeManifestUnknown
+				if kind == "blobs/" {
+					unknown = CodeBlobUnknown
 				}
+				expect(t, got, http.StatusNotFound, unknown)
 			}
 		}
 		for _, ref := range []string{
@@ -325,8 +327,8 @@ func TestAccOverwriteAsksTheTagFolder(t *testing.T) {
 	if got := w.do(http.MethodGet, base+"2.0", "", nil); got.Body.String() != second {
 		t.Fatalf("the refused push replaced the tag: %s", got.Body)
 	}
-	// The manifest the tag holds replaces nothing.
-	expect(t, push("files", "2.0", second), http.StatusCreated, "")
+	// The manifest the tag already holds asks it too, as 7.184.0 does.
+	expect(t, push("files", "2.0", second), http.StatusForbidden, CodeUnauthorized)
 	expect(t, push("files", "1.0", second), http.StatusCreated, "")
 	expect(t, push("whole", "2.0", first), http.StatusCreated, "")
 }

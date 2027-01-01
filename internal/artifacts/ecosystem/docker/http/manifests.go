@@ -285,7 +285,7 @@ func (g *Registry) putManifest(w http.ResponseWriter, r *http.Request, q Request
 	}
 	o := g.owner(r, q)
 	for _, f := range overwritten(m, folders, hexSum) {
-		replaces, err := g.uploads.Replaces(r.Context(), o, f.Tag, f.Hex)
+		replaces, err := g.uploads.PushNeedsDelete(r.Context(), o, f.Tag, f.Hex)
 		if err == nil && replaces {
 			// Strict Tag Overwrite (DV-035), asked where a delete of the tag
 			// is (requireDelete).
@@ -319,7 +319,7 @@ func (g *Registry) putManifest(w http.ResponseWriter, r *http.Request, q Request
 				}
 			}
 			for _, f := range overwritten(m, folders, hexSum) {
-				replaces, err := g.uploads.Replaces(ctx, o, f.Tag, f.Hex)
+				replaces, err := g.uploads.PushNeedsDelete(ctx, o, f.Tag, f.Hex)
 				if err != nil {
 					return fmt.Errorf("read current tag replacement: %w", err)
 				}

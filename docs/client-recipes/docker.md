@@ -55,7 +55,8 @@ docker pull "$AW_REGISTRY/$AW_REPO/team/app:v1"
 Classes outside **local, remote, virtual, federated** are not registered for this format. Commands above apply only to each operation's listed classes. Federated evidence is for one node; it does not establish cross-vendor replication.
 
 - Registry client URLs omit /artifactory; the discovery endpoint is /v2/.
-- Changing tag contents can require DELETE permission under strict tag overwrite.
+- Pushing to a tag that exists requires DELETE on the tag's folder, and pushing the same image again does too.
+- Permission patterns judge the folder of each tag. Pulling a multi-architecture tag also needs READ on the image's platform folders: a target that includes `team/app/1.0/**` needs `team/app/sha256:*/**` as well.
 - Docker itself is runner-provided, not a pinned released archive. The separately pinned crane/ORAS lanes supply stable registry-client evidence.
 - Manifest/blob DELETE through a virtual is refused with HTTP 400; delete through the concrete member. A virtual without a default deployment repository refuses publishing with HTTP 405.
 

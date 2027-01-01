@@ -56,25 +56,25 @@ func TestUnitRefusalMessages(t *testing.T) {
 		},
 		{
 			"manifest by digest in a local repository", KindManifest, local, "sha256:" + hex,
-			http.MethodGet, user,
-			pullRefusal("manifest", "docker-local:team/app/sha256:"+hex+"/manifest.json", "reader"),
+			http.MethodGet, kernel.Anonymous,
+			pullRefusal("manifest", "docker-local:team/app/sha256:"+hex+"/manifest.json", "anonymous"),
 		},
 		{
 			"manifest by digest in a remote's cache", KindManifest, remote, "sha256:" + hex,
-			http.MethodGet, user,
-			pullRefusal("manifest", "hub-cache:team/app/sha256__"+hex+"/manifest.json", "reader"),
+			http.MethodGet, kernel.Anonymous,
+			pullRefusal("manifest", "hub-cache:team/app/sha256__"+hex+"/manifest.json", "anonymous"),
 		},
 		{
 			"manifest by tag in a remote's cache", KindManifest, remote, "latest", http.MethodGet,
 			user, pullRefusal("manifest", "hub-cache:team/app/latest/manifest.json", "reader"),
 		},
 		{
-			"blob", KindBlob, local, "sha256:" + hex, http.MethodGet, user,
-			pullRefusal("blob", "docker-local:team/app/sha256__"+hex, "reader"),
+			"blob", KindBlob, local, "sha256:" + hex, http.MethodGet, kernel.Anonymous,
+			pullRefusal("blob", "docker-local:team/app/sha256__"+hex, "anonymous"),
 		},
 		{
-			"blob under another algorithm", KindBlob, local, "sha512:" + hex, http.MethodGet, user,
-			pullRefusal("blob", "docker-local:team/app", "reader"),
+			"blob under another algorithm", KindBlob, local, "sha512:" + hex, http.MethodGet, kernel.Anonymous,
+			pullRefusal("blob", "docker-local:team/app", "anonymous"),
 		},
 		{
 			"tags list", KindTags, local, "", http.MethodGet, user,
@@ -127,6 +127,25 @@ func TestUnitRefusalMessages(t *testing.T) {
 				t.Fatalf("%d %v %s, want 403 %s", rec.Code, rec.Header(), rec.Body, c.message)
 			}
 		})
+	}
+}
+
+// TestUnitDigestRefusalIsUnknown: a signed-in caller whose permissions refuse
+// a manifest or blob by digest is told that it is unknown, as 7.184.0 answers
+// a digest that exists and one that does not.
+func TestUnitDigestRefusalIsUnknown(t *testing.T) {
+	digest := "sha256:" + strings.Repeat("a", 64)
+	for _, class := range []repo.Class{repo.Local, repo.Remote} {
+		for kind, want := range map[Kind]string{KindManifest: CodeManifestUnknown, KindBlob: CodeBlobUnknown} {
+			for _, method := range []string{http.MethodGet, http.MethodHead} {
+				q := Request{Kind: kind, Repo: repo.Config{Key: "images", Class: class}, Name: "team/app", Reference: digest}
+				rec := httptest.NewRecorder()
+				Write(rec, q.refuse(method, kernel.Principal{Name: "reader"}))
+				if rec.Code != http.StatusNotFound || code(t, rec) != want || !strings.Contains(rec.Body.String(), digest) {
+					t.Errorf("%s %s %s: %d %s", class, method, want, rec.Code, rec.Body)
+				}
+			}
+		}
 	}
 }
 
@@ -274,7 +293,8 @@ func TestAccHiddenPullRefusal(t *testing.T) {
 			http.StatusForbidden, CodeUnauthorized,
 		},
 		{"manifest, hiding off", "nobody", http.MethodGet, manifest, false, http.StatusForbidden, CodeUnauthorized},
-		{"blob, hiding off", "nobody", http.MethodGet, blob, false, http.StatusForbidden, CodeUnauthorized},
+		{"blob, hiding off", "nobody", http.MethodGet, blob, false, http.StatusNotFound, CodeBlobUnknown},
+		{"anonymous blob, hiding off", kernel.AnonymousUser, http.MethodGet, blob, false, http.StatusForbidden, CodeUnauthorized},
 		{
 			"virtual's own flag", "nobody", http.MethodGet, "/v2/docker-virtual/app/manifests/v1", false,
 			http.StatusNotFound, CodeManifestUnknown,

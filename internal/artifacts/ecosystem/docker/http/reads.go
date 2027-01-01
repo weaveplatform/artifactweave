@@ -71,6 +71,11 @@ func permissionRefused(err error) bool {
 	return errors.As(err, &refused) && refused.Status == http.StatusForbidden
 }
 
+// pullsDigest reports whether q names a manifest or blob by digest.
+func (q Request) pullsDigest() bool {
+	return q.Kind == KindBlob || q.Kind == KindManifest && strings.Contains(q.Reference, ":")
+}
+
 // unknown is the answer for a manifest or blob the registry does not hold.
 func (q Request) unknown() *apierror.Error {
 	if q.Kind == KindBlob {
@@ -80,12 +85,11 @@ func (q Request) unknown() *apierror.Error {
 }
 
 // absent is the answer for a manifest or blob that no folder the caller may
-// read holds. It is the same whether or not another folder holds it: unknown
-// for a caller who reads the image, or who reads the folder of the tag asked
-// for, and the refusal for any other.
+// read holds. It is the same whether or not another folder holds it: unknown,
+// and the refusal for an anonymous caller who does not read the whole image.
 func (q Request) absent(r *http.Request) error {
 	d, _ := accessapi.DeciderFrom(r.Context())
-	if readsImage(d, q.Repo, q.Name) || q.Kind == KindManifest && !strings.Contains(q.Reference, ":") {
+	if readsImage(d, q.Repo, q.Name) || !q.pullsDigest() {
 		return q.unknown()
 	}
 	p, _ := kernel.FromContext(r.Context())

@@ -118,14 +118,14 @@ func registryBlobStatusRows() []statusCase {
 	return []statusCase{
 		{headBlob, layer, "admin", "", 200},
 		{headBlob, other, "admin", "", 404},
-		{headBlob, layer, "user", "", 403},
+		{headBlob, layer, "user", "", 404},
 		{headBlob, layer, "anonymous", "", 401},
 		{headBlob, layer, "", "", 401},
 		{getBlob, layer, "admin", "", 200},
 		{getBlob, other, "admin", "", 404},
 		{getBlob, blobs + "sha256:zz", "admin", "", 400},
 		{getBlob, blobs + "sha512:" + strings.Repeat("a", 128), "admin", "", 404},
-		{getBlob, layer, "user", "", 403},
+		{getBlob, layer, "user", "", 404},
 		{getBlob, layer, "anonymous", "", 401},
 		{getBlob, layer, "expired", "", 401},
 		{deleteBlob, layer, "admin", "", 405},
@@ -242,8 +242,8 @@ func registryBlobMatrix() []matrixRow {
 	read, write := api.ActionRead, api.ActionWrite
 	mount := uploads + "?mount=" + registryLayer + "&from="
 	return []matrixRow{
-		row(headBlob, layer+registryLayer, "", holds(dockerA, "work/app/", read), 200),
-		row(getBlob, layer+registryLayer, "", holds(dockerA, "work/app/", read), 200),
+		row(headBlob, layer+registryLayer, "", listed(holds(dockerA, "work/app/", read)), 200),
+		row(getBlob, layer+registryLayer, "", listed(holds(dockerA, "work/app/", read)), 200),
 		row(deleteBlob, layer+registryLayer, "", signedIn, 405),
 		row(startUpload, uploads, "", holds(dockerA, "work/", write), 202),
 		// From docker-a, which every caller that may deploy there also reads.
@@ -791,6 +791,8 @@ func registryManifestStatusRows() []statusCase {
 		{headManifest, v1, "anonymous", "", 401},
 		{getManifest, v1, "admin", "", 200},
 		{getManifest, digest, "admin", "", 200},
+		{headManifest, digest, "user", "", 404},
+		{getManifest, digest, "user", "", 404},
 		{getManifest, base + sha256Digest("absent"), "admin", "", 404},
 		{getManifest, base + "sha256:totallywrong", "admin", "", 404},
 		{getManifest, v1, "user", "", 403},
@@ -832,8 +834,8 @@ func seedMatrixManifests(t *testing.T, f *matrixFixture) {
 }
 
 // registryManifestMatrix: pulls need Read on the image and pushes Read and Deploy;
-// a push over a tag that holds another manifest needs Delete too (DV-035),
-// while repeating the push it holds needs no Delete. Anonymous
+// a push over a tag needs Delete too, the manifest it holds included (DV-035),
+// and a digest the caller may not read is unknown. Anonymous
 // is challenged whatever it holds.
 func registryManifestMatrix() []matrixRow {
 	const base = "/v2/" + dockerA + "/work/app/manifests/"
@@ -841,12 +843,12 @@ func registryManifestMatrix() []matrixRow {
 	return []matrixRow{
 		row(headManifest, base+"v1", "", holds(dockerA, "work/app/", read), 200),
 		row(getManifest, base+sha256Digest(registryManifest("v1")), "",
-			holds(dockerA, "work/app/", read), 200),
+			listed(holds(dockerA, "work/app/", read)), 200),
 		// A new tag of the principal's own.
 		row(putManifest, base+"{p}", manifestBody(registryManifest("v1")),
 			holds(dockerA, "work/app/", read|write), 201),
 		row(putManifest, base+"v1", manifestBody(registryManifest("v1")),
-			holds(dockerA, "work/app/", read|write), 201),
+			holds(dockerA, "work/app/v1/", read|write|del), 201),
 		row(putManifest, base+"v1", manifestBody(registryManifest("other")),
 			holds(dockerA, "work/app/v1/", read|write|del), 201).alone(),
 	}
@@ -1152,7 +1154,7 @@ func registryListingMatrix() []matrixRow {
 				`"tag":"t-{p}","targetDockerRepository":"work/promoted-{p}","copy":true}`,
 			allOf(
 				holds(dockerA, "work/app/", read),
-				holds(dockerA, "work/promoted-{p}/", api.ActionWrite),
+				holds(dockerA, "work/promoted-{p}/", api.ActionWrite|api.ActionAnnotate),
 			),
 			200,
 		).seeding(taggedFor),
@@ -1369,7 +1371,8 @@ func TestAccPromotionAsksTheTagFolder(t *testing.T) {
 	if err := w.db.Permissions().Create(ctx, accesstest.Permission{
 		Name: "images", Resources: map[api.ResourceType]accesstest.Resource{api.ResourceArtifact: {
 			Actions: accesstest.Grants{Users: map[string]api.Actions{
-				"user": api.ActionRead | api.ActionWrite | api.ActionDelete,
+				"user":     api.ActionRead | api.ActionAnnotate | api.ActionWrite | api.ActionDelete,
+				"deployer": api.ActionRead | api.ActionWrite | api.ActionDelete,
 			}},
 			Targets: map[string]accesstest.Target{"images": {
 				Include: []string{"app/**", "copied/**"}, Exclude: []string{"app/2.0/*"},
@@ -1400,6 +1403,14 @@ func TestAccPromotionAsksTheTagFolder(t *testing.T) {
 		if got := promote(r.tag, r.image, r.as, r.copies); got != r.want {
 			t.Errorf("promote %q to %s:%s, copy %t: %d, want %d", r.tag, r.image, r.as, r.copies, got, r.want)
 		}
+	}
+	// A promotion sets properties on what it lands, so it asks Annotate there.
+	rec := w.do(http.MethodPost, "/artifactory/api/docker/images/v2/promote", "deployer",
+		`{"targetRepo":"images","dockerRepository":"app","tag":"2.0","targetDockerRepository":"copied","copy":true}`,
+		"Content-Type", "application/json")
+	if want := "User doesn't have permissions to annotate/write in 'copied/2.0'. Promotion aborted"; rec.Code != http.StatusForbidden ||
+		!strings.Contains(rec.Body.String(), want) {
+		t.Errorf("without Annotate on the target: %d %s, want %s", rec.Code, rec.Body, want)
 	}
 	if w.item("images", false, "app/2.0/manifest.json").Name == "" {
 		t.Error("the refused tag is gone")

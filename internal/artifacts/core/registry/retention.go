@@ -189,6 +189,10 @@ func (s *Service) replace(
 		if tags, orphans, err = s.listUnit(ctx, p.Owner, folder); err != nil {
 			return err
 		}
+		// What goes with the list asks the Delete its own delete asks [I].
+		if err = p.checkDelete(ctx, slices.Concat(tags, orphans)...); err != nil {
+			return err
+		}
 	}
 	// An overwrite of each file the tag held, not their deletion: the
 	// evidence about them stays, hidden, and shows again if the same image

@@ -91,20 +91,14 @@ func TestAccRegistryPermissionRefusals(t *testing.T) {
 			basic("denied", "pw"), "", pull("manifest", "docker-local:app/v1/manifest.json", "denied"),
 		},
 		{
-			"pull by digest without Read, under the prefix", http.MethodGet,
-			"/artifactory/api/docker/docker-local/v2/app/manifests/" + digest,
-			basic("denied", "pw"), "",
-			pull("manifest", "docker-local:app/"+digest+"/manifest.json", "denied"),
+			"anonymous pull by digest", http.MethodGet, "/v2/docker-local/app/manifests/" + digest,
+			tokenFor(t, w.h, "", "repository:docker-local/app:pull"), "",
+			pull("manifest", "docker-local:app/"+digest+"/manifest.json", "anonymous"),
 		},
 		{
 			"pull with a token, without Read", http.MethodGet, "/v2/docker-local/app/manifests/v1",
 			tokenFor(t, w.h, "denied", "repository:docker-local/app:pull"), "",
 			pull("manifest", "docker-local:app/v1/manifest.json", "denied"),
-		},
-		{
-			"blob read without Read", http.MethodGet, "/v2/docker-local/app/blobs/" + digest,
-			basic("denied", "pw"), "",
-			pull("blob", "docker-local:app/sha256__"+strings.Repeat("a", 64), "denied"),
 		},
 		{
 			"anonymous blob read", http.MethodGet, "/v2/docker-local/app/blobs/" + digest,
@@ -138,10 +132,9 @@ func TestAccRegistryPermissionRefusals(t *testing.T) {
 				`to delete from the repository."}]}` + "\n",
 		},
 		{
-			"remote pull without Read", http.MethodGet, "/v2/remote/app/manifests/" + digest,
+			"remote pull without Read", http.MethodGet, "/v2/remote/app/manifests/v1",
 			basic("denied", "pw"), "",
-			pull("manifest", "remote-cache:app/sha256__"+strings.Repeat("a", 64)+"/manifest.json",
-				"denied"),
+			pull("manifest", "remote-cache:app/v1/manifest.json", "denied"),
 		},
 		{
 			"anonymous remote pull", http.MethodGet, "/v2/remote/app/manifests/v1",
@@ -160,6 +153,28 @@ func TestAccRegistryPermissionRefusals(t *testing.T) {
 				t.Fatalf("%d upstream requests for a refused caller", n)
 			}
 		})
+	}
+	// By digest a signed-in caller is told that the content is unknown, and no
+	// upstream is asked for it.
+	for path, code := range map[string]string{
+		"/v2/docker-local/app/manifests/" + digest:                        "MANIFEST_UNKNOWN",
+		"/artifactory/api/docker/docker-local/v2/app/manifests/" + digest: "MANIFEST_UNKNOWN",
+		"/v2/docker-local/app/blobs/" + digest:                            "BLOB_UNKNOWN",
+		"/v2/remote/app/manifests/" + digest:                              "MANIFEST_UNKNOWN",
+		"/v2/remote/app/blobs/" + digest:                                  "BLOB_UNKNOWN",
+	} {
+		before := len(w.up.Requests())
+		rec := do(t, w.h, http.MethodGet, path, basic("denied", "pw"), "")
+		if rec.Code != http.StatusNotFound || !strings.Contains(rec.Body.String(), `"code":"`+code+`"`) ||
+			rec.Header().Get("WWW-Authenticate") != "" {
+			t.Errorf("%s without Read: %d %v %s", path, rec.Code, rec.Header(), rec.Body)
+		}
+		if head := do(t, w.h, http.MethodHead, path, basic("denied", "pw"), ""); head.Code != http.StatusNotFound {
+			t.Errorf("HEAD %s without Read: %d", path, head.Code)
+		}
+		if n := len(w.up.Requests()) - before; n != 0 {
+			t.Errorf("%s: %d upstream requests for a refused caller", path, n)
+		}
 	}
 	// An image of which the caller may read no tag is unknown to them, the
 	// same answer as for an image that does not exist.

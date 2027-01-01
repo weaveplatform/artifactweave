@@ -478,8 +478,9 @@ func TestAccAFileWhereTheTagGoes(t *testing.T) {
 	)
 }
 
-// Pulls need Read and pushes Deploy; pushing over a tag that holds another
-// manifest needs Delete too (DV-035), and repeating a push does not.
+// Pulls need Read and pushes Deploy; pushing over a tag needs Delete too,
+// whichever manifest it holds (DV-035), and repeating a push by digest does
+// not.
 func TestAccManifestPermissions(t *testing.T) {
 	w := newBlobWorld(t)
 	ctx := context.Background()
@@ -511,8 +512,11 @@ func TestAccManifestPermissions(t *testing.T) {
 		{kernel.AnonymousUser, "GET", v1, "", 403, CodeUnauthorized},
 		{"reader", "PUT", "/v2/docker-local/app/manifests/v2", first, 403, CodeUnauthorized},
 		{kernel.AnonymousUser, "PUT", "/v2/docker-local/app/manifests/v2", first, 403, CodeUnauthorized},
-		// Repeating the push changes nothing, so Deploy is enough.
-		{"writer", "PUT", v1, first, 201, ""},
+		{"writer", "PUT", v1, first, 403, CodeUnauthorized},
+		{"writer", "PUT", "/v2/docker-local/app/manifests/" + digestOf(first), first, 201, ""},
+		{"writer", "PUT", "/v2/docker-local/app/manifests/" + digestOf(first), first, 201, ""},
+		{"writer", "PUT", "/v2/docker-local/app/manifests/" + digestOf(first) + "?tag=v1", first, 403, CodeUnauthorized},
+		{"owner", "PUT", v1, first, 201, ""},
 		{"writer", "PUT", v1, second, 403, CodeUnauthorized},
 		{"writer", "PUT", "/v2/docker-local/app/manifests/" + digestOf(second) + "?tag=v1", second, 403, CodeUnauthorized},
 		{"owner", "PUT", v1, second, 201, ""},

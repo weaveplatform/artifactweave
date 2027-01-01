@@ -147,7 +147,8 @@ request for repo:path '<repo>:<path>' is forbidden for user: '<user>'.`
 block, "Artifact download request rejected" since 7.29.8
 ([RTFACT-26140](https://jfrog.atlassian.net/browse/RTFACT-26140), RTFACT-30133).
 - A pull names what it reads: `manifest`, and by the same rule `blob` and `referrers`
-  **[I]**. A tags list is not refused: see "Permissions".
+  **[I]**. A tags list, and a signed-in caller's pull by digest, are not refused: see
+  "Permissions".
 - `<repo>` is a remote's cache, `<key>-cache`, as every capture of a remote names it, and
   any other repository's own key.
 - `<path>` is the file the pull reads in this decision's layout: `<image>/<tag>/manifest.json`
@@ -333,14 +334,15 @@ profile; registry errors and format policy refusals keep their codes and envelop
     keeps the unambiguous `sha256:<hex>` form so a legal tag named `sha256__<hex>`
     cannot collide with immutable content; this storage compatibility difference is
     tracked with the remote index filename in the operations guide and #216.
-  - Pushing a different manifest over an existing tag needs Delete, as Artifactory's
-    Strict Tag Overwrite does, and replaces the folder's contents in one transaction.
+  - Pushing over an existing tag needs Delete, as Artifactory's Strict Tag Overwrite
+    does, and a different manifest replaces the folder's contents in one transaction.
     Unless Tag Retention keeps it, the manifest the tag had goes to the trash can when it is
     on, at its path in the tag folder and without the image's layers, as captured on
     JFrog 7.184.0.
-    Pushing the identical manifest again changes nothing and needs only Deploy, so a
-    repeated `docker push` by a deployer succeeds and the build properties `jf` set on
-    the layers stay.
+    Pushing the identical manifest to the tag again changes nothing, so the build
+    properties `jf` set on the layers stay, and it needs Delete all the same, as 7.184.0
+    refuses it without (amended 2027-01-01). Repeating a push by digest needs only
+    Deploy **[I]**.
   - A list overwritten by an image manifest takes its descriptive tags (below) and the
     platform manifests nothing else in the image names along, to the trash can when it is
     on: "if you decide to overwrite a `list.manifest` with a single manifest, all of the
@@ -525,10 +527,10 @@ The following operations apply to local and federated repositories. A virtual re
 | Catalogs | Read on any path of the repository, which lists all of its images |
 | Upload a blob | Deploy on `<name>/` |
 | Push a manifest by digest or to a new tag | Read and Deploy on `<name>/`. Without Read the blob uploads succeed and the manifest is refused with 400 `MANIFEST_INVALID`, `Failed to copy blob <hex> to <name>/<tag>/sha256__<hex>`, directly and through a virtual repository, as captured on JFrog 7.184.0 |
-| Push a different manifest over an existing tag | Read and Deploy on `<name>/`, and Delete on the tag's folder and its manifest, as deleting the tag asks; the identical manifest needs Read and Deploy only |
+| Push a manifest to an existing tag | Read and Deploy on `<name>/`, and Delete on the tag's folder and its manifest, as deleting the tag asks, whether or not the tag holds that manifest; where an image replaces a list, Delete on the descriptive tags and platform folders that go with it too **[I]** |
 | Mount | Read on `<name>/` of the source and Deploy on the target |
 | Delete a tag, a manifest or a multi-architecture tag | Delete on every folder the delete removes, platform manifests included; one that is refused refuses the delete whole **[I]** |
-| Promote | Read on every tag and platform folder it copies, and Delete on every one a move removes, the list's descriptive tags included; Deploy on `<target>/`, and Delete on a target tag that holds a different manifest, as DV-035 has it for a push. One that is refused refuses the promotion whole, one of every tag included **[I]** |
+| Promote | Read on every tag and platform folder it copies, and Delete on every one a move removes, the list's descriptive tags included; Deploy on `<target>/`, Annotate on each target tag, and Delete on a target tag that holds a different manifest. One that is refused refuses the promotion whole, one of every tag included ([research 23](../23-docker-oci-registry.md#permissions-compared-with-71840)) |
 
 The properties the registry sets on manifests need no Annotate. Anonymous callers act as
 the anonymous user.
@@ -539,11 +541,14 @@ The reads were captured on JFrog 7.184.0 with a user who has Read on `<name>/1.0
 with Basic credentials and with a registry token. Without Read in the image the tags list
 answered 404 `NAME_UNKNOWN`. The rest follows from that:
 
-- A digest or blob that no readable folder holds answers as one that does not exist: 403,
-  and 404 only to a caller with Read on `<name>/` **[I]**.
+- A digest or blob that no readable folder holds answers as one that does not exist, 404
+  `MANIFEST_UNKNOWN` or `BLOB_UNKNOWN`, to every signed-in caller, as captured. A tag
+  without Read answers 403. An anonymous caller keeps the 401 challenge, and with anonymous
+  access on the 403.
 - The tags are filtered before a page is cut, so `n`, `last` and `Link` count readable tags.
 - A platform manifest is read by its own folder. Read on the folder of an index that names
-  it is not enough **[I]**.
+  it is not enough, as captured: pulling a multi-architecture tag needs Read on
+  `<name>/sha256:*/` as well.
 - A remote's cache keeps every layer in `<name>/_uploads/`. A caller without Read there is
   served a layer when a cached manifest they may read lists it **[I]**. Filling the cache
   still needs Deploy at the layer's own path.

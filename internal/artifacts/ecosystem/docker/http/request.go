@@ -139,9 +139,15 @@ func (q Request) require(r *http.Request, want accessapi.Actions, allows func(ac
 // reads first. Referrers keep the 403: their handler is closed code, and
 // nothing shows it reading through the download. A tags list answers
 // NAME_UNKNOWN instead of this refusal, as 7.184.0 does (listTags).
+//
+// A signed-in caller's pull by digest is never refused this way: 7.184.0
+// answers a digest no folder they may read holds as one it does not know.
 func (q Request) refuse(method string, p kernel.Principal) error {
 	switch scopeActions(q.Kind, method) {
 	case actionPull:
+		if q.pullsDigest() && !p.Anonymous && p.Name != "" {
+			return q.unknown()
+		}
 		refusal := Errorf(http.StatusForbidden, CodeUnauthorized,
 			"The client does not have permission for %s: Download request for repo:path "+
 				"'%s:%s' is forbidden for user: '%s'.",

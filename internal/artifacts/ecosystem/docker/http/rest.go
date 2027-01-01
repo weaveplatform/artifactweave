@@ -136,9 +136,13 @@ func (s DockerAPI) PromoteDockerImage(
 	// Each tag is asked at its own folder, a named one before it is looked
 	// for, so that a caller who may not read it is not told whether it exists.
 	// Promote asks for the platform folders a multi-architecture tag takes.
-	if !acc.Folder(from, args.name, api.ActionRead) || !acc.File(to, args.toName+"/", api.ActionWrite) ||
-		args.tag != "" && !holdsFolder(acc, from, args.name, args.tag, args.sourceRights()) {
+	if !acc.Folder(from, args.name, api.ActionRead) || !acc.File(to, args.toName+"/", api.ActionWrite) {
 		return nil, httpkit.Denied(p)
+	}
+	if args.tag != "" {
+		if err := promotesTag(acc, p, from, to, args, args.tag); err != nil {
+			return nil, err
+		}
 	}
 	svc := s.registry(st)
 	promotion := registry.Promotion{
@@ -185,6 +189,22 @@ func holdsFolder(acc itemkit.Access, c repo.Config, name, folder string, want ap
 	return !slices.ContainsFunc(registry.FolderPaths(name, folder), func(path string) bool {
 		return !acc.File(c, path, want)
 	})
+}
+
+// promotesTag refuses a promotion of tag without Annotate on the tag it lands
+// as, asked first and in 7.184.0's words, or without the source's rights on
+// the tag itself.
+func promotesTag(acc itemkit.Access, p kernel.Principal, from, to repo.Config, args promotion, tag string) error {
+	as := orDefault(args.toTag, tag)
+	if !p.Anonymous && !holdsFolder(acc, to, args.toName, as, api.ActionAnnotate) {
+		return apierror.New(http.StatusForbidden, fmt.Sprintf(
+			"User doesn't have permissions to annotate/write in '%s/%s'. Promotion aborted", args.toName, as))
+	}
+	if !holdsFolder(acc, to, args.toName, as, api.ActionAnnotate) ||
+		!holdsFolder(acc, from, args.name, tag, args.sourceRights()) {
+		return httpkit.Denied(p)
+	}
+	return nil
 }
 
 // promotionArgs validates a promote request's body.
@@ -240,8 +260,8 @@ func (s DockerAPI) promotionTags(
 	}
 	renames := make([]registry.Rename, 0, len(tags))
 	for _, t := range tags {
-		if !holdsFolder(acc, pr.From.Repo, pr.From.Name, t, args.sourceRights()) {
-			return nil, httpkit.Denied(p)
+		if err := promotesTag(acc, p, pr.From.Repo, pr.To.Repo, args, t); err != nil {
+			return nil, err
 		}
 		r := registry.Rename{From: t, To: orDefault(args.toTag, t)}
 		manifest, err := svc.TagManifest(ctx, pr.From, t)

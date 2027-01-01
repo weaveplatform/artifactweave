@@ -88,7 +88,8 @@ func (s *Service) TagManifest(ctx context.Context, o Owner, tag string) (model.I
 // trash can, the package index and events follow as for any copy or move.
 // It asks p.From for Read on each tag and platform folder it copies and for
 // Delete on each that a move removes, and p.To for Delete on a tag it
-// replaces; one that is refused refuses the promotion whole. A tag folder lands with its blobs
+// replaces and Annotate on each it lands, whose properties it sets; one that is
+// refused refuses the promotion whole. A tag folder lands with its blobs
 // linked, never copied as bytes, and a manifest list takes its platform
 // manifests' digest folders along. A target tag holding another manifest is
 // replaced as a push replaces it, keeping it under Tag Retention, and the
@@ -115,6 +116,9 @@ func (s *Service) Promote(ctx context.Context, p Promotion) error {
 		}
 		var landed, platforms []string
 		for _, r := range p.Tags {
+			if err := p.To.checkFolders(ctx, accessapi.ActionAnnotate, r.To); err != nil {
+				return err
+			}
 			if err := p.From.checkFolders(ctx, want, r.From); err != nil {
 				return err
 			}

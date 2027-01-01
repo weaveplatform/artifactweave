@@ -59,7 +59,14 @@ func TestAccRegistryRemotePullReadsTheTagFolder(t *testing.T) {
 		before := len(w.up.Requests())
 		for _, ref := range []string{refs[1], refs[3], refs[5], "manifests/" + absent, "blobs/" + absent} {
 			rec := w.request(http.MethodGet, base+ref, "one", "")
-			if rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), `"UNAUTHORIZED"`) {
+			status, code := http.StatusForbidden, `"UNAUTHORIZED"`
+			switch {
+			case strings.HasPrefix(ref, "blobs/"):
+				status, code = http.StatusNotFound, `"BLOB_UNKNOWN"`
+			case strings.Contains(ref, ":"):
+				status, code = http.StatusNotFound, `"MANIFEST_UNKNOWN"`
+			}
+			if rec.Code != status || !strings.Contains(rec.Body.String(), code) {
 				t.Errorf("%s%s: %d %s", base, ref, rec.Code, rec.Body)
 			}
 		}

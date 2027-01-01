@@ -21139,12 +21139,11 @@
     "spec": "artifactory.openapi.yaml",
     "operation_id": "promoteDockerImage",
     "state": "implemented",
-    "contract": "Promotes a Docker or OCI image from a local or federated repository to another local or federated repository of the same package type, either one tag or every tag of the image, optionally under a new image name or tag. The image is moved unless copy is true. Each tag folder is copied with its blobs linked rather than copied as bytes, and a multi-architecture tag takes along each of its platform manifests the target image does not hold yet, while a move removes every platform manifest nothing left in the source image names; no descriptive `\u003ctag\u003e-\u003cos\u003e-\u003carchitecture\u003e` tags are written at the target, and a move removes the source tag's. Helm charts in helmoci repositories are promoted the same way. Answers 200 on success. Needs Read on the folder of every tag and platform manifest it copies, and Delete on every one a move removes; Deploy on the target image, and Delete on the folder of a target tag that holds a different manifest. One folder without the right answers 403 and nothing is promoted, which holds for a promotion of every tag too.",
+    "contract": "Promotes a Docker or OCI image from a local or federated repository to another local or federated repository of the same package type, either one tag or every tag of the image, optionally under a new image name or tag. The image is moved unless copy is true. Each tag folder is copied with its blobs linked rather than copied as bytes, and a multi-architecture tag takes along each of its platform manifests the target image does not hold yet, while a move removes every platform manifest nothing left in the source image names; no descriptive `\u003ctag\u003e-\u003cos\u003e-\u003carchitecture\u003e` tags are written at the target, and a move removes the source tag's. Helm charts in helmoci repositories are promoted the same way. Answers 200 on success. Needs Read on the folder of every tag and platform manifest it copies, and Delete on every one a move removes; Deploy on the target image, Annotate on the target tag, and Delete on the folder of a target tag that holds a different manifest. One folder without the right answers 403 and nothing is promoted, which holds for a promotion of every tag too.",
     "handler": "internal/artifacts/ecosystem/docker/http/rest.go: DockerAPI.PromoteDockerImage",
     "direct_calls": [
       "acc.File",
       "acc.Folder",
-      "args.sourceRights",
       "artgen.PromoteDockerImage200TextResponse",
       "errors.Is",
       "fmt.Sprintf",
