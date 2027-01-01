@@ -166,7 +166,7 @@ Captured on JFrog 7.184.0 and matched here ([#2883](https://github.com/weaveplat
 
 - **The target's patterns reject a file.** 403, with one `ERROR` message per file: `The repository '<target>' rejected the resolution of artifact in path '<path>' due to a conflict with its include/exclude patterns.` There is no closing summary. Every other file is written, and a move removes those from the source.
 - **The patterns reject a folder's own path**, as `**/sub/**` does and `**/sub/*` does not. 400, with that message for the folder and then `Cannot create/override the path '<target>:<path>'. Skipping this path and all its children.` Nothing below the folder is written or named.
-- **The caller has no Delete on what the item lands on.** 403, naming the item in the message above. A folder that lands on an existing one is such an item, whatever either holds, and nothing below it is written; each existing folder further down is asked for too. A folder that does not exist yet needs no Delete, and identical content is no exception.
+- **The caller has no Delete on what the item lands on.** 403, naming the item in the message above. A folder that lands on an existing one is such an item, whatever either holds, and nothing below it is written; each existing folder further down is asked for too. Each is judged at its own path: a right on something deeper does not count for the folder above it, and the pattern `f/**` covers `f` while `f/*` does not. So with Delete on `f` but not on `f/sub`, `f/one.txt` lands and the message names `f/sub`. A folder that does not exist yet needs no Delete, and identical content is no exception.
 - When a request meets both statuses, the last refusal gives the status **[I]** (from two mixed runs).
 - A folder whose whole content was refused is not created. One that is empty at the source is.
 - `failFast=1` stops at the first refusal and keeps what was written before it.
@@ -174,7 +174,7 @@ Captured on JFrog 7.184.0 and matched here ([#2883](https://github.com/weaveplat
 
 Here the following differ or are inferred:
 
-- `dry=1` answers as the real request would, with its status. JFrog answers 200 to a dry run of a folder whose files it would refuse, and a dry run exists to show that.
+- `dry=1` answers as the real request would, with its status. JFrog answers 200 to a dry run of a folder when it would refuse only files or folders below it, and a dry run exists to show that.
 - An item that fails for another reason, such as a format's own rule, a worker, or a file where a folder must go, is reported with 200 **[I]**, and so is a Helm chart whose `.prov` may not be replaced **[I]** ([decision 0039](decisions/0039-helm.md)).
 - With `suppressLayouts=0` and two different layouts, each file lands where its own path translates to, and folders are not copied as items. So the patterns and Delete are asked for the files alone, and a folder is neither rejected nor asked for **[I]**.
 - A Helm chart and its `.prov` go together or stay together, also in a folder's copy **[I]** ([decision 0039](decisions/0039-helm.md)).

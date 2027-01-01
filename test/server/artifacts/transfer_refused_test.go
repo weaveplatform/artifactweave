@@ -328,6 +328,52 @@ func TestAccCopyAndMoveRefusedInPart(t *testing.T) {
 	}
 }
 
+// Each folder that exists is judged at its own path, as captured on JFrog
+// 7.184.0: a right on something deeper does not count for the folder above
+// it, and f/** covers f where f/* does not. Nothing here is replaced. Only a
+// dry run that refuses the deeper folder differs, where JFrog answers 200.
+func TestAccCopyAndMoveOntoExistingFolderRights(t *testing.T) {
+	source := []string{"f/", "f/one.txt", "f/sub/", "f/sub/two.txt"}
+	target := []string{"f/", "f/old.txt", "f/sub/", "f/sub/old2.txt"}
+	for _, r := range []struct {
+		name      string
+		mayDelete []string
+		refused   string // the folder the message names, if any
+	}{
+		{"on nothing", nil, "f"},
+		{"on the folder below", []string{"f/sub/**"}, "f"},
+		{"on all from the folder down", []string{"f/**"}, ""},
+		{"on what the folder holds", []string{"f/*"}, "f"},
+		{"on a file below", []string{"f/one.txt"}, "f"},
+		{"on the folder alone", []string{"f"}, "f/sub"},
+		{"on the folder and a deeper file", []string{"f", "f/sub/two.txt"}, "f/sub"},
+		{"on both folders", []string{"f", "f/sub"}, ""},
+	} {
+		c := refusedTransfer{
+			name: r.name, from: "f", to: "", mayDelete: r.mayDelete,
+			source: []string{"f/one.txt", "f/sub/two.txt"}, target: []string{"f/old.txt", "f/sub/old2.txt"},
+			status: http.StatusForbidden, there: target, left: source,
+		}
+		switch r.refused {
+		case "":
+			c.status, c.left = http.StatusOK, nil
+			c.there = []string{"f/", "f/old.txt", "f/one.txt", "f/sub/", "f/sub/old2.txt", "f/sub/two.txt"}
+		case "f/sub":
+			c.there = []string{"f/", "f/old.txt", "f/one.txt", "f/sub/", "f/sub/old2.txt"}
+			c.left = []string{"f/", "f/sub/", "f/sub/two.txt"}
+		}
+		if r.refused != "" {
+			c.messages = []string{notReplaced(r.refused)}
+		}
+		t.Run(c.name, func(t *testing.T) {
+			for _, verb := range []string{"copy", "move"} {
+				t.Run(verb, func(t *testing.T) { c.run(t, verb, false) })
+				t.Run(verb+" dry", func(t *testing.T) { c.run(t, verb, true) })
+			}
+		})
+	}
+}
+
 // Delete and Write are asked on a file alone, not on the checksum file
 // beside it.
 func TestAccCopyAndMoveRefusedChecksumFile(t *testing.T) {
