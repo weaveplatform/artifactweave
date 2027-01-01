@@ -112,7 +112,8 @@ Sources:
   naming only property or statistic fields keeps the defaults and adds them
   (`aql-query-output`).
 - **[D] Every property.** `property.*` includes every property of each item, and
-  `@<key>` one key's. The "Sorting in AQL" example includes `"@"` to find "the jars in
+  `@<key>` one key's. Captured on JFrog 7.184.0, `.include("@k1","@k2")` returns the items
+  that have any of the keys. The "Sorting in AQL" example includes `"@"` to find "the jars in
   artifactory and their properties" (`aql-query-output`, updated 2026-10-05).
   - **[S] 6.20 reads `@*` as `property.*`.**
     `AqlIncludeServiceTest.includePropertiesWithAtAndAsterisk` expects the rows
@@ -610,9 +611,9 @@ artifactweave does for each.
   them, and whether it nests runs and items a non-admin may not read, with their
   properties and statistics (§1.2).
 - **[I] Nested properties and statistics in 7.x.** That 7.x nests them as 6.20 does, with
-  6.20's keys, folding and `@<key>` filter; whether several `@<key>` includes must all hold
-  or any of them; and whether `property.key` or `property.value` alone lists only that
-  part (§1.2).
+  6.20's keys, folding and `@<key>` filter; whether several `@<key>` includes of related rows
+  must all hold or any of them, where those of the found items need any; and whether
+  `property.key` or `property.value` alone lists only that part (§1.2).
 - **[I] `@` and `@*` in 7.x.** That 7.x reads `@` as every key, which only the "Sorting in
   AQL" example shows, and `@*` as 6.20 does; that the rows they nest fold by value; and that
   an item's `stats` row without data is left out, as 6.20 drops it (§1.2).

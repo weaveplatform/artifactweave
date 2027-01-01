@@ -415,26 +415,36 @@ func Parse(src string) (*Query, error) {
 	if err := q.validate(); err != nil {
 		return nil, err
 	}
-	// An "@<key>" include also filters out items without that key
-	// (research 22 §1.2), as an any-value criterion would; one of a related
-	// row, or a run's own, filters on the row its path reaches.
+	// "@<key>" includes also filter out items that have none of the keys
+	// (research 22 §1.2), as any-value criteria joined by $or would; one of a
+	// related row, or a run's own, filters on the row its path reaches.
 	if q.Domain == DomainItems {
-		for _, k := range q.keyIncludes() {
-			q.Criteria = append(q.Criteria.(And), &PropertyCriterion{Key: k, Op: OpEq, Value: "*"})
+		switch keys := q.keyIncludes(); len(keys) {
+		case 0:
+		case 1:
+			q.Criteria = append(q.Criteria.(And), anyKey(keys)[0])
+		default:
+			q.Criteria = append(q.Criteria.(And), anyKey(keys))
 		}
 	}
 	q.Criteria = append(q.Criteria.(And), q.keyFilters()...)
 	// properties.update changes the keys an item has and adds none, so an
 	// item without any of them is not affected and is no row.
 	if action == UpdateProperties {
-		has := make(Or, len(q.Keys))
-		for n, k := range q.Keys {
-			has[n] = &PropertyCriterion{Key: k, Op: OpEq, Value: "*"}
-		}
-		q.Criteria = append(q.Criteria.(And), has)
+		q.Criteria = append(q.Criteria.(And), anyKey(q.Keys))
 	}
 	q.Criteria = joinRoot(q.Criteria.(And)) //nolint:forcetypeassert // the root is always an And
 	return q, nil
+}
+
+// anyKey is the criterion an item meets when it has one of keys, with any
+// value.
+func anyKey(keys []string) Or {
+	has := make(Or, len(keys))
+	for n, k := range keys {
+		has[n] = &PropertyCriterion{Key: k, Op: OpEq, Value: "*"}
+	}
+	return has
 }
 
 // criteriaList reads the arguments of find, delete or update and the
