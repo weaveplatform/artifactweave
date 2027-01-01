@@ -538,9 +538,10 @@ func TestUnitReceiverApply(t *testing.T) {
 	}
 }
 
-// A member whose repository is in no project, as after its project was
-// deleted there, says nothing of a project: the repository keeps the project
-// and the environments it has here. One in a project sends both.
+// A member whose repository is in no project says nothing of a project: the
+// repository keeps the one it has here, and its environments too unless the
+// member's repository names global ones, which are sent. One in a project
+// sends both.
 func TestUnitReceiverKeepsProjectOfUnassignedSender(t *testing.T) {
 	s := newStore(t)
 	here := fed("fed", bBase+"/fedb")
@@ -553,10 +554,12 @@ func TestUnitReceiverKeepsProjectOfUnassignedSender(t *testing.T) {
 		environments, want []string
 	}{
 		{"", nil, []string{"DEV"}},
+		{"", []string{}, []string{"DEV"}},
+		{"", []string{"PROD", "QA"}, []string{"PROD", "QA"}},
 		{"team", []string{"PROD"}, []string{"PROD"}},
 	} {
 		there.ProjectKey, there.Environments = c.project, c.environments
-		there.Description = "project " + c.project
+		there.Description = fmt.Sprintf("project %q, environments %q", c.project, c.environments)
 		body, err := federated.Payload(there, "https://b.example")
 		if err != nil {
 			t.Fatal(err)
