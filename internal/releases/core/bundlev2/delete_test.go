@@ -1,10 +1,13 @@
 package bundlev2
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"fmt"
+	"log/slog"
 	"maps"
 	"net/http"
 	"slices"
@@ -217,8 +220,8 @@ func TestUnitBundleV2DeleterDelete(t *testing.T) {
 		busy := bundleKey(version)
 		w.seedVersion(t, busy, status)
 		err := d.Delete(ctx, busy, "bob")
-		wantRefusal(t, "a delete of a "+string(status)+" version", err, http.StatusConflict,
-			"Release Bundle release-bundles-v2/app/"+version+" cannot be deleted in status "+string(status))
+		wantRefusal(t, "a delete of a "+string(status)+" version", err, http.StatusBadRequest,
+			"Invalid status: "+string(status)+" for Release Bundle deletion")
 		if !errors.Is(err, kernel.ErrConflict) || w.version(t, busy).Status != status {
 			t.Fatalf("a delete of a %s version = %v, and it is now %s", status, err, w.version(t, busy).Status)
 		}
@@ -322,11 +325,9 @@ func TestUnitBundleV2DeleteResumes(t *testing.T) {
 			t.Fatalf("%s: the request removed files or held content: %q, %v", name, w.under(k), w.items.held)
 		}
 		err := w.svc.DeleteVersion(ctx, k, false)
-		wantRefusal(t, name+": a second delete", err, http.StatusConflict,
-			"Release Bundle release-bundles-v2/app/1.0.0 cannot be deleted in status DELETING")
+		wantRefusal(t, name+": a second delete", err, http.StatusBadRequest, "Invalid status: DELETING for Release Bundle deletion")
 		err = w.svc.DeleteVersion(ctx, k, true)
-		wantRefusal(t, name+": a waited second delete", err, http.StatusConflict,
-			"Release Bundle release-bundles-v2/app/1.0.0 cannot be deleted in status DELETING")
+		wantRefusal(t, name+": a waited second delete", err, http.StatusBadRequest, "Invalid status: DELETING for Release Bundle deletion")
 
 		item := work.WorkItem{Kind: DeleteKind, Key: k.String(), Payload: []byte(w.work.payloads[queued])}
 		if name != "nothing" {
@@ -416,6 +417,144 @@ func TestUnitBundleV2DeleteResumes(t *testing.T) {
 	}
 	wantRefusal(t, "a delete of a deleted version", w.svc.DeleteVersion(ctx, k, false), http.StatusNotFound,
 		"Record not found, repository: release-bundles-v2, name: app, version: 1.0.0")
+}
+
+// TestUnitBundleV2DeleteGivenUp: the queue parks a delete after its last
+// attempt, and at once for a permanent failure, and never runs it again.
+// The version then has the status it had before the delete, whichever of
+// the three it was, with its files and no deleted entry, the failure is
+// logged, and the run's error is returned. A new delete is accepted,
+// queues the key again and goes through. A failure that will be retried
+// leaves the version DELETING, and so does one whose status cannot be put
+// back: then both errors are returned.
+func TestUnitBundleV2DeleteGivenUp(t *testing.T) {
+	ctx := caller(t)
+	permanent := fmt.Errorf("the promotions cannot go: %w", work.ErrPermanent)
+	// marked is a world whose version of status is DELETING, with a remover
+	// of promotions that fails the run, and the item of its delete.
+	marked := func(status model.VersionStatus, fault error) (*createWorld, model.VersionKey, *fakeRemover, work.WorkItem) {
+		w, k := newDeleteWorld(t)
+		if status != model.VersionCompleted {
+			k = bundleKey("2.0.0")
+			w.seedVersion(t, k, status)
+		}
+		remover := &fakeRemover{err: fault}
+		w.svc.Deleter.Promotions = remover
+		must(t, w.svc.DeleteVersion(ctx, k, false))
+		return w, k, remover, work.WorkItem{Kind: DeleteKind, Key: k.String(), Payload: []byte(w.work.payloads[len(w.work.payloads)-1])}
+	}
+	// run is a run of the item; the fake's writes do not join the
+	// transaction that is rolled back, so they are undone here.
+	run := func(w *createWorld, item work.WorkItem) error {
+		undo := w.items.snapshot()
+		defer undo()
+		return w.svc.Deleter.Run(ctx, item)
+	}
+
+	for name, c := range map[string]struct {
+		status model.VersionStatus
+		fault  error
+		final  bool
+	}{
+		"the last attempt":                    {model.VersionCompleted, errFault, true},
+		"a permanent failure":                 {model.VersionCompleted, permanent, false},
+		"the last attempt, permanent too":     {model.VersionCompleted, permanent, true},
+		"the last attempt of a FAILED one":    {model.VersionFailed, errFault, true},
+		"the last attempt of a draft":         {model.VersionDraft, errFault, true},
+		"a permanent failure of a FAILED one": {model.VersionFailed, permanent, false},
+	} {
+		w, k, remover, item := marked(c.status, c.fault)
+		var logged bytes.Buffer
+		w.svc.Deleter.Log = slog.New(slog.NewTextHandler(&logged, nil))
+		item.FinalAttempt = c.final
+		files, queued := w.under(k), len(w.work.payloads)
+		if err := run(w, item); !errors.Is(err, c.fault) {
+			t.Fatalf("%s: the run = %v, want %v", name, err, c.fault)
+		}
+		if got := w.version(t, k).Status; got != c.status {
+			t.Fatalf("%s: the version is %s, want %s", name, got, c.status)
+		}
+		w.notDeleted(t, name, k)
+		if !slices.Equal(w.under(k), files) || len(w.items.held) != 0 {
+			t.Fatalf("%s: the files are %q, the holds %v", name, w.under(k), w.items.held)
+		}
+		if !strings.Contains(logged.String(), k.String()) || !strings.Contains(logged.String(), string(c.status)) {
+			t.Fatalf("%s: logged %q", name, logged.String())
+		}
+		// The delete can be asked for again: the key is queued with the
+		// new request, and the run removes the version.
+		must(t, w.svc.DeleteVersion(ctx, k, false))
+		if len(w.work.payloads) != queued+1 || w.work.keys[queued] != k.String() || w.work.kinds[queued] != DeleteKind ||
+			w.version(t, k).Status != model.VersionDeleting {
+			t.Fatalf("%s: a new delete queued %q and left the version %s", name, w.work.keys[queued:], w.version(t, k).Status)
+		}
+		remover.err = nil
+		must(t, w.svc.Deleter.Run(ctx, work.WorkItem{Payload: []byte(w.work.payloads[queued])}))
+		w.absent(t, name, k)
+	}
+
+	// A failure that will be tried again leaves the version DELETING.
+	w, k, _, item := marked(model.VersionCompleted, errFault)
+	var logged bytes.Buffer
+	w.svc.Deleter.Log = slog.New(slog.NewTextHandler(&logged, nil))
+	if err := run(w, item); !errors.Is(err, errFault) {
+		t.Fatalf("a run that will be tried again = %v", err)
+	}
+	if got := w.version(t, k).Status; got != model.VersionDeleting || logged.Len() != 0 {
+		t.Fatalf("after a run that will be tried again the version is %s, logged %q", got, logged.String())
+	}
+
+	// The status cannot be put back: the version stays DELETING, and the
+	// item is parked with the run's error and the other.
+	item.FinalAttempt = true
+	for name, arm := range map[string]func(){
+		"the read":  func() { w.store.fail["GetForUpdate"] = everyCall },
+		"the write": func() { w.store.fail["Update"] = w.store.calls["Update"] + 1 },
+	} {
+		arm()
+		err := run(w, item)
+		w.disarm()
+		if !errors.Is(err, errFault) || w.version(t, k).Status != model.VersionDeleting || logged.Len() != 0 {
+			t.Fatalf("%s fails: %v, and the version is %s, logged %q", name, err, w.version(t, k).Status, logged.String())
+		}
+	}
+	for _, status := range []string{"", "STARTED", "DELETING", "gone"} {
+		bad := item
+		bad.Payload = []byte(`{"repository":"release-bundles-v2","name":"app","version":"1.0.0","by":"alice","status":"` + status + `"}`)
+		err := run(w, bad)
+		if !errors.Is(err, errFault) || !strings.Contains(err.Error(), "cannot go back to the status") ||
+			w.version(t, k).Status != model.VersionDeleting {
+			t.Fatalf("a payload of the status %q: %v, and the version is %s", status, err, w.version(t, k).Status)
+		}
+	}
+
+	// A version that is gone, or no longer DELETING, is left alone.
+	for name, c := range map[string]struct {
+		key  model.VersionKey
+		want model.VersionStatus
+	}{
+		"a version that is gone":       {bundleKey("9.0.0"), ""},
+		"a version that is not marked": {bundleKey("3.0.0"), model.VersionFailed},
+	} {
+		if c.want != "" {
+			w.seedVersion(t, c.key, c.want)
+		}
+		var restored bool
+		must(t, w.store.Tx(ctx, func(ctx context.Context) error {
+			var err error
+			restored, err = w.svc.Deleter.unmark(ctx, c.key, model.VersionCompleted)
+			return err
+		}))
+		if restored {
+			t.Fatalf("%s was given a status back", name)
+		}
+		if c.want != "" && w.version(t, c.key).Status != c.want {
+			t.Fatalf("%s is now %s", name, w.version(t, c.key).Status)
+		}
+	}
+	if (Deleter{}).log() == nil {
+		t.Fatal("a deleter without a logger has none to write to")
+	}
 }
 
 // TestUnitBundleV2Restore: a restore records the deleted version again with

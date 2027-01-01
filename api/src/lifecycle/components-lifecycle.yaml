@@ -72,7 +72,7 @@ components:
       description: The state of an operation on a version.
       properties:
         messages:
-          description: Optional within this object. What the operation reported, one entry per message; a failure's reason is here.
+          description: Optional within this object. What the operation reported, one entry per message; a failure's reason is here. It is `null` for a version that is `DELETING`.
           items:
             $ref: '#/components/schemas/EventMessage'
           type: array

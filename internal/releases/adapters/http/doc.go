@@ -192,6 +192,8 @@
 // delete of a version, the list of deleted versions and the restore
 // (lifecycle_delete.go; TestUnitLifecycleDelete and
 // TestUnitLifecycleDeleteForm; the suites of delete_test.go in
-// test/server/releases). The delete reads no body: the delete from edges
-// that a body with distribution_rules asks for is DST-03's (#2852).
+// test/server/releases). The delete reads no body, and BundleQuery takes
+// the body away before the binding, so that one that is no JSON is not
+// refused (TestUnitLifecycleDeleteBody): the delete from edges that a body
+// with distribution_rules asks for is DST-03's (#2852).
 package releaseshttp

@@ -104,7 +104,9 @@
 //     collection keeps it with no file left; a FAILED version and a draft
 //     are removed outright. A delete that is not waited for marks the
 //     version DELETING and queues DeleteKind. A version that is STARTED or
-//     DELETING is refused with 409.
+//     DELETING is refused with the captured 400. When the queue gives the
+//     item up, the version gets back the status it had, so that the delete
+//     can be asked for again (Deleter.Run).
 //   - Service.Restore (delete.go): the deleted version recorded again with
 //     the signed statement it had, byte for byte and with that file's
 //     properties, its files and its documents, each put by the SHA-256 its
@@ -204,6 +206,7 @@
 // the router. delete_test.go, over the same world with holds counted by
 // the fake: TestUnitBundleV2DeleterDelete, TestUnitBundleV2DeleteResumes,
 // which fails each step of a delete in turn and runs it again,
+// TestUnitBundleV2DeleteGivenUp, which fails its last attempt,
 // TestUnitBundleV2Restore, TestUnitBundleV2Deleted, TestUnitBundleV2Purge
 // and TestUnitBundleV2ForgetRepository; the delete suites of
 // test/server/releases run them through the router against real content

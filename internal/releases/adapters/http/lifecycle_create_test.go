@@ -515,6 +515,11 @@ func TestUnitLifecycleStatus(t *testing.T) {
 			Status: model.VersionFailed, Messages: []string{"Source artifacts not found", "another"},
 		},
 		{Key: model.VersionKey{Repository: "alpha-release-bundles-v2", Name: "app", Version: "3.0.0"}, Status: model.VersionStarted},
+		{Key: model.VersionKey{Repository: "release-bundles-v2", Name: "app", Version: "4.0.0"}, Status: model.VersionDeleting},
+		{
+			Key:    model.VersionKey{Repository: "release-bundles-v2", Name: "app", Version: "5.0.0"},
+			Status: model.VersionDeleting, Messages: []string{"Source artifacts not found"},
+		},
 	} {
 		if err := store.Versions().Create(t.Context(), v); err != nil {
 			t.Fatal(err)
@@ -534,6 +539,9 @@ func TestUnitLifecycleStatus(t *testing.T) {
 		"in a project":        {"3.0.0", params{Project: str("alpha")}, `{"status":"STARTED"}`},
 		"by its repository":   {"3.0.0", params{RepositoryKey: str("alpha-release-bundles-v2")}, `{"status":"STARTED"}`},
 		"the default project": {"1.0.0", params{Project: str("default")}, `{"status":"COMPLETED"}`},
+		// The captured read of a DELETING version has the member, as null.
+		"being deleted":                  {"4.0.0", params{}, `{"messages":null,"status":"DELETING"}`},
+		"a failed version being deleted": {"5.0.0", params{}, `{"messages":null,"status":"DELETING"}`},
 	} {
 		got, err := api.GetBundleVersionStatus(ctx, request(c.version, c.params))
 		if err != nil {

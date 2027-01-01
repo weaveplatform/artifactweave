@@ -3125,7 +3125,7 @@ paths:
       x-since: 7.63.2
   /api/v2/release_bundle/records/{name}/{version}:
     delete:
-      description: Deletes the version, its files in the storing repository and the files its promotions placed; needs Delete on the release bundle. A `COMPLETED` version can be restored until the trash can's retention period has passed; a `FAILED` version and a draft cannot. A version that is `STARTED` or `DELETING` answers 409. The body and `is_remote_delete_by_distribution` are not read.
+      description: Deletes the version, its files in the storing repository and the files its promotions placed; needs Delete on the release bundle. A `COMPLETED` version can be restored until the trash can's retention period has passed; a `FAILED` version and a draft cannot. A version that is `STARTED` or `DELETING` answers 400 with a message that names the status. The body is not parsed, so the answer is the same whatever it holds, and `is_remote_delete_by_distribution` is not read.
       operationId: deleteBundleVersion
       parameters:
         - description: Required path parameter. The release bundle's name.
@@ -3187,7 +3187,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: The request was malformed or failed validation; the message says which.
+          description: The version is being created or is already being deleted; the message names its status.
         "401":
           content:
             application/json:
@@ -3206,12 +3206,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: The release bundle, version or record does not exist.
-        "409":
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: The version is being created or is already being deleted.
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '503':
@@ -5364,7 +5358,7 @@ components:
       description: The state of an operation on a version.
       properties:
         messages:
-          description: Optional within this object. What the operation reported, one entry per message; a failure's reason is here.
+          description: Optional within this object. What the operation reported, one entry per message; a failure's reason is here. It is `null` for a version that is `DELETING`.
           items:
             $ref: '#/components/schemas/EventMessage'
           type: array

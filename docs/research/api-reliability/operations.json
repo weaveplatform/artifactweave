@@ -2986,7 +2986,7 @@
     "spec": "lifecycle.openapi.yaml",
     "operation_id": "deleteBundleVersion",
     "state": "implemented",
-    "contract": "Deletes the version, its files in the storing repository and the files its promotions placed; needs Delete on the release bundle. A `COMPLETED` version can be restored until the trash can's retention period has passed; a `FAILED` version and a draft cannot. A version that is `STARTED` or `DELETING` answers 409. The body and `is_remote_delete_by_distribution` are not read.",
+    "contract": "Deletes the version, its files in the storing repository and the files its promotions placed; needs Delete on the release bundle. A `COMPLETED` version can be restored until the trash can's retention period has passed; a `FAILED` version and a draft cannot. A version that is `STARTED` or `DELETING` answers 400 with a message that names the status. The body is not parsed, so the answer is the same whatever it holds, and `is_remote_delete_by_distribution` is not read.",
     "handler": "internal/releases/adapters/http/lifecycle_delete.go: LifecycleAPI.DeleteBundleVersion",
     "direct_calls": [
       "a.Bundles.DeleteVersion",

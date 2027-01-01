@@ -89,7 +89,7 @@ func TestUnitLifecycleDelete(t *testing.T) {
 	}
 	for _, again := range []lifecyclegen.DeleteBundleVersionRequestObject{record, waited} {
 		_, err = api.DeleteBundleVersion(ctx, again)
-		wantAnswer(t, err, http.StatusConflict, "Release Bundle release-bundles-v2/app/1.0.0 cannot be deleted in status DELETING")
+		wantAnswer(t, err, http.StatusBadRequest, "Invalid status: DELETING for Release Bundle deletion")
 	}
 	deleted(ctx, "while the version is DELETING")
 	item := work.WorkItem{

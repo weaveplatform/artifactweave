@@ -25,10 +25,12 @@ var errDeletedOrder = badRequest("Supported values for the 'order_by' parameter 
 // the version is gone when the 204 is sent; otherwise the answer is 200
 // with no body, the version reads DELETING and the queue removes it.
 //
-// The body and is_remote_delete_by_distribution are not read: the delete
-// from edges that a body with distribution_rules asks for is DST-03's
-// branch, added here and not in the Deleter, and until then the version is
-// deleted on this instance as for a request without one.
+// The body and is_remote_delete_by_distribution are not read, and the body
+// does not reach the generated binding (BundleQuery): the capture answers a
+// delete the same whatever its body holds. The delete from edges that a
+// body with distribution_rules asks for is DST-03's branch, added here and
+// not in the Deleter, and until then the version is deleted on this
+// instance as for a request without one.
 func (a LifecycleAPI) DeleteBundleVersion(
 	ctx context.Context, req lifecyclegen.DeleteBundleVersionRequestObject,
 ) (lifecyclegen.DeleteBundleVersionResponseObject, error) {

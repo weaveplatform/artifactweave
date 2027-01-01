@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"slices"
 	"strings"
@@ -48,13 +49,15 @@ func notRecorded(k model.VersionKey) error {
 }
 
 // notDeletable refuses the delete of a version that is being copied or is
-// already being deleted. Neither can stay so: the copy ends the one as
-// COMPLETED or FAILED, and the delete ends the other.
-func notDeletable(k model.VersionKey, status model.VersionStatus) error {
+// already being deleted, with the answer captured for DELETING: 400, and a
+// text that names the status and not the version. Neither status lasts:
+// the copy ends the one as COMPLETED or FAILED, and the queue ends the
+// other by removing the version or, when it cannot, by putting back the
+// status it had (Deleter.Run). Inside the module it is still a conflict.
+func notDeletable(status model.VersionStatus) error {
 	return &refusal{
-		answer: apierror.New(http.StatusConflict,
-			"Release Bundle "+k.String()+" cannot be deleted in status "+string(status)),
-		kind: kernel.ErrConflict,
+		answer: apierror.New(http.StatusBadRequest, "Invalid status: "+string(status)+" for Release Bundle deletion"),
+		kind:   kernel.ErrConflict,
 	}
 }
 
@@ -89,6 +92,15 @@ type Deleter struct {
 	Promotions PromotionRemover
 	// Now is the clock a deletion's time is read from; nil means time.Now.
 	Now func() time.Time
+	// Log takes the word of a delete the queue gave up on; nil discards it.
+	Log *slog.Logger
+}
+
+func (d Deleter) log() *slog.Logger {
+	if d.Log == nil {
+		return slog.New(slog.DiscardHandler)
+	}
+	return d.Log
 }
 
 func (d Deleter) now() time.Time {
@@ -115,7 +127,7 @@ func (d Deleter) locked(ctx context.Context, k model.VersionKey) (model.Version,
 	case err != nil:
 		return model.Version{}, fmt.Errorf("read release bundle %s: %w", k, err)
 	case v.Status == model.VersionStarted || v.Status == model.VersionDeleting:
-		return model.Version{}, notDeletable(k, v.Status)
+		return model.Version{}, notDeletable(v.Status)
 	}
 	return v, nil
 }
@@ -153,12 +165,72 @@ func (d Deleter) markIn(ctx context.Context, k model.VersionKey, by string) erro
 // transaction, so a run that was interrupted left everything in place and
 // the next one does it all. A version that is gone, or that is no longer
 // DELETING, needs nothing.
+//
+// The queue parks an item after its last attempt, and at once for a
+// permanent failure, and never runs it again. A version left DELETING then
+// would stay so for ever, since a new delete of it is refused. So when the
+// removal fails for the last time the version gets back the status the
+// payload carries, in a transaction of its own, and the delete can be
+// asked for again: the new request enqueues the key, which makes the
+// parked item pending with the new payload. The run's error is returned
+// either way, so the item is parked with the cause.
 func (d Deleter) Run(ctx context.Context, item work.WorkItem) error {
 	var req deleteRequest
 	if err := json.Unmarshal(item.Payload, &req); err != nil || req.Repository == "" || req.Name == "" || req.Version == "" {
 		return fmt.Errorf("%w: delete request %q is not a release bundle version", work.ErrPermanent, item.Key)
 	}
 	k := model.VersionKey{Repository: req.Repository, Name: req.Name, Version: req.Version}
+	runErr := d.removeMarked(ctx, k, req)
+	if runErr == nil || !item.FinalAttempt && !errors.Is(runErr, work.ErrPermanent) {
+		return runErr
+	}
+	restored := false
+	err := d.Store.Tx(ctx, func(ctx context.Context) error {
+		var err error
+		restored, err = d.unmark(ctx, k, model.VersionStatus(req.Status))
+		return err
+	})
+	if err != nil {
+		// The version stays DELETING: the item is parked with both errors.
+		return errors.Join(runErr, err)
+	}
+	if restored {
+		d.log().ErrorContext(ctx, "release bundle delete given up; the version has its status back",
+			"release_bundle", k.String(), "status", req.Status, "error", runErr)
+	}
+	return runErr
+}
+
+// unmark gives the version k, when it is still DELETING, the status it had
+// before, in the transaction in ctx, and reports whether it did. A version
+// that is gone or no longer DELETING is left alone. A status that no
+// deletable version has is an error: the record would be of no status a
+// reader knows.
+func (d Deleter) unmark(ctx context.Context, k model.VersionKey, status model.VersionStatus) (bool, error) {
+	v, err := d.Store.Versions().GetForUpdate(ctx, k)
+	switch {
+	case errors.Is(err, kernel.ErrNotFound):
+		return false, nil
+	case err != nil:
+		return false, fmt.Errorf("read release bundle %s: %w", k, err)
+	case v.Status != model.VersionDeleting:
+		return false, nil
+	}
+	switch status {
+	case model.VersionCompleted, model.VersionFailed, model.VersionDraft:
+	default:
+		return false, fmt.Errorf("release bundle %s cannot go back to the status %q: %w", k, status, kernel.ErrInvalid)
+	}
+	v.Status, v.Updated = status, d.now()
+	if err := d.Store.Versions().Update(ctx, v); err != nil {
+		return false, fmt.Errorf("put release bundle %s back to %s: %w", k, status, err)
+	}
+	return true, nil
+}
+
+// removeMarked removes the version k when it is DELETING, in one
+// transaction.
+func (d Deleter) removeMarked(ctx context.Context, k model.VersionKey, req deleteRequest) error {
 	return d.Store.Tx(ctx, func(ctx context.Context) error { //nolint:wrapcheck // the callback names its failures
 		v, err := d.Store.Versions().GetForUpdate(ctx, k)
 		switch {
@@ -316,7 +388,8 @@ func release(ctx context.Context, items artifactsapi.BundleItems, d model.Delete
 // permission to delete it is asked again, as it is now, inside the
 // transaction. With wait the version is gone when it returns; without, it
 // is DELETING and the queue removes it. RecordNotFound for no version, a
-// deleted one included, and 409 for one that is STARTED or DELETING.
+// deleted one included, and the captured 400 for one that is STARTED or
+// DELETING.
 func (s Service) DeleteVersion(ctx context.Context, k model.VersionKey, wait bool) error {
 	p, _ := kernel.FromContext(ctx)
 	return s.Store.Tx(ctx, func(ctx context.Context) error { //nolint:wrapcheck // the callback names its failures

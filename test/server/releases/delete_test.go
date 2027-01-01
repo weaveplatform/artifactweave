@@ -15,6 +15,7 @@ import (
 	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/gc"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
+	"github.com/weaveplatform/artifactweave/internal/platform/work"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/bundlev2"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/model"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/port"
@@ -241,9 +242,7 @@ func TestAccBundleV2Delete(t *testing.T) {
 		notRecorded := func(k model.VersionKey) string {
 			return "Record not found, repository: " + k.Repository + ", name: " + k.Name + ", version: " + k.Version
 		}
-		notNow := func(k model.VersionKey, status string) string {
-			return "Release Bundle " + k.String() + " cannot be deleted in status " + status
-		}
+		notNow := func(status string) string { return "Invalid status: " + status + " for Release Bundle deletion" }
 		both := []string{"", "async=false"}
 
 		// A version whose files are still being copied.
@@ -252,7 +251,7 @@ func TestAccBundleV2Delete(t *testing.T) {
 			http.StatusOK, started)
 		w.wantState("before the copy", started, "STARTED")
 		for _, query := range both {
-			w.refused("a delete of a STARTED version with "+query, w.del("remover", started, query), http.StatusConflict, notNow(started, "STARTED"))
+			w.refused("a delete of a STARTED version with "+query, w.del("remover", started, query), http.StatusBadRequest, notNow("STARTED"))
 		}
 		w.wantState("after the refused deletes", started, "STARTED")
 
@@ -275,8 +274,21 @@ func TestAccBundleV2Delete(t *testing.T) {
 		w.wantState("before the queue runs", queued, "DELETING")
 		w.holds("before the queue runs", queued, map[string]string{"app/a.txt": "alpha"})
 		for _, query := range both {
-			w.refused("a delete of a DELETING version with "+query, w.del("remover", queued, query), http.StatusConflict, notNow(queued, "DELETING"))
+			w.refused("a delete of a DELETING version with "+query, w.del("remover", queued, query), http.StatusBadRequest, notNow("DELETING"))
 		}
+		// The captured status read of a DELETING version has the member
+		// messages, as null.
+		reading := w.object("the status read of a DELETING version", w.status("admin", queued.Name, queued.Version, ""))
+		if messages, ok := reading["messages"]; !ok || messages != nil || reading["status"] != "DELETING" || len(reading) != 2 {
+			t.Fatalf("the status read of a DELETING version is %v", reading)
+		}
+		// A delete does not parse its body: one that is no JSON gets the
+		// answer the delete has without it, here and below.
+		w.refused("a delete of a DELETING version with a body that is no JSON",
+			w.send(http.MethodDelete, record(queued, "", ""), "remover", "{"), http.StatusBadRequest, notNow("DELETING"))
+		w.refused("a delete of an unknown version with a body that is no JSON",
+			w.send(http.MethodDelete, record(global("app", "9"), "", "async=false"), "remover", "{"), http.StatusNotFound,
+			notRecorded(global("app", "9")))
 		if doc := w.deletedAs("before the queue runs", "remover", ""); doc["total"] != float64(1) {
 			t.Fatalf("a version that is DELETING is listed as deleted: %v", doc)
 		}
@@ -289,7 +301,8 @@ func TestAccBundleV2Delete(t *testing.T) {
 		w.bodiless("a delete of a FAILED version that waits",
 			w.send(http.MethodDelete, record(bad, "", "async=false"), "remover", `{"distribution_rules":[{"site_name":"*"}]}`), http.StatusNoContent)
 		w.gone("after the delete of a FAILED version", bad)
-		w.bodiless("a delete of a FAILED version that does not wait", w.del("remover", worse, ""), http.StatusOK)
+		w.bodiless("a delete of a FAILED version that does not wait, with a body that is no JSON",
+			w.send(http.MethodDelete, record(worse, "", ""), "remover", "{"), http.StatusOK)
 		if status, _ := w.state(worse); status != "DELETING" {
 			t.Fatalf("the FAILED version reads %s before the queue runs", status)
 		}
@@ -311,6 +324,81 @@ func TestAccBundleV2Delete(t *testing.T) {
 		w.gone("after the delete of the copied version", started)
 		if got, want := w.versions(), []string{}; !slices.Equal(got, want) {
 			t.Fatalf("the versions left are %q", got)
+		}
+	})
+}
+
+// TestAccBundleV2DeleteGivenUp: a delete that was not waited for and that
+// the queue gives up on does not leave the version DELETING, which no
+// request could end. Here the version's signed statement is no envelope,
+// so its removal fails, on a queue that gives an item one attempt. The
+// version is COMPLETED again with its files and is not listed as deleted,
+// and the item is not run again. Once the statement is back a new delete,
+// by another user, is accepted: the queue runs the item again, with the
+// new request, and the version is deleted by that user.
+func TestAccBundleV2DeleteGivenUp(t *testing.T) {
+	overStores(t, func(t *testing.T, st harness.Store) {
+		w := newWorld(t, st)
+		w.remover()
+		ctx := t.Context()
+		w.put("libs-local/app/a.txt", "alpha")
+		k := w.bundle("app", "1.0.0", 0, "libs-local/app/a.txt")
+		statement := w.stored(k.Repository, k.ManifestPath())
+		write := func(content string) {
+			t.Helper()
+			if err := w.artifacts.BundleItems.Put(ctx, artifactsapi.BundlePut{
+				Repository: k.Repository, Path: k.ManifestPath(), Content: []byte(content),
+			}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		write("no envelope")
+		held := w.kept(k)
+
+		// A queue over the same items whose first attempt is the last.
+		queued, ok := st.(work.Store)
+		if !ok {
+			t.Fatal("the composite store is not the work queue's")
+		}
+		once, err := work.New(queued, work.Options{MaxAttempts: 1})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := w.module.RegisterWork(once); err != nil {
+			t.Fatal(err)
+		}
+		runs := func(step string, q *work.Queue, want int) {
+			t.Helper()
+			if n, err := q.RunDue(ctx, bundlev2.DeleteKind); err != nil || n != want {
+				t.Fatalf("%s: %d runs (%v), want %d", step, n, err, want)
+			}
+		}
+
+		w.bodiless("a delete that does not wait", w.del("remover", k, ""), http.StatusOK)
+		w.wantState("before the queue runs", k, "DELETING")
+		runs("the only attempt", once, 1)
+		w.wantState("after the queue gave up", k, "COMPLETED")
+		if got := w.kept(k); !slices.Equal(got, held) {
+			t.Fatalf("after the queue gave up the version holds %q, want %q", got, held)
+		}
+		if doc := w.deletedAs("after the queue gave up", "remover", ""); doc["total"] != float64(0) {
+			t.Fatalf("a version whose delete was given up is listed as deleted: %v", doc)
+		}
+		runs("the parked item on the queue that gave up", once, 0)
+		runs("the parked item on the other queue", w.queue, 0)
+
+		// The delete is asked for again, by another user.
+		write(statement)
+		w.clock = w.clock.Add(time.Minute)
+		w.bodiless("a new delete", w.del("admin", k, ""), http.StatusOK)
+		w.wantState("after the new delete", k, "DELETING")
+		w.refused("a delete of the version while it is DELETING again", w.del("remover", k, ""), http.StatusBadRequest,
+			"Invalid status: DELETING for Release Bundle deletion")
+		w.runDeletes()
+		w.gone("after the new delete ran", k)
+		doc := w.deletedAs("the deleted list", "remover", "")
+		if got, want := entries(t, "the deleted list", doc, "release_bundles"), []map[string]any{deletedEntry(k, "admin", w.clock)}; !reflect.DeepEqual(got, want) {
+			t.Fatalf("the deleted list is %v, want %v", got, want)
 		}
 	})
 }

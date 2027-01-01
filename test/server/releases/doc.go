@@ -77,7 +77,8 @@
 // TestAccBundleV2FilterPaths and TestAccBundleV2FiltersBeforeCollisions.
 // delete_test.go: TestAccBundleV2Delete, TestAccBundleV2DeletedList,
 // TestAccBundleV2Restore, TestAccBundleV2RestoreRefusals,
-// TestAccBundleV2DeleteKeepsDerivedBundle, TestAccBundleV2PurgeDeleted,
+// TestAccBundleV2DeleteGivenUp, TestAccBundleV2DeleteKeepsDerivedBundle,
+// TestAccBundleV2PurgeDeleted,
 // TestAccBundleV2StoringRepositoryDeleted and TestAccBundleV2DeleteRights.
 // They empty the trash can after a delete: a deleted folder waits there
 // with its content referenced, and the suites show that the version's own

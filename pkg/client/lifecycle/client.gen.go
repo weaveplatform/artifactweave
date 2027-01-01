@@ -1549,7 +1549,7 @@ type GetBundlesResponse struct {
 
 // GetStatusResponse The state of an operation on a version.
 type GetStatusResponse struct {
-	// Messages Optional within this object. What the operation reported, one entry per message; a failure's reason is here.
+	// Messages Optional within this object. What the operation reported, one entry per message; a failure's reason is here. It is `null` for a version that is `DELETING`.
 	Messages *[]EventMessage `json:"messages,omitempty"`
 
 	// Status Optional within this object. For a version `DRAFT`, `STARTED`, `COMPLETED`, `FAILED` or `DELETING`; for a promotion `STARTED`, `COMPLETED` or `FAILED`.
@@ -3091,7 +3091,7 @@ type ClientInterface interface {
 
 	// DeleteBundleVersionWithBody Delete a release bundle version
 	//
-	// Deletes the version, its files in the storing repository and the files its promotions placed; needs Delete on the release bundle. A `COMPLETED` version can be restored until the trash can's retention period has passed; a `FAILED` version and a draft cannot. A version that is `STARTED` or `DELETING` answers 409. The body and `is_remote_delete_by_distribution` are not read.
+	// Deletes the version, its files in the storing repository and the files its promotions placed; needs Delete on the release bundle. A `COMPLETED` version can be restored until the trash can's retention period has passed; a `FAILED` version and a draft cannot. A version that is `STARTED` or `DELETING` answers 400 with a message that names the status. The body is not parsed, so the answer is the same whatever it holds, and `is_remote_delete_by_distribution` is not read.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -3100,7 +3100,7 @@ type ClientInterface interface {
 
 	// DeleteBundleVersion Delete a release bundle version
 	//
-	// Deletes the version, its files in the storing repository and the files its promotions placed; needs Delete on the release bundle. A `COMPLETED` version can be restored until the trash can's retention period has passed; a `FAILED` version and a draft cannot. A version that is `STARTED` or `DELETING` answers 409. The body and `is_remote_delete_by_distribution` are not read.
+	// Deletes the version, its files in the storing repository and the files its promotions placed; needs Delete on the release bundle. A `COMPLETED` version can be restored until the trash can's retention period has passed; a `FAILED` version and a draft cannot. A version that is `STARTED` or `DELETING` answers 400 with a message that names the status. The body is not parsed, so the answer is the same whatever it holds, and `is_remote_delete_by_distribution` is not read.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -3885,7 +3885,7 @@ func (c *Client) GetBundleVersionLatest(ctx context.Context, name string, params
 
 // DeleteBundleVersionWithBody Delete a release bundle version
 //
-// Deletes the version, its files in the storing repository and the files its promotions placed; needs Delete on the release bundle. A `COMPLETED` version can be restored until the trash can's retention period has passed; a `FAILED` version and a draft cannot. A version that is `STARTED` or `DELETING` answers 409. The body and `is_remote_delete_by_distribution` are not read.
+// Deletes the version, its files in the storing repository and the files its promotions placed; needs Delete on the release bundle. A `COMPLETED` version can be restored until the trash can's retention period has passed; a `FAILED` version and a draft cannot. A version that is `STARTED` or `DELETING` answers 400 with a message that names the status. The body is not parsed, so the answer is the same whatever it holds, and `is_remote_delete_by_distribution` is not read.
 //
 // Takes any type of body and a specified content type.
 //
@@ -3904,7 +3904,7 @@ func (c *Client) DeleteBundleVersionWithBody(ctx context.Context, name string, v
 
 // DeleteBundleVersion Delete a release bundle version
 //
-// Deletes the version, its files in the storing repository and the files its promotions placed; needs Delete on the release bundle. A `COMPLETED` version can be restored until the trash can's retention period has passed; a `FAILED` version and a draft cannot. A version that is `STARTED` or `DELETING` answers 409. The body and `is_remote_delete_by_distribution` are not read.
+// Deletes the version, its files in the storing repository and the files its promotions placed; needs Delete on the release bundle. A `COMPLETED` version can be restored until the trash can's retention period has passed; a `FAILED` version and a draft cannot. A version that is `STARTED` or `DELETING` answers 400 with a message that names the status. The body is not parsed, so the answer is the same whatever it holds, and `is_remote_delete_by_distribution` is not read.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -8814,7 +8814,7 @@ type ClientWithResponsesInterface interface {
 
 	// DeleteBundleVersionWithBodyWithResponse Delete a release bundle version
 	//
-	// Deletes the version, its files in the storing repository and the files its promotions placed; needs Delete on the release bundle. A `COMPLETED` version can be restored until the trash can's retention period has passed; a `FAILED` version and a draft cannot. A version that is `STARTED` or `DELETING` answers 409. The body and `is_remote_delete_by_distribution` are not read.
+	// Deletes the version, its files in the storing repository and the files its promotions placed; needs Delete on the release bundle. A `COMPLETED` version can be restored until the trash can's retention period has passed; a `FAILED` version and a draft cannot. A version that is `STARTED` or `DELETING` answers 400 with a message that names the status. The body is not parsed, so the answer is the same whatever it holds, and `is_remote_delete_by_distribution` is not read.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -8823,7 +8823,7 @@ type ClientWithResponsesInterface interface {
 
 	// DeleteBundleVersionWithResponse Delete a release bundle version
 	//
-	// Deletes the version, its files in the storing repository and the files its promotions placed; needs Delete on the release bundle. A `COMPLETED` version can be restored until the trash can's retention period has passed; a `FAILED` version and a draft cannot. A version that is `STARTED` or `DELETING` answers 409. The body and `is_remote_delete_by_distribution` are not read.
+	// Deletes the version, its files in the storing repository and the files its promotions placed; needs Delete on the release bundle. A `COMPLETED` version can be restored until the trash can's retention period has passed; a `FAILED` version and a draft cannot. A version that is `STARTED` or `DELETING` answers 400 with a message that names the status. The body is not parsed, so the answer is the same whatever it holds, and `is_remote_delete_by_distribution` is not read.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -12333,8 +12333,6 @@ type DeleteBundleVersionResponse struct {
 	JSON403 *ErrorResponse
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *ErrorResponse
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *ErrorResponse
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
 	// JSON503 the response for an HTTP 503 `application/json` response
@@ -12363,11 +12361,6 @@ func (r DeleteBundleVersionResponse) GetJSON403() *ErrorResponse {
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
 func (r DeleteBundleVersionResponse) GetJSON404() *ErrorResponse {
 	return r.JSON404
-}
-
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r DeleteBundleVersionResponse) GetJSON409() *ErrorResponse {
-	return r.JSON409
 }
 
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
@@ -13819,7 +13812,7 @@ func (c *ClientWithResponses) GetBundleVersionLatestWithResponse(ctx context.Con
 
 // DeleteBundleVersionWithBodyWithResponse Delete a release bundle version
 //
-// Deletes the version, its files in the storing repository and the files its promotions placed; needs Delete on the release bundle. A `COMPLETED` version can be restored until the trash can's retention period has passed; a `FAILED` version and a draft cannot. A version that is `STARTED` or `DELETING` answers 409. The body and `is_remote_delete_by_distribution` are not read.
+// Deletes the version, its files in the storing repository and the files its promotions placed; needs Delete on the release bundle. A `COMPLETED` version can be restored until the trash can's retention period has passed; a `FAILED` version and a draft cannot. A version that is `STARTED` or `DELETING` answers 400 with a message that names the status. The body is not parsed, so the answer is the same whatever it holds, and `is_remote_delete_by_distribution` is not read.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -13834,7 +13827,7 @@ func (c *ClientWithResponses) DeleteBundleVersionWithBodyWithResponse(ctx contex
 
 // DeleteBundleVersionWithResponse Delete a release bundle version
 //
-// Deletes the version, its files in the storing repository and the files its promotions placed; needs Delete on the release bundle. A `COMPLETED` version can be restored until the trash can's retention period has passed; a `FAILED` version and a draft cannot. A version that is `STARTED` or `DELETING` answers 409. The body and `is_remote_delete_by_distribution` are not read.
+// Deletes the version, its files in the storing repository and the files its promotions placed; needs Delete on the release bundle. A `COMPLETED` version can be restored until the trash can's retention period has passed; a `FAILED` version and a draft cannot. A version that is `STARTED` or `DELETING` answers 400 with a message that names the status. The body is not parsed, so the answer is the same whatever it holds, and `is_remote_delete_by_distribution` is not read.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -18040,13 +18033,6 @@ func ParseDeleteBundleVersionResponse(rsp *http.Response) (*DeleteBundleVersionR
 			return nil, err
 		}
 		response.JSON404 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest ErrorResponse
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
 		var dest TooManyRequests

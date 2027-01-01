@@ -12,7 +12,7 @@ import (
 
 // deleter removes release bundle v2 versions.
 func (m *Module) deleter() bundlev2.Deleter {
-	d := bundlev2.Deleter{Store: m.deps.Store, Items: m.deps.BundleItems, Now: m.deps.Now}
+	d := bundlev2.Deleter{Store: m.deps.Store, Items: m.deps.BundleItems, Now: m.deps.Now, Log: m.deps.Log}
 	// Set only when present: a nil *work.Queue in the interface field would
 	// fail on first use instead of reading as absent.
 	if m.deps.Work != nil {
