@@ -125,13 +125,19 @@ func (s *Service) Entries(ctx context.Context, repoKey, prefix string) ([]model.
 // inside the transaction that then deletes the items, which hands each
 // file's blob reference to its entry instead of releasing it. It returns
 // how many references the entries hold per sha256, for that delete to
-// release only the ones no entry took over.
+// release only the ones no entry took over. The root's own properties are
+// kept too (model.TrashRecord.RootProperties), unless the repository holds
+// nothing: the trash can then has no folder of it to keep them on.
 //
 // It pages through the items rather than listing them at once, so a large
 // repository costs one page of memory, not all of it.
 func (s *Service) Keep(ctx context.Context, c repo.Config, by string) (map[string]int64, error) {
 	held := map[string]int64{}
 	now := s.now()
+	root, err := s.rootProperties(ctx, c.Key)
+	if err != nil {
+		return nil, err
+	}
 	page := kernel.Page{Limit: kernel.MaxLimit}
 	for {
 		batch, next, err := s.Store.Items().Descendants(ctx, c.Key, false, "", page)
@@ -143,11 +149,14 @@ func (s *Service) Keep(ctx context.Context, c repo.Config, by string) (map[strin
 			if err != nil {
 				return nil, fmt.Errorf("trash: properties of %s/%s: %w", c.Key, it.FullPath(), err)
 			}
+			rec := model.TrashRecord{
+				Item: it, Properties: props, PackageType: string(c.PackageType),
+			}
+			if it.Path == kernel.RootPath {
+				rec.RootProperties = root
+			}
 			if _, err := s.Store.Trash().Add(ctx, model.TrashEntry{
-				Record: model.TrashRecord{
-					Item: it, Properties: props, PackageType: string(c.PackageType),
-				},
-				DeletedAt: now, DeletedBy: by,
+				Record: rec, DeletedAt: now, DeletedBy: by,
 			}); err != nil {
 				return nil, fmt.Errorf("trash: keep %s/%s: %w", c.Key, it.FullPath(), err)
 			}
@@ -162,6 +171,69 @@ func (s *Service) Keep(ctx context.Context, c repo.Config, by string) (map[strin
 		}
 		page.After = next
 	}
+}
+
+// rootProperties are the properties of repoKey's root, empty but never nil
+// for a root without any.
+func (s *Service) rootProperties(ctx context.Context, repoKey string) (model.Properties, error) {
+	root, err := s.Store.Items().Root(ctx, repoKey, false)
+	if errors.Is(err, kernel.ErrNotFound) {
+		return model.Properties{}, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("trash: root of %s: %w", repoKey, err)
+	}
+	props, err := s.Store.Items().Properties(ctx, root.ID)
+	if err != nil {
+		return nil, fmt.Errorf("trash: properties of %s: %w", repoKey, err)
+	}
+	if props == nil {
+		props = model.Properties{}
+	}
+	return props, nil
+}
+
+// Root returns the root of repoKey as the repository's latest delete left it
+// in the trash can: an entry without an ID, for the root's item, with the
+// root's own properties and when and by whom the repository was deleted. It
+// is kernel.ErrNotFound when nothing of a deleted repository is trashed
+// under the key. It reads every entry of the repository, a page at a time.
+func (s *Service) Root(ctx context.Context, repoKey string) (model.TrashEntry, error) {
+	var root *model.TrashEntry
+	page := kernel.Page{Limit: s.pageSize()}
+	for {
+		batch, next, err := s.Store.Trash().List(ctx, repoKey, "", page)
+		if err != nil {
+			return model.TrashEntry{}, fmt.Errorf("trash: list %s: %w", repoKey, err)
+		}
+		root = latestRoot(root, batch)
+		if next == "" {
+			break
+		}
+		page.After = next
+	}
+	if root == nil {
+		return model.TrashEntry{}, kernel.ErrNotFound
+	}
+	return model.TrashEntry{
+		Record: model.TrashRecord{
+			Item:        model.RootItem(repoKey, false),
+			Properties:  root.Record.RootProperties,
+			PackageType: root.Record.PackageType,
+		},
+		DeletedAt: root.DeletedAt, DeletedBy: root.DeletedBy,
+	}, nil
+}
+
+// latestRoot is the entry among cur and entries that records the root's
+// properties at the repository's latest delete; nil when none records any.
+func latestRoot(cur *model.TrashEntry, entries []model.TrashEntry) *model.TrashEntry {
+	for _, e := range entries {
+		if e.Record.RootProperties != nil && (cur == nil || newer(e, *cur)) {
+			cur = &e
+		}
+	}
+	return cur
 }
 
 // Newest keeps, for each original path, the most recently trashed entry,
@@ -210,6 +282,10 @@ type Destination struct {
 // answers ErrNotPermitted. Asking per batch instead would leave the batches
 // before the refused item restored. A nil permit allows every item, for a
 // caller such as an administrator that may restore anything.
+//
+// A restore of a whole deleted repository to the root of dst.Repo also gives
+// that root the properties the deleted one had, but those it has itself
+// (item.Service.RestoreRoot), and never gives them to an item below it.
 func (s *Service) Restore(
 	ctx context.Context,
 	repoKey, from string,
@@ -226,6 +302,12 @@ func (s *Service) Restore(
 	entries, err := s.Entries(ctx, repoKey, from)
 	if err != nil {
 		return 0, err
+	}
+	var root model.Properties
+	if from == "" && strings.Trim(dst.Path, "/") == "" {
+		if e := latestRoot(nil, entries); e != nil {
+			root = e.Record.RootProperties
+		}
 	}
 	newest := Newest(slices.DeleteFunc(entries, isEvidence))
 	if len(newest) == 0 {
@@ -279,6 +361,13 @@ func (s *Service) Restore(
 					return fmt.Errorf("trash: current restoration authority: %w", err)
 				}
 			}
+			// With the first batch, which drops entries that record them: a
+			// retry of a restore that stopped later may find none left.
+			if len(root) > 0 {
+				if err := s.Items.RestoreRoot(ctx, dst.Repo, root, by); err != nil {
+					return err //nolint:wrapcheck // the item service wraps its own
+				}
+			}
 			for _, r := range chunk {
 				t := item.Target{Repo: dst.Repo, Path: r.path}
 				if _, err := s.Items.Restore(ctx, t, r.entry.Record, by); err != nil {
@@ -302,6 +391,7 @@ func (s *Service) Restore(
 		if err != nil {
 			return restored, err //nolint:wrapcheck // the transaction returns ours
 		}
+		root = nil
 		restored += len(chunk)
 	}
 	return restored, nil

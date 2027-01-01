@@ -261,6 +261,15 @@ type TrashRecord struct {
 	// that repository is gone, when it tells an administrator what type of
 	// repository to recreate for a restore.
 	PackageType string `json:"packageType,omitempty"` //nolint:tagliatelle // stored in trash records
+	// RootProperties are the repository root's own properties, when the
+	// repository itself was deleted: the trash can shows them on the
+	// repository's folder and a restore of the whole repository gives them
+	// back. Every item the root held directly records them, so they last as
+	// long as anything of that delete is in the trash can and need no entry
+	// of their own, which would count as a trashed item. Empty, unlike nil,
+	// says that the repository was deleted and its root had none. They never
+	// belong to the item.
+	RootProperties Properties `json:"rootProperties,omitzero"` //nolint:tagliatelle // stored in trash records
 }
 
 // TrashEntry is one deleted item awaiting restore or purge.

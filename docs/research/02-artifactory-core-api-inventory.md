@@ -350,9 +350,11 @@ deleted repository root from the Trash Can" without copying the root's propertie
 it brings back (RTDEV-84660, [7.146.15](https://docs.jfrog.com/releases/docs/artifactory-self-managed-releases#artifactory-714615-self-managed) and [SaaS 7.155.3](https://docs.jfrog.com/releases/docs/artifactory-saas-releases#artifactory-71553-saas)), into a repository that exists: the
 API requires `to`, and **[KB]** [How to Restore a Deleted
 Repository](https://jfrog.com/help/r/how-to-restore-a-deleted-repository/how-to-restore-a-deleted-repository)
-creates "a new repository of the same type" before restoring into it. artifactweave drops
-the root's properties with the repository, and accepts a destination of another package
-type **[I]** ([decision 0010](decisions/0010-retention-trash-and-gc.md#artifactory-7x-check)).
+creates "a new repository of the same type" before restoring into it. Captured on JFrog
+7.184.0, the root's own properties stay on the repository's folder in the trash can beside
+the `trash.*` ones, and a restore of the repository copies them to the destination's root.
+artifactweave does the same and never replaces a property that root already has **[I]**. It
+accepts a destination of another package type **[I]** ([decision 0010](decisions/0010-retention-trash-and-gc.md#artifactory-7x-check)).
 
 The trash can serves the storage API's views as any repository does
 ([#455](https://github.com/weaveplatform/artifactweave/issues/455)). Its root holds a folder

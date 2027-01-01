@@ -561,7 +561,7 @@ func (v trashView) view(
 ) (string, any, error) {
 	switch mode {
 	case "properties":
-		return v.properties(n, q.Get("properties"))
+		return v.properties(ctx, n, q.Get("properties"))
 	case "stats":
 		return v.stats()
 	case "lastModified":
@@ -652,9 +652,20 @@ func (v trashView) list(
 
 // properties is the properties view of a trashed item: its own properties
 // and the trash.* ones, as Artifactory keeps both on the item in the trash
-// can (TrashServiceImpl.buildDeletedItemProperties in 6.20). A folder only
-// implied by what was trashed below it has none.
-func (v trashView) properties(n trash.Node, names string) (string, any, error) {
+// can (TrashServiceImpl.buildDeletedItemProperties in 6.20). The folder of a
+// deleted repository has those of the repository's root in the same way, as
+// captured on JFrog 7.184.0. A folder only implied by what was trashed below
+// it has none.
+func (v trashView) properties(ctx context.Context, n trash.Node, names string) (string, any, error) {
+	if key, rest := cutRepoPath(v.dir); key != "" && rest == "" {
+		root, err := v.svc.Root(ctx, key)
+		switch {
+		case err == nil && (v.sees == nil || v.sees(root.Record.Item)):
+			n.Entry = &root
+		case err != nil && !errors.Is(err, kernel.ErrNotFound):
+			return "", nil, err //nolint:wrapcheck // the trash service wraps its own
+		}
+	}
 	if n.Entry == nil {
 		return "", nil, noProperties()
 	}

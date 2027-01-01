@@ -439,6 +439,85 @@ func TestUnitKeep(t *testing.T) {
 	}
 }
 
+// rootProps sets props on c's root when there are any, and returns what it
+// then has.
+func (w *world) rootProps(t *testing.T, c repo.Config, props model.Properties) model.Properties {
+	t.Helper()
+	ctx := context.Background()
+	root, err := w.db.Items().EnsureRoot(ctx, model.Item{RepoKey: c.Key})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(props) > 0 {
+		if err := w.db.Items().PatchProperties(ctx, root.ID, props, nil, w.clock); err != nil {
+			t.Fatal(err)
+		}
+	}
+	has, err := w.db.Items().Properties(ctx, root.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return has
+}
+
+// The properties of a deleted repository's root return to a root, and only
+// with the whole repository: not with a path of it, nor into a folder. The
+// latest delete of the key decides them, a root that had none included, and
+// the trash can's own trash.* ones stay behind (#2883).
+func TestUnitRestoreRootProperties(t *testing.T) {
+	ctx := context.Background()
+	trashed := func(t *testing.T, props ...model.Properties) *world {
+		t.Helper()
+		w := newWorld(t)
+		for _, p := range props {
+			w.clock = w.clock.Add(time.Hour)
+			w.deploy(t, w.other, "a/b/f.txt", "f", nil)
+			w.deploy(t, w.other, "top.txt", "top", nil)
+			w.rootProps(t, w.other, p)
+			if _, err := w.trash.Keep(ctx, w.other, "carol"); err != nil {
+				t.Fatal(err)
+			}
+			if err := w.db.Items().DeleteRoot(ctx, "other", false); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return w
+	}
+	team := model.Properties{"team": {"x"}, "trash.time": {"1"}}
+	for name, tc := range map[string]struct {
+		kept     []model.Properties
+		from, to string
+		want     string
+	}{
+		"the whole repository":  {[]model.Properties{team}, "", "", "x"},
+		"a path of it":          {[]model.Properties{team}, "a", "", ""},
+		"into a folder":         {[]model.Properties{team}, "", "sub", ""},
+		"the latest delete":     {[]model.Properties{{"team": {"old"}}, team}, "", "", "x"},
+		"a later root had none": {[]model.Properties{team, nil}, "", "", ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			w := trashed(t, tc.kept...)
+			if _, err := w.trash.Restore(ctx, "other", tc.from,
+				trash.Destination{Repo: w.libs, Path: tc.to}, "bob", nil); err != nil {
+				t.Fatal(err)
+			}
+			got := w.rootProps(t, w.libs, nil)
+			if strings.Join(got["team"], ",") != tc.want || got["trash.time"] != nil {
+				t.Errorf("the root's properties %v, want team %q", got, tc.want)
+			}
+		})
+	}
+
+	// What an item's own delete trashed says nothing of a root.
+	w := newWorld(t)
+	w.deploy(t, w.libs, "f.txt", "f", nil)
+	w.rootProps(t, w.libs, team)
+	w.remove(t, w.libs, "f.txt")
+	if root, err := w.trash.Root(ctx, "libs"); !errors.Is(err, kernel.ErrNotFound) {
+		t.Errorf("the root of a repository that is not deleted: %+v, %v", root, err)
+	}
+}
+
 // Keep reads a repository a page at a time, and keeps every page.
 func TestUnitKeepPages(t *testing.T) {
 	ctx := context.Background()
@@ -698,6 +777,20 @@ func (f failItems) Descendants(
 	return f.ItemStore.Descendants(ctx, r, c, p, pg) //nolint:wrapcheck // test double
 }
 
+func (f failItems) Root(ctx context.Context, r string, c bool) (model.Item, error) {
+	if err := f.fail["root"]; err != nil {
+		return model.Item{}, err
+	}
+	return f.ItemStore.Root(ctx, r, c) //nolint:wrapcheck // test double
+}
+
+func (f failItems) EnsureRoot(ctx context.Context, r model.Item) (model.Item, error) {
+	if err := f.fail["ensure root"]; err != nil {
+		return model.Item{}, err
+	}
+	return f.ItemStore.EnsureRoot(ctx, r) //nolint:wrapcheck // test double
+}
+
 func (f failItems) Properties(ctx context.Context, id int64) (model.Properties, error) {
 	if err := f.fail["properties"]; err != nil {
 		return nil, err
@@ -798,6 +891,15 @@ func TestUnitStoreFailures(t *testing.T) {
 	w.deploy(t, w.libs, "a/f.txt", "content", nil)
 	w.remove(t, w.libs, "a")
 	w.deploy(t, w.other, "o.txt", "other", nil)
+	third := repo.Defaults(&repo.Config{Key: "third", Class: repo.Local})
+	if err := w.db.Repos().Create(ctx, *third); err != nil {
+		t.Fatal(err)
+	}
+	w.rootProps(t, *third, model.Properties{"team": {"x"}})
+	w.deploy(t, *third, "t.txt", "third", nil)
+	if _, err := w.trash.Keep(ctx, *third, "bob"); err != nil {
+		t.Fatal(err)
+	}
 	svc := func(fail map[string]error) *trash.Service {
 		st := failing{w.db, fail}
 		return &trash.Service{Store: st, Items: &item.Service{
@@ -812,6 +914,26 @@ func TestUnitStoreFailures(t *testing.T) {
 		},
 		"restore drop": func() error {
 			_, err := svc(map[string]error{"delete": errBoom}).Restore(ctx, "libs", "a", dst, "bob", nil)
+			return err
+		},
+		"restore root": func() error {
+			_, err := svc(map[string]error{"ensure root": errBoom}).Restore(ctx, "third", "", dst, "bob", nil)
+			return err
+		},
+		"restore root properties": func() error {
+			_, err := svc(map[string]error{"properties": errBoom}).Restore(ctx, "third", "", dst, "bob", nil)
+			return err
+		},
+		"root list": func() error {
+			_, err := svc(map[string]error{"list": errBoom}).Root(ctx, "third")
+			return err
+		},
+		"keep root": func() error {
+			_, err := svc(map[string]error{"root": errBoom}).Keep(ctx, *third, "bob")
+			return err
+		},
+		"keep root properties": func() error {
+			_, err := svc(map[string]error{"properties": errBoom}).Keep(ctx, *third, "bob")
 			return err
 		},
 		"clean list": func() error {

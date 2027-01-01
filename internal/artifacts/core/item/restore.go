@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	artifactevents "github.com/weaveplatform/artifactweave/internal/artifacts/core/events"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/format"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/model"
@@ -51,6 +52,38 @@ func (s *Service) Restore(
 		return err
 	})
 	return restored, err //nolint:wrapcheck // transaction owns errors
+}
+
+// RestoreRoot gives the root of c the properties props, which the root of a
+// deleted repository had, inside the transaction that restores the
+// repository's content. A property the root has keeps its values: the
+// repository was configured since, and what it was given then is newer. The
+// trash can's own trash.* properties are left out. It sets nothing on any
+// item below the root (RTDEV-84660).
+func (s *Service) RestoreRoot(ctx context.Context, c repo.Config, props model.Properties, by string) error {
+	if err := s.EdgeGate(ctx, c, false); err != nil {
+		return err
+	}
+	return s.Store.Tx(ctx, func(ctx context.Context) error { //nolint:wrapcheck // the transaction returns ours
+		ctx = artifactevents.WithActor(ctx, by)
+		root, err := s.EnsureRoot(ctx, Target{Repo: c}, by)
+		if err != nil {
+			return err
+		}
+		has, err := s.Store.Items().Properties(ctx, root.ID)
+		if err != nil {
+			return fmt.Errorf("item: properties of the root of %s: %w", c.Key, err)
+		}
+		set := maps.Clone(props)
+		maps.DeleteFunc(set, func(k string, _ []string) bool {
+			_, owned := has[k]
+			return owned || strings.HasPrefix(k, "trash.")
+		})
+		if len(set) == 0 {
+			return nil
+		}
+		return s.annotate(ctx, c, root, set, nil, false)
+	})
 }
 
 func (s *Service) restoreRecord(

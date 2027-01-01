@@ -512,9 +512,9 @@ func Merge(stored repo.Config, patch map[string]json.RawMessage) (repo.Config, e
 // reference until a restore takes it over or a purge releases it. A
 // remote's cache is released for garbage collection, as the trash can holds
 // only what was deleted from local repositories; so is everything while the
-// trash can is off. The root's own properties go with the repository: 7.x
-// fixed a restore of a deleted repository's root copying them onto what it
-// restored (RTDEV-84660).
+// trash can is off. The root's own properties stay with the trashed
+// repository, apart from its items': 7.x fixed a restore of a deleted
+// repository's root copying them onto what it restored (RTDEV-84660).
 //
 // The whole delete is one transaction, however large the repository, so a
 // failure part of the way leaves it whole, its content where it was and the

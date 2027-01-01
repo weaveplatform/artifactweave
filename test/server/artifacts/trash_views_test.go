@@ -262,6 +262,10 @@ func TestAccTrashStorageReadFailure(t *testing.T) {
 			wantStatus(t, w.do("GET", trashURL+view, "admin", ""), http.StatusInternalServerError)
 		}
 	}
+	// A repository's folder looks for the properties its root had.
+	fail["below"], fail["list"] = 0, 1
+	wantStatus(t, w.do("GET", trashURL+"/libs-local?properties", "admin", ""),
+		http.StatusInternalServerError)
 }
 
 func (f trashFaults) Settings() settings.SettingsStore {

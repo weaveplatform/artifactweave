@@ -201,7 +201,9 @@ paths:
         restored and the answer is 400. Once the original repository no longer exists, only a permission
         on every repository (ANY) covers its items. The destination must be an existing local or federated
         repository, otherwise the answer is 400; a restore never creates one, so the content of a deleted
-        repository is restored into a repository created for it first. Answers 202 with the plain-text
+        repository is restored into a repository created for it first. Restoring all of a deleted repository
+        to the root of the destination also gives that root the properties the deleted root had, except those it
+        already has. Answers 202 with the plain-text
         message Successfully restored trash items.
       operationId: restoreItemFromTrashCan
       parameters:

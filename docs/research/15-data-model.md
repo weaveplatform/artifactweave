@@ -705,7 +705,7 @@ timestamps are UTC; identifiers are the wire identities above.
 | `packages` | `id PK, repo_key, package_type, name, created_at` | | package index ([0018](decisions/0018-package-index.md)); unique `(repo_key, package_type, name)` |
 | `package_versions` | `id PK, package_id, version, order_key, created_at, last_downloaded_at` | per-type metadata | `order_key` is the comparator-normalised sort key; retention and tag limits |
 | `package_version_files` | `version_id, item_id` | | |
-| `trash` | `id PK, original_repo_key, original_path, original_name, item_json, deleted_at, deleted_by` | the item record, its properties and its repository's package type | restore and purge by `retentionPeriodDays` |
+| `trash` | `id PK, original_repo_key, original_path, original_name, item_json, deleted_at, deleted_by` | the item record, its properties and its repository's package type; for an item directly below the root of a deleted repository also the root's properties | restore and purge by `retentionPeriodDays` |
 | `users` | `name PK, email, password_hash, admin, profile_updatable, internal_password_disabled, disable_ui_access, realm, status, last_logged_in_at, created_at` | the role flags (`watch_manager` …) | legacy and Access views are projections |
 | `groups` | `name PK, description, auto_join, admin_privileges, realm, realm_attributes, external_id` | role flags | |
 | `group_members` | `group_name, user_name` | | |
