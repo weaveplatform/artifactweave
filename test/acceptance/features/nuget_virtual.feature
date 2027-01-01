@@ -218,12 +218,14 @@ Feature: Native NuGet restores signed dependencies through one virtual v3 feed
     And the NuGet lockfile "app/packages.lock.json" pins "Acme.Publish" to the package "nupkgs/Acme.Publish.1.0.0.nupkg"
     When I POST "/artifactory/api/nuget/nuget-virtual/reindex" as admin
     Then the response status is 200
-    When I DELETE "/artifactory/api/nuget/nuget-virtual/Acme.Publish/1.0.0" as admin
-    Then the response status is 404
     When I POST "/artifactory/api/nuget/nuget-virtual/Acme.Publish/1.0.0" as admin
     Then the response status is 404
     When I GET "/artifactory/api/nuget/nuget-virtual/Download/Acme.Publish/1.0.0" as admin
     Then the response status is 200
+    When I DELETE "/artifactory/api/nuget/nuget-virtual/Acme.Publish/1.0.0" as admin
+    Then the response status is 204
+    When I GET "/artifactory/api/nuget/nuget-virtual/Download/Acme.Publish/1.0.0" as admin
+    Then the response status is 404
     And the server answered no request with 500 since the last command
 
     Examples:

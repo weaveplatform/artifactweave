@@ -111,7 +111,7 @@ Feature: npm reads from and publishes to npm local repositories
       | npm 12 |
 
   @npm
-  Scenario Outline: <npm> publish meets the release and snapshot handling, and npm revalidates packuments
+  Scenario Outline: <npm> publishes a pre-release whatever the repository handles, and npm revalidates packuments
     Given the <npm> client can reach the registry
     When I PUT "/artifactory/api/repositories/npm-releases" as admin with body:
       """
@@ -142,12 +142,10 @@ Feature: npm reads from and publishes to npm local repositories
     When I run npm "publish ./rel"
     Then the command succeeds
     And the server answered no request with 500 since the last command
-    # A pre-release is a snapshot, which npm-releases does not handle.
+    # handleSnapshots does not apply to npm.
     When I run npm "publish ./pre --tag beta"
-    Then the command fails
+    Then the command succeeds
     And the server answered no request with 500 since the last command
-    And the output contains "409"
-    And the output contains "snapshot release handling policy"
     # npm view asks again each time, with the ETag it was given.
     When I run npm "view acme-rel dist-tags.latest"
     Then the command succeeds

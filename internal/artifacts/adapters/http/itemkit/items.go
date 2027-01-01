@@ -942,7 +942,8 @@ func (s *Kit) getItem(w http.ResponseWriter, r *http.Request) {
 		httpkit.WriteErr(w, r, s.InternalError(ctx, "cached document", err))
 		return
 	}
-	if (remoteDownloadType(c, cached) || alias || fileChecksumRoute(c, cached, req.Path)) &&
+	if (remoteDownloadType(c, cached) || alias || remoteIndexFile(c, cached, req.Path) ||
+		fileChecksumRoute(c, cached, req.Path)) &&
 		req.Path != "" &&
 		!req.IsFolder &&
 		s.RemoteSources != nil {
@@ -1557,9 +1558,10 @@ func coldReadType(c repo.Config, cached bool) bool {
 }
 
 // coldReadPath reports whether the item route asks c's upstream for the
-// file at p. A path the format builds itself (format.ClassDerived, such as
-// Helm's index.yaml) is one a remote reads from its cache alone
-// (remote.Policy), so it keeps the cache lookup's 404 [I]. An npm remote
+// file at p. A path the format builds itself (format.ClassDerived) is one a
+// remote reads from its cache alone (remote.Policy), so it keeps the cache
+// lookup's 404 [I], but for the indexes remoteIndexFile reads before the
+// lookup. An npm remote
 // asks only for a tarball (<name>/-/<file>): its upstream answers
 // <url>/<name> with the package's document, and a copy of it kept as the
 // file <name> would take the place of the folder that holds the package's

@@ -15,6 +15,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/access/api/accessapitest"
 	"github.com/weaveplatform/artifactweave/internal/app/adapters/inmem"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/core/format"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/model"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/port"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
@@ -914,7 +915,7 @@ func TestUnitMergeKeepsTerraformType(t *testing.T) {
 		`{"terraformType": "module", "description": "x"}`, `{"description": "x"}`,
 	} {
 		got, err := update(t, module, patch)
-		if err != nil || got.TerraformType != repo.TerraformModule || OwesReindex(module, got) {
+		if err != nil || got.TerraformType != repo.TerraformModule || OwedReindex(module, got) != "" {
 			t.Errorf("%s: %+v %v", patch, got.TerraformType, err)
 		}
 	}
@@ -930,11 +931,11 @@ func TestUnitMergeKeepsTerraformType(t *testing.T) {
 	untyped := module
 	untyped.TerraformType = ""
 	got, err := update(t, untyped, `{"terraformType": "Provider"}`)
-	if err != nil || got.TerraformType != repo.TerraformProvider || !OwesReindex(untyped, got) {
+	if err != nil || got.TerraformType != repo.TerraformProvider || OwedReindex(untyped, got) != format.KindReindex {
 		t.Fatalf("setting it: %+v %v", got.TerraformType, err)
 	}
 	if again, err := update(t, untyped, `{"description": "x"}`); err != nil ||
-		OwesReindex(untyped, again) {
+		OwedReindex(untyped, again) != "" {
 		t.Fatalf("leaving it unset: %+v %v", again.TerraformType, err)
 	}
 }

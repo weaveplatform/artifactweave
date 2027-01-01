@@ -236,7 +236,8 @@ func (s *Kit) traceDownload(
 	if err != nil {
 		return s.InternalError(ctx, "cached document", err)
 	}
-	if (remoteDownloadType(c, cached) || alias || fileChecksumRoute(c, cached, req.Path)) &&
+	if (remoteDownloadType(c, cached) || alias || remoteIndexFile(c, cached, req.Path) ||
+		fileChecksumRoute(c, cached, req.Path)) &&
 		!req.IsFolder && s.RemoteSources != nil {
 		if handled, err := s.traceRemoteItem(r, c, req, p, acc, t); handled {
 			return err

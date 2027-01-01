@@ -10,7 +10,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"net/http"
 	"slices"
 	"strings"
 	"testing"
@@ -547,9 +546,9 @@ func TestUnitInspect(t *testing.T) {
 	}
 }
 
-// npm repositories keep the deploy policy of every package type, with the
-// release and snapshot handling between its checks, in Artifactory's
-// order: blacked out, then the handling, then the patterns.
+// npm repositories keep the deploy policy of every package type, blacked
+// out first and then the patterns, and the release and snapshot handling
+// adds nothing to it.
 func TestUnitAdmitPolicies(t *testing.T) {
 	on, off, all := true, false, "**"
 	deploy := format.Write{Op: format.OpDeploy, Path: "x/-/x-1.0.0-beta.1.tgz"}
@@ -561,25 +560,12 @@ func TestUnitAdmitPolicies(t *testing.T) {
 		// apart; "" admits the write.
 		expected string
 	}{
-		{"blacked out", repo.Config{BlackedOut: &on, HandleSnapshots: &off}, deploy, "is blacked out"},
-		{
-			"handling",
-			repo.Config{HandleSnapshots: &off, ExcludesPattern: &all},
-			deploy,
-			"snapshot release handling",
-		},
+		{"blacked out", repo.Config{BlackedOut: &on, ExcludesPattern: &all}, deploy, "is blacked out"},
 		{"patterns", repo.Config{ExcludesPattern: &all}, deploy, "include/exclude pattern"},
-		{"admitted", repo.Config{HandleReleases: &off}, deploy, ""},
-		// A checksum upload is exempt from the handling, not the patterns.
-		{
-			"checksum",
-			repo.Config{HandleSnapshots: &off},
-			format.Write{Op: format.OpChecksum, Path: deploy.Path},
-			"",
-		},
+		{"handling", repo.Config{HandleReleases: &off, HandleSnapshots: &off}, deploy, ""},
 		{
 			"checksum patterns",
-			repo.Config{HandleSnapshots: &off, ExcludesPattern: &all},
+			repo.Config{ExcludesPattern: &all},
 			format.Write{Op: format.OpChecksum, Path: deploy.Path},
 			"include/exclude pattern",
 		},
@@ -596,74 +582,34 @@ func TestUnitAdmitPolicies(t *testing.T) {
 	}
 }
 
-// handleReleases and handleSnapshots refuse an npm tarball with 409 and
-// the message 7.x gives (KB 000006800), a pre-release being a snapshot.
-// The version is read from the path, so a copy or move is held to it too,
-// and a path that names no version this way is exempt.
-func TestUnitReleaseSnapshotPolicy(t *testing.T) {
+// handleReleases and handleSnapshots refuse no npm tarball, deployed or
+// copied, as captured on JFrog 7.184.0.
+func TestUnitReleaseSnapshotHandlingRefusesNothing(t *testing.T) {
 	w := newWorld(t)
 	off := false
 	releases, snapshots := w.c, w.c
 	releases.Key, releases.HandleSnapshots = "npm-releases", &off
 	snapshots.Key, snapshots.HandleReleases = "npm-snapshots", &off
+	src := w.deploy("y/-/y-2.0.0-rc.1.tgz", pkg("y", "2.0.0-rc.1", ""), nil)
 	for _, c := range []repo.Config{releases, snapshots} {
 		if err := w.st.Repos().Create(w.ctx, c); err != nil {
 			t.Fatal(err)
 		}
-	}
-	try := func(c repo.Config, p, version string) error {
-		w.now = w.now.Add(time.Minute)
-		_, err := w.items.Deploy(w.ctx, item.Deploy{
-			Target: item.Target{Repo: c, Path: p},
-			Body:   bytes.NewReader(pkg("x", version, "")),
-		})
-		return err
-	}
-	for _, c := range []struct {
-		repo    repo.Config
-		path    string
-		refused bool
-	}{
-		{releases, "x/-/x-1.0.0.tgz", false},
-		{releases, "x/-/x-1.0.0+build.1.tgz", false},
-		{releases, "x/-/x-1.0.0-beta.1.tgz", true},
-		{snapshots, "x/-/x-1.0.0-beta.1.tgz", false},
-		{snapshots, "x/-/x-1.0.0.tgz", true},
-		{snapshots, "@s/x/-/@s/x-1.0.0.tgz", true},
-		// Paths that name no version are exempt, as 7.x exempts a path
-		// its layout cannot read.
-		{snapshots, "x/x-1.0.0.tgz", false},
-		{snapshots, "x/-/y-1.0.0.tgz", false},
-		{snapshots, "x/-/x-1.0.0.tar.gz", false},
-		{snapshots, "x/-/x-latest.tgz", false},
-		{snapshots, ".x/-/.x-1.0.0.tgz", false},
-		{snapshots, "readme.md", false},
-	} {
-		err := try(c.repo, c.path, "1.0.0")
-		var refused *format.RejectionError
-		switch {
-		case !c.refused && err != nil:
-			t.Errorf("%s %s: %v", c.repo.Key, c.path, err)
-		case c.refused && (!errors.As(err, &refused) || refused.Status != http.StatusConflict ||
-			refused.Message != "The repository '"+c.repo.Key+"' rejected the resolution of an "+
-				"artifact '"+c.repo.Key+":"+c.path+"' due to conflict in the snapshot release "+
-				"handling policy."):
-			t.Errorf("%s %s: %v", c.repo.Key, c.path, err)
+		for _, version := range []string{"1.0.1", "1.0.2-beta.1", "1.0.3-SNAPSHOT"} {
+			w.now = w.now.Add(time.Minute)
+			if _, err := w.items.Deploy(w.ctx, item.Deploy{
+				Target: item.Target{Repo: c, Path: npm.CanonicalPath("x", version)},
+				Body:   bytes.NewReader(pkg("x", version, "")),
+			}); err != nil {
+				t.Errorf("%s %s: %v", c.Key, version, err)
+			}
 		}
-	}
-	// A copy lands only where the target's handling allows it.
-	src := w.deploy("x/-/x-2.0.0.tgz", pkg("x", "2.0.0", ""), nil)
-	for _, c := range []struct {
-		to     repo.Config
-		failed int
-	}{{releases, 0}, {snapshots, 1}} {
 		res, err := w.items.Transfer(w.ctx, item.Transfer{
 			From: item.Target{Repo: w.c, Path: src.FullPath()},
-			To:   item.Target{Repo: c.to, Path: src.FullPath()},
+			To:   item.Target{Repo: c, Path: src.FullPath()},
 		})
-		if err != nil || res.Failed != c.failed || c.failed > 0 &&
-			!strings.Contains(res.Messages[0].Text, "snapshot release handling") {
-			t.Errorf("copy to %s: %+v %v", c.to.Key, res, err)
+		if err != nil || res.Failed != 0 {
+			t.Errorf("copy to %s: %+v %v", c.Key, res, err)
 		}
 	}
 }

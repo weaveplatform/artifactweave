@@ -222,9 +222,9 @@ func (s alpineItems) serveAlpineIndex(
 
 // alpinePackageReadable reports whether the caller has Read permission on
 // a package an index lists, in c and, through check, at a remote's source.
-// It is permission alone: an index keeps a package whose file the patterns
-// reject and only that file's GET is refused, as 7.x keeps such a package
-// in a Debian or RPM index (RTFACT-30830, RTFACT-30656).
+// It is permission alone: reading an index drops no package whose file the
+// patterns reject. A local repository's index is built without them
+// (alpine.Handler.Work).
 func alpinePackageReadable(
 	ctx context.Context, c repo.Config, path string, acc itemkit.Access,
 	check func(context.Context, string) error,

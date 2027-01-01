@@ -30,6 +30,26 @@ func TestUnitRepoPatterns(t *testing.T) {
 	}
 }
 
+func TestUnitRepoPatternsAcceptsAll(t *testing.T) {
+	for _, c := range []struct {
+		include, exclude *string
+		want             bool
+	}{
+		{want: true},
+		{include: new(""), exclude: new(" , "), want: true},
+		{include: new("**/*"), want: true},
+		{include: new("org/**, **"), want: true},
+		{include: new("org/**")},
+		{exclude: new("x")},
+		{include: new("**/*"), exclude: new("x")},
+	} {
+		p := repo.PatternsOf(repo.Config{IncludesPattern: c.include, ExcludesPattern: c.exclude})
+		if got := p.AcceptsAll(); got != c.want {
+			t.Errorf("%+v: %v", c, got)
+		}
+	}
+}
+
 // A request's path passes the patterns at the root and on a system path, as
 // 7.161.26's RepoBase.accepts lets them through.
 func TestUnitRepoPatternsAcceptsRequest(t *testing.T) {

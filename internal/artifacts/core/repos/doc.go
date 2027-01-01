@@ -38,8 +38,8 @@
 //     hold the shared project guard and authorize before reading a lifetime.
 //   - A configuration prepared and checked for a write (PrepareCreate,
 //     CheckMembers, CheckKeypairs, CheckEnvironments), a patch merged into
-//     a stored configuration (Merge), whether an update owes a reindex
-//     (OwesReindex) and whether a key may be deleted (Protected).
+//     a stored configuration (Merge), the reindex an update owes
+//     (OwedReindex) and whether a key may be deleted (Protected).
 //   - PlanP2Virtual: the members a P2 virtual repository's p2Urls need and
 //     the P2 remote repositories to create for them, for the repositories
 //     API alone; a YAML apply or configuration patch stores p2Urls as

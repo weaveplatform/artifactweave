@@ -1,6 +1,7 @@
 package docker_test
 
 import (
+	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
@@ -288,21 +289,55 @@ func wholeAnswer(method, body string) answer {
 	}}
 }
 
-// A blob or manifest GET through the Docker API answers Range with 200 and
-// the whole content, still with Accept-Ranges: bytes, as 7.71.4 answered a
-// blob GET (RTFACT-30157, open); If-Range changes nothing. A HEAD answers 200
-// with the whole length (#1338). The item route on the same blob still
-// applies the range, as 7.x's does. A ranged GET is a whole download, so it
-// is counted (#1337).
-func TestAccRegistryAnswersRangeWithTheWholeContent(t *testing.T) {
+// rangeAnswers are the answers to a method that serves body in part, one
+// for each of rangeCases and one more for an If-Range that names another
+// file.
+func rangeAnswers(method, body string) []answer {
+	whole := wholeAnswer(method, body)
+	if method == http.MethodHead {
+		return []answer{whole, whole, whole, whole, whole, whole, whole}
+	}
+	n := len(body)
+	part := func(from, to int) answer {
+		return answer{206, body[from : to+1], map[string]string{
+			"Content-Length": strconv.Itoa(to + 1 - from),
+			"Content-Range":  fmt.Sprintf("bytes %d-%d/%d", from, to, n),
+		}}
+	}
+	return []answer{
+		part(0, 3), part(2, 5), part(0, 3), part(0, 3),
+		{416, "", map[string]string{"Content-Range": fmt.Sprintf("bytes */%d", n)}},
+		part(n-2, n-1),
+		whole,
+	}
+}
+
+// rangeCasesAndMismatch are rangeCases and the If-Range that names another
+// file.
+func rangeCasesAndMismatch(sha1 string) [][]string {
+	return append(rangeCases(sha1), []string{"Range", "bytes=0-3", "If-Range", `"nope"`})
+}
+
+// A blob or manifest GET through the Docker API answers Range with 206 and
+// the part, or 416 past the end, as captured on JFrog 7.184.0; an If-Range
+// that names another file gets the whole. A HEAD answers 200 with the whole
+// length (#1338), and a virtual repository answers as its local member. Only
+// the part that starts the file is counted, as on the item route, so a split
+// download counts once.
+func TestAccRegistryAnswersRange(t *testing.T) {
 	const layer = "a layer asked for in part"
 	body := registryManifest("range")
 	w := dockerLocalWorld(t, layer, body)
+	if err := w.db.Repos().Create(t.Context(), *repo.Defaults(&repo.Config{
+		Key: "docker-virtual", Class: repo.Virtual, PackageType: repo.Docker, Repositories: []string{"docker-local"},
+	})); err != nil {
+		t.Fatal(err)
+	}
 	sum := sumsOf(layer)
 	digest := "sha256:" + sum.sha256
 	msum := sumsOf(body)
 	mdigest := "sha256:" + msum.sha256
-	for _, key := range []string{"docker-local", "docker-redirect"} {
+	for _, key := range []string{"docker-local", "docker-redirect", "docker-virtual"} {
 		for _, base := range []string{"/v2/" + key + "/app/", "/artifactory/api/docker/" + key + "/v2/app/"} {
 			for _, c := range []struct{ path, body, sha1 string }{
 				{base + "blobs/" + digest, layer, sum.sha1},
@@ -310,13 +345,14 @@ func TestAccRegistryAnswersRangeWithTheWholeContent(t *testing.T) {
 				{base + "manifests/" + mdigest, body, msum.sha1},
 			} {
 				for _, method := range []string{http.MethodGet, http.MethodHead} {
-					for _, h := range rangeCases(c.sha1) {
+					want := rangeAnswers(method, c.body)
+					for i, h := range rangeCasesAndMismatch(c.sha1) {
 						if key == "docker-redirect" && method == http.MethodGet {
 							// Streamed rather than redirected, to see the answer.
 							h = append(h, "X-JFrog-Download-Redirect-To", "None")
 						}
 						wantAnswer(t, method+" "+c.path+" "+strings.Join(h, " "),
-							w.do(method, c.path, "admin", "", h...), wholeAnswer(method, c.body))
+							w.do(method, c.path, "admin", "", h...), want[i])
 					}
 				}
 			}
@@ -328,16 +364,17 @@ func TestAccRegistryAnswersRangeWithTheWholeContent(t *testing.T) {
 		answer{206, layer[:4], map[string]string{
 			"Content-Range": "bytes 0-3/" + strconv.Itoa(len(layer)), "Content-Length": "4",
 		}})
-	// A ranged GET that does not start at byte 0 is a whole download, and
-	// counted, streamed or redirected.
+	// A download in two parts is counted once, streamed or redirected.
 	for _, key := range []string{"docker-local", "docker-redirect"} {
 		b := "a layer counted whole " + key
 		d := sha256Digest(b)
 		wantStatus(t, w.do(http.MethodPost, "/v2/"+key+"/app/blobs/uploads/?digest="+d, "admin", b),
 			http.StatusCreated)
-		got := w.do(http.MethodGet, "/v2/"+key+"/app/blobs/"+d, "admin", "", "Range", "bytes=2-5")
-		if got.Code != http.StatusOK && got.Code != http.StatusFound {
-			t.Fatalf("%s: %d %q", key, got.Code, got.Body)
+		for _, part := range []string{"bytes=0-3", "bytes=4-"} {
+			got := w.do(http.MethodGet, "/v2/"+key+"/app/blobs/"+d, "admin", "", "Range", part)
+			if got.Code != http.StatusPartialContent && got.Code != http.StatusFound {
+				t.Fatalf("%s: %d %q", key, got.Code, got.Body)
+			}
 		}
 		it := w.item(key, false, "app/_uploads/"+layout.BlobFile(strings.TrimPrefix(d, "sha256:")))
 		if stats, err := w.db.Items().
@@ -348,10 +385,10 @@ func TestAccRegistryAnswersRangeWithTheWholeContent(t *testing.T) {
 	}
 }
 
-// A remote blob or manifest, stored or not, on the first fetch and from the
-// cache, answers Range with the whole content on GET and HEAD alike
-// (#1337, #1338).
-func TestAccRegistryRemoteAnswersRangeWithTheWholeContent(t *testing.T) {
+// A remote blob, stored or not, on the first fetch and from the cache,
+// answers Range in part, and a remote manifest whole, as captured on JFrog
+// 7.184.0. A HEAD answers the whole length (#1338).
+func TestAccRegistryRemoteAnswersRange(t *testing.T) {
 	for _, store := range []bool{true, false} {
 		t.Run("store="+strconv.FormatBool(store), func(t *testing.T) {
 			w := registryWorld(t)
@@ -364,14 +401,17 @@ func TestAccRegistryRemoteAnswersRangeWithTheWholeContent(t *testing.T) {
 				"/artifactory/api/docker/remote/v2/team/image/",
 			} {
 				for _, method := range []string{http.MethodGet, http.MethodHead} {
-					for i := range rangeCases("") {
+					for i := range rangeCasesAndMismatch("") {
 						manifest, layer := registryImage(t, w,
 							"range "+base[:4]+" "+method+" "+strconv.Itoa(i))
-						for _, c := range []struct{ path, body string }{
-							{base + "blobs/" + registryDigest(layer), string(layer)},
-							{base + "manifests/" + registryDigest(manifest), string(manifest)},
+						for _, c := range []struct {
+							path, body string
+							want       answer
+						}{
+							{base + "blobs/" + registryDigest(layer), string(layer), rangeAnswers(method, string(layer))[i]},
+							{base + "manifests/" + registryDigest(manifest), string(manifest), wholeAnswer(method, string(manifest))},
 						} {
-							h := rangeCases(sumsOf(c.body).sha1)[i]
+							h := rangeCasesAndMismatch(sumsOf(c.body).sha1)[i]
 							for _, pass := range []string{"first fetch", "cache"} {
 								wantAnswer(
 									t,
@@ -382,7 +422,7 @@ func TestAccRegistryRemoteAnswersRangeWithTheWholeContent(t *testing.T) {
 										"reader",
 										"",
 										h...),
-									wholeAnswer(method, c.body),
+									c.want,
 								)
 							}
 						}

@@ -552,6 +552,7 @@
       "username_case_test.go"
     ],
     "test/server/artifacts": [
+      "alpine_patterns_test.go",
       "aql_actions_test.go",
       "aql_builds_test.go",
       "aql_related_test.go",
@@ -786,6 +787,7 @@
     ],
     "alpine": [
       "test/server/access/keypair_in_use_test.go",
+      "test/server/artifacts/alpine_patterns_test.go",
       "test/server/artifacts/protocol_download_policy_test.go"
     ],
     "ansible": [

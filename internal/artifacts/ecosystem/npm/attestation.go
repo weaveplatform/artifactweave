@@ -222,7 +222,7 @@ func settleAttestation(
 		return err
 	}
 	// An indexed tarball is at its canonical path, which names its package.
-	name, _, _ := canonicalParts(p)
+	name, _ := canonicalName(p)
 	predicate := predicateType(a, it, name, pv.Version)
 	if predicate == m.Dist.Attestation {
 		return nil

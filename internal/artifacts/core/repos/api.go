@@ -273,12 +273,12 @@ func (r repositories) tx(ctx context.Context, fn func(context.Context) error) er
 	})
 }
 
-func (r repositories) RequestReindex(ctx context.Context, key, by string, at time.Time) error {
+func (r repositories) RequestReindex(ctx context.Context, kind, key, by string, at time.Time) error {
 	// The payload is the one the configuration descriptor has always queued.
 	// A WorkRequest that sets only By always encodes, so the error is nil.
 	payload, _ := json.Marshal(format.WorkRequest{By: by})
 	//nolint:wrapcheck // preserves upstream error identity
-	return r.st.WorkQueue().Enqueue(ctx, format.KindReindex, key, payload, at)
+	return r.st.WorkQueue().Enqueue(ctx, kind, key, payload, at)
 }
 
 func (repositories) Protected(key string) bool { return Protected(key) }
@@ -306,6 +306,6 @@ func (repositories) Merge(
 	return Merge(stored, patch)
 }
 
-func (repositories) OwesReindex(stored, updated repo.Config) bool {
-	return OwesReindex(stored, updated)
+func (repositories) OwedReindex(stored, updated repo.Config) string {
+	return OwedReindex(stored, updated)
 }

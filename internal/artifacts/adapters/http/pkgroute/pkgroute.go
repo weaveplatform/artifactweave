@@ -499,6 +499,14 @@ func RequestFrom(r *http.Request) Request {
 	return q
 }
 
+// CacheRequest is r reading a remote repository's cache alone, as a -cache
+// URL does, for a protocol that can answer without the file on a miss.
+func CacheRequest(r *http.Request) *http.Request {
+	q := RequestFrom(r)
+	q.CacheOnly = true
+	return r.WithContext(context.WithValue(r.Context(), requestKey{}, q))
+}
+
 // MemberRequest keeps the authenticated caller and route while resolving a
 // virtual repository request against one concrete member. Protocol handlers
 // still check both the virtual path and the member path before disclosure.

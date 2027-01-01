@@ -383,6 +383,11 @@ const (
 	// path's request from taking the place of another's, as the payload of
 	// a coalesced request would.
 	KindReindexPath = "reindex.path"
+	// KindAlpineIndex writes an Alpine repository's indexes from its
+	// packages, keyed by the repository's key, without the property writes
+	// of a reindex. The Alpine format runs it. It is named here because a
+	// configuration change asks for it.
+	KindAlpineIndex = "alpine.index"
 )
 
 // WorkRequest is the payload of the work a JFrog operation queues: who
@@ -419,6 +424,15 @@ type Worker interface {
 	// it is read, so a client never reads derived data that lags a
 	// completed write.
 	Owed(c repo.Config, cached bool, path string) []WorkRef
+}
+
+// Settler is a Worker that also keeps a client's own copy of a file it
+// derives, such as Maven's metadata under the deployer snapshot behaviour.
+type Settler interface {
+	// Settles names the work that must run before a client's file is stored
+	// at path in c. Left owed, it would replace that file although nothing
+	// changed after it.
+	Settles(c repo.Config, cached bool, path string) []WorkRef
 }
 
 // Class says what kind of content an item is, for cache expiry (P9),

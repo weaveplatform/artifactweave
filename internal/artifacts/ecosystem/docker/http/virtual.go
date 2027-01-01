@@ -167,7 +167,7 @@ func (g *Registry) serveVirtual(w http.ResponseWriter, r *http.Request, q Reques
 	}
 	w.Header().Set(contentDigestHeader, q.Reference)
 	setFileHeaders(w.Header(), read.q.Repo, read.item.Name)
-	g.serveBlob(w, pullRequest(r), read.q.Repo, read.item)
+	g.serveBlob(w, pullRequest(r, true), read.q.Repo, read.item)
 }
 
 func (g *Registry) findVirtual(r *http.Request, q Request, members []virtual.Member, revision string) (virtualRead, error) {

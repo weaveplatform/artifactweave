@@ -396,11 +396,13 @@ func TestUnitPluginMetadata(t *testing.T) {
 	}
 }
 
-// Under deployer a deploy leaves every level of metadata to the client:
-// nothing is queued or derived. A delete of other files recalculates it, as
-// JFrog says of 7.x (RTFACT-26651), so the metadata no longer lists what
-// was deleted and still lists every other snapshot (RTFACT-26126). A
-// delete of the metadata itself writes nothing back.
+// Under deployer a deployed version derives the artifact level, and a
+// client's own file stands until the next one (captured on JFrog 7.184.0).
+// A delete of other files recalculates it, as JFrog says of 7.x
+// (RTFACT-26651), so the metadata no longer lists what was deleted and still
+// lists every other snapshot (RTFACT-26126). A delete of the metadata itself
+// writes nothing back, and a snapshot folder's metadata is only ever the
+// client's.
 func TestUnitDeployerMetadata(t *testing.T) {
 	w := newMetaWorld(t, func(c *repo.Config) { c.SnapshotVersionBehavior = repo.Deployer })
 	dir := "com/acme/app/"
@@ -413,10 +415,20 @@ func TestUnitDeployerMetadata(t *testing.T) {
 	w.deploy(dir+"2.0-SNAPSHOT/app-2.0-20261017.090000-1.pom", nil)
 	w.deploy(dir+"2.0-SNAPSHOT/app-2.0-20261017.090000-1.jar", nil)
 	w.deploy(dir+"2.0-SNAPSHOT/maven-metadata.xml", nil, "client snapshot")
+	if got := w.queued(); got[maven.KindMetadata] != 1 || got[maven.KindPlugins] != 1 || len(got) != 2 {
+		t.Fatalf("a deploy queued %v", got)
+	}
+	derived, by, _ := w.get(dir + "maven-metadata.xml")
+	if by.ModifiedBy != maven.Deriver ||
+		!strings.Contains(derived, "<latest>2.0</latest>") ||
+		!strings.Contains(derived, "<release>2.0</release>") ||
+		!strings.Contains(derived, "<version>1.0-SNAPSHOT</version>") {
+		t.Fatalf("artifact level after the deploys:\n%s", derived)
+	}
 	w.deploy(dir+"maven-metadata.xml", nil, "client")
 	w.deploy("com/acme/maven-metadata.xml", nil, "client plugins")
 	if got := w.queued(); len(got) != 0 {
-		t.Fatalf("a deploy queued %v", got)
+		t.Fatalf("a client's metadata queued %v", got)
 	}
 	if body, _, _ := w.get(dir + "maven-metadata.xml"); body != "client" {
 		t.Fatalf("%q", body)
@@ -444,17 +456,43 @@ func TestUnitDeployerMetadata(t *testing.T) {
 		!strings.Contains(body, "<version>2.0-SNAPSHOT</version>") {
 		t.Errorf("artifact level after the deletes:\n%s", body)
 	}
-	body, _, _ = w.get(dir + "1.0-SNAPSHOT/maven-metadata.xml")
-	if !strings.Contains(body, "<buildNumber>1</buildNumber>") {
-		t.Errorf("a deployer's -SNAPSHOT folder:\n%s", body)
+	if _, _, ok := w.get(dir + "1.0-SNAPSHOT/maven-metadata.xml"); ok {
+		t.Error("snapshot metadata derived on a delete")
 	}
-	body, _, _ = w.get(dir + "2.0-SNAPSHOT/maven-metadata.xml")
-	if !strings.Contains(body, "<value>2.0-20261017.090000-1</value>") {
-		t.Errorf("a deployer's unique folder:\n%s", body)
+	if body, _, _ = w.get(dir + "2.0-SNAPSHOT/maven-metadata.xml"); body != "client snapshot" {
+		t.Errorf("the client's snapshot metadata: %q", body)
 	}
 	// The run found no plugin, and keeps a group file it did not write.
 	if body, _, _ := w.get("com/acme/maven-metadata.xml"); body != "client plugins" {
 		t.Errorf("plugin level after the deletes: %q", body)
+	}
+}
+
+// A client's own artifact-level or group-level metadata stands under
+// deployer when it follows a POM whose work has not run: that work runs
+// before the file is stored, and the next version replaces both.
+func TestUnitDeployerMetadataAfterUnreadDeploy(t *testing.T) {
+	w := newMetaWorld(t, func(c *repo.Config) { c.SnapshotVersionBehavior = repo.Deployer })
+	const g, dir = "com.acme", "com/acme/"
+	pom := func(v string) {
+		w.deploy(dir+"foo-maven-plugin/"+v+"/foo-maven-plugin-"+v+".pom", nil,
+			pomOf(g, "foo-maven-plugin", v, "maven-plugin", "Foo"))
+	}
+	pom("1.0")
+	paths := []string{dir + "foo-maven-plugin/maven-metadata.xml", dir + "maven-metadata.xml"}
+	for _, p := range paths {
+		w.deploy(p, nil, "client")
+	}
+	for _, p := range paths {
+		if body, _, _ := w.get(p); body != "client" {
+			t.Errorf("%s: %q", p, body)
+		}
+	}
+	pom("2.0")
+	for p, want := range map[string]string{paths[0]: "<latest>2.0</latest>", paths[1]: "<prefix>foo</prefix>"} {
+		if body, it, _ := w.get(p); it.ModifiedBy != maven.Deriver || !strings.Contains(body, want) {
+			t.Errorf("%s after the next version: %q", p, body)
+		}
 	}
 }
 
@@ -547,7 +585,7 @@ func TestUnitOwed(t *testing.T) {
 		{local, false, "com/acme/app/1.0/app-1.0.jar", nil},
 		{local, true, "com/acme/app/maven-metadata.xml", nil},
 		{repo.Config{Key: "r", Class: repo.Remote}, false, "com/acme/app/maven-metadata.xml", nil},
-		// Under deployer only a delete asks for work, which a read waits for.
+
 		{
 			repo.Config{Key: "m", Class: repo.Local, SnapshotVersionBehavior: repo.Deployer},
 			false, "com/acme/app/maven-metadata.xml",

@@ -205,9 +205,9 @@ func TestUnitRelevantKeepsMaxUniqueSnapshotsForNuGet(t *testing.T) {
 
 // The v2 read keeps the checksum policy and the release and snapshot
 // handling for the Maven family alone, as 7.161.26's annotations name it,
-// though a local or federated npm repository applies them too (#481): the
-// sources that show npm applying them ([KB] 000006800, RTFACT-14280) say
-// nothing of the v2 read, and its v1 read carries them (#1494).
+// though a local or federated npm repository applies the checksum policy
+// too (#481): the source that shows npm applying it (RTFACT-14280) says
+// nothing of the v2 read, and its v1 read carries them all (#1494).
 func TestUnitRelevantKeepsTheDeployPolicyForTheMavenFamily(t *testing.T) {
 	for _, tc := range []struct {
 		class repo.Class
