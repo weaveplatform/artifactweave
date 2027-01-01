@@ -2390,7 +2390,7 @@ paths:
         path its package.json gives, with its properties, and indexed there. A tarball without a readable
         package.json is left where it is, and so is one whose canonical path already holds the same content,
         which needs no move. A tarball whose canonical path holds anything else, or whose move the
-        repository refuses, as its release and snapshot handling may, is left where it is too, and the
+        repository refuses, as its include and exclude patterns may, is left where it is too, and the
         conversion fails naming it, after moving every other tarball; the queue retries a failed conversion
         and parks it once its retries run out, for resume to queue again. The conversion is queued on the
         persistent work queue under the repository''s key and runs in the background: asking again while one
