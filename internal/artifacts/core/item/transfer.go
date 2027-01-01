@@ -335,13 +335,11 @@ func (s *Service) planItems(
 	hooks, env := s.format(t.To.Repo.PackageType), s.env()
 	gate := s.transferGate(ctx, t)
 	var steps []step
-	var skipped []string
+	skipped := map[string]bool{}
 	var refused []model.Item
 	for i, src := range sources {
 		full := src.FullPath()
-		if slices.ContainsFunc(skipped, func(p string) bool {
-			return strings.HasPrefix(full, p+"/")
-		}) {
+		if below(skipped, full) {
 			res.Failed++
 			continue
 		}
@@ -373,7 +371,7 @@ func (s *Service) planItems(
 		if problem != "" {
 			res.fail(t, st, problem)
 			if src.Folder {
-				skipped = append(skipped, full)
+				skipped[full] = true
 			}
 			switch {
 			case st.refused == NothingRefused:
@@ -399,6 +397,20 @@ func (s *Service) planItems(
 		steps = append(steps, st)
 	}
 	return withoutHollow(steps, refused), nil
+}
+
+// below reports whether full lies below one of folders. It looks up the
+// folders above full, so a transfer that skips many costs no more per item.
+func below(folders map[string]bool, full string) bool {
+	if len(folders) == 0 {
+		return false
+	}
+	for dir := path.Dir(full); dir != "."; dir = path.Dir(dir) {
+		if folders[dir] {
+			return true
+		}
+	}
+	return false
 }
 
 // planStep plans one item at dst: what the target's format admits there,

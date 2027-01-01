@@ -77,3 +77,19 @@ func TestUnitTransferExistingFolderCurrentAuthority(t *testing.T) {
 		})
 	}
 }
+
+// Only what lies below a skipped folder is skipped, at any depth: not the
+// folder itself, nor a neighbour whose name begins with its name.
+func TestUnitBelowSkippedFolder(t *testing.T) {
+	skipped := map[string]bool{"a/b": true}
+	for p, want := range map[string]bool{
+		"a/b/c": true, "a/b/c/d/e.txt": true, "a/b": false, "a/bc/d": false, "a/c": false, "b/a": false, "x": false,
+	} {
+		if got := below(skipped, p); got != want {
+			t.Errorf("%s: %v, want %v", p, got, want)
+		}
+		if below(nil, p) {
+			t.Errorf("%s is below nothing", p)
+		}
+	}
+}
