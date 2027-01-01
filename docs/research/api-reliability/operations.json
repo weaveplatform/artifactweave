@@ -26577,7 +26577,7 @@
     ],
     "review_family": "release-bundle-v2-promotions",
     "effects": "resource mutation/action; see served contract and handler calls",
-    "retry": "key: Idempotency-Key not accepted yet and answers 400; reconcile ambiguous completion before retrying",
+    "retry": "none (record-reconciliation): no retry protection; each call adds a record or reverses the newest; read the records before repeating",
     "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
     "response_collections": [
       "200 application/json.artifact_additional_properties[]",
@@ -26621,7 +26621,7 @@
     ],
     "review_family": "release-bundle-v2-promotions",
     "effects": "resource mutation/action; see served contract and handler calls",
-    "retry": "key: Idempotency-Key not accepted yet and answers 400; reconcile ambiguous completion before retrying",
+    "retry": "none (record-reconciliation): no retry protection; each call adds a record or reverses the newest; read the records before repeating",
     "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
     "pagination_execution": "not a collection",
     "evidence": [

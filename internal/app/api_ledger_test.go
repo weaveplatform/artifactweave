@@ -1117,6 +1117,7 @@ var apiReviewNoneRetry = map[string]string{
 	"protocol-reconciliation": "reconcile through the protocol's own identifiers and status operations; its clients send no key",
 	"external-effect":         "the effect reaches another service, peer, upstream or the file system and cannot roll back; reconcile before repeating",
 	"read-or-write":           "retry proven reads only; reconcile writes",
+	"record-reconciliation":   "each call adds a record or reverses the newest; read the records before repeating",
 }
 
 // apiReviewDerive takes retry, admission and pagination_execution from the

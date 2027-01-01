@@ -726,7 +726,8 @@ paths:
       tags:
         - management
       x-cost: expensive
-      x-idempotency: key
+      x-idempotency: none
+      x-idempotency-reason: record-reconciliation
       x-oracle-source: https://docs.jfrog.com/governance/reference/createpromotion.md
       x-since: 7.63.2
   /api/v2/promotion/records/{name}/{version}/{created}:
@@ -1081,7 +1082,8 @@ paths:
       tags:
         - management
       x-cost: expensive
-      x-idempotency: key
+      x-idempotency: none
+      x-idempotency-reason: record-reconciliation
       x-oracle-source: https://docs.jfrog.com/governance/reference/rollbackpromotion.md
       x-since: 7.63.2
   /api/v2/promotion/statuses/{name}/{version}/{created}:
