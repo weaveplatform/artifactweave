@@ -258,6 +258,12 @@ Gradle, Ivy or SBT virtual repository stores the flag with no effect is inferred
 
 ### 3.2 When Artifactory recalculates
 
+- **Captured on JFrog 7.184.0** (2027-01-01) **under `deployer`:** a deploy of releases and a
+  snapshot, and a later delete, both write the artifact-level `maven-metadata.xml`
+  (`latest` the snapshot, `release` the highest release). The snapshot folder's own is never
+  written: it answers 404 after the deploy, after the delete of a release and after the
+  delete of a snapshot's file. A client's own artifact-level file replaces the server's until
+  the next change. So 2.1's "Metadata will not be generated" holds for the snapshot level only.
 - **[S] After a file is created** in a local repository of the Maven group, or one with the
   Maven layout, whose path is a valid Maven artifact path, unless it is a snapshot under
   `deployer` (`MavenMetadataCalculationInterceptor.afterCreate`):
@@ -502,6 +508,11 @@ highest in version order, whatever the upload order.
 
 ## 8. Version tokens
 
+- **Captured on JFrog 7.184.0** (2027-01-01): with `2.0` excluded by the local repository's
+  `excludesPattern`, a GET of `[RELEASE]` answers 404 "Rejected artifact download request:
+  The repository '<repo>' rejected the artifact '<repo>:<path of 2.0>' due to its
+  include/exclude pattern settings." It does not step down to `1.0`, and
+  `maven-metadata.xml` still lists both.
 - **[S]** Download paths are rewritten before resolution, in local repositories, unless
   `request.disableVersionTokens` is set (`LatestVersionResolver.getDynamicVersionContext`,
   `LocalLatestVersionResolver`):
@@ -639,10 +650,8 @@ These go to the live-comparison list ([#216](https://github.com/weaveplatform/ar
 20. Whether 7.x resolves `[RELEASE]` and `[INTEGRATION]` under a layout without both
     integration revisions, as RTFACT-17515 did in 6.12, or looks the path up as it is, as
     its documentation says (section 8).
-21. What 7.x recalculates under `deployer` after a delete (3.2): only the deleted file's
-    folder and, for a POM, its artifact folder, as 6.20's `afterDelete` asks, or every level
-    of the package, as artifactweave does; and what a recalculated snapshot folder says when
-    it holds unique builds.
+21. What 7.x recalculates under `deployer` after a delete: **answered** on 7.184.0, the
+    artifact level alone (3.2).
 22. How 7.x reads a POM whose declaration names an encoding other than ISO-8859-1 or UTF-8,
     one it does not know, and one with non-UTF-8 bytes and no declaration (section 6).
 23. Whether 7.x's commercial filter (`MavenForceAuthenticationFilter`, not public) applies
@@ -684,7 +693,7 @@ Checked against Artifactory 7.161.32 on 2026-10-17 ([#341](https://github.com/we
 [generatemavenpomfile](https://docs.jfrog.com/artifactory/reference/generatemavenpomfile.md).
 
 **Confirmed for 7.x:**
-- The three snapshot behaviours, and no metadata generated on a deploy under `deployer` (2.1).
+- The three snapshot behaviours, and no snapshot-level metadata under `deployer` (2.1, 3.2).
 - The two checksum policies and their 404 and 409 (section 4). Under `client-checksums` a
   GET of a sidecar the client never sent answers 404 ([D]
   [local-repositories](https://docs.jfrog.com/artifactory/docs/local-repositories.md):

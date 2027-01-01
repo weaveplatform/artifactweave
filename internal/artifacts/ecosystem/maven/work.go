@@ -31,8 +31,7 @@ const (
 func (Handler) WorkKinds() []string { return []string{KindMetadata, KindPlugins, KindSnapshots} }
 
 // Work rebuilds the metadata one item names from the package index as it
-// stands now, under deployer as under the other behaviours, since only a
-// delete asks for it there, or applies the package's maxUniqueSnapshots. A
+// stands now, or applies the package's maxUniqueSnapshots. A
 // repository that is gone, or no longer a local repository of the Maven
 // group, owes nothing.
 func (Handler) Work(ctx context.Context, env format.Env, it work.WorkItem) error {
@@ -128,11 +127,10 @@ func Hosted(c repo.Config) bool {
 	return c.Class == repo.Local || c.Class == repo.Federated
 }
 
-// queued reports whether a write in c queues Maven metadata: one where
-// metadata is derived, except under the deployer snapshot behaviour, which
-// leaves a deploy's metadata to the client: Artifactory 7.x's documentation
-// of the setting says "Metadata will not be generated when selecting the
-// Deployer option". A delete queues it under deployer too (Deleted).
+// queued reports whether a client's metadata file, and a plugin POM, queue
+// Maven metadata in c: where metadata is derived, except under the deployer
+// snapshot behaviour, which keeps the client's own files until a version is
+// next deployed or deleted.
 func queued(c repo.Config, cached bool) bool {
 	return derived(c, cached) && c.SnapshotVersionBehavior != repo.Deployer
 }
@@ -140,6 +138,10 @@ func queued(c repo.Config, cached bool) bool {
 // queueWrite asks for the metadata a file written at p changes: its
 // package's, for a file of a version or for the client's own
 // artifact-level metadata, which the run replaces with the server's.
+// A version's file queues it under deployer too: JFrog documents that
+// "Metadata will not be generated when selecting the Deployer option", but
+// 7.184.0 was captured deriving the artifact level there after a deploy, and
+// without it a client that writes no metadata of its own finds no version.
 // A snapshot folder's metadata from the client is the deploy rules' (#278).
 func queueWrite(
 	ctx context.Context,
@@ -150,12 +152,12 @@ func queueWrite(
 	co Coordinates,
 	indexed bool,
 ) error {
-	if !queued(c, cached) {
+	if !derived(c, cached) {
 		return nil
 	}
 	name := co.Package
 	if !indexed {
-		if !IsMetadata(p) || IsSnapshotMetadata(p) {
+		if !queued(c, cached) || !IsMetadata(p) || IsSnapshotMetadata(p) {
 			return nil
 		}
 		var ok bool

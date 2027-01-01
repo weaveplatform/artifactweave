@@ -205,7 +205,7 @@ func (Handler) Reindex(ctx context.Context, env format.Env, c repo.Config) error
 
 // Classify reports maven-metadata.xml as derived, since #279 writes it
 // from the index and a replica recomputes it, except under deployer, where
-// the client writes every level and only a delete has it rewritten; a
+// a client's own file stands until a version next changes; a
 // non-unique snapshot and a Nexus index file as metadata, since a later
 // deploy changes them under the same path; and every other file as unique.
 func (Handler) Classify(c repo.Config, p string) format.Class {

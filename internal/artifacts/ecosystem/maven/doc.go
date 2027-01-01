@@ -80,14 +80,15 @@
 //     the repository's snapshotVersionBehavior included.
 //   - maven-metadata.xml is derived from the package index through the
 //     work queue, never on the write's path, and a read of it waits for the
-//     work it is owed (Owed); under deployer a deploy leaves the client's
-//     file, and only a delete has it rewritten.
+//     work it is owed (Owed); under deployer the artifact level is derived
+//     as well, a client's own file stands until a version next changes, and
+//     a snapshot folder's file is the client's alone.
 //   - Snapshot renaming, checksum sidecar mapping and -SNAPSHOT resolution
 //     apply only under a layout equal to maven-2-default (IsMavenLayout).
 //   - In a local repository or a remote's cache, a non-unique snapshot
-//     name and a version token resolve only to files the repository's
-//     include and exclude patterns accept, as JFrog says an excluded
-//     artifact is not resolved from the repository. A remote's
+//     name resolves only to files the repository's include and exclude
+//     patterns accept, while a version token names the newest file whatever
+//     they say, and its download is then refused. A remote's
 //     maven-metadata.xml that its download policy refuses counts as
 //     absent, so the path is fetched as asked and its own check decides.
 //   - Upstream metadata and POMs are bounded and checked before they are

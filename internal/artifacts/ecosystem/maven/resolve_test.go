@@ -245,10 +245,10 @@ func TestUnitResolveSnapshotBehaviours(t *testing.T) {
 	}
 }
 
-// [RELEASE] and [INTEGRATION] resolve among the files the repository's
-// patterns accept, as a snapshot does, and with none left the path is looked
-// up as it is. A file the caller may not read still takes part: the resolved
-// path's own check refuses it.
+// [RELEASE] and [INTEGRATION] resolve whatever the repository's patterns and
+// the caller's grants say of the newest file: the resolved path's own check
+// refuses it, and no older file stands in for it (captured on JFrog 7.184.0
+// for an excluded [RELEASE]).
 func TestUnitResolveTokensFollowPatterns(t *testing.T) {
 	dir := "com/acme/app/"
 	release := format.Download{Path: dir + "[RELEASE]/app-[RELEASE].jar"}
@@ -257,11 +257,11 @@ func TestUnitResolveTokensFollowPatterns(t *testing.T) {
 	// The patterns change after the deploys, which they would refuse.
 	excludes, includes := dir+"2.0/**", "org/**"
 	w.c.ExcludesPattern = &excludes
-	if got := w.resolve(release); got != dir+"1.0/app-1.0.jar" {
+	if got := w.resolve(release); got != dir+"2.0/app-2.0.jar" {
 		t.Errorf("newest release excluded: %s", got)
 	}
 	w.c.ExcludesPattern, w.c.IncludesPattern = nil, &includes
-	if got := w.resolve(release); got != release.Path {
+	if got := w.resolve(release); got != dir+"2.0/app-2.0.jar" {
 		t.Errorf("every release excluded: %s", got)
 	}
 	w.c.IncludesPattern = nil
@@ -283,7 +283,7 @@ func TestUnitResolveTokensFollowPatterns(t *testing.T) {
 	excludes = lib + "1.0-20261017100000/**"
 	w.c.ExcludesPattern = &excludes
 	integration := format.Download{Path: lib + "1.0-[INTEGRATION]/lib-1.0-[INTEGRATION].jar"}
-	if got := w.resolve(integration); got != lib+"1.0-20261017090000/lib-1.0-20261017090000.jar" {
+	if got := w.resolve(integration); got != lib+"1.0-20261017100000/lib-1.0-20261017100000.jar" {
 		t.Errorf("newest integration excluded: %s", got)
 	}
 }

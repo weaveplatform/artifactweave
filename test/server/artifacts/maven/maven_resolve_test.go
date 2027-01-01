@@ -167,11 +167,10 @@ func TestAccMavenDownloadsResolveVersions(t *testing.T) {
 	)
 }
 
-// A version token resolves to the newest release the repository's patterns
-// accept, as JFrog says an excluded artifact is not resolved from the
-// repository ([I], #216); with every release excluded the token's own path
-// is looked up and not found.
-func TestAccMavenTokensSkipExcludedReleases(t *testing.T) {
+// A version token names the newest release though the repository's patterns
+// exclude it, and the download is refused: an older release never stands in
+// for it (captured on JFrog 7.184.0).
+func TestAccMavenTokensRefuseExcludedReleases(t *testing.T) {
 	w := newItemWorld(t, false)
 	ctx := context.Background()
 	c := *repo.Defaults(&repo.Config{Key: "mvn-local", Class: repo.Local, PackageType: repo.Maven})
@@ -192,12 +191,16 @@ func TestAccMavenTokensSkipExcludedReleases(t *testing.T) {
 	}
 	exclude("com/acme/app/2.0/**")
 	rec := w.do("GET", dir+"[RELEASE]/app-[RELEASE].jar", "reader", "")
-	wantStatus(t, rec, http.StatusOK)
-	if rec.Body.String() != "jar 1.0" {
-		t.Errorf("newest release excluded: %q", rec.Body)
+	wantStatus(t, rec, http.StatusNotFound)
+	if !strings.Contains(rec.Body.String(), "mvn-local:com/acme/app/2.0/app-2.0.jar") {
+		t.Errorf("newest release excluded: %s", rec.Body)
 	}
-	exclude("com/acme/app/*.0/**")
-	wantStatus(t, w.do("GET", dir+"[RELEASE]/app-[RELEASE].jar", "reader", ""), http.StatusNotFound)
+	exclude("com/acme/app/1.0/**")
+	rec = w.do("GET", dir+"[RELEASE]/app-[RELEASE].jar", "reader", "")
+	wantStatus(t, rec, http.StatusOK)
+	if rec.Body.String() != "jar 2.0" {
+		t.Errorf("older release excluded: %q", rec.Body)
+	}
 }
 
 // The repository's patterns never refuse the Maven index, a system path in
