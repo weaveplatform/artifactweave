@@ -7,20 +7,17 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/weaveplatform/artifactweave/internal/access"
+	"github.com/weaveplatform/artifactweave/internal/access/accesstest"
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
-	"github.com/weaveplatform/artifactweave/internal/access/core/authn"
-	"github.com/weaveplatform/artifactweave/internal/access/core/authz"
-	"github.com/weaveplatform/artifactweave/internal/access/core/model"
-	"github.com/weaveplatform/artifactweave/internal/access/core/project"
 	appsql "github.com/weaveplatform/artifactweave/internal/app/adapters/sql"
 	"github.com/weaveplatform/artifactweave/internal/app/adapters/sql/sqlite"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/repos"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 )
 
 // openSnapshotStore opens a store with ann, a member of devs, which holds the
-// role dev in project alpha; new users join starters.
+// role dev in project alpha, the owner of alpha-libs; new users join starters.
 func openSnapshotStore(t *testing.T) *appsql.Store {
 	t.Helper()
 	ctx := t.Context()
@@ -30,13 +27,14 @@ func openSnapshotStore(t *testing.T) *appsql.Store {
 	}
 	t.Cleanup(func() { _ = s.Close() })
 	for _, err := range []error{
-		s.Groups().Create(ctx, model.Group{Name: "devs"}),
-		s.Groups().Create(ctx, model.Group{Name: "starters", AutoJoin: true}),
-		s.Users().Create(ctx, model.User{Name: "ann", Groups: []string{"devs"}, Status: model.UserEnabled}),
-		s.Projects().Create(ctx, model.Project{Key: "alpha", DisplayName: "Alpha"}),
+		s.Groups().Create(ctx, accesstest.Group{Name: "devs"}),
+		s.Groups().Create(ctx, accesstest.Group{Name: "starters", AutoJoin: true}),
+		s.Users().Create(ctx, accesstest.User{Name: "ann", Groups: []string{"devs"}, Status: accesstest.UserEnabled}),
+		s.Projects().Create(ctx, accesstest.Project{Key: "alpha", DisplayName: "Alpha"}),
+		s.Repos().Create(ctx, *repo.Defaults(&repo.Config{Key: "alpha-libs", Class: repo.Local, ProjectKey: "alpha"})),
 		s.Projects().PutRole(ctx, devRole("READ_REPOSITORY")),
-		s.Projects().PutMember(ctx, model.ProjectMember{
-			ProjectKey: "alpha", Type: model.PrincipalGroup, Name: "devs", Roles: []string{"dev"},
+		s.Projects().PutMember(ctx, accesstest.ProjectMember{
+			ProjectKey: "alpha", Type: accesstest.PrincipalGroup, Name: "devs", Roles: []string{"dev"},
 		}),
 	} {
 		if err != nil {
@@ -46,11 +44,17 @@ func openSnapshotStore(t *testing.T) *appsql.Store {
 	return s
 }
 
-func devRole(action string) model.Role {
-	return model.Role{
-		ProjectKey: "alpha", Name: "dev", Type: model.RoleCustom,
+func devRole(action string) accesstest.Role {
+	return accesstest.Role{
+		ProjectKey: "alpha", Name: "dev", Type: accesstest.RoleCustom,
 		Environments: []string{"DEV"}, Actions: []string{action},
 	}
+}
+
+// holds reports whether d holds want on a file of alpha-libs, which only the
+// role dev can grant.
+func holds(d accessapi.Decider, want accessapi.Actions) bool {
+	return d.Allows(accessapi.ResourceArtifact, accessapi.Repo{Key: "alpha-libs", Class: "local"}, "a.txt", want)
 }
 
 // Every authorized request evaluates permissions, which only reads, so an
@@ -64,17 +68,7 @@ func devRole(action string) model.Role {
 func TestAccPermissionSnapshotBesideTheWriter(t *testing.T) {
 	ctx := t.Context()
 	s := openSnapshotStore(t)
-	a, err := authn.NewAuthenticator(s.Users(), s.Settings(), authn.Options{Groups: s.Groups()})
-	if err != nil {
-		t.Fatal(err)
-	}
-	m, err := access.New(access.Deps{
-		Store: s, ProjectRepositories: repos.NewProjectRepositoryReader(s), Authenticator: a,
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	az := m.API().Authorizer
+	az := accesstest.Over(t, s, accesstest.WithProjectRepositories(repos.NewProjectRepositoryReader(s))).API().Authorizer
 	w := holdWriter(t, s)
 	defer w.release()
 
@@ -85,26 +79,28 @@ func TestAccPermissionSnapshotBesideTheWriter(t *testing.T) {
 		readers.Go(func() {
 			for _, c := range []struct {
 				name, group string
+				reads       bool
 				evaluate    func() (accessapi.Decider, error)
 			}{
-				{"Authorize", "devs", func() (accessapi.Decider, error) {
+				{"Authorize", "devs", true, func() (accessapi.Decider, error) {
 					_, d, err := az.Authorize(ctx, stored, false)
 					return d, err //nolint:wrapcheck // the test reports it
 				}},
-				{"Authorize transient", "starters", func() (accessapi.Decider, error) {
+				{"Authorize transient", "starters", false, func() (accessapi.Decider, error) {
 					_, d, err := az.Authorize(ctx, transient, false)
 					return d, err //nolint:wrapcheck // the test reports it
 				}},
-				{"For", "devs", func() (accessapi.Decider, error) { return az.For(ctx, stored) }},
-				{"Decide", "devs", func() (accessapi.Decider, error) {
+				{"For", "devs", true, func() (accessapi.Decider, error) { return az.For(ctx, stored) }},
+				{"Decide", "devs", true, func() (accessapi.Decider, error) {
 					return az.Decide(ctx, accessapi.Subject{Name: "ann", Groups: []string{"devs"}}, false)
 				}},
 			} {
 				d, err := c.evaluate()
 				if err != nil {
 					t.Errorf("%s beside the writer: %v", c.name, err)
-				} else if got := d.Groups(); !slices.Equal(got, []string{c.group}) {
-					t.Errorf("%s beside the writer: groups %v, want %s", c.name, got, c.group)
+				} else if got := d.Groups(); !slices.Equal(got, []string{c.group}) || holds(d, accessapi.ActionRead) != c.reads {
+					t.Errorf("%s beside the writer: groups %v, reads %t; want %s, %t",
+						c.name, got, holds(d, accessapi.ActionRead), c.group, c.reads)
 				}
 			}
 		})
@@ -118,54 +114,76 @@ func TestAccPermissionSnapshotBesideTheWriter(t *testing.T) {
 	}
 }
 
+// changedAfterGuard is a store that commits change once, as soon as an
+// evaluation has read the project guard, its first read.
+type changedAfterGuard struct {
+	*appsql.Store
+	change func()
+}
+
+func (s changedAfterGuard) Projects() accesstest.ProjectStore {
+	return changedProjects{s.Store.Projects(), s.change}
+}
+
+type changedProjects struct {
+	accesstest.ProjectStore
+	change func()
+}
+
+func (p changedProjects) Guard(ctx context.Context) error {
+	if err := p.ProjectStore.Guard(ctx); err != nil {
+		return err //nolint:wrapcheck // test double
+	}
+	p.change()
+	return nil
+}
+
 // A change that commits between two reads of one evaluation reaches neither:
-// the evaluation sees the role and the group as they were, and the next one
-// sees both as the commit left them, so a right taken away is gone from the
-// next request.
+// the evaluation takes the group and the role as they were at its first read,
+// although it reads both after the commit, and the next one sees both as the
+// commit left them, so a right taken away is gone from the next request.
 func TestAccPermissionSnapshotKeepsOneState(t *testing.T) {
 	ctx := t.Context()
 	s := openSnapshotStore(t)
-	type state struct{ groups, actions []string }
-	read := func(ctx context.Context) state {
-		t.Helper()
-		u, err := s.Users().Get(ctx, "ann")
-		if err != nil {
-			t.Fatal(err)
-		}
-		roles, err := project.Service{Store: s}.AssignedRoles(ctx, "alpha", "ann", []string{"devs"})
-		if err != nil || len(roles) != 1 {
-			t.Fatalf("assigned roles = %v, %v; want one", roles, err)
-		}
-		return state{u.Groups, roles[0].Actions}
-	}
-	want := func(when string, got state, groups, actions []string) {
-		t.Helper()
-		if !slices.Equal(got.groups, groups) || !slices.Equal(got.actions, actions) {
-			t.Errorf("%s: groups %v, role actions %v; want %v, %v", when, got.groups, got.actions, groups, actions)
-		}
-	}
-	before, after := []string{"READ_REPOSITORY"}, []string{"ANNOTATE_REPOSITORY"}
-	identities := authz.Identities{Store: s}
-	if err := identities.Snapshot(ctx, func(snapshot context.Context) error {
-		want("before the change", read(snapshot), []string{"devs"}, before)
-		if err := s.Tx(ctx, func(ctx context.Context) error {
-			if err := s.Projects().PutRole(ctx, devRole(after[0])); err != nil {
-				return err //nolint:wrapcheck // the test reports it
+	commits := 0
+	var once sync.Once
+	st := changedAfterGuard{s, func() {
+		once.Do(func() {
+			// The test's context, not the evaluation's, so this is a
+			// transaction of its own.
+			if err := s.Tx(ctx, func(ctx context.Context) error {
+				if err := s.Projects().PutRole(ctx, devRole("ANNOTATE_REPOSITORY")); err != nil {
+					return err //nolint:wrapcheck // the test reports it
+				}
+				//nolint:wrapcheck // the test reports it
+				return s.Users().Update(ctx, accesstest.User{Name: "ann", Status: accesstest.UserEnabled})
+			}); err != nil {
+				t.Fatal(err)
 			}
-			//nolint:wrapcheck // the test reports it
-			return s.Users().Update(ctx, model.User{Name: "ann", Status: model.UserEnabled})
-		}); err != nil {
-			t.Fatal(err)
+			commits++
+		})
+	}}
+	az := accesstest.Over(t, st, accesstest.WithProjectRepositories(repos.NewProjectRepositoryReader(s))).API().Authorizer
+	ann := kernel.Principal{Name: "ann", Password: true}
+	want := func(when string, d accessapi.Decider, err error, groups []string, read, annotate bool) {
+		t.Helper()
+		if err != nil {
+			t.Fatalf("%s: %v", when, err)
 		}
-		want("after the change, in the same evaluation", read(snapshot), []string{"devs"}, before)
-		return nil
-	}); err != nil {
-		t.Fatal(err)
+		if got := d.Groups(); !slices.Equal(got, groups) ||
+			holds(d, accessapi.ActionRead) != read || holds(d, accessapi.ActionAnnotate) != annotate {
+			t.Errorf("%s: groups %v, read %t, annotate %t; want %v, %t, %t", when, got,
+				holds(d, accessapi.ActionRead), holds(d, accessapi.ActionAnnotate), groups, read, annotate)
+		}
 	}
-	if err := identities.Snapshot(ctx, func(ctx context.Context) error {
-		want("in the next evaluation", read(ctx), nil, after)
-		return nil
-	}); err != nil {
-		t.Fatal(err)
+	_, d, err := az.Authorize(ctx, ann, false)
+	want("the evaluation the change commits in", d, err, []string{"devs"}, true, false)
+	if commits != 1 {
+		t.Fatalf("the change committed %d times during the evaluation; want once", commits)
 	}
+	_, d, err = az.Authorize(ctx, ann, false)
+	want("the next evaluation", d, err, nil, false, false)
+	// ann left devs, so the role's own change shows in an evaluation of devs.
+	d, err = az.Decide(ctx, accessapi.Subject{Name: "ann", Groups: []string{"devs"}}, false)
+	want("the next evaluation of devs", d, err, []string{"devs"}, false, true)
 }

@@ -98,7 +98,7 @@
 //   - A store that embeds *Store gets its methods promoted, and a method the
 //     store declares under the same name hides the promoted one without a
 //     compile error. So Store exports no method named like an accessor of a
-//     composite store (Keys, Items, Repos, ...) other than Tx, AfterCommit
+//     composite store (Keys, Items, Repos, ...) other than Tx, ReadTx, AfterCommit
 //     and Close, or like a method an embedding store declares, such as
 //     Reseal, which is why the layer's Reseal is a function.
 //     TestUnitDialectStoreShadowsNoAccessor checks it.

@@ -99,6 +99,7 @@
       "access_identity_internal_test.go",
       "authn_asserted_test.go",
       "authn_middleware_test.go",
+      "authorize_busy_test.go",
       "crowd_internal_test.go",
       "fixture_test.go",
       "gpg_internal_test.go",
