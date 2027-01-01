@@ -108,6 +108,9 @@
 //     TestUnitGrantable, TestUnitSelf and TestUnitManagesResources.
 //   - api_test.go: TestUnitAsAPIAndFromAPI (the access/api view answers as
 //     the evaluator does, and a nil or foreign Decider converts to nothing).
+//   - withheld_test.go: TestUnitWithheldRepositoryIsReadByNoOne (no grant
+//     and no administrator reads an artifact of a withheld repository; every
+//     other right stays).
 //   - visibility_test.go: TestUnitVisibleReposDescribesIsRepoVisible (over a
 //     matrix of subjects, token scopes and repositories, the set
 //     VisibleRepos describes holds exactly what IsRepoVisible admits).

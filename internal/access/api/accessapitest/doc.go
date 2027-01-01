@@ -73,6 +73,8 @@
 //     an administrator is allowed every path only when neither AllowsFunc
 //     nor AllowsFolderFunc narrows a path, so a test that scripts path
 //     answers keeps its lists on the path-by-path filter.
+//   - TestUnitDeciderRefusesAWithheldRepository: no function grants Read on
+//     an artifact of a repository whose content is withheld.
 //   - TestUnitAuthenticator, TestUnitAuthorizer: the defaults, the
 //     functions, and Authorizer's error wraps and nil Decider on error.
 //   - TestUnitTokens: the recorded calls, the numbered tokens and the

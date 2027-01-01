@@ -466,3 +466,19 @@ func TestUnitPrepareAttachments(t *testing.T) {
 		t.Errorf("the prepared payload posted with its attachment: %+v, %v", e, err)
 	}
 }
+
+// TestUnitPrepareRefusesAWithheldRepository: a file of a repository whose
+// content no one may read is no subject, so its digest is not given to a
+// caller whose grants still name the repository.
+func TestUnitPrepareRefusesAWithheldRepository(t *testing.T) {
+	w, _, _ := prepareWorld(t)
+	if _, err := w.svc.Prepare(prepareReader(), ofArtifact("libs-local/"+subjectPath)); err != nil {
+		t.Fatal(err)
+	}
+	c := w.repos.configs["libs-local"]
+	c.Withheld = true
+	w.repos.configs["libs-local"] = c
+	if got, err := w.svc.Prepare(prepareReader(), ofArtifact("libs-local/"+subjectPath)); err == nil {
+		t.Errorf("prepared %s", got.Payload)
+	}
+}

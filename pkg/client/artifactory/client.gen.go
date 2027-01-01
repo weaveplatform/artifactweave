@@ -10387,7 +10387,7 @@ type ClientInterface interface {
 
 	// ViewSmartArchivingPolicyRunSummaryReport View a run summary
 	//
-	// Returns the summary of one smart archiving run. Access uses the original run scope and current administration. Project administrators can read runs from the project lifetime they currently manage. Restore summaries and restore runSummaryId correlation are deferred to P19a.
+	// Returns the summary of one smart archiving run. Access uses the original run scope and current administration. Project administrators can read runs from the project lifetime they currently manage. The summary of a package restore is read with the runSummaryId that the restore request returned.
 	//
 	// Corresponds with GET /api/archive/v2/packages/policies/runs/summaryReports (the `ViewSmartArchivingPolicyRunSummaryReport` operationId).
 	ViewSmartArchivingPolicyRunSummaryReport(ctx context.Context, params *ViewSmartArchivingPolicyRunSummaryReportParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -14318,7 +14318,7 @@ func (c *Client) StopAllRunningSmartArchivingPolicies(ctx context.Context, reqEd
 
 // ViewSmartArchivingPolicyRunSummaryReport View a run summary
 //
-// Returns the summary of one smart archiving run. Access uses the original run scope and current administration. Project administrators can read runs from the project lifetime they currently manage. Restore summaries and restore runSummaryId correlation are deferred to P19a.
+// Returns the summary of one smart archiving run. Access uses the original run scope and current administration. Project administrators can read runs from the project lifetime they currently manage. The summary of a package restore is read with the runSummaryId that the restore request returned.
 //
 // Corresponds with GET /api/archive/v2/packages/policies/runs/summaryReports (the `ViewSmartArchivingPolicyRunSummaryReport` operationId).
 func (c *Client) ViewSmartArchivingPolicyRunSummaryReport(ctx context.Context, params *ViewSmartArchivingPolicyRunSummaryReportParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -41189,7 +41189,7 @@ type ClientWithResponsesInterface interface {
 
 	// ViewSmartArchivingPolicyRunSummaryReportWithResponse View a run summary
 	//
-	// Returns the summary of one smart archiving run. Access uses the original run scope and current administration. Project administrators can read runs from the project lifetime they currently manage. Restore summaries and restore runSummaryId correlation are deferred to P19a.
+	// Returns the summary of one smart archiving run. Access uses the original run scope and current administration. Project administrators can read runs from the project lifetime they currently manage. The summary of a package restore is read with the runSummaryId that the restore request returned.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -83729,7 +83729,7 @@ func (c *ClientWithResponses) StopAllRunningSmartArchivingPoliciesWithResponse(c
 
 // ViewSmartArchivingPolicyRunSummaryReportWithResponse View a run summary
 //
-// Returns the summary of one smart archiving run. Access uses the original run scope and current administration. Project administrators can read runs from the project lifetime they currently manage. Restore summaries and restore runSummaryId correlation are deferred to P19a.
+// Returns the summary of one smart archiving run. Access uses the original run scope and current administration. Project administrators can read runs from the project lifetime they currently manage. The summary of a package restore is read with the runSummaryId that the restore request returned.
 //
 // Returns a wrapper object for the known response body format(s).
 //

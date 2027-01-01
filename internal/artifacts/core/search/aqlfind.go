@@ -10,6 +10,7 @@ import (
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/aql"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/core/port"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 )
 
@@ -183,7 +184,7 @@ func ReadableHits(
 			pat = repo.PatternsOf(c)
 			patterns[c.Key] = pat
 		}
-		target := accessapi.Repo{Key: c.Key, Class: string(c.Class)}
+		target := port.Target(c)
 		full := h.Item.FullPath()
 		read := d.Allows
 		if h.Item.Folder {

@@ -783,8 +783,8 @@ scoped to the distribution actions.
 
 **Events.** P15 publishes typed producer events for the `release_bundle`, `distribution`,
 `artifactory_release_bundle` and `destination` webhook domains, committed with the writes
-they describe. Receiver-observed delivery is qualified by P19a after P19 captures the
-transport contract.
+they describe. P19a delivers them to receivers and qualifies that delivery
+([record](../../implementation/p19a-qualification.md)).
 
 **Events as built (DIST-08).** `internal/releases/api/events.go` names each topic
 `<domain>.<event_type>`, the domain and event type a webhook subscription names, and
@@ -939,7 +939,7 @@ Alternatives considered:
 - Terraform: `artifactory_distribution_public_key` and
   `artifactory_federated_releasebundles_repository` apply, plan clean and destroy. The
   release bundle and distribution webhook domains apply and commit their typed producer
-  events; P19a qualifies their receiver-observed delivery.
+  events; P19a delivers them and qualifies that at a receiver.
 - The 15 retained operations answer 501 in the Distribution envelope.
 - Live comparison of the **[I]** items belongs to P19, not to this phase.
 

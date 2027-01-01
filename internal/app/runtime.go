@@ -510,10 +510,11 @@ func openRuntime(
 	// handlers do (itemkit.Kit.Packages), so the work's kit needs the
 	// store that walk reads; it keeps no merge, as a snapshot builds its
 	// own copy (#1552).
+	snapshots := newContentStore(st, mods.access.API().Projects)
 	if err := registerDebianSnapshotWork(queue, itemkit.New(itemkit.Deps{
-		Store: st, Blobs: hot.store, Access: mods.access.API(), Work: queue,
+		Store: snapshots, Blobs: hot.store, Access: mods.access.API(), Work: queue,
 		RemoteSources: art.RemoteSources(), FormatSettings: art.FormatSettings(),
-		PackageOptions: pkgroute.Options{Store: st},
+		PackageOptions: pkgroute.Options{Store: snapshots},
 	})); err != nil {
 		stop()
 		mods.federation.Close()

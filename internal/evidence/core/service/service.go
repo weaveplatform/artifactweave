@@ -104,7 +104,9 @@ type target struct {
 // artifact reaches its document. An entity's placeholder is no build
 // wherever it is kept, and the Reader judges its records as an artifact's.
 func targetOf(c repo.Config, p string) target {
-	t := target{resource: accessapi.ResourceArtifact, repo: accessapi.Repo{Key: c.Key, Class: string(c.Class)}}
+	t := target{resource: accessapi.ResourceArtifact, repo: accessapi.Repo{
+		Key: c.Key, Class: string(c.Class), Withheld: c.Withheld,
+	}}
 	if c.PackageType == repo.BuildInfo && !register.InEntities(p) {
 		t.resource = accessapi.ResourceBuild
 	}

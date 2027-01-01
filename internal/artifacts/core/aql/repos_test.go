@@ -4,6 +4,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/model"
 )
 
@@ -156,6 +157,72 @@ func TestUnitExpand(t *testing.T) {
 	} {
 		if got := repos.Expand(t.Context(), key); !slices.Equal(got, want) {
 			t.Errorf("%s: %v, want %v", key, got, want)
+		}
+	}
+}
+
+// TestUnitResolveHidesWithheldRepositories: the cached items of a remote
+// whose share is gone match no query, however it names the remote, and the
+// remote has no root; a query's own criteria stay where the nesting reads
+// them, and without a withheld repository nothing is added.
+func TestUnitResolveHidesWithheldRepositories(t *testing.T) {
+	configs := map[string]repo.Config{
+		"alpha": {Key: "alpha", Class: repo.Local},
+		"beta":  {Key: "beta", Class: repo.Remote, Withheld: true},
+		"both":  {Key: "both", Class: repo.Virtual, Repositories: []string{"alpha", "beta"}},
+	}
+	hits := []Hit{
+		{Item: model.Item{ID: 1, RepoKey: "alpha", Path: "dir", Name: "a.txt"}},
+		{Item: model.Item{ID: 2, RepoKey: "beta", Cached: true, Path: "dir", Name: "a.txt"}},
+	}
+	for src, want := range map[string]int{
+		`items.find({"name":"a.txt"})`:                       1,
+		`items.find({"repo":"beta"})`:                        0,
+		`items.find({"repo":"beta-cache"})`:                  0,
+		`items.find({"repo":"both"})`:                        1,
+		`items.find({"repo":{"$match":"*"}})`:                1,
+		`items.find({"repo":{"$ne":"alpha"}})`:               0,
+		`items.find({"$or":[{"repo":"beta"},{"name":"x"}]})`: 0,
+	} {
+		q := mustParse(t, src)
+		q.Resolve(t.Context(), AQLRepositories(configs))
+		found := Select(q, Options{}, slices.Clone(hits))
+		if len(found) != want || want == 1 && found[0].Item.RepoKey != "alpha" {
+			t.Errorf("%s: %v, want %d rows of alpha", src, found, want)
+		}
+		for _, r := range q.Roots() {
+			if r.Key == "beta" {
+				t.Errorf("%s: the withheld remote has a root", src)
+			}
+		}
+	}
+
+	terms := func(withheld bool) And {
+		t.Helper()
+		c := configs["beta"]
+		c.Withheld = withheld
+		q := mustParse(t, `items.find({"name":"a.txt"})`)
+		q.Resolve(t.Context(), AQLRepositories(map[string]repo.Config{"alpha": configs["alpha"], "beta": c}))
+		root, ok := q.Criteria.(And)
+		if !ok {
+			t.Fatalf("root %#v", q.Criteria)
+		}
+		return root
+	}
+	if shown, hidden := terms(false), terms(true); len(hidden) != len(shown)+1 {
+		t.Errorf("%d terms with a withheld repository, %d without", len(hidden), len(shown))
+	}
+
+	// The searches build criteria in code: any node, or none at all.
+	for name, criteria := range map[string]Node{"none": nil, "one": Or{}} {
+		q := &Query{Criteria: criteria}
+		q.Resolve(t.Context(), AQLRepositories(configs))
+		root, ok := q.Criteria.(And)
+		if !ok || len(root) == 0 {
+			t.Fatalf("%s: %#v", name, q.Criteria)
+		}
+		if set, ok := root[len(root)-1].(RepoSet); !ok || !set.Negate || !slices.Contains(set.Refs, RepoRef{Key: "beta", Cached: true}) {
+			t.Errorf("%s: %#v", name, root)
 		}
 	}
 }

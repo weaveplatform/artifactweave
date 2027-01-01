@@ -39,7 +39,7 @@
 // # Status
 //
 // P11 WEB-01 supplies safe handler conversions. WEB-02 binds subscription
-// administration in app. P21 OBS-03 (#1768) adds the test, troubleshooting and
+// administration in app. P19a OBS-03 (#1768) adds the test, troubleshooting and
 // secret update routes.
 //
 // # Testing

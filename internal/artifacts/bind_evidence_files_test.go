@@ -20,6 +20,7 @@ import (
 	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/item"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/core/port"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/blob/fs"
 	"github.com/weaveplatform/artifactweave/internal/platform/instance"
@@ -36,6 +37,19 @@ type evidenceStore interface {
 	instance.Store
 	SetItemFeed(f artifactsapi.ItemFeed)
 	Events() outbox.EventStore
+}
+
+// withheldStore says of every repository that no one may read its files.
+type withheldStore struct{ evidenceStore }
+
+func (s withheldStore) Repos() port.RepoStore { return withheldRepos{s.evidenceStore.Repos()} }
+
+type withheldRepos struct{ port.RepoStore }
+
+func (r withheldRepos) Get(ctx context.Context, key string) (repo.Config, error) {
+	c, err := r.RepoStore.Get(ctx, key)
+	c.Withheld = true
+	return c, err
 }
 
 // evidenceStores opens each store the port is proved on: the in-memory
@@ -576,6 +590,12 @@ func TestAccEvidenceFilesLocate(t *testing.T) {
 				if want := map[string]string{"pkg/cached.bin": inUp.SHA256}; err != nil || !maps.Equal(digests, want) {
 					t.Errorf("CurrentDigests(%s) = %v, %v; want %v", key, digests, err, want)
 				}
+			}
+			// A repository whose files no one may read has none to compare a
+			// record with, so the reader shows no record about one.
+			gated := EvidenceFilesOver(withheldStore{st}, m.items.Blobs, nil, nil)
+			if digests, err := gated.CurrentDigests(ctx, "up", []string{"pkg/cached.bin"}); err != nil || len(digests) != 0 {
+				t.Errorf("CurrentDigests(up) while withheld = %v, %v", digests, err)
 			}
 
 			// An evidence file of a remote repository is an item of its

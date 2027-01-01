@@ -11,6 +11,7 @@ import (
 
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/core/port"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/virtual"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 )
@@ -210,7 +211,7 @@ func (g *Registry) allowedOn(ctx context.Context, realm, name string) ([]string,
 		if !found || d == nil {
 			continue
 		}
-		resourceRepo := accessapi.Repo{Key: c.Key, Class: string(c.Class)}
+		resourceRepo := port.Target(c)
 		for a, need := range map[string]accessapi.Actions{
 			actionPull: accessapi.ActionRead, actionPush: accessapi.ActionWrite,
 			actionDelete: accessapi.ActionDelete,
@@ -223,7 +224,7 @@ func (g *Registry) allowedOn(ctx context.Context, realm, name string) ([]string,
 				case actionPush:
 					var target repo.Config
 					target, err = virtual.DeployTarget(ctx, g.store.Repos(), c)
-					ok = err == nil && d.Allows(accessapi.ResourceArtifact, accessapi.Repo{Key: target.Key, Class: string(target.Class)}, t.image+"/", need)
+					ok = err == nil && d.Allows(accessapi.ResourceArtifact, port.Target(target), t.image+"/", need)
 					if errors.Is(err, virtual.ErrNoDeployTarget) {
 						err = nil
 					}

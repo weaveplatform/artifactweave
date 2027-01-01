@@ -12,6 +12,7 @@ import (
 	artapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/model"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/core/port"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/apierror"
 )
@@ -249,7 +250,7 @@ func (m archiveRestorer) checkRestorePaths(
 	if !ok {
 		return fmt.Errorf("archive restore destination access unavailable: %w", kernel.ErrForbidden)
 	}
-	target := accessapi.Repo{Key: cfg.Key, Class: string(cfg.Class)}
+	target := port.Target(cfg)
 	for _, record := range records {
 		p := path.Join(prefix, record.Item.FullPath())
 		if !decider.Allows(accessapi.ResourceArtifact, target, p, accessapi.ActionWrite) {

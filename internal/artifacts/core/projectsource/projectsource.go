@@ -3,17 +3,21 @@ package projectsource
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
 
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/core/model"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/port"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/remote"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/remote/source"
@@ -79,18 +83,123 @@ func (s Source) Read(ctx context.Context, q source.Request) (source.ProjectRead,
 	// local one gets no Write through the share, so a read-only POST that
 	// a remote type sends (projectQueries) can never deploy into it.
 	network := producer.Class == repo.Remote && share.Mode == repos.ShareReadWriteProxied && d.Allows(accessapi.ResourceArtifact,
-		accessapi.Repo{Key: c.Key, Class: string(c.Class)}, q.Resource.Path, accessapi.ActionWrite)
+		port.Target(c), q.Resource.Path, accessapi.ActionWrite)
 	return source.ProjectRead{
 		Consumer: c,
-		Producer: accessapi.Repo{Key: producer.Key, Class: string(producer.Class)},
+		Producer: port.Target(producer),
 		Mode:     share.Mode, Revision: share.Revision, Network: network,
 		Chain: chain, Subject: p, Access: d,
 	}, nil
 }
 
 // Current is the current share of the repository c reads with c's
-// project, and that repository; source.ErrDenied when c is disconnected.
+// project, and that repository; source.ErrDenied when c is disconnected. A
+// shared repository that is itself a project-scoped remote must still be
+// connected too, and so on up the chain: what c cached came through every
+// share of it, so the loss of any one withholds it. The walk is bounded as
+// a read's is (source.MaxProjectChain), and a loop ends it without an
+// answer of its own, since the read then refuses it (source.NextChain).
 func (s Shares) Current(ctx context.Context, c repo.Config) (accessapi.ProjectShare, repo.Config, error) {
+	share, producer, err := s.connection(ctx, c)
+	if err != nil {
+		return accessapi.ProjectShare{}, repo.Config{}, err
+	}
+	_, err = chain(c, producer, func(at repo.Config) (repo.Config, error) {
+		_, next, err := s.connection(ctx, at)
+		return next, err
+	})
+	if err != nil {
+		return accessapi.ProjectShare{}, repo.Config{}, err
+	}
+	return share, producer, nil
+}
+
+// chain is c, producer, which c reads, and each further repository a
+// project-scoped one among them reads, as next gives it, up to
+// source.MaxProjectChain remotes or the first that is met again.
+func chain(c, producer repo.Config, next func(repo.Config) (repo.Config, error)) ([]repo.Config, error) {
+	out := []repo.Config{c, producer}
+	for at := producer; at.ProjectScoped() && len(out) <= source.MaxProjectChain; {
+		if slices.ContainsFunc(out[:len(out)-1], func(c repo.Config) bool { return strings.EqualFold(c.Key, at.Key) }) {
+			break
+		}
+		var err error
+		if at, err = next(at); err != nil {
+			return nil, err
+		}
+		out = append(out, at)
+	}
+	return out, nil
+}
+
+// Origin names what c reads through now, for the cache it fills
+// (model.RemoteSourceState.CacheOrigin): the same for as long as no shared
+// repository or project on the way is deleted and created again, moved or
+// replaced by another, whatever becomes of the shares meanwhile, so a share
+// taken away and given back finds its cache again. It is empty while c is
+// disconnected. It takes no lock.
+func (s Shares) Origin(ctx context.Context, c repo.Config) (string, error) {
+	_, producer, err := s.connection(ctx, c)
+	var line []repo.Config
+	if err == nil {
+		line, err = chain(c, producer, func(at repo.Config) (repo.Config, error) {
+			_, next, err := s.connection(ctx, at)
+			return next, err
+		})
+	}
+	if errors.Is(err, source.ErrDenied) {
+		return "", nil
+	}
+	if err != nil {
+		return "", err
+	}
+	parts, err := s.incarnations(ctx, line, s.peek)
+	if errors.Is(err, kernel.ErrNotFound) {
+		// Deleted since its share was read.
+		return "", nil
+	}
+	if err != nil {
+		return "", err
+	}
+	sum := sha256.Sum256([]byte(strings.Join(parts, "\x00")))
+	return hex.EncodeToString(sum[:]), nil
+}
+
+func (s Shares) peek(ctx context.Context, key string) (model.SourceIdentity, error) {
+	state, err := s.Store.RemoteCache().PeekState(ctx, key)
+	return state.Source, err //nolint:wrapcheck // incarnations names the operation
+}
+
+// incarnations are the keys and incarnations of each repository line reads
+// through and of the projects at both ends of each step. identity reads a
+// repository's.
+func (s Shares) incarnations(
+	ctx context.Context, line []repo.Config, identity func(context.Context, string) (model.SourceIdentity, error),
+) ([]string, error) {
+	var parts []string
+	for n, producer := range line[1:] {
+		consumer := line[n]
+		id, err := identity(ctx, producer.Key)
+		if err != nil {
+			return nil, fmt.Errorf("shared repository incarnation: %w", err)
+		}
+		parts = append(parts, producer.Key, string(id.Repository), consumer.ProjectKey, producer.ProjectKey)
+		for _, project := range []string{consumer.ProjectKey, producer.ProjectKey} {
+			if project == "" || s.Projects == nil {
+				continue
+			}
+			incarnation, err := s.Projects.Incarnation(ctx, project)
+			if err != nil {
+				return nil, fmt.Errorf("project incarnation: %w", err)
+			}
+			parts = append(parts, incarnation)
+		}
+	}
+	return parts, nil
+}
+
+// connection is Current for c's own share alone.
+func (s Shares) connection(ctx context.Context, c repo.Config) (accessapi.ProjectShare, repo.Config, error) {
 	if s.Projects == nil || c.ProjectKey == "" {
 		return accessapi.ProjectShare{}, repo.Config{}, source.ErrDenied
 	}
@@ -165,20 +274,18 @@ func (s Source) Transport(ctx context.Context, c repo.Config) (http.RoundTripper
 	if err != nil {
 		return nil, "", fmt.Errorf("shared repository: %w", err)
 	}
-	identity, err := s.Shares.Store.RemoteCache().Source(ctx, producer.Key)
+	parts, err := s.Shares.incarnations(ctx, []repo.Config{c, producer}, s.Shares.Store.RemoteCache().Source)
 	if err != nil {
-		return nil, "", fmt.Errorf("shared repository incarnation: %w", err)
+		return nil, "", err
 	}
-	parts := []string{producer.Key, string(identity.Repository), c.ProjectKey, producer.ProjectKey}
-	for _, project := range []string{c.ProjectKey, producer.ProjectKey} {
-		if project == "" || s.Shares.Projects == nil {
-			continue
-		}
-		incarnation, err := s.Shares.Projects.Incarnation(ctx, project)
+	if producer.ProjectScoped() {
+		// What lies further on. The share check refuses the read when it is
+		// disconnected, whatever the revision is.
+		origin, err := s.Shares.Origin(ctx, producer)
 		if err != nil {
-			return nil, "", fmt.Errorf("project incarnation: %w", err)
+			return nil, "", err
 		}
-		parts = append(parts, incarnation)
+		parts = append(parts, origin)
 	}
 	return projectTransport{handler: s.Handler}, strings.Join(parts, "\x00"), nil
 }
@@ -218,6 +325,7 @@ func (t projectTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	stop := context.AfterFunc(req.Context(), cancel)
 	inner = accessapi.WithInternalCaller(inner, read.Subject, source.ProjectDecider(read.Access, read))
 	inner = source.WithIncomingRead(inner, read)
+	inner = withWaitsOf(inner, req.Context())
 	in := &http.Request{
 		Method: req.Method, Proto: "HTTP/1.1", ProtoMajor: 1, ProtoMinor: 1,
 		URL:    &url.URL{Path: req.URL.Path, RawPath: req.URL.RawPath, RawQuery: req.URL.RawQuery},
