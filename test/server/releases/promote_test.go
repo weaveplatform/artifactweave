@@ -453,16 +453,13 @@ func TestAccPromoteRefusals(t *testing.T) {
 		creating := global("slow", "1.0.0")
 		w.created("a create that does not wait", w.create("admin", "", fromArtifacts("slow", "1.0.0", named("libs-local/app/a.txt")...)),
 			http.StatusOK, creating)
-		for name, rights := range map[string]accessapi.Actions{
-			"bare":   0,
-			"writer": accessapi.ActionWrite,
-		} {
+		for _, name := range []string{"bare", "writer", "keeper"} {
 			w.user(name)
 			w.grant(name+"-bundles", accessapi.ResourceReleaseBundle, storing, "**", name, accessapi.ActionRead|accessapi.ActionExecute)
-			if rights != 0 {
-				w.grant(name+"-targets", accessapi.ResourceArtifact, "dev-local", "**", name, rights)
-			}
 		}
+		w.grant("writer-targets", accessapi.ResourceArtifact, "dev-local", "**", "writer", accessapi.ActionWrite)
+		// keeper may place a file in qa-local and replace none there.
+		w.grant("keeper-targets", accessapi.ResourceArtifact, "qa-local", "**", "keeper", accessapi.ActionWrite|accessapi.ActionAnnotate)
 
 		targets := []string{"dev-local", "dev-two", "dev-npm", "qa-local", "prod-local", "uat-npm"}
 		untouched := func(step string) {
@@ -592,6 +589,10 @@ func TestAccPromoteRefusals(t *testing.T) {
 				name: "no right to annotate a target path", user: "writer", body: `{"stage":"DEV"}`, status: 403,
 				text: "Promotion blocked: user 'writer' lacks ANNOTATE permission on '" + at +
 					"'. Existing artifact properties would be cleared. Grant ANNOTATE permission or use an account with sufficient privileges.",
+			},
+			{
+				name: "no right to delete the content to replace", user: "keeper", body: `{"stage":"QA","overwrite_strategy":"all"}`,
+				status: 403, text: "No permission to overwrite an artifact in path: qa-local/app/a.txt",
 			},
 		} {
 			w.sub(row.name, func() {
