@@ -433,11 +433,17 @@ the Subject". [RTFACT-30181](https://jfrog.atlassian.net/browse/RTFACT-30181) sh
 user's reference token working on 7.68.14, and
 [RTFACT-23934](https://jfrog.atlassian.net/browse/RTFACT-23934) a transient user's token minting
 further time-limited tokens on 7.5.7, under the user `token:<transient username>`; its reporter
-warned that such a chain "can be refreshed indefinitely". artifactweave lets a transient user
-mint for itself, with its own scope and transient identity, a token that expires no later than
-its own and refreshes only if its own does
-([decision 0005](decisions/0005-authentication-and-tokens.md#decision), DV-093,
-[#456](https://github.com/weaveplatform/artifactweave/issues/456)).
+warned that such a chain "can be refreshed indefinitely".
+
+Captured on JFrog 7.184.0, the name must exist when the token acts as its user: without a scope
+or with `applied-permissions/user`, an administrator's request for an unknown name and a
+transient user's for itself both answer 400 `{"error":"invalid_request","error_description":
+"User <name> does not exist."}`. A groups scope gives the unknown name a token (200). On the
+legacy route a transient user that names itself gets 400 "The user: 'token:<name>' can only
+create user token(s) for themselves (requested: <name>)"; it may name itself `token:<name>`
+with a groups scope its groups hold, which artifactweave does not take
+([decision 0005](decisions/0005-authentication-and-tokens.md#decision), DV-093). That a user
+from an OIDC exchange is refused as an administrator's transient user is **[I]**.
 
 ### Scope grammar
 

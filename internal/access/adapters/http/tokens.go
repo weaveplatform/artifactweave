@@ -167,6 +167,14 @@ func (t tokenAPI) mintCurrent(ctx context.Context, svc *token.Service, m mintReq
 			return token.Issued{}, err
 		}
 	}
+	if m.isLegacy {
+		if m.scope, err = legacyScope(m.scope, serviceID(svc)); err != nil {
+			return token.Issued{}, err
+		}
+	}
+	if err = t.transientRefusal(ctx, m, p); err != nil {
+		return token.Issued{}, err
+	}
 	if narrowedToken(p) {
 		return token.Issued{}, apierror.New(http.StatusForbidden,
 			"A token with a narrowed scope cannot create tokens")
@@ -196,13 +204,14 @@ func (t tokenAPI) mintCurrent(ctx context.Context, svc *token.Service, m mintReq
 		if req.Identity, err = t.identityOf(ctx, username); err != nil {
 			return token.Issued{}, err
 		}
+		// An administrator a directory signed in without storing it may still
+		// swap its own password for a token.
+		if req.Identity == kernel.IdentityTransient && username != p.Name && actsAsUser(m.scope) {
+			return token.Issued{}, unknownUser(username)
+		}
 	}
 	if m.scope != "" {
-		raw := m.scope
-		if m.isLegacy {
-			raw = legacyScope(raw)
-		}
-		if req.Scope, err = kernel.ParseScope(raw); err != nil {
+		if req.Scope, err = kernel.ParseScope(m.scope); err != nil {
 			return token.Issued{}, httpkit.BadRequestf("%v", err)
 		}
 		if !p.Admin && !onlyUserScope(req.Scope) {
@@ -381,32 +390,32 @@ var errRefreshOtherUser = apierror.New(http.StatusForbidden,
 // as a group scope of the caller's own groups, are left to those checks.
 func legacyNonAdminRefusal(m mintRequest, p kernel.Principal) error {
 	if m.username != "" && !model.SameUsername(m.username, p.Name) {
-		return legacyTokenRequestError(fmt.Sprintf(
+		return tokenRequestError(fmt.Sprintf(
 			"The user: '%s' can only create user token(s) for themselves (requested: %s)", p.Name, m.username))
 	}
 	entries := strings.Fields(m.scope)
 	for _, e := range entries {
 		// The legacy admin scope of one instance is the one entry 7.x
 		// accepts as a scope but never from a non-administrator. Its
-		// pattern is for a concrete service ID, and applied-permissions/admin
-		// passes a matcher whose source is not open, so for jfrt@*:admin and
-		// applied-permissions/admin the 7.x text is unknown and the Access
-		// route's refusal stays.
+		// pattern is for a concrete service ID: legacyScope refuses
+		// jfrt@*:admin for everyone. applied-permissions/admin passes a
+		// matcher whose source is not open, so its 7.x text is unknown and
+		// the Access route's refusal stays.
 		if id, ok := strings.CutSuffix(strings.TrimPrefix(e, "jfrt@"), ":admin"); ok &&
 			strings.HasPrefix(e, "jfrt@") && id != "" && !strings.Contains(id, "*") {
-			return legacyTokenRequestError("Logged in user cannot request token with scope: " + e)
+			return tokenRequestError("Logged in user cannot request token with scope: " + e)
 		}
 	}
 	if missing := legacyMissingGroups(entries, p.Groups); len(missing) > 0 {
 		// 7.x joins a HashSet, so with several groups its order is not
 		// knowable; sorted is at least stable.
-		return legacyTokenRequestError(fmt.Sprintf(
+		return tokenRequestError(fmt.Sprintf(
 			"The user: '%s' is not a member of the following groups: %s", p.Name, strings.Join(missing, ",")))
 	}
 	if p.TokenID != "" && !scopeHas(p.Scope, kernel.ScopeUser) && slices.ContainsFunc(entries, func(e string) bool {
 		return strings.EqualFold(e, "applied-permissions/user")
 	}) {
-		return legacyTokenRequestError(
+		return tokenRequestError(
 			"user cannot create token with 'applied-permissions/user' if it not exists in authentication token")
 	}
 	if m.expiresIn == nil {
@@ -418,7 +427,7 @@ func legacyNonAdminRefusal(m mintRequest, p kernel.Principal) error {
 	if *m.expiresIn > 0 && *m.expiresIn <= limit {
 		return nil
 	}
-	return legacyTokenRequestError(fmt.Sprintf(
+	return tokenRequestError(fmt.Sprintf(
 		"The user: '%s' can only create user token with expires in larger than 0 and smaller than %d seconds (requested: %d)",
 		p.Name, limit, *m.expiresIn))
 }
@@ -462,7 +471,7 @@ func scopeHas(s kernel.Scope, kind kernel.ScopeKind) bool {
 // default provider keeps the presented value (AccessTokenAuthenticationProviderV2),
 // so a reference token as Bearer, as the Basic password or as the API key
 // header is refused alike. The message is 7.x's wire text.
-const errLegacyReferenceCaller = legacyTokenRequestError("This endpoint does not support reference tokens as " +
+const errLegacyReferenceCaller = tokenRequestError("This endpoint does not support reference tokens as " +
 	"the bearer credential. Use the Access API to create or refresh tokens.")
 
 // isEncryptedPassword reports whether the token with id is its user's
@@ -495,18 +504,72 @@ func presentsReferenceToken(r *http.Request) bool {
 	return ok && accessapi.IsReferenceToken(token)
 }
 
-// legacyTokenRequestError is a refusal the legacy token route answers as
-// 7.x's TokenRequestException does: 400 with an OAuth error body,
-// {"error":"invalid_request","error_description":...}, not the Artifactory
-// error envelope.
-type legacyTokenRequestError string
+// tokenRequestError is a refusal both token routes answer as 7.x's
+// TokenRequestException does: 400 with an OAuth error body,
+// {"error":"invalid_request","error_description":...}, not the error
+// envelope.
+type tokenRequestError string
 
-func (e legacyTokenRequestError) Error() string { return string(e) }
+func (e tokenRequestError) Error() string { return string(e) }
 
-// legacyTokenErrorBody is TokenResponseErrorModel's JSON.
-type legacyTokenErrorBody struct {
+// VisitCreateTokenResponse makes the refusal an answer of the Access route,
+// whose errors are otherwise written as envelopes.
+func (e tokenRequestError) VisitCreateTokenResponse(w http.ResponseWriter) error {
+	httpkit.WriteJSON(w, http.StatusBadRequest, tokenErrorBody{"invalid_request", string(e)})
+	return nil
+}
+
+// tokenErrorBody is TokenResponseErrorModel's JSON.
+type tokenErrorBody struct {
 	Error       string `json:"error"`
 	Description string `json:"error_description"`
+}
+
+// unknownUser refuses a token that would act as a user who is not stored
+// (captured on JFrog 7.184.0).
+func unknownUser(name string) error {
+	return tokenRequestError("User " + name + " does not exist.")
+}
+
+// actsAsUser reports whether a token with the scope asked for, translated
+// from its legacy form, acts as its user, as one without a scope does. Only
+// such a token needs the user to exist: a groups or admin scope says what
+// the token may do by itself. A scope that does not parse is refused where
+// it is read.
+func actsAsUser(raw string) bool {
+	if raw == "" {
+		return true
+	}
+	scope, err := kernel.ParseScope(raw)
+	return err == nil && scopeHas(scope, kernel.ScopeUser)
+}
+
+// transientRefusal refuses a caller whose token names a user who is not
+// stored when it asks for a token acting as itself, and on the legacy route
+// whatever scope it asks for when it names itself, where 7.x knows the
+// caller as token:<name> (both captured on JFrog 7.184.0). A user a
+// directory signed in without storing it presents no token and is not
+// refused: no capture covers it.
+func (t tokenAPI) transientRefusal(ctx context.Context, m mintRequest, p kernel.Principal) error {
+	if p.TokenID == "" || p.Identity == kernel.IdentityStored ||
+		m.username != "" && !model.SameUsername(m.username, p.Name) {
+		return nil
+	}
+	isNamed := m.isLegacy && !p.Admin && m.username != ""
+	if !isNamed && !actsAsUser(m.scope) {
+		return nil
+	}
+	// A transient token acts as the stored user of its name once there is
+	// one, and that user may mint.
+	identity, err := t.identityOf(ctx, p.Name)
+	if err != nil || identity == kernel.IdentityStored {
+		return err
+	}
+	if isNamed {
+		return tokenRequestError(fmt.Sprintf(
+			"The user: 'token:%s' can only create user token(s) for themselves (requested: %s)", p.Name, m.username))
+	}
+	return unknownUser(p.Name)
 }
 
 // errNeverExpires answers a non-administrator's token that would never
@@ -521,10 +584,11 @@ var errNeverExpires = apierror.New(
 
 // identityOf is how a token an administrator mints for username resolves
 // to a user: stored when username is a stored user, otherwise transient.
-// Access lets an administrator name a user that does not exist, and such a
-// token authenticates as a transient user, held in memory for the request
-// and never saved, with the permissions its scope gives (JFrog's
-// access-tokens page, "Support Authentication for Non-existing Users").
+// Access lets an administrator name a user that does not exist when the
+// scope does not act as the user (actsAsUser), and such a token
+// authenticates as a transient user, held in memory for the request and
+// never saved, with the permissions its scope gives (JFrog's access-tokens
+// page, "Support Authentication for Non-existing Users").
 // Only an administrator's token is marked: anyone else mints for
 // themselves alone.
 func (t tokenAPI) identityOf(ctx context.Context, username string) (kernel.TokenIdentity, error) {
@@ -538,10 +602,11 @@ func (t tokenAPI) identityOf(ctx context.Context, username string) (kernel.Token
 	return kernel.IdentityStored, nil
 }
 
-// asTransientCaller shapes the token a transient user, from an OIDC exchange
-// or an administrator's token for a name that is no stored user, mints for
-// itself (#456). Issued for a stored user, as anyone else's is, the token
-// would answer 401 on every use, since no such user is stored. It carries
+// asTransientCaller shapes the token a caller with a transient identity
+// mints for itself (#456): one whose token was issued before its name was
+// stored, or one a directory signed in without storing it. Any other is
+// refused (transientRefusal). Issued as a stored user's is, the token could
+// outlive the identity it stands for. It carries
 // the caller's identity marker and scope instead, so it resolves to the same
 // user with the same groups and acts exactly as the caller does; the one
 // scope a non-administrator may ask for, applied-permissions/user, means
@@ -614,9 +679,17 @@ func onlyUserScope(s kernel.Scope) bool {
 	return len(s.Entries) == 1 && s.Entries[0].Kind == kernel.ScopeUser
 }
 
+// serviceID is the instance's own service id, which the tokens' issuer
+// carries under another prefix.
+func serviceID(svc *token.Service) string {
+	return "jfrt@" + strings.TrimPrefix(svc.Issuer(), "jfac@")
+}
+
 // legacyScope translates the legacy token scope forms to Access ones:
 // member-of-groups:<g,...> is applied-permissions/groups, api:* the
 // caller's own identity and jfrt@<id>:admin applied-permissions/admin.
+// The admin form is for this instance's own id alone: another instance's
+// and a pattern of ids are refused in JFrog 7.184.0's captured words.
 // member-of-groups:* is the user's own identity too: Artifactory
 // authenticates such a token as a copy of the real user, admin flag and
 // direct permissions included (OSS 6.20 AccessTokenAuthenticationProvider,
@@ -624,7 +697,7 @@ func onlyUserScope(s kernel.Scope) bool {
 // swaps a configured user's password for a token (jfrog-cli-core
 // utils/config/tokenrefresh.go). As groups only, an administrator's jf
 // configuration could upload nothing.
-func legacyScope(s string) string {
+func legacyScope(s, own string) (string, error) {
 	parts := strings.Fields(s)
 	for i, p := range parts {
 		switch {
@@ -635,10 +708,17 @@ func legacyScope(s string) string {
 		case p == "api:*":
 			parts[i] = "applied-permissions/user"
 		case strings.HasPrefix(p, "jfrt@") && strings.HasSuffix(p, ":admin"):
+			switch id := strings.TrimSuffix(p, ":admin"); {
+			case strings.Contains(id, "*"):
+				return "", tokenRequestError("Unaccepted scope: '" + p + "'")
+			case id != own:
+				return "", tokenRequestError("Admin can create token with admin privileges only on this " +
+					"Artifactory instance: " + own + " (requested: " + id + ")")
+			}
 			parts[i] = "applied-permissions/admin"
 		}
 	}
-	return strings.Join(parts, " ")
+	return strings.Join(parts, " "), nil
 }
 
 // visible walks the tokens the caller may see, a store page at a time:
@@ -754,6 +834,10 @@ func (s AccessService) CreateToken(
 		m.grant = string(*body.GrantType)
 	}
 	issued, err := s.tokenAPI().mint(ctx, m)
+	var refused tokenRequestError
+	if errors.As(err, &refused) {
+		return refused, nil
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -1025,10 +1109,10 @@ func (s SecurityAPI) createLegacyToken(w http.ResponseWriter, r *http.Request) {
 		m.expiresIn = &n
 	}
 	issued, err := tokenAPI(s).mint(r.Context(), m)
-	var refused legacyTokenRequestError
+	var refused tokenRequestError
 	switch {
 	case errors.As(err, &refused):
-		httpkit.WriteJSON(w, http.StatusBadRequest, legacyTokenErrorBody{"invalid_request", string(refused)})
+		httpkit.WriteJSON(w, http.StatusBadRequest, tokenErrorBody{"invalid_request", string(refused)})
 		return
 	case err != nil:
 		httpkit.WriteErr(w, r, err)

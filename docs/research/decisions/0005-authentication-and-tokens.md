@@ -94,7 +94,10 @@ construction, with no search.
 - **Issuer and subject:** the issuer is `jfac@<uuid>`, taken from the instance id `jfrt@<uuid>`
   created at first start. `GET /artifactory/api/system/service_id` returns that id to
   administrators, and the legacy scope `jfrt@<id>:admin` that `jf rt atc --grant-admin` builds
-  from it is `applied-permissions/admin` (#391). On a copy that `artifactweave instance
+  from it is `applied-permissions/admin` (#391). As captured on JFrog 7.184.0, another
+  instance's id is refused with 400 `invalid_request`, "Admin can create token with admin
+  privileges only on this Artifactory instance: <own id> (requested: <id>)", and `jfrt@*:admin`
+  with "Unaccepted scope: 'jfrt@*:admin'". On a copy that `artifactweave instance
   clone` prepared (CLONE-01, #2395) the issuer follows the new instance id, and the tokens
   kept from the backup still name the original's issuer in their subjects: listing one's own
   tokens and revoking one without administrator rights accept either issuer. The clone
@@ -113,13 +116,17 @@ issue tokens from the same service, under these rules:
   any scope.
   A project administrator may mint a token for themselves with currently delegated project
   roles, subject to [ADR 0006](0006-authorization-native-permission-model.md#implementation-notes-internalaccesscoreauthz-75).
-- *Transient users (#406):* an administrator may name a user that is not stored, and the token
-  is then marked `transient`. It authenticates as the stored user of that name when there is
+- *Transient users (#406):* an administrator may name a user that is not stored, when the scope
+  does not act as the user, and the token is then marked `transient`. Without a scope, or with
+  `applied-permissions/user`, the request answers 400 `invalid_request`, "User <name> does not
+  exist.", on both routes, as captured on JFrog 7.184.0 for the Access route; the legacy
+  route's answer is **[I]**. The token authenticates as the stored user of that name when there is
   one. Otherwise it authenticates as a transient user, held for the request and never saved,
   as JFrog's [access-tokens page](https://docs.jfrog.com/administration/docs/access-tokens)
   describes ("Support Authentication for Non-existing Users", "Transient Users and Auto Join
   Groups"). Its permissions are what the scope gives:
-  - `applied-permissions/user` gives grants to the name and to the auto-join groups;
+  - `applied-permissions/user`, which an OIDC exchange gives, gives grants to the name and to
+    the auto-join groups;
   - a groups scope gives the groups it names alone;
   - `applied-permissions/admin` makes an administrator.
 
@@ -128,21 +135,22 @@ issue tokens from the same service, under these rules:
   read and revoked through the token API like any other. Creating a user of that name makes
   the tokens act as that user, and deleting that user then revokes them with the user's own.
   Only an administrator's token is marked: a non-administrator mints for themselves alone.
-- *A transient user mints for itself (#456).* The subject of a `transient` token, from an
-  administrator or an OIDC exchange, may mint tokens for itself as any user may, with `jf atc`
-  or `jf rt atc`. Each new token carries the caller's `transient` marker and the caller's
-  scope, so it resolves to the same user with the same groups and acts exactly as the caller
-  does. For a caller acting as a transient user, `applied-permissions/user` means "as I am".
-  Issued for a stored user, as everyone else's is, the token would answer 401 on
-  every use. It never gains more than the caller holds:
+- *A transient user mints nothing for itself.* The subject of a `transient` token, from an
+  administrator or an OIDC exchange, is refused while no user of its name is stored: on the
+  Access route with "User <name> does not exist.", and on the legacy route, when it names
+  itself, with "The user: 'token:<name>' can only create user token(s) for themselves
+  (requested: <name>)", both 400 and captured on JFrog 7.184.0. This replaces #456, which let
+  it mint. Once a user of the name is stored, the token acts as that user and mints for it.
+  Each new token still carries the caller's `transient` marker and the caller's
+  scope, and never gains more than the caller holds:
   - it expires no later than the caller's token, whatever `expires_in` asks;
   - it may be refreshable only when the caller's token is, or the request answers 403 "The
     requested token details are forbidden", since each refresh would extend an identity that
     ends with the caller's token. The 24-hour limit of an OIDC mapping would otherwise mean
     nothing ([DV-093](../../implementation/deviations.md#security)).
 
-  A caller whose scope narrows its identity, a groups-only transient token or a synthetic
-  subject among them, mints nothing, as the next item says.
+  A caller whose scope narrows its identity mints nothing, as the next item says. The
+  Distribution token API keeps #456's rule, since no capture covers it.
 - A token whose scope is narrower than its user's identity (groups or resources only) may not
   mint tokens at all, so a narrowed token cannot obtain a broader one. For the same reason it
   may not set its user's password (`PUT /access/api/v2/users/{username}/password`), which would
@@ -593,8 +601,8 @@ Reporting a recent Artifactory version is necessary: the providers silently disa
 newer code paths when the version is older, and the CLI expects the multipart probe to
 exist. Reporting the real artifactweave version elsewhere keeps the lie bounded.
 
-A token never outlives the identity it stands for. A transient user exists only through its
-token, so the tokens it mints for itself end with that token and refresh only if it does
+A token never outlives the identity it stands for. A transient identity exists only through its
+token, so the tokens minted with it end with that token and refresh only if it does
 ([DV-093](../../implementation/deviations.md#security)); without that bound, one exchanged
 OIDC token, limited to 24 hours, would become a credential with no end.
 
@@ -682,8 +690,9 @@ their own one-hour defaults.
     (`assertUserPermissionScopeForNonAdmin`);
   - a negative `expires_in`, which the lifetime bound above covers.
 
-  `jfrt@*:admin` and `applied-permissions/admin` keep the 403: 7.x accepts them through a
-  pattern and a matcher whose source is not open, so its text for them is unknown. 7.x lets a
+  `applied-permissions/admin` keeps the 403: 7.x accepts it through a matcher whose source is
+  not open, so its text for it is unknown. `jfrt@*:admin` is refused as an administrator's is.
+  7.x lets a
   non-administrator mint a token for its own groups, `api:*` with them, and repository-path
   tokens; artifactweave still refuses those with the Access route's 403.
 - The legacy route refuses a create or refresh whose caller authenticated with a reference
@@ -740,15 +749,11 @@ their own one-hour defaults.
 - A transient user's token mints further tokens for that user: on 7.5.7 "access token with
   time limit is eligible to be used for new access tokens" (**[J]**
   [RTFACT-23934](https://jfrog.atlassian.net/browse/RTFACT-23934), closed without a fix), and
-  the access-tokens page lets every user assign tokens to themselves. artifactweave's
-  self-minted token acts as its caller (**Token API** above,
-  [#456](https://github.com/weaveplatform/artifactweave/issues/456)). Two points go further,
-  as [DV-093](../../implementation/deviations.md#security) records: the token expires no later
-  than the caller's, and is refreshable only when the caller's is. RTFACT-23934's reporter
-  asked for exactly that, since a chain of such tokens "can be refreshed indefinitely". That
-  the new token keeps the caller's scope and transient identity, rather than the
-  `token:<transient username>` user the report saw, is inferred **[I]**, and on
-  [#216](https://github.com/weaveplatform/artifactweave/issues/216).
+  the access-tokens page lets every user assign tokens to themselves. JFrog 7.184.0 refuses it
+  on the Access route and, for the caller's own name, on the legacy route, so artifactweave
+  refuses it too (**Token API** above). The legacy route still gives a token to
+  `token:<transient username>` with a groups scope;
+  [DV-093](../../implementation/deviations.md#security) records why artifactweave does not.
 
 **Account policies and seeded principals:**
 - Failed Basic logins also suspend the account for a moment, answering 403 for a delay that
@@ -867,11 +872,13 @@ source states are inferred and listed on
 - Transient users, the admin scope, the default lifetime and the revocation statuses (#406):
   `TestAccTransientUserToken`, `TestAccRevokeNonRevocable`, `TestAccDefaultExpiryApplies`, the status
   table, the matrix's `tok-transient` and `tok-admin-scope` principals, and `tokens.feature`.
-- A transient user's own tokens (#456): `TestAccTransientSelfMint` for an administrator's
-  transient token and `TestAccOIDCSelfMint` for an exchanged one, each following the new token
-  to what it may read and deploy; `TestUnitNotAfterCapsTheLifetime`; the status table's
-  `transient` rows; the matrix's `tok-transient-user` principal and its refreshable row; and
-  `oidc.feature`, where `jf atc` mints with an exchanged token and the new token downloads.
+- A token needs its user: `TestAccTokenNeedsItsUser` for the refusals, and
+  `TestAccTransientSelfMint` and `TestAccOIDCSelfMint` for a token whose user is stored later,
+  each following the new token to what it may read and deploy;
+  `TestUnitNotAfterCapsTheLifetime`; the status table's `transient` rows; the matrix's
+  transient principals; and `oidc.feature`, where `jf atc` is refused with an exchanged token
+  and mints once its user is stored.
+- The legacy admin scope: `TestAccLegacyAdminScopeNamesThisInstance`.
 - A locked account (#475): `TestUnitLockoutThroughBasic`, `TestUnitLockBeforeSuspensionAndPassword`,
   `TestAccLockout`, and the status table's `locked` rows before and after the unlock.
 - The wording of credentials that do not verify (#1486): 401 "Bad Credentials", the exact

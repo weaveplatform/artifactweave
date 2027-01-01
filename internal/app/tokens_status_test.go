@@ -155,11 +155,13 @@ func tokenStatusRows() []statusCase {
 		// A token that never expires is the administrator's alone, and a
 		// refused expires_in is 403, as createtoken documents (#406).
 		{create, tokens, "user-token", `{"expires_in":0}`, 403},
-		// A transient user mints for itself a token with its own identity
-		// and scope, never refreshable unless its own token is (#456).
-		{create, tokens, "transient", `{}`, 200},
-		{create, tokens, "transient", `{"scope":"applied-permissions/user"}`, 200},
-		{create, tokens, "transient", `{"refreshable":true}`, 403},
+		// A token acting as its user needs that user to exist, whoever asks.
+		{create, tokens, "admin-token", `{"username":"no-such-user"}`, 400},
+		{create, tokens, "admin-token", `{"username":"no-such-user","scope":"applied-permissions/user"}`, 400},
+		{create, tokens, "admin-token", `{"username":"no-such-user","scope":"applied-permissions/groups:readers"}`, 200},
+		{create, tokens, "transient", `{}`, 400},
+		{create, tokens, "transient", `{"scope":"applied-permissions/user"}`, 400},
+		{create, tokens, "transient", `{"refreshable":true}`, 400},
 		{create, tokens, "transient", `{"username":"admin"}`, 403},
 		{create, tokens, "transient", `{"scope":"applied-permissions/groups:readers"}`, 403},
 		{create, tokens, "admin-token", `{"scope":"nonsense"}`, 400},
@@ -273,8 +275,11 @@ func tokenStatusRows() []statusCase {
 		{lCreate, legacy, "admin", "form:username=svc&scope=member-of-groups:readers", 200},
 		// 7.x answers another user's token as invalid_request.
 		{lCreate, legacy, "user", "form:username=admin", 400},
-		{lCreate, legacy, "transient", "form:username=ghost", 200},
-		{lCreate, legacy, "transient", "form:username=ghost&refreshable=true", 403},
+		{lCreate, legacy, "transient", "form:username=ghost", 400},
+		{lCreate, legacy, "transient", "form:scope=api:*", 400},
+		{lCreate, legacy, "admin", "form:username=no-such-user", 400},
+		{lCreate, legacy, "admin", "form:scope=jfrt@other:admin", 400},
+		{lCreate, legacy, "admin", "form:scope=jfrt@*:admin", 400},
 		{lCreate, legacy, "admin", "form:expires_in=soon", 400},
 		{lCreate, legacy, "admin", "form:refreshable=maybe", 400},
 		{lCreate, legacy, "", "form:username=admin", 401},

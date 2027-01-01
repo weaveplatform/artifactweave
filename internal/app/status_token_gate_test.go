@@ -55,8 +55,8 @@ var tokenGateStatusPart = statusPart{
 			lRevoke = "POST /artifactory/api/security/token/revoke"
 		)
 		return []statusCase{
-			{create, "/access/api/v1/tokens", "admin-token", `{"username":"gated"}`, 403},
-			{lCreate, "/artifactory/api/security/token", "admin", "form:username=gated", 403},
+			{create, "/access/api/v1/tokens", "admin-token", `{"username":"gated","scope":"applied-permissions/admin"}`, 403},
+			{lCreate, "/artifactory/api/security/token", "admin", "form:username=gated&scope=member-of-groups:readers", 403},
 			// Authentication and the caller's rights are decided first.
 			{create, "/access/api/v1/tokens", "", `{"username":"gated"}`, 401},
 			{create, "/access/api/v1/tokens", "user-token", `{"username":"gated"}`, 403},

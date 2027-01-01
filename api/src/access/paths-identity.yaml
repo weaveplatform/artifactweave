@@ -684,11 +684,10 @@ components:
           type: string
         username:
           description: Optional within this object. The subject of the new token. Defaults to the caller. Only admins
-            may name another user; the name need not exist, which is how service tokens are minted. A token for a name
-            that is not a stored user authenticates as a transient user, of which nothing is stored. Its permissions
-            are what its scope gives. applied-permissions/user gives grants to the name and to the groups new users
-            join automatically, and a groups scope gives the named groups alone. Once a user of that name exists, the
-            token acts as that user.
+            may name another user. The name need not exist when the scope does not act as the user, for example a
+            groups scope, which is how service tokens are minted. Such a token authenticates as a transient user, of
+            which nothing is stored, with what its scope gives. Once a user of that name exists, the token acts as
+            that user.
           maxLength: 255
           type: string
       type: object
@@ -1710,10 +1709,11 @@ paths:
         caller when username is omitted. With grant_type refresh_token exchanges refresh_token for a new access token
         with the same scope and audience. The body may be JSON or form-encoded. A non-admin may only mint identity
         tokens for themselves (scope applied-permissions/user). Admins may mint any scope that a user already holds;
-        scopes only narrow. A transient user, the subject of a token minted for a name that is no stored user or of
-        an OIDC exchange, mints for itself a token with its own token's scope that resolves to the same transient
-        user. That token expires no later than the caller's own token, and may be refreshable only when the
-        caller's own token is, or the request is refused with 403. A user name and password sent with Basic mint a
+        scopes only narrow. A token that acts as its user, one without a scope or with applied-permissions/user,
+        needs that user to exist, whoever asks, or the request is refused with 400. A user created after a token
+        for its name was issued mints with that token a token with the same scope, which expires no later than the
+        caller's own token and may be refreshable only when that one is, or the request is refused with 403. A user
+        name and password sent with Basic mint a
         token only while the token.allow_basic_auth setting is on, which it is not by default; an access or
         reference token, as Bearer or as the Basic password, always may. The response status is 200 and the body
         always carries token_id.
@@ -1741,7 +1741,9 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: 'Validation failed: unknown grant_type, a scope that does not parse, a negative expires_in,
-            or a refresh_token that is unknown or not refreshable.'
+            or a refresh_token that is unknown or not refreshable. A token that would act as a user that does not
+            exist is refused with the body {"error":"invalid_request","error_description":"User <name> does not
+            exist."} instead.'
         '401':
           content:
             application/json:

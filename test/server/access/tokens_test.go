@@ -8,8 +8,11 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/weaveplatform/artifactweave/internal/access/core/authn"
+	"github.com/weaveplatform/artifactweave/internal/access/core/token"
+	"github.com/weaveplatform/artifactweave/internal/kernel"
 )
 
 // allowBasicTokens turns token.allow_basic_auth on, for a fixture whose
@@ -25,6 +28,13 @@ func mintAdmin(t *testing.T, h http.Handler, body string) map[string]any {
 		t.Fatalf("create %s: %d %s", body, rec.Code, rec.Body)
 	}
 	return decodeObject(t, rec.Body.String())
+}
+
+// storeUser stores a user of the name through the user API.
+func storeUser(t *testing.T, h http.Handler, name string) {
+	t.Helper()
+	mustStatus(t, do(t, h, http.MethodPut, "/artifactory/api/security/users/"+name, jsonAs(basic("admin", "pw")),
+		`{"email":"`+name+`@example.com","password":"Stored-pass-1"}`), http.StatusCreated, "store "+name)
 }
 
 // A refresh token is sufficient authentication for the exchange, so policy
@@ -61,6 +71,7 @@ func TestAccRestrictedTokenRefresh(t *testing.T) {
 // 200, and the read then answers 404 so the resource leaves state.
 func TestAccScopedTokenLifecycle(t *testing.T) {
 	h := tokenFixture(t, allowBasicTokens)
+	storeUser(t, h, "svc")
 	created := mintAdmin(t, h, `{"username":"svc","scope":"applied-permissions/user",`+
 		`"expires_in":86400,"description":"terraform","include_reference_token":true,"project_key":""}`)
 	id, _ := created["token_id"].(string)
@@ -302,7 +313,7 @@ func TestAccTokenCreateRules(t *testing.T) {
 		jsonAs(
 			bearerAuth(identity["access_token"].(string)),
 		),
-		`{"username":"svc"}`,
+		`{"username":"user"}`,
 	) //nolint:forcetypeassert // fixture
 	if rec.Code != http.StatusOK {
 		t.Fatalf("an admin identity token mints for others: %d %s", rec.Code, rec.Body)
@@ -390,17 +401,55 @@ func TestAccTokenCreateRules(t *testing.T) {
 		t.Fatalf("an administrator's never-expiring token: %v", never)
 	}
 	// applied-permissions/admin is an administrator's whatever its subject,
-	// so only an administrator may mint it, in either scope form; with a
-	// concrete service ID the legacy form answers 7.x's 400 above.
-	for path, body := range map[string]string{
-		"/access/api/v1/tokens":           `scope=applied-permissions/admin`,
-		"/artifactory/api/security/token": `scope=jfrt@*:admin`,
-	} {
-		rec = do(t, h, http.MethodPost, path, formAs(basic("user", "pw")), body)
+	// so only an administrator may mint it; with a concrete service ID the
+	// legacy form answers 7.x's 400 above.
+	for _, path := range []string{"/access/api/v1/tokens", legacyTokenPath} {
+		rec = do(t, h, http.MethodPost, path, formAs(basic("user", "pw")), "scope=applied-permissions/admin")
 		if rec.Code != http.StatusForbidden {
 			t.Fatalf("a user's admin-scoped token from %s: %d %s", path, rec.Code, rec.Body)
 		}
 	}
+}
+
+// TestAccLegacyAdminScopeNamesThisInstance: an administrator's legacy admin
+// scope is for this instance's own service id. Another instance's and a
+// pattern of ids are refused and give no token (captured on JFrog 7.184.0).
+func TestAccLegacyAdminScopeNamesThisInstance(t *testing.T) {
+	h := tokenFixture(t)
+	admin := basic("admin", "pw")
+	const own = "jfrt@01234567-89ab-4cde-8f01-23456789abcd"
+	create := func(scope string) *httptest.ResponseRecorder {
+		t.Helper()
+		return do(t, h, http.MethodPost, legacyTokenPath, formAs(admin),
+			url.Values{"username": {"user"}, "scope": {scope}, "expires_in": {"86400"}}.Encode())
+	}
+	list := func() string {
+		t.Helper()
+		rec := do(t, h, http.MethodGet, legacyTokenPath, admin, "")
+		mustStatus(t, rec, http.StatusOK, "list the tokens")
+		return rec.Body.String()
+	}
+	before := list()
+	for scope, want := range map[string]string{
+		"jfrt@01aaaaaaaaaaaaaaaaaaaaaaaa:admin": "Admin can create token with admin privileges only on this " +
+			"Artifactory instance: " + own + " (requested: jfrt@01aaaaaaaaaaaaaaaaaaaaaaaa)",
+		"jfrt@*:admin":       "Unaccepted scope: 'jfrt@*:admin'",
+		"api:* jfrt@*:admin": "Unaccepted scope: 'jfrt@*:admin'",
+	} {
+		rec := create(scope)
+		if body := `{"error":"invalid_request","error_description":"` + want + `"}`; rec.Code != http.StatusBadRequest ||
+			strings.TrimSpace(rec.Body.String()) != body {
+			t.Errorf("%s: %d %s, want 400 %s", scope, rec.Code, rec.Body, body)
+		}
+	}
+	if after := list(); after != before {
+		t.Fatalf("a refused scope stored a token: %s, was %s", after, before)
+	}
+	rec := create(own + ":admin")
+	mustStatus(t, rec, http.StatusOK, "this instance's admin scope")
+	tok, _ := decodeObject(t, rec.Body.String())["access_token"].(string)
+	mustStatus(t, do(t, h, http.MethodGet, "/artifactory/api/security/users", bearerAuth(tok), ""),
+		http.StatusOK, "the admin-scoped token")
 }
 
 // TestAccLegacyTokenRefusesReferenceCaller: the legacy create and refresh
@@ -505,20 +554,22 @@ func withAutoJoin(c *Config) {
 
 // TestAccTransientUserToken: a token an administrator mints for a name that is
 // no stored user authenticates as a transient user, with what its scope
-// gives (JFrog's access-tokens page): applied-permissions/user the
-// auto-join groups, a groups scope its groups, and applied-permissions/admin
-// an administrator. Nothing is stored for the user, so the user API answers
-// 404 for it; its tokens are listed and revoked as any other (#406).
+// gives (JFrog's access-tokens page): a groups scope its groups and
+// applied-permissions/admin an administrator. One that carries the user
+// scope, as an OIDC exchange issues, acts through the auto-join groups.
+// Nothing is stored for the user, so the user API answers 404 for it; its
+// tokens are listed and revoked as any other (#406).
 func TestAccTransientUserToken(t *testing.T) {
-	h := tokenFixture(t, allowBasicTokens, withAutoJoin)
+	h, secrets := newTokenFixture(t, allowBasicTokens, withAutoJoin)
 	admin := basic("admin", "pw")
 	mint := func(body string) string {
 		t.Helper()
 		tok, _ := mintAdmin(t, h, body)["access_token"].(string)
 		return tok
 	}
-	user := mint(`{"username":"ghost"}`)
+	user := secrets["transient-access"]
 	groups := mint(`{"username":"ghost","scope":"applied-permissions/groups:readers"}`)
+	spare := mint(`{"username":"ghost","scope":"applied-permissions/groups:readers"}`)
 	root := mint(`{"username":"ghost-admin","scope":"applied-permissions/admin"}`)
 	const file = "/artifactory/libs-local/fixture/get.txt"
 	const users = "/artifactory/api/security/users"
@@ -549,9 +600,9 @@ func TestAccTransientUserToken(t *testing.T) {
 	if rec.Code != http.StatusOK || strings.Count(rec.Body.String(), "/users/ghost\"") != 2 {
 		t.Fatalf("the transient user's tokens: %d %s", rec.Code, rec.Body)
 	}
-	mustStatus(t, do(t, h, http.MethodDelete, "/access/api/v1/tokens/me", bearerAuth(user), ""),
+	mustStatus(t, do(t, h, http.MethodDelete, "/access/api/v1/tokens/me", bearerAuth(spare), ""),
 		http.StatusOK, "the transient user revokes its token")
-	mustStatus(t, do(t, h, http.MethodGet, file, bearerAuth(user), ""), http.StatusUnauthorized,
+	mustStatus(t, do(t, h, http.MethodGet, file, bearerAuth(spare), ""), http.StatusUnauthorized,
 		"the revoked transient token")
 	// A user of that name created later is who the tokens act as, and
 	// deleting that user revokes them with the user's own.
@@ -564,30 +615,110 @@ func TestAccTransientUserToken(t *testing.T) {
 		"the token after its user was deleted")
 }
 
-// TestAccTransientSelfMint: a transient user an administrator minted a token
-// for mints tokens for itself, through the Access route as jf atc does, the
-// legacy route as jf rt atc does, and with the token as a Basic password.
-// Each new token carries the caller's transient identity and scope, so it
-// authenticates and acts exactly as the caller does, and gains nothing: it
-// expires no later than the caller's token, and is refreshable only when
-// that token is (#456).
+// TestAccTokenNeedsItsUser: a token that acts as its user is refused while
+// no user of the name is stored, on both routes, whether an administrator
+// names the user or the user's own token asks, and nothing is stored. A
+// groups scope needs no user (captured on JFrog 7.184.0).
+func TestAccTokenNeedsItsUser(t *testing.T) {
+	h, secrets := newTokenFixture(t, allowBasicTokens, withAutoJoin)
+	const access = "/access/api/v1/tokens"
+	admin := basic("admin", "pw")
+	ghost := bearerAuth(secrets["transient-access"])
+	list := func() string {
+		t.Helper()
+		rec := do(t, h, http.MethodGet, access, admin, "")
+		mustStatus(t, rec, http.StatusOK, "list the tokens")
+		return rec.Body.String()
+	}
+	before := list()
+	const (
+		unknown = "User nobody-here does not exist."
+		self    = "User ghost does not exist."
+		named   = "The user: 'token:ghost' can only create user token(s) for themselves (requested: ghost)"
+	)
+	for name, c := range map[string]struct {
+		path    string
+		headers map[string]string
+		body    string
+		want    string
+	}{
+		"an administrator, no scope": {access, jsonAs(admin), `{"username":"nobody-here","expires_in":86400}`, unknown},
+		"an administrator, the user scope": {
+			access, jsonAs(admin), `{"username":"nobody-here","scope":"applied-permissions/user","refreshable":true}`, unknown,
+		},
+		"an administrator, legacy": {
+			legacyTokenPath, formAs(admin), "username=nobody-here&scope=member-of-groups:*&expires_in=86400", unknown,
+		},
+		"its own token":               {access, jsonAs(ghost), `{}`, self},
+		"its own token, user scope":   {access, jsonAs(ghost), `{"scope":"applied-permissions/user"}`, self},
+		"its own token, refreshable":  {access, jsonAs(ghost), `{"username":"ghost","refreshable":true}`, self},
+		"its own token as a password": {access, jsonAs(basic("ghost", secrets["transient-access"])), `{}`, self},
+		"its own token, legacy":       {legacyTokenPath, formAs(ghost), "username=ghost", named},
+		"its own token, legacy, a groups scope": {
+			legacyTokenPath, formAs(ghost), "username=ghost&scope=member-of-groups:readers", named,
+		},
+		"its own token, legacy, no name": {legacyTokenPath, formAs(ghost), "scope=api:*", self},
+	} {
+		rec := do(t, h, http.MethodPost, c.path, c.headers, c.body)
+		if want := `{"error":"invalid_request","error_description":"` + c.want + `"}`; rec.Code != http.StatusBadRequest ||
+			strings.TrimSpace(rec.Body.String()) != want {
+			t.Errorf("%s: %d %s, want 400 %s", name, rec.Code, rec.Body, want)
+		}
+	}
+	for name, body := range map[string]string{
+		"for another user": `{"username":"admin"}`,
+		"a groups scope":   `{"scope":"applied-permissions/groups:readers"}`,
+	} {
+		mustStatus(t, do(t, h, http.MethodPost, access, jsonAs(ghost), body), http.StatusForbidden, name)
+	}
+	if after := list(); after != before {
+		t.Fatalf("a refused request stored a token: %s, was %s", after, before)
+	}
+	groups, _ := mintAdmin(t, h,
+		`{"username":"nobody-here","scope":"applied-permissions/groups:readers"}`)["access_token"].(string)
+	mustStatus(t, do(t, h, http.MethodGet, "/artifactory/libs-local/fixture/get.txt", bearerAuth(groups), ""),
+		http.StatusOK, "a groups scope for a name with no user")
+	// A groups scope is narrower than an identity, so its token mints
+	// nothing that acts through groups either (decision 0005).
+	mustStatus(t, do(t, h, http.MethodPost, access, jsonAs(bearerAuth(groups)),
+		`{"scope":"applied-permissions/groups:readers"}`), http.StatusForbidden, "a groups-scoped transient user")
+}
+
+// TestAccTransientSelfMint: a token issued before its name was stored mints
+// tokens for that user once it is, through the Access route as jf atc does,
+// the legacy route as jf rt atc does, and with the token as a Basic
+// password. Each new token carries the caller's transient identity and
+// scope, and gains nothing: it expires no later than the caller's token,
+// and is refreshable only when that token is (#456).
 func TestAccTransientSelfMint(t *testing.T) {
-	h := tokenFixture(t, allowBasicTokens, withAutoJoin)
+	var refreshable string
+	h, secrets := newTokenFixture(t, allowBasicTokens, withAutoJoin, func(c *Config) {
+		minute := 10 * time.Minute
+		issued, err := c.Tokens.Issue(t.Context(), token.Request{
+			Username: "ghost", Refreshable: true, ExpiresIn: &minute, ByAdmin: true,
+			Identity: kernel.IdentityTransient,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		refreshable = issued.AccessToken
+	})
+	storeUser(t, h, "ghost")
 	const (
 		file   = "/artifactory/libs-local/fixture/get.txt"
 		deploy = "/artifactory/libs-local/self-mint.txt"
 		access = "/access/api/v1/tokens"
 		legacy = "/artifactory/api/security/token"
 	)
-	caller, _ := mintAdmin(t, h, `{"username":"ghost","expires_in":600}`)["access_token"].(string)
+	caller := secrets["transient-access"]
 	for name, c := range map[string]struct {
 		path    string
 		headers map[string]string
 		body    string
 	}{
-		"access route":       {access, jsonAs(bearerAuth(caller)), `{"expires_in":3600}`},
+		"access route":       {access, jsonAs(bearerAuth(caller)), `{"expires_in":86400}`},
 		"access route, user": {access, jsonAs(bearerAuth(caller)), `{"scope":"applied-permissions/user"}`},
-		"legacy route":       {legacy, formAs(bearerAuth(caller)), "username=ghost&expires_in=3600"},
+		"legacy route":       {legacy, formAs(bearerAuth(caller)), "username=ghost&expires_in=86400"},
 		"token as password":  {access, jsonAs(basic("ghost", caller)), `{}`},
 	} {
 		rec := do(t, h, http.MethodPost, c.path, c.headers, c.body)
@@ -595,7 +726,7 @@ func TestAccTransientSelfMint(t *testing.T) {
 		out := decodeObject(t, rec.Body.String())
 		tok, _ := out["access_token"].(string)
 		if left, _ := out["expires_in"].(float64); out["scope"] != "applied-permissions/user" ||
-			left < 1 || left > 600 {
+			left < 1 || left > 3600 {
 			t.Fatalf("%s: %s", name, rec.Body)
 		}
 		mustStatus(t, do(t, h, http.MethodGet, file, bearerAuth(tok), ""), http.StatusOK,
@@ -616,8 +747,7 @@ func TestAccTransientSelfMint(t *testing.T) {
 	}
 
 	// A refreshable caller may mint a refreshable token, which refreshes as
-	// the same transient user.
-	refreshable, _ := mintAdmin(t, h, `{"username":"ghost-r","refreshable":true}`)["access_token"].(string)
+	// the same user.
 	rec := do(
 		t,
 		h,
@@ -630,17 +760,10 @@ func TestAccTransientSelfMint(t *testing.T) {
 	refresh, _ := decodeObject(t, rec.Body.String())["refresh_token"].(string)
 	rec = do(t, h, http.MethodPost, access, jsonAs(nil),
 		`{"grant_type":"refresh_token","refresh_token":"`+refresh+`"}`)
-	mustStatus(t, rec, http.StatusOK, "refresh the transient user's token")
+	mustStatus(t, rec, http.StatusOK, "refresh the user's token")
 	next, _ := decodeObject(t, rec.Body.String())["access_token"].(string)
 	mustStatus(t, do(t, h, http.MethodGet, file, bearerAuth(next), ""), http.StatusOK,
 		"the refreshed token")
-
-	// A groups scope is narrower than the caller's identity, so it mints
-	// nothing, transient or not (decision 0005).
-	groups, _ := mintAdmin(t, h,
-		`{"username":"ghost-g","scope":"applied-permissions/groups:readers"}`)["access_token"].(string)
-	mustStatus(t, do(t, h, http.MethodPost, access, jsonAs(bearerAuth(groups)), `{}`),
-		http.StatusForbidden, "a groups-scoped transient user")
 }
 
 // TestAccDefaultExpiryApplies: the default set through the API is what a token
@@ -987,6 +1110,7 @@ func TestAccTokenListScopeFilter(t *testing.T) {
 	both := mint(
 		`{"scope":"applied-permissions/groups:readers system:metrics:r","expires_in":86400}`,
 	)
+	storeUser(t, h, "svc")
 	user := mint(`{"username":"svc","scope":"applied-permissions/user","expires_in":86400,` +
 		`"include_reference_token":true}`)
 	list := func(scope string) []string {

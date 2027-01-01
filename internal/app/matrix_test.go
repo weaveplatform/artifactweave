@@ -227,8 +227,7 @@ var matrixPrincipals = []matrixPrincipal{
 	},
 	// A transient user from an OIDC exchange whose mapping names it and
 	// member's group: it acts through team, as tok-transient does, but its
-	// scope keeps its identity, so it mints tokens that act as it does
-	// (#456).
+	// scope keeps its identity (#456).
 	{
 		name: "tok-transient-user", user: "ci-user", token: true,
 		scope:    "applied-permissions/groups:team applied-permissions/user",
@@ -1480,14 +1479,17 @@ func permissionMatrix() []matrixRow {
 	}
 }
 
-// refreshableMinter: accessMinter, for a refreshable token. A transient
-// user's token mints one only when it is refreshable itself, which no
-// principal's is, since each refresh would outlast the identity (#456).
-func refreshableMinter(p matrixPrincipal) int {
-	if s := accessMinter(p); s != 0 || p.identity != kernel.IdentityTransient || p.admin {
-		return s
+// forItself is r for a request for a token acting as its caller, which a
+// caller that is no stored user is refused before its scope is read, an
+// administrator by scope included: the token would name a user that does
+// not exist.
+func forItself(r rule) rule {
+	return func(p matrixPrincipal) int {
+		if p.identity == kernel.IdentityTransient && !p.registry {
+			return http.StatusBadRequest
+		}
+		return r(p)
 	}
-	return http.StatusForbidden
 }
 
 // tokenMatrix covers access tokens. The fixture seeded t-{p}, a token record
@@ -1499,8 +1501,8 @@ func tokenMatrix() []matrixRow {
 		legacy = "/artifactory/api/security/token"
 	)
 	return []matrixRow{
-		at("POST "+tokens, `{}`, accessMinter, 200),
-		at("POST "+tokens, `{"refreshable":true}`, refreshableMinter, 200),
+		at("POST "+tokens, `{}`, forItself(accessMinter), 200),
+		at("POST "+tokens, `{"refreshable":true}`, forItself(accessMinter), 200),
 		at("GET "+tokens, "", signedIn, 200),
 		at("DELETE "+tokens+"/revoke", `{"token":"{token}"}`, administrators, 200),
 		row("GET "+tokens+"/{tokenId}", tokens+"/t-{p}", "", signedIn, 200),
@@ -1512,7 +1514,7 @@ func tokenMatrix() []matrixRow {
 		// The legacy list and revoke are admin only, even for the caller's
 		// own token (#382).
 		at("GET "+legacy, "", administrators, 200),
-		at("POST "+legacy, "form:username={u}", wholeIdentity, 200),
+		at("POST "+legacy, "form:username={u}", forItself(wholeIdentity), 200),
 		at("POST "+legacy+"/revoke", "form:token_id=t-{p}", administrators, 200),
 		at("POST "+legacy+"/revoke", "form:token_id=o-{p}", administrators, 200),
 		at("GET /artifactory/api/security/encryptedPassword", "", passwordLogin, 200),

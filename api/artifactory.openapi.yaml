@@ -15257,7 +15257,7 @@ paths:
       x-pagination-next: none
     post:
       deprecated: true
-      description: The form-encoded predecessor of POST /access/api/v1/tokens. Issues the same JWT the Access endpoint issues. Admins may mint tokens for any username and scope; other users only an identity token for themselves. Legacy scope forms member-of-groups:<g>, api:* and jfrt@<id>:admin are translated to their Access equivalents.
+      description: The form-encoded predecessor of POST /access/api/v1/tokens. Issues the same JWT the Access endpoint issues. Admins may mint tokens for any username and scope; other users only an identity token for themselves. Legacy scope forms member-of-groups:<g>, api:* and jfrt@<id>:admin are translated to their Access equivalents; the id must be this instance's own service id. A token that acts as its user needs that user to exist. Both are refused with 400 otherwise.
       operationId: createLegacyToken
       requestBody:
         content:
