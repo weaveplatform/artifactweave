@@ -1549,7 +1549,7 @@ type GetBundlesResponse struct {
 
 // GetStatusResponse The state of an operation on a version.
 type GetStatusResponse struct {
-	// Messages Optional within this object. What the operation reported, one entry per message; a failure's reason is here. It is `null` for a version that is `DELETING`.
+	// Messages Optional within this object. What the operation reported, one entry per message; a failure's reason is here.
 	Messages *[]EventMessage `json:"messages,omitempty"`
 
 	// Status Optional within this object. For a version `DRAFT`, `STARTED`, `COMPLETED`, `FAILED` or `DELETING`; for a promotion `STARTED`, `COMPLETED` or `FAILED`.

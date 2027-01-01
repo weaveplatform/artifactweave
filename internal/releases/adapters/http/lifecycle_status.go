@@ -30,14 +30,7 @@ func (a LifecycleAPI) GetBundleVersionStatus(
 	}
 	status := string(v.Status)
 	out := lifecyclegen.GetStatusResponse{Status: &status}
-	switch {
-	case v.Status == model.VersionDeleting:
-		// The captured read of a DELETING version has the member, as null,
-		// where the other statuses leave it out; and a FAILED version that
-		// is being deleted does not tell its failure again.
-		var none []lifecyclegen.EventMessage
-		out.Messages = &none
-	case len(v.Messages) > 0:
+	if len(v.Messages) > 0 {
 		messages := make([]lifecyclegen.EventMessage, 0, len(v.Messages))
 		for _, text := range v.Messages {
 			messages = append(messages, lifecyclegen.EventMessage{Text: &text})

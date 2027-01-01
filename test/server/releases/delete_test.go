@@ -276,10 +276,9 @@ func TestAccBundleV2Delete(t *testing.T) {
 		for _, query := range both {
 			w.refused("a delete of a DELETING version with "+query, w.del("remover", queued, query), http.StatusBadRequest, notNow("DELETING"))
 		}
-		// The captured status read of a DELETING version has the member
-		// messages, as null.
+		// The captured status read of a DELETING version is its status alone.
 		reading := w.object("the status read of a DELETING version", w.status("admin", queued.Name, queued.Version, ""))
-		if messages, ok := reading["messages"]; !ok || messages != nil || reading["status"] != "DELETING" || len(reading) != 2 {
+		if reading["status"] != "DELETING" || len(reading) != 1 {
 			t.Fatalf("the status read of a DELETING version is %v", reading)
 		}
 		// A delete does not parse its body: one that is no JSON gets the

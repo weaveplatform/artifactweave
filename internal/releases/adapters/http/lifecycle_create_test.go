@@ -534,14 +534,13 @@ func TestUnitLifecycleStatus(t *testing.T) {
 		params  params
 		want    string
 	}{
-		"completed":           {"1.0.0", params{}, `{"status":"COMPLETED"}`},
-		"failed":              {"2.0.0", params{}, `{"messages":[{"text":"Source artifacts not found"},{"text":"another"}],"status":"FAILED"}`},
-		"in a project":        {"3.0.0", params{Project: str("alpha")}, `{"status":"STARTED"}`},
-		"by its repository":   {"3.0.0", params{RepositoryKey: str("alpha-release-bundles-v2")}, `{"status":"STARTED"}`},
-		"the default project": {"1.0.0", params{Project: str("default")}, `{"status":"COMPLETED"}`},
-		// The captured read of a DELETING version has the member, as null.
-		"being deleted":                  {"4.0.0", params{}, `{"messages":null,"status":"DELETING"}`},
-		"a failed version being deleted": {"5.0.0", params{}, `{"messages":null,"status":"DELETING"}`},
+		"completed":                      {"1.0.0", params{}, `{"status":"COMPLETED"}`},
+		"failed":                         {"2.0.0", params{}, `{"messages":[{"text":"Source artifacts not found"},{"text":"another"}],"status":"FAILED"}`},
+		"in a project":                   {"3.0.0", params{Project: str("alpha")}, `{"status":"STARTED"}`},
+		"by its repository":              {"3.0.0", params{RepositoryKey: str("alpha-release-bundles-v2")}, `{"status":"STARTED"}`},
+		"the default project":            {"1.0.0", params{Project: str("default")}, `{"status":"COMPLETED"}`},
+		"being deleted":                  {"4.0.0", params{}, `{"status":"DELETING"}`},
+		"a failed version being deleted": {"5.0.0", params{}, `{"messages":[{"text":"Source artifacts not found"}],"status":"DELETING"}`},
 	} {
 		got, err := api.GetBundleVersionStatus(ctx, request(c.version, c.params))
 		if err != nil {
