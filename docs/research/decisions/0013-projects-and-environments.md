@@ -54,7 +54,8 @@ a repository's `environments` field follows Artifactory's project rule.
     environments and drops the project's own, which name nothing outside the project
     **[I]**. JFrog shows an internal name in their place, a fault that is not copied.
     Deleting the project, here or by another instance's change, does the same for each of
-    its repositories **[I]**.
+    its repositories **[I]**. So does each start of the server for a repository whose
+    project no longer exists, with one line in the log.
   - Repositories stored before this rule have none, so nothing is migrated.
 - **In a project:**
   - An empty list becomes `["DEV"]`, Artifactory's default on assignment. `repo.Validate`

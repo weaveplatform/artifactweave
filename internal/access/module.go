@@ -262,9 +262,9 @@ func (m *Module) ClearMFAWhenOff(ctx context.Context) (int64, error) {
 	return n, nil
 }
 
-// UnassignMissingProjects clears the project and environments of every
-// repository whose project does not exist, as a local delete does
-// (project.Service.UnassignMissingProjects). app calls it once at start-up,
+// UnassignMissingProjects clears the project of every repository whose
+// project does not exist, as a local delete does
+// (project.Service.UnassignMissingProjects). app calls it at each start-up,
 // when Deps.Repositories is bound.
 func (m *Module) UnassignMissingProjects(ctx context.Context) error {
 	if err := m.projects.UnassignMissingProjects(ctx, m.log); err != nil {

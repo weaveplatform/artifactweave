@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"slices"
 	"strings"
 	"testing"
 
@@ -52,7 +53,7 @@ func missingWorld(t *testing.T) *inmem.Store {
 			Key: key, Class: repo.Local, PackageType: repo.Generic, ProjectKey: owner, Description: "kept",
 		}
 		if owner != "" {
-			c.Environments = []string{"DEV"}
+			c.Environments = []string{owner + "-stage", "DEV"}
 		}
 		must(t, db.Repos().Create(t.Context(), *repo.Defaults(&c)))
 	}
@@ -65,18 +66,25 @@ func owners(t *testing.T, db *inmem.Store) map[string]string {
 	for _, key := range []string{"alpha-local", "gone-a", "gone-b", "gone-c", "shared"} {
 		c, err := db.Repos().Get(t.Context(), key)
 		must(t, err)
-		if c.Description != "kept" || (c.ProjectKey == "") != (len(c.Environments) == 0) {
-			t.Errorf("%s: %+v", key, c)
+		want := []string{"DEV"}
+		switch {
+		case key == "shared":
+			want = nil
+		case c.ProjectKey != "":
+			want = []string{c.ProjectKey + "-stage", "DEV"}
+		}
+		if c.Description != "kept" || !slices.Equal(c.Environments, want) {
+			t.Errorf("%s: environments %v, want %v, in %+v", key, c.Environments, want, c)
 		}
 		out[key] = c.ProjectKey
 	}
 	return out
 }
 
-// A repository of a project that does not exist loses its project and its
-// environments and nothing else, with a line in the log for each; one that
-// cannot be updated keeps both and stops no other, and a second run finds only
-// that one.
+// A repository of a project that does not exist loses its project, that
+// project's environments and nothing else, with a line in the log for each;
+// one that cannot be updated keeps both and stops no other, and a second run
+// finds only that one.
 func TestUnitUnassignMissingProjects(t *testing.T) {
 	db := missingWorld(t)
 	var out bytes.Buffer
@@ -116,7 +124,7 @@ func TestUnitUnassignMissingProjectsReadsAgain(t *testing.T) {
 	r.before = func(ctx context.Context, key string) {
 		c, err := db.Repos().Get(ctx, key)
 		must(t, err)
-		c.ProjectKey, c.Environments = "", nil
+		c.ProjectKey, c.Environments = "", []string{"DEV"}
 		must(t, db.Repos().Update(ctx, c))
 	}
 	s := project.Service{Store: db, Repositories: r}

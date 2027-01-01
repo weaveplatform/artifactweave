@@ -178,7 +178,7 @@ func TestAccStartUnassignsRepositoriesOfMissingProjects(t *testing.T) {
 					if err != nil {
 						t.Fatal(err)
 					}
-					if c.ProjectKey != want || (len(c.Environments) == 0) != (want == "") || c.Description != "kept" {
+					if c.ProjectKey != want || !slices.Equal(c.Environments, []string{"DEV"}) || c.Description != "kept" {
 						t.Errorf("%s: project %q, environments %v, description %q", key, c.ProjectKey, c.Environments, c.Description)
 					}
 				}

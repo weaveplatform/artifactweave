@@ -10,11 +10,11 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 )
 
-// UnassignMissingProjects clears the project and the environments of every
-// repository whose project does not exist, as DeleteProject leaves them, so
-// that a project made later under the key does not own them. Their content,
-// the rest of their configuration and their shares stay. It logs one line for
-// each and changes nothing on a second run.
+// UnassignMissingProjects clears the project of every repository whose
+// project does not exist, as DeleteProject leaves them, so that a project
+// made later under the key does not own them. Their global environments, their
+// content, the rest of their configuration and their shares stay. It logs one
+// line for each and changes nothing on a second run.
 //
 // Each repository has a transaction of its own, which takes the project guard
 // and reads the repository and the project again: an SQL store fails the whole
@@ -74,9 +74,8 @@ func (s Service) unassignMissing(ctx context.Context, key, project string) (bool
 		if err != nil {
 			return fmt.Errorf("project: read repository %q: %w", key, err)
 		}
-		c.ProjectKey, c.Environments = "", nil
-		if err := s.Repositories.Update(ctx, c); err != nil {
-			return fmt.Errorf("project: unassign repository %q: %w", key, err)
+		if err := s.leaveProject(ctx, c); err != nil {
+			return err
 		}
 		done = true
 		return nil
