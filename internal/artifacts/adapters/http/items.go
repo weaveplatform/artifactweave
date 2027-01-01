@@ -489,7 +489,7 @@ func (s ArtifactoryAPI) deleteItem(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNotFound)
 		return
 	}
-	if !acc.File(c, req.Path, api.ActionDelete) {
+	if !acc.File(c, req.Path, api.ActionDelete) || req.Path == "" && !p.Admin {
 		httpkit.WriteErr(w, r, deleteRefused(c, req.Path, p))
 		return
 	}
@@ -503,6 +503,9 @@ func (s ArtifactoryAPI) deleteItem(w http.ResponseWriter, r *http.Request) {
 		ctx = debian.WithSnapshotDelete(ctx)
 	}
 	t := item.Target{Repo: c, Cached: cached || c.Class == repo.Remote, Path: req.Path, CheckCurrent: s.PublicationCheck(c)}
+	if req.Path == "" {
+		t.CheckCurrent = s.rootDeletionCheck(t.CheckCurrent)
+	}
 	svc := s.Items(st)
 	// A file's sidecars go with it, such as a Helm chart's .prov, so the
 	// caller needs Delete on each as on the file (decision 0039).
@@ -524,8 +527,30 @@ func (s ArtifactoryAPI) deleteItem(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// rootDeletionCheck is check for the deletion of a repository's whole
+// content, which also needs the caller to be an administrator still when
+// the transaction holds the authority guard.
+func (s ArtifactoryAPI) rootDeletionCheck(
+	check func(context.Context, string, bool, api.Actions) error,
+) func(context.Context, string, bool, api.Actions) error {
+	return func(ctx context.Context, path string, folder bool, want api.Actions) error {
+		p, _, err := s.CurrentAccess(ctx)
+		if err != nil {
+			return err //nolint:wrapcheck // PublicationCheck's own error
+		}
+		if !p.Admin {
+			return fmt.Errorf("%w: %w", item.ErrPermissionDenied, httpkit.Denied(p))
+		}
+		return check(ctx, path, folder, want)
+	}
+}
+
 // deleteRefused is deleteItem's refusal of a caller without Delete on
-// path, with the answer that hides it. While hideUnauthorizedResources is
+// path, with the answer that hides it.
+//
+// The root is for administrators alone: a Delete grant on ** covers each
+// item, and a repository's manager holds every action, yet neither may
+// empty the repository in one request (captured on JFrog 7.184.0). While hideUnauthorizedResources is
 // on, 7.161.26's assertNonRootPathDelete records ARTIFACT_NOT_FOUND in place
 // of REQUIRES_DELETE_PERMISSION (3428-3444), and DeleteMethod sends it as
 // 404 with its text, which names the path as RepoPath.toPrettyPath does,
@@ -535,12 +560,17 @@ func (s ArtifactoryAPI) deleteItem(w http.ResponseWriter, r *http.Request) {
 // path alone.
 func deleteRefused(c repo.Config, path string, p kernel.Principal) error {
 	refusal := httpkit.Denied(p)
-	if path == "" {
-		return refusal
-	}
 	key := c.Key
 	if c.Class == repo.Remote {
 		key += model.CacheSuffix
+	}
+	if path == "" {
+		if p.Anonymous {
+			return refusal
+		}
+		return apierror.New(http.StatusForbidden, fmt.Sprintf(
+			"Artifact deletion error: Not enough permissions to delete/overwrite all artifacts under "+
+				"'%s' (user: '%s' needs DELETE permission).", key, p.Name))
 	}
 	return apierror.Hide(refusal, apierror.New(http.StatusNotFound, item.ArtifactNotFound(key, path)))
 }

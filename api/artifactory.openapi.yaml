@@ -23931,7 +23931,7 @@ paths:
       x-oracle-source: https://docs.jfrog.com/artifactory/reference/archiveentrydownload.md
   /{repoKey}/{filePath}:
     delete:
-      description: Deletes a file or a folder subtree from a local repository or a remote cache and moves it to the trash can when the trash can is enabled. Needs delete permission. Responds 204; a virtual repository key is refused with 405.
+      description: Deletes a file or a folder subtree from a local repository or a remote cache and moves it to the trash can when the trash can is enabled. Needs delete permission; an empty path, which names everything in the repository, needs an administrator. Responds 204; a virtual repository key answers 404.
       operationId: deleteItem
       parameters:
         - description: Required path parameter. Key of the repository. A remote repository's cache is addressed as `<key>-cache` and a virtual repository resolves through its members.

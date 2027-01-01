@@ -2573,7 +2573,7 @@
     "spec": "artifactory.openapi.yaml",
     "operation_id": "deleteItem",
     "state": "partial: native dispatch; supported modes follow the contract",
-    "contract": "Deletes a file or a folder subtree from a local repository or a remote cache and moves it to the trash can when the trash can is enabled. Needs delete permission. Responds 204; a virtual repository key is refused with 405.",
+    "contract": "Deletes a file or a folder subtree from a local repository or a remote cache and moves it to the trash can when the trash can is enabled. Needs delete permission; an empty path, which names everything in the repository, needs an administrator. Responds 204; a virtual repository key answers 404.",
     "handler": "internal/app/router.go: NewRouter -\u003e protocol/handwritten route",
     "review_family": "content-and-configuration",
     "effects": "resource-addressed write/delete; additional index, retention, audit or lifecycle effects are possible",
