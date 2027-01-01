@@ -204,6 +204,9 @@ type EvidenceView struct {
 	// Subject Optional within this object. Name and version of the subject. Both are empty strings in a list, and filled when the record is read by id.
 	Subject *SubjectView `json:"subject,omitempty"`
 
+	// SystemEvidence Optional within this object. Server-owned. Always `false`, also for evidence the server wrote itself, such as a promotion's.
+	SystemEvidence *bool `json:"system_evidence,omitempty"`
+
 	// Uri Optional within this object. Server-owned. Repository key and path of the evidence document.
 	Uri *string `json:"uri,omitempty"`
 
@@ -231,7 +234,7 @@ type PrepareEvidenceRequest struct {
 	// PredicateType Required within this object. The predicate type, a URI such as `https://slsa.dev/provenance/v1`.
 	PredicateType string `json:"predicate_type"`
 
-	// ProjectKey Optional within this object. Project key. Selects the project's build repository when `subject.subject_type` is `build`, and scopes an entity subject. Omitted or `default` selects the default project. For an entity it is mutually exclusive with `application_key` and `entity_repo`.
+	// ProjectKey Optional within this object. Project key. Selects the project's build repository when `subject.subject_type` is `build`, its storing repository when it is `release_bundle`, and scopes an entity subject. Omitted or `default` selects the default project. For an entity it is mutually exclusive with `application_key` and `entity_repo`.
 	ProjectKey *string `json:"project_key,omitempty"`
 
 	// ProviderId Optional within this object. Identifier of the system that supplies the evidence.
@@ -306,10 +309,10 @@ type SubjectInput struct {
 	// PackageVersion Optional within this object. Package version; required when `subject_type` is `package`.
 	PackageVersion *string `json:"package_version,omitempty"`
 
-	// ReleaseBundleName Optional within this object. Release bundle name; used only when `subject_type` is `release_bundle`, which is refused with 400.
+	// ReleaseBundleName Optional within this object. Release bundle name; required when `subject_type` is `release_bundle`.
 	ReleaseBundleName *string `json:"release_bundle_name,omitempty"`
 
-	// ReleaseBundleVersion Optional within this object. Release bundle version; used only when `subject_type` is `release_bundle`, which is refused with 400.
+	// ReleaseBundleVersion Optional within this object. Release bundle version; required when `subject_type` is `release_bundle`.
 	ReleaseBundleVersion *string `json:"release_bundle_version,omitempty"`
 
 	// RepoPath Optional within this object. Repository key and path of the file, joined by `/`; required when `subject_type` is `artifact`.
@@ -491,7 +494,7 @@ type ClientInterface interface {
 
 	// PrepareEvidenceWithBody Prepare evidence
 	//
-	// Returns the in-toto statement of an evidence for the caller to sign, and the URL to post the signed envelope to. The subject is a file by its repository path, a package version, which stands for its lead file, a build run, which stands for its stored build-info document, or an entity, addressed as on the entity route. The statement names that file's `sha256`, or an entity's type and id, the predicate and its type, the caller and the time. It stores nothing. The caller needs Read on the file; a subject the caller may not read is answered as one that does not exist, and an entity as if its repository did not. `release_bundle` and `application_version` subjects, and entities of the types `release-bundle-version` and `application-version`, are refused with 400.
+	// Returns the in-toto statement of an evidence for the caller to sign, and the URL to post the signed envelope to. The subject is a file by its repository path, a package version, which stands for its lead file, a build run, which stands for its stored build-info document, a release bundle version, which stands for its signed statement, or an entity, addressed as on the entity route. The statement names that file's `sha256`, or an entity's type and id, the predicate and its type, the caller and the time. It stores nothing. The caller needs Read on the file; a subject the caller may not read is answered as one that does not exist, and an entity as if its repository did not. A release bundle the caller may not read is refused with 403; a version that does not exist and a draft answer 404. The statement about a release bundle version carries the version's current `stage`, if it has one. `application_version` subjects, and entities of the type `application-version`, are refused with 400.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -500,7 +503,7 @@ type ClientInterface interface {
 
 	// PrepareEvidence Prepare evidence
 	//
-	// Returns the in-toto statement of an evidence for the caller to sign, and the URL to post the signed envelope to. The subject is a file by its repository path, a package version, which stands for its lead file, a build run, which stands for its stored build-info document, or an entity, addressed as on the entity route. The statement names that file's `sha256`, or an entity's type and id, the predicate and its type, the caller and the time. It stores nothing. The caller needs Read on the file; a subject the caller may not read is answered as one that does not exist, and an entity as if its repository did not. `release_bundle` and `application_version` subjects, and entities of the types `release-bundle-version` and `application-version`, are refused with 400.
+	// Returns the in-toto statement of an evidence for the caller to sign, and the URL to post the signed envelope to. The subject is a file by its repository path, a package version, which stands for its lead file, a build run, which stands for its stored build-info document, a release bundle version, which stands for its signed statement, or an entity, addressed as on the entity route. The statement names that file's `sha256`, or an entity's type and id, the predicate and its type, the caller and the time. It stores nothing. The caller needs Read on the file; a subject the caller may not read is answered as one that does not exist, and an entity as if its repository did not. A release bundle the caller may not read is refused with 403; a version that does not exist and a draft answer 404. The statement about a release bundle version carries the version's current `stage`, if it has one. `application_version` subjects, and entities of the type `application-version`, are refused with 400.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -568,7 +571,7 @@ func (c *Client) SearchEvidence(ctx context.Context, params *SearchEvidenceParam
 
 // PrepareEvidenceWithBody Prepare evidence
 //
-// Returns the in-toto statement of an evidence for the caller to sign, and the URL to post the signed envelope to. The subject is a file by its repository path, a package version, which stands for its lead file, a build run, which stands for its stored build-info document, or an entity, addressed as on the entity route. The statement names that file's `sha256`, or an entity's type and id, the predicate and its type, the caller and the time. It stores nothing. The caller needs Read on the file; a subject the caller may not read is answered as one that does not exist, and an entity as if its repository did not. `release_bundle` and `application_version` subjects, and entities of the types `release-bundle-version` and `application-version`, are refused with 400.
+// Returns the in-toto statement of an evidence for the caller to sign, and the URL to post the signed envelope to. The subject is a file by its repository path, a package version, which stands for its lead file, a build run, which stands for its stored build-info document, a release bundle version, which stands for its signed statement, or an entity, addressed as on the entity route. The statement names that file's `sha256`, or an entity's type and id, the predicate and its type, the caller and the time. It stores nothing. The caller needs Read on the file; a subject the caller may not read is answered as one that does not exist, and an entity as if its repository did not. A release bundle the caller may not read is refused with 403; a version that does not exist and a draft answer 404. The statement about a release bundle version carries the version's current `stage`, if it has one. `application_version` subjects, and entities of the type `application-version`, are refused with 400.
 //
 // Takes any type of body and a specified content type.
 //
@@ -587,7 +590,7 @@ func (c *Client) PrepareEvidenceWithBody(ctx context.Context, params *PrepareEvi
 
 // PrepareEvidence Prepare evidence
 //
-// Returns the in-toto statement of an evidence for the caller to sign, and the URL to post the signed envelope to. The subject is a file by its repository path, a package version, which stands for its lead file, a build run, which stands for its stored build-info document, or an entity, addressed as on the entity route. The statement names that file's `sha256`, or an entity's type and id, the predicate and its type, the caller and the time. It stores nothing. The caller needs Read on the file; a subject the caller may not read is answered as one that does not exist, and an entity as if its repository did not. `release_bundle` and `application_version` subjects, and entities of the types `release-bundle-version` and `application-version`, are refused with 400.
+// Returns the in-toto statement of an evidence for the caller to sign, and the URL to post the signed envelope to. The subject is a file by its repository path, a package version, which stands for its lead file, a build run, which stands for its stored build-info document, a release bundle version, which stands for its signed statement, or an entity, addressed as on the entity route. The statement names that file's `sha256`, or an entity's type and id, the predicate and its type, the caller and the time. It stores nothing. The caller needs Read on the file; a subject the caller may not read is answered as one that does not exist, and an entity as if its repository did not. A release bundle the caller may not read is refused with 403; a version that does not exist and a draft answer 404. The statement about a release bundle version carries the version's current `stage`, if it has one. `application_version` subjects, and entities of the type `application-version`, are refused with 400.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -1026,7 +1029,7 @@ type ClientWithResponsesInterface interface {
 
 	// PrepareEvidenceWithBodyWithResponse Prepare evidence
 	//
-	// Returns the in-toto statement of an evidence for the caller to sign, and the URL to post the signed envelope to. The subject is a file by its repository path, a package version, which stands for its lead file, a build run, which stands for its stored build-info document, or an entity, addressed as on the entity route. The statement names that file's `sha256`, or an entity's type and id, the predicate and its type, the caller and the time. It stores nothing. The caller needs Read on the file; a subject the caller may not read is answered as one that does not exist, and an entity as if its repository did not. `release_bundle` and `application_version` subjects, and entities of the types `release-bundle-version` and `application-version`, are refused with 400.
+	// Returns the in-toto statement of an evidence for the caller to sign, and the URL to post the signed envelope to. The subject is a file by its repository path, a package version, which stands for its lead file, a build run, which stands for its stored build-info document, a release bundle version, which stands for its signed statement, or an entity, addressed as on the entity route. The statement names that file's `sha256`, or an entity's type and id, the predicate and its type, the caller and the time. It stores nothing. The caller needs Read on the file; a subject the caller may not read is answered as one that does not exist, and an entity as if its repository did not. A release bundle the caller may not read is refused with 403; a version that does not exist and a draft answer 404. The statement about a release bundle version carries the version's current `stage`, if it has one. `application_version` subjects, and entities of the type `application-version`, are refused with 400.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -1035,7 +1038,7 @@ type ClientWithResponsesInterface interface {
 
 	// PrepareEvidenceWithResponse Prepare evidence
 	//
-	// Returns the in-toto statement of an evidence for the caller to sign, and the URL to post the signed envelope to. The subject is a file by its repository path, a package version, which stands for its lead file, a build run, which stands for its stored build-info document, or an entity, addressed as on the entity route. The statement names that file's `sha256`, or an entity's type and id, the predicate and its type, the caller and the time. It stores nothing. The caller needs Read on the file; a subject the caller may not read is answered as one that does not exist, and an entity as if its repository did not. `release_bundle` and `application_version` subjects, and entities of the types `release-bundle-version` and `application-version`, are refused with 400.
+	// Returns the in-toto statement of an evidence for the caller to sign, and the URL to post the signed envelope to. The subject is a file by its repository path, a package version, which stands for its lead file, a build run, which stands for its stored build-info document, a release bundle version, which stands for its signed statement, or an entity, addressed as on the entity route. The statement names that file's `sha256`, or an entity's type and id, the predicate and its type, the caller and the time. It stores nothing. The caller needs Read on the file; a subject the caller may not read is answered as one that does not exist, and an entity as if its repository did not. A release bundle the caller may not read is refused with 403; a version that does not exist and a draft answer 404. The statement about a release bundle version carries the version's current `stage`, if it has one. `application_version` subjects, and entities of the type `application-version`, are refused with 400.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -1559,7 +1562,7 @@ func (c *ClientWithResponses) SearchEvidenceWithResponse(ctx context.Context, pa
 
 // PrepareEvidenceWithBodyWithResponse Prepare evidence
 //
-// Returns the in-toto statement of an evidence for the caller to sign, and the URL to post the signed envelope to. The subject is a file by its repository path, a package version, which stands for its lead file, a build run, which stands for its stored build-info document, or an entity, addressed as on the entity route. The statement names that file's `sha256`, or an entity's type and id, the predicate and its type, the caller and the time. It stores nothing. The caller needs Read on the file; a subject the caller may not read is answered as one that does not exist, and an entity as if its repository did not. `release_bundle` and `application_version` subjects, and entities of the types `release-bundle-version` and `application-version`, are refused with 400.
+// Returns the in-toto statement of an evidence for the caller to sign, and the URL to post the signed envelope to. The subject is a file by its repository path, a package version, which stands for its lead file, a build run, which stands for its stored build-info document, a release bundle version, which stands for its signed statement, or an entity, addressed as on the entity route. The statement names that file's `sha256`, or an entity's type and id, the predicate and its type, the caller and the time. It stores nothing. The caller needs Read on the file; a subject the caller may not read is answered as one that does not exist, and an entity as if its repository did not. A release bundle the caller may not read is refused with 403; a version that does not exist and a draft answer 404. The statement about a release bundle version carries the version's current `stage`, if it has one. `application_version` subjects, and entities of the type `application-version`, are refused with 400.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -1574,7 +1577,7 @@ func (c *ClientWithResponses) PrepareEvidenceWithBodyWithResponse(ctx context.Co
 
 // PrepareEvidenceWithResponse Prepare evidence
 //
-// Returns the in-toto statement of an evidence for the caller to sign, and the URL to post the signed envelope to. The subject is a file by its repository path, a package version, which stands for its lead file, a build run, which stands for its stored build-info document, or an entity, addressed as on the entity route. The statement names that file's `sha256`, or an entity's type and id, the predicate and its type, the caller and the time. It stores nothing. The caller needs Read on the file; a subject the caller may not read is answered as one that does not exist, and an entity as if its repository did not. `release_bundle` and `application_version` subjects, and entities of the types `release-bundle-version` and `application-version`, are refused with 400.
+// Returns the in-toto statement of an evidence for the caller to sign, and the URL to post the signed envelope to. The subject is a file by its repository path, a package version, which stands for its lead file, a build run, which stands for its stored build-info document, a release bundle version, which stands for its signed statement, or an entity, addressed as on the entity route. The statement names that file's `sha256`, or an entity's type and id, the predicate and its type, the caller and the time. It stores nothing. The caller needs Read on the file; a subject the caller may not read is answered as one that does not exist, and an entity as if its repository did not. A release bundle the caller may not read is refused with 403; a version that does not exist and a draft answer 404. The statement about a release bundle version carries the version's current `stage`, if it has one. `application_version` subjects, and entities of the type `application-version`, are refused with 400.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //

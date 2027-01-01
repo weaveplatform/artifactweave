@@ -52,7 +52,7 @@
   "limitations": [
     "Use forceNugetAuthentication when the administrator requires authenticated v3 discovery.",
     "--skip-duplicate is for an existing identical package; do not infer a general safe retry contract for changed bytes.",
-    "Virtual v2/v3 restore and virtual package/symbol publication are qualified on both pinned SDK lanes, including forced authentication and extracted PDB bytes. Missing deployment targets return 405 with Allow: GET; virtual delete/relist return 404 without mutation. Federated native multi-node qualification remains a follow-on."
+    "Virtual v2/v3 restore and virtual package/symbol publication are qualified on both pinned SDK lanes, including forced authentication and extracted PDB bytes. Missing deployment targets return 405 with Allow: GET; a virtual delete reaches the default deployment repository and answers 400 without one; a virtual relist returns 404 without mutation. Federated native multi-node qualification remains a follow-on."
   ],
   "evidence": [
     {

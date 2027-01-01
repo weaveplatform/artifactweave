@@ -211,7 +211,9 @@ Latest/absolute-latest flags describe the merged visible ID, including versions
 on later pages. Native qualification covers both pinned .NET SDK lanes with
 fresh client caches. V2 package and V3 symbol pushes use the local/federated DDR and its actual target-path
 Deploy permission, preserving local 201/409. A missing DDR refuses 405 before body
-admission. Virtual DELETE/relist returns empty 404 without mutation. Symbol reads
+admission. Virtual DELETE deletes from the
+default deployment repository and answers 400 without one; relist returns an empty 404
+without mutation. Symbol reads
 choose the first readable extracted local PDB or remote file, respecting its
 cache/offline/current-authority rules. Virtual reindex is a Manage-gated 200
 acknowledgement with no virtual-owned index/job.

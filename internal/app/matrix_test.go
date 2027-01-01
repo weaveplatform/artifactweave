@@ -675,6 +675,7 @@ func matrixTable() []matrixRow {
 		lifecycleReadMatrixRows(),
 		lifecycleDraftMatrixRows(),
 		lifecycleDeleteMatrixRows(),
+		lifecyclePromotionMatrixRows(),
 		bundleRetentionMatrixRows(),
 		bundleSigningKeyMatrixRows(),
 		partMatrixRows(),

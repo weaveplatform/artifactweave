@@ -205,7 +205,11 @@ func (h handler) providerMirrorArchive(
 		}
 		return verifyMirrorArchive(ctx, body, size, entry.Hashes)
 	}
-	artifact, err := h.k.Read(r, resource)
+	// A hashless archive is always read: only its own digest can tie the
+	// download to what was listed.
+	q.isCachedOnly = q.isCachedOnly && len(entry.Hashes) > 0
+	artifact, deferred, err := h.readArchive(r, q, resource, metadata)
+	b.isDeferred = deferred
 	if err != nil {
 		return b, providerReadError(
 			err,

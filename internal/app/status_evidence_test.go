@@ -184,6 +184,7 @@ var evidenceStatusPart = statusPart{
 			{stEvdEntity, commit + inLibs + "&project=p", "admin", "", 400},
 			{stEvdEntity, commit + inLibs + "&include_revoked=maybe", "admin", "", 400},
 			{stEvdEntity, evdEntity + "application-version/a", "admin", "", 400},
+			// An id of one segment: a name without a version.
 			{stEvdEntity, evdEntity + "release-bundle-version/a", "admin", "", 400},
 			{stEvdEntity, commit, "admin", "", 404},
 			{stEvdEntity, commit + inLibs, "user", "", 403},
@@ -217,8 +218,9 @@ var evidenceStatusPart = statusPart{
 			{stEvdPrepare, prepare, "admin", "{}", 400},
 			{stEvdPrepare, prepare, "admin", about(`{"subject_type":"nothing"}`), 400},
 			{stEvdPrepare, prepare, "admin", about(`{"subject_type":"artifact"}`), 400},
-			// Subjects of later phases (ruling R5).
+			// A release bundle without its name and version.
 			{stEvdPrepare, prepare, "admin", about(`{"subject_type":"release_bundle"}`), 400},
+			// A subject of a later phase (ruling R5).
 			{stEvdPrepare, prepare, "admin", about(`{"subject_type":"application_version"}`), 400},
 			{stEvdPrepare, prepare, "admin", about(`{"subject_type":"artifact","repo_path":"libs-local/evidence/app.bin","subject_sha256":"00"}`), 400},
 			{stEvdPrepare, prepare, "admin", about(`{"subject_type":"build","build_name":"app","build_number":"1","build_timestamp":"soon"}`), 400},

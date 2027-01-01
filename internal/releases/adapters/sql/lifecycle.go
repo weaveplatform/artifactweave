@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -159,6 +160,12 @@ func (v versionStore) Delete(ctx context.Context, k model.VersionKey) error {
 	// and stays.
 	return v.s.ExecOne(ctx, "delete release bundle v2 version "+k.String(),
 		"DELETE FROM release_bundle_v2_versions WHERE "+keyWhere, keyArgs(k)...)
+}
+
+func (v versionStore) SetProject(ctx context.Context, repository, project string) error {
+	_, err := v.s.Exec(ctx, "set the project of the release bundle v2 versions of "+repository,
+		"UPDATE release_bundle_v2_versions SET project_key = ? WHERE repository = ?", project, repository)
+	return err
 }
 
 func (v versionStore) ForgetRepository(ctx context.Context, repository string) error {
@@ -536,7 +543,7 @@ type promotionStore struct{ s *Store }
 var promotionCols = []string{
 	"repository", "name", "version", "created_ms", "stage", "source_stage", "status", "messages",
 	"operation", "included_repositories", "excluded_repositories", "properties", "key_name",
-	"service_id", "created_by",
+	"service_id", "created_by", "overwrite_strategy", "included_paths", "excluded_paths", "finalized_draft",
 }
 
 // promotionWhere selects one promotion: its version's key and its creation
@@ -553,6 +560,8 @@ func promotionRow(p model.Promotion) []any {
 		string(p.Status), dialect.MustJSON(p.Messages), p.Operation,
 		dialect.MustJSON(p.IncludedRepositories), dialect.MustJSON(p.ExcludedRepositories),
 		dialect.MustJSON(p.Properties), p.KeyName, p.ServiceID, p.CreatedBy,
+		p.OverwriteStrategy, dialect.MustJSON(p.IncludedPaths), dialect.MustJSON(p.ExcludedPaths),
+		p.FinalizedDraft,
 	}
 }
 
@@ -562,10 +571,12 @@ func scanPromotion(r dialect.EntRow) (model.Promotion, error) {
 		created                            int64
 		status                             string
 		messages, included, excluded, prop sql.NullString
+		includedPaths, excludedPaths       sql.NullString
 	)
 	if err := r.Scan(&p.Key.Repository, &p.Key.Name, &p.Key.Version, &created, &p.Stage,
 		&p.SourceStage, &status, &messages, &p.Operation, &included, &excluded, &prop,
-		&p.KeyName, &p.ServiceID, &p.CreatedBy); err != nil {
+		&p.KeyName, &p.ServiceID, &p.CreatedBy, &p.OverwriteStrategy, &includedPaths, &excludedPaths,
+		&p.FinalizedDraft); err != nil {
 		return p, err //nolint:wrapcheck // wrapped by the caller
 	}
 	p.Created, p.Status = fromMillis(created), model.PromotionStatus(status)
@@ -577,6 +588,8 @@ func scanPromotion(r dialect.EntRow) (model.Promotion, error) {
 		{included, &p.IncludedRepositories},
 		{excluded, &p.ExcludedRepositories},
 		{prop, &p.Properties},
+		{includedPaths, &p.IncludedPaths},
+		{excludedPaths, &p.ExcludedPaths},
 	} {
 		if err := dialect.FromJSON(doc.from, doc.into); err != nil {
 			return p, err
@@ -638,6 +651,7 @@ var promotionOrder = map[string]string{
 	port.OrderCreated:     "created_ms%[1]s, version",
 	port.OrderCreatedBy:   "created_by%[1]s, created_ms%[1]s, version",
 	port.OrderEnvironment: "stage%[1]s, created_ms%[1]s, version",
+	port.OrderVersion:     "version%[1]s, created_ms%[1]s",
 }
 
 func (p promotionStore) List(ctx context.Context, q port.PromotionQuery) ([]model.Promotion, int, error) {
@@ -651,6 +665,11 @@ func (p promotionStore) List(ctx context.Context, q port.PromotionQuery) ([]mode
 			where = append(where, c.col+" = ?")
 			args = append(args, c.v)
 		}
+	}
+	if q.Prefix != "" {
+		where = append(where, "("+p.s.startsWith("version")+" OR "+p.s.startsWith("stage")+
+			" OR "+p.s.startsWith("created_by")+")")
+		args = append(args, q.Prefix, q.Prefix, q.Prefix)
 	}
 	cond := strings.Join(where, " AND ")
 	total, err := p.s.count(ctx, "count release bundle v2 promotions", "release_bundle_v2_promotions", cond, args)
@@ -692,7 +711,7 @@ func (p promotionStore) AddFiles(
 ) error {
 	cols := []string{
 		"repository", "name", "version", "created_ms", "target_repository", "target_path",
-		"sha256", "package_type", "placed",
+		"sha256", "package_type", "placed", "moved_by_ms", "overwritten",
 	}
 	// One transaction, so that a conflict part of the way through adds
 	// nothing.
@@ -704,7 +723,7 @@ func (p promotionStore) AddFiles(
 			if _, err := p.s.Exec(ctx, "add promoted file "+file.Repository+"/"+file.Path,
 				dialect.Insert("release_bundle_v2_promoted_files", cols),
 				append(promotionArgs(k, created), file.Repository, file.Path, file.SHA256,
-					file.PackageType, file.Placed)...); err != nil {
+					file.PackageType, file.Placed, movedBy(file.MovedBy), file.Overwritten)...); err != nil {
 				return err
 			}
 		}
@@ -728,19 +747,40 @@ func (p promotionStore) Files(
 	}
 	var out []model.PromotedFile
 	err = p.s.Rows(ctx, "list promoted files",
-		"SELECT target_repository, target_path, sha256, package_type, placed"+
-			" FROM release_bundle_v2_promoted_files WHERE "+promotionWhere+
+		"SELECT "+promotedFileCols+
+			" FROM release_bundle_v2_promoted_files f WHERE "+promotionWhere+
 			" ORDER BY target_repository, target_path LIMIT ? OFFSET ?",
 		append(promotionArgs(k, created), w.Limit, w.Offset),
 		func(r *sql.Rows) error {
-			var file model.PromotedFile
-			if err := r.Scan(&file.Repository, &file.Path, &file.SHA256, &file.PackageType, &file.Placed); err != nil {
-				return err //nolint:wrapcheck // wrapped by Rows
-			}
+			file, err := scanPromotedFile(r)
 			out = append(out, file)
-			return nil
+			return err
 		})
 	return out, total, err
+}
+
+// promotedFileCols are the columns of a promoted file, of the table under
+// the alias f, in scanPromotedFile's order.
+const promotedFileCols = "f.target_repository, f.target_path, f.sha256, f.package_type, f.placed," +
+	" f.moved_by_ms, f.overwritten"
+
+// movedBy is a file's moved_by_ms: NULL for a file no move took.
+func movedBy(t time.Time) any {
+	if t.IsZero() {
+		return nil
+	}
+	return millis(t)
+}
+
+// scanPromotedFile reads promotedFileCols.
+func scanPromotedFile(r dialect.EntRow) (model.PromotedFile, error) {
+	var file model.PromotedFile
+	holders, fill := promotedFileHolders(&file)
+	if err := r.Scan(holders...); err != nil {
+		return file, err //nolint:wrapcheck // wrapped by the caller
+	}
+	fill()
+	return file, nil
 }
 
 func (p promotionStore) Protecting(ctx context.Context, repository, path string) ([]model.Promotion, error) {
@@ -752,9 +792,144 @@ func (p promotionStore) Protecting(ctx context.Context, repository, path string)
 		"SELECT "+strings.Join(cols, ", ")+" FROM release_bundle_v2_promotions p"+
 			" JOIN release_bundle_v2_promoted_files f ON f.repository = p.repository AND f.name = p.name"+
 			" AND f.version = p.version AND f.created_ms = p.created_ms"+
-			" WHERE f.target_repository = ? AND f.target_path = ?"+
+			" WHERE f.target_repository = ? AND f.target_path = ? AND f.moved_by_ms IS NULL"+
 			" ORDER BY p.created_ms DESC, p.repository, p.name, p.version",
 		[]any{repository, path})
+}
+
+func (p promotionStore) At(ctx context.Context, repository, path string) ([]model.PromotionFile, error) {
+	cols := make([]string, len(promotionCols))
+	for i, c := range promotionCols {
+		cols[i] = "p." + c
+	}
+	var out []model.PromotionFile
+	err := p.s.Rows(ctx, "find the promotions listing a file",
+		"SELECT "+promotedFileCols+", "+strings.Join(cols, ", ")+" FROM release_bundle_v2_promotions p"+
+			" JOIN release_bundle_v2_promoted_files f ON f.repository = p.repository AND f.name = p.name"+
+			" AND f.version = p.version AND f.created_ms = p.created_ms"+
+			" WHERE f.target_repository = ? AND f.target_path = ?"+
+			" ORDER BY p.created_ms DESC, p.repository, p.name, p.version",
+		[]any{repository, path},
+		func(r *sql.Rows) error {
+			// The promotion's columns follow the file's, so one row is
+			// scanned in two parts: the file's first, into holders that the
+			// promotion's scan then passes over.
+			var row model.PromotionFile
+			holders, fill := promotedFileHolders(&row.File)
+			pr, err := scanPromotion(prefixed{r, holders})
+			if err != nil {
+				return err
+			}
+			fill()
+			row.Promotion = pr
+			out = append(out, row)
+			return nil
+		})
+	return out, err
+}
+
+// prefixed scans a row whose first columns go to first and the rest to what
+// the caller names.
+type prefixed struct {
+	row   dialect.EntRow
+	first []any
+}
+
+func (p prefixed) Scan(dest ...any) error {
+	return p.row.Scan(append(slices.Clone(p.first), dest...)...) //nolint:wrapcheck // wrapped by the caller
+}
+
+// promotedFileHolders returns what scans promotedFileCols into file, and
+// the function that sets the file's moved mark once the row is scanned.
+func promotedFileHolders(file *model.PromotedFile) ([]any, func()) {
+	moved := new(sql.NullInt64)
+	return []any{
+		&file.Repository, &file.Path, &file.SHA256, &file.PackageType, &file.Placed, moved, &file.Overwritten,
+	}, func() {
+		if moved.Valid {
+			file.MovedBy = fromMillis(moved.Int64)
+		}
+	}
+}
+
+func (p promotionStore) ProtectingBelow(
+	ctx context.Context, repository, folder, after string,
+) (model.Promotion, model.PromotedFile, bool, error) {
+	cols := make([]string, len(promotionCols))
+	for i, c := range promotionCols {
+		cols[i] = "p." + c
+	}
+	where := "f.target_repository = ? AND f.target_path > ? AND f.moved_by_ms IS NULL AND f.overwritten = FALSE" +
+		" AND p.status IN (?, ?)"
+	args := []any{repository, after, string(model.PromotionStarted), string(model.PromotionCompleted)}
+	if folder != "" {
+		where += " AND (f.target_path = ? OR " + p.s.startsWith("f.target_path") + ")"
+		args = append(args, folder, folder+"/")
+	}
+	var (
+		pr    model.Promotion
+		file  model.PromotedFile
+		found bool
+	)
+	err := p.s.Rows(ctx, "find the first protected file below a folder",
+		"SELECT "+promotedFileCols+", "+strings.Join(cols, ", ")+" FROM release_bundle_v2_promotions p"+
+			" JOIN release_bundle_v2_promoted_files f ON f.repository = p.repository AND f.name = p.name"+
+			" AND f.version = p.version AND f.created_ms = p.created_ms"+
+			" WHERE "+where+
+			" ORDER BY f.target_path, p.created_ms DESC, p.repository, p.name, p.version LIMIT 1",
+		args,
+		func(r *sql.Rows) error {
+			holders, fill := promotedFileHolders(&file)
+			row, err := scanPromotion(prefixed{r, holders})
+			if err != nil {
+				return err
+			}
+			fill()
+			pr, found = row, true
+			return nil
+		})
+	return pr, file, found, err
+}
+
+func (p promotionStore) DropMoved(ctx context.Context, k model.VersionKey, by time.Time) error {
+	_, err := p.s.Exec(ctx, "drop the promoted files of "+k.String()+" a move took",
+		"DELETE FROM release_bundle_v2_promoted_files WHERE repository = ? AND name = ? AND version = ?"+
+			" AND moved_by_ms = ?", k.Repository, k.Name, k.Version, millis(by))
+	return err
+}
+
+func (p promotionStore) DropFiles(ctx context.Context, k model.VersionKey, created time.Time) error {
+	return p.s.Tx(ctx, func(ctx context.Context) error {
+		if err := p.requirePromotion(ctx, k, created); err != nil {
+			return err
+		}
+		_, err := p.s.Exec(ctx, "drop the promoted files of "+k.String(),
+			"DELETE FROM release_bundle_v2_promoted_files WHERE "+promotionWhere, promotionArgs(k, created)...)
+		return err
+	})
+}
+
+func (p promotionStore) MarkMoved(ctx context.Context, k model.VersionKey, created, by time.Time) error {
+	return p.s.Tx(ctx, func(ctx context.Context) error {
+		if err := p.requirePromotion(ctx, k, created); err != nil {
+			return err
+		}
+		_, err := p.s.Exec(ctx, "mark the promoted files of "+k.String()+" moved",
+			"UPDATE release_bundle_v2_promoted_files SET moved_by_ms = ? WHERE "+promotionWhere+
+				" AND moved_by_ms IS NULL", append([]any{millis(by)}, promotionArgs(k, created)...)...)
+		return err
+	})
+}
+
+func (p promotionStore) MarkOverwritten(
+	ctx context.Context, repository, path string, k model.VersionKey, created time.Time,
+) error {
+	_, err := p.s.Exec(ctx, "mark the promoted files at "+repository+"/"+path+" overwritten",
+		"UPDATE release_bundle_v2_promoted_files SET overwritten = TRUE"+
+			" WHERE target_repository = ? AND target_path = ? AND moved_by_ms IS NULL AND overwritten = FALSE"+
+			" AND NOT ("+promotionWhere+")",
+		append([]any{repository, path}, promotionArgs(k, created)...)...)
+	return err
 }
 
 func (p promotionStore) ByStage(

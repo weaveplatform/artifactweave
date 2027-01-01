@@ -13,6 +13,7 @@ import (
 	"time"
 
 	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
+	evidenceapi "github.com/weaveplatform/artifactweave/internal/evidence/api"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/apierror"
 	"github.com/weaveplatform/artifactweave/internal/platform/work"
@@ -25,8 +26,8 @@ import (
 // wait for, keyed "<repository>/<name>/<version>".
 const DeleteKind = "releases.delete-bundle-v2"
 
-// PromotionRemover removes every promotion of k with the files and evidence
-// it placed, inside the transaction in ctx. Deleter calls it before the
+// PromotionRemover removes every promotion of k with the files it placed,
+// inside the transaction in ctx. Deleter calls it before the
 // version's rows go.
 type PromotionRemover interface {
 	RemoveAll(ctx context.Context, k model.VersionKey) error
@@ -90,6 +91,9 @@ type Deleter struct {
 	// Promotions removes what the version's promotions placed; nil while no
 	// promotion can exist.
 	Promotions PromotionRemover
+	// Evidence removes the evidence about the version; nil without the
+	// evidence module.
+	Evidence evidenceapi.Recorder
 	// Now is the clock a deletion's time is read from; nil means time.Now.
 	Now func() time.Time
 	// Log takes the word of a delete the queue gave up on; nil discards it.
@@ -250,8 +254,9 @@ func (d Deleter) removeMarked(ctx context.Context, k model.VersionKey, req delet
 // before any DELETING, in the transaction in ctx. A version that was
 // COMPLETED is kept first (keep). A FAILED version and a draft are removed
 // outright and cannot be restored: neither was ever a version a client
-// could use. Then what its promotions placed goes, its folder, which a
-// FAILED version may no longer have, and its rows.
+// could use. Then what its promotions placed goes, all evidence about it,
+// attached and generated, which a restore does not bring back, its folder,
+// which a FAILED version may no longer have, and its rows.
 func (d Deleter) remove(ctx context.Context, v model.Version, by string) error {
 	if v.Status == model.VersionCompleted {
 		if err := d.keep(ctx, v, by); err != nil {
@@ -261,6 +266,11 @@ func (d Deleter) remove(ctx context.Context, v model.Version, by string) error {
 	if d.Promotions != nil {
 		if err := d.Promotions.RemoveAll(ctx, v.Key); err != nil {
 			return fmt.Errorf("remove the promotions of release bundle %s: %w", v.Key, err)
+		}
+	}
+	if d.Evidence != nil {
+		if err := d.Evidence.RemoveSubject(ctx, v.Key.Repository, v.Key.ManifestPath()); err != nil {
+			return fmt.Errorf("remove the evidence of release bundle %s: %w", v.Key, err)
 		}
 	}
 	if err := d.Items.DeleteFolder(ctx, v.Key.Repository, v.Key.Folder()); err != nil {
@@ -470,7 +480,10 @@ func (s Service) Restore(ctx context.Context, k model.VersionKey) (model.Version
 		case err != nil:
 			return fmt.Errorf("read the deleted release bundle %s: %w", k, err)
 		}
-		v := entry.Version
+		v, err := s.inProject(ctx, entry.Version)
+		if err != nil {
+			return err
+		}
 		v.Status, v.Messages, v.Tag, v.Updated = model.VersionStarted, nil, "", s.now()
 		v.CurrentStage, v.CurrentPromotion, v.ReleaseStatus = "", time.Time{}, model.PreRelease
 		switch err := s.Store.Versions().Create(ctx, v); {

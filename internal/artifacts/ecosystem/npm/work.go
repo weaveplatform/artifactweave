@@ -69,7 +69,7 @@ const maxReported = 10
 // readable package.json stays where it is, as strict layout stores it. A
 // canonical path that already holds the same content needs nothing; one
 // that holds anything else, or a move the repository refuses, such as one
-// its release and snapshot handling forbids, leaves the tarball where it
+// its include and exclude patterns reject, leaves the tarball where it
 // is and is reported: the conversion fails naming each, so the work queue
 // retries it and, once its retries run out, parks it for resume to queue
 // again when the paths are free (decision 0034). [I] What 7.x does with a

@@ -163,8 +163,8 @@ var npmStatusPart = statusPart{
 			// 201, as 7.x answers a publish (RTFACT-24072, KB 000004147).
 			{npmPublish, local + "status-new", "admin", npmPublishBody("status-new", "1.0.0"), 201},
 			{npmPublish, local + "@acme%2fnew", "admin", npmPublishBody("@acme/new", "1.0.0"), 201},
-			// npm-releases handles no snapshots, and a pre-release is one
-			// (KB 000006800).
+			// npm-releases handles no snapshots, which npm takes no notice
+			// of, as captured on JFrog 7.184.0.
 			{
 				npmPublish,
 				releases + "status-new",
@@ -177,10 +177,10 @@ var npmStatusPart = statusPart{
 				releases + "status-new",
 				"admin",
 				npmPublishBody("status-new", "2.0.0-rc.1"),
-				409,
+				201,
 			},
 			{npmDeploy, deployed + "status-pkg-1.0.0.tgz", "admin", "x", 201},
-			{npmDeploy, deployed + "status-pkg-1.0.0-rc.1.tgz", "admin", "x", 409},
+			{npmDeploy, deployed + "status-pkg-1.0.0-rc.1.tgz", "admin", "x", 201},
 			// A version is published once, for every caller (decision 0034).
 			{npmPublish, local + "status-pkg", "admin", npmPublishBody("status-pkg", "1.0.0"), 403},
 			{npmPublish, local + "status-pkg", "admin", npmPublishBody("other", "3.0.0"), 400},

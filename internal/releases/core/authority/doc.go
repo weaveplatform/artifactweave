@@ -26,17 +26,22 @@
 //     missing permission. AllowCurrent also answers kernel.ErrBadCredentials
 //     when the user or token is gone and kernel.ErrUnauthenticated without a
 //     caller.
+//   - Current: the decider AllowCurrent would judge by, for a write with
+//     more than one question, and AllowBy, which asks it one.
 //   - Of: model.Permissions, what the caller may do beyond reading.
 //
 // # Invariants
 //
-//   - Every operation needs Read. Annotate also needs Annotate, Create and
-//     Promote Write, Distribute Execute (the action the permission model's
-//     "distribute" names) and Delete Delete. JFrog names a "Promote"
-//     permission that no permission target or role has, so the permission
-//     to create a bundle promotes it (decision 79); rolling a promotion
-//     back and deleting one are Promote too. An operation that is none of
-//     the six asks for no action, which every decider refuses.
+//   - Every operation needs Read. Annotate also needs Annotate, Create
+//     Write, Promote and Distribute Execute (the action the permission
+//     model's "distribute" names) and Delete Delete. JFrog names a
+//     "Promote" permission that no permission target or role has: captured
+//     on JFrog 7.184.0, the action that promotes is the one that
+//     distributes, and the permission to create a bundle does not promote
+//     it (decision 79, as the owner replaced it). Rolling a promotion back
+//     needs Promote and Delete, and deleting one needs Delete; the
+//     lifecycle service asks for each. An operation that is none of the six
+//     asks for no action, which every decider refuses.
 //   - The question is always asked in the release bundle section, of the
 //     storing repository as a local repository, on the manifest's path
 //     <name>/<version>/release-bundle.json.evd. A federated storing

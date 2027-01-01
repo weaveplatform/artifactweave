@@ -160,8 +160,8 @@ handler serves them.
 - **v2 read and configurations list:** both drop the package-specific field groups that do
   not apply to the repository's package type, as JFrog's generic local samples of both show
   ([#457](https://github.com/weaveplatform/artifactweave/issues/457)). `maxUniqueSnapshots`
-  applies to NuGet as well as the Maven family, and the checksum policy and the release and
-  snapshot handling to local and federated npm repositories as well
+  applies to NuGet as well as the Maven family, and the checksum policy to local and
+  federated npm repositories as well
   ([research 03](../03-repository-configuration-model.md#field-sets-of-the-reads)).
 - **Deletes:** a delete removes the configuration, the content (for a remote, its cache
   too), the package index and the repository's place in virtual repositories, in one

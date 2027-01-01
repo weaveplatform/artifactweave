@@ -69,7 +69,7 @@ func (h handler) remove(w http.ResponseWriter, r *http.Request) {
 			h.k.Error(w, r, fmt.Errorf("nuget: file %d of %s: %w", id, v.meta.ID, err))
 			return
 		}
-		if !h.k.Require(w, r, it.FullPath(), api.ActionDelete) {
+		if !h.requireAt(w, r, it.FullPath(), false, api.ActionDelete) {
 			return
 		}
 		paths = append(paths, it.FullPath())

@@ -37,12 +37,16 @@ func (h handler) providerDownloadClaim(r *http.Request, b providerBundle, index 
 		return claims{}, fmt.Errorf("terraform provider identity: %w", err)
 	}
 	result := b.results[b.resultIndex(index)]
+	digest := moduleDigest(result)
+	if index == 0 {
+		digest = b.archiveDigest()
+	}
 	now := h.o.Now()
 	return claims{
 		Subject:    p.Name,
 		Repo:       pkgroute.RequestFrom(r).Repo.Key,
 		Path:       b.paths[index],
-		SHA256:     moduleDigest(result),
+		SHA256:     digest,
 		Issued:     now.Unix(),
 		Expires:    now.Add(90 * time.Second).Unix(),
 		Source:     &result.Identity,
@@ -70,12 +74,9 @@ func (b providerBundle) resultIndex(kind int) int {
 	return kind
 }
 
-func (h handler) remoteSignedProvider(w http.ResponseWriter, r *http.Request, c claims) {
-	if h.o.Authenticator == nil || c.Credential == nil || c.Source == nil || c.Provider == nil {
-		h.k.Error(w, r, forbidden)
-		return
-	}
-	p := c.Provider
+// claimedProvider is the operation a remote provider's claim names, and
+// whether the claim is complete.
+func claimedProvider(p *providerClaim) (providerOp, bool) {
 	q := providerOp{
 		name:             p.Name,
 		version:          p.Version,
@@ -84,8 +85,18 @@ func (h handler) remoteSignedProvider(w http.ResponseWriter, r *http.Request, c 
 		host:             p.Host,
 		isUpstreamMirror: p.Mirror,
 	}
-	if !validRemoteProvider(q) || p.Kind < 0 || p.Kind > 2 || p.Metadata == "" ||
-		p.Mirror && (!validHostname(p.Host) || p.Kind != 0) {
+	return q, validRemoteProvider(q) && p.Kind >= 0 && p.Kind <= 2 && p.Metadata != "" &&
+		(!p.Mirror || validHostname(p.Host) && p.Kind == 0)
+}
+
+func (h handler) remoteSignedProvider(w http.ResponseWriter, r *http.Request, c claims) {
+	if h.o.Authenticator == nil || c.Credential == nil || c.Source == nil || c.Provider == nil {
+		h.k.Error(w, r, forbidden)
+		return
+	}
+	p := c.Provider
+	q, ok := claimedProvider(p)
+	if !ok {
 		h.k.Error(w, r, forbidden)
 		return
 	}
@@ -137,7 +148,9 @@ func (h handler) remoteSignedProvider(w http.ResponseWriter, r *http.Request, c 
 	}
 	selected := bundle.resultIndex(p.Kind)
 	result := bundle.results[selected]
-	if bundle.digest != p.Metadata || moduleDigest(result) != c.SHA256 ||
+	// Only a raw mirror's URL may name no digest (archiveDigest).
+	isPinned := moduleDigest(result) == c.SHA256 || p.Mirror && c.SHA256 == ""
+	if bundle.digest != p.Metadata || !isPinned ||
 		result.Identity != *c.Source {
 		bundle.close()
 		h.k.Error(w, r, forbidden)

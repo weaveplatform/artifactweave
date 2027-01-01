@@ -90,6 +90,17 @@ func (m archiveMover) removeArchivedFiles(
 	}
 	before, _ := hooks.(format.ArchiveDeleting)
 	var versions []model.PackageVersion
+	// Archiving takes the file from its path, which a promotion that holds
+	// it refuses as it refuses a delete: the whole unit stays hot.
+	for _, record := range records {
+		refusal, err := m.items.protectedFile(ctx, cfg.Key, false, record.Item.FullPath())
+		if err != nil {
+			return err
+		}
+		if refusal != nil {
+			return refused(refusal)
+		}
+	}
 	for _, record := range records {
 		it := record.Item
 		if before != nil {

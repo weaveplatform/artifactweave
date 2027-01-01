@@ -3,6 +3,7 @@ package webhook_test
 import (
 	"context"
 	"errors"
+	"net/http"
 	"strings"
 	"testing"
 
@@ -11,6 +12,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/notifications/core/model"
 	"github.com/weaveplatform/artifactweave/internal/notifications/core/webhook"
+	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/apierror"
 )
 
 func validInput() webhook.Input {
@@ -58,6 +60,58 @@ func TestUnitWebhookValidationRefusesMalformedConfiguration(t *testing.T) {
 	in.Key = strings.Repeat("a", 500)
 	if err := (webhook.Validator{}).Validate(t.Context(), in); err != nil {
 		t.Fatalf("maximum key: %v", err)
+	}
+}
+
+// TestUnitWebhookBundleCriteria: a subscription to release bundles v2 that
+// selects none, and one to promotions without a stage or with a null among
+// them, is refused with the captured text. A repository beside an empty
+// list, and patterns beside any bundle, are accepted.
+func TestUnitWebhookBundleCriteria(t *testing.T) {
+	const (
+		bundles = "invalid input: bundles criteria cannot be empty., Misleading criteria structure. " +
+			"Reason: bundles criteria cannot be empty."
+		stages = "invalid input: promotion criteria cannot be empty or contains null value., Misleading criteria structure. " +
+			"Reason: promotion criteria cannot be empty or contains null value."
+	)
+	v2, promotion := model.DomainReleaseBundleV2, model.DomainReleaseBundleV2Promotion
+	for name, tc := range map[string]struct {
+		domain   model.WebhookDomain
+		criteria model.WebhookCriteria
+		want     string
+	}{
+		"no bundles":              {v2, model.WebhookCriteria{}, bundles},
+		"an empty map of bundles": {v2, model.WebhookCriteria{SelectedReleaseBundles: map[string][]string{}}, bundles},
+		"patterns alone":          {v2, model.WebhookCriteria{IncludePatterns: []string{"**"}}, bundles},
+		"stages for bundles":      {v2, model.WebhookCriteria{SelectedEnvironments: []string{"DEV"}}, bundles},
+		"any bundle":              {v2, model.WebhookCriteria{AnyReleaseBundle: true}, ""},
+		"any bundle, patterns":    {v2, model.WebhookCriteria{AnyReleaseBundle: true, ExcludePatterns: []string{"a*"}}, ""},
+		"a repository, no names":  {v2, model.WebhookCriteria{SelectedReleaseBundles: map[string][]string{"release-bundles-v2": {}}}, ""},
+		"no stages":               {promotion, model.WebhookCriteria{}, stages},
+		"an empty list of stages": {promotion, model.WebhookCriteria{SelectedEnvironments: []string{}}, stages},
+		"a null stage":            {promotion, model.WebhookCriteria{SelectedEnvironments: []string{"DEV", ""}}, stages},
+		"bundles for stages":      {promotion, model.WebhookCriteria{AnyReleaseBundle: true}, stages},
+		"a stage":                 {promotion, model.WebhookCriteria{SelectedEnvironments: []string{"dev"}}, ""},
+		"another domain":          {model.DomainReleaseBundle, model.WebhookCriteria{}, ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			in := validInput()
+			in.Domain, in.Criteria = tc.domain, tc.criteria
+			in.EventTypes = map[model.WebhookDomain][]string{
+				v2: {"release_bundle_v2_started"}, promotion: {"release_bundle_v2_promotion_started"}, model.DomainReleaseBundle: {"created"},
+			}[tc.domain]
+			err := (webhook.Validator{}).Validate(t.Context(), in)
+			if tc.want == "" {
+				if err != nil {
+					t.Fatalf("refused: %v", err)
+				}
+				return
+			}
+			var answer *apierror.Error
+			if !errors.Is(err, kernel.ErrInvalid) || !errors.As(err, &answer) || answer.Status != http.StatusBadRequest || answer.Message != tc.want {
+				t.Fatalf("answered %v, want 400 %s", err, tc.want)
+			}
+		})
 	}
 }
 

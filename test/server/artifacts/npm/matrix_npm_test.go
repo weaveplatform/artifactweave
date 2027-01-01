@@ -47,11 +47,11 @@ var npmMatrixPart = matrixPart{
 			row(npmPublish, local+"work", npmPublishBody("work", "2.0.0"),
 				holds("npm-local", npmfmt.CanonicalPath("work", "2.0.0"), api.ActionWrite),
 				201).alone(),
-			// npm-releases handles no snapshots: a caller who may deploy a
-			// pre-release meets the policy, the rest are refused first.
+			// npm-releases handles no snapshots, which npm takes no notice
+			// of.
 			row(npmPublish, npmBase+"npm-releases/work", npmPublishBody("work", "2.0.0-rc.1"),
 				holds("npm-releases", npmfmt.CanonicalPath("work", "2.0.0-rc.1"),
-					api.ActionWrite), 409),
+					api.ActionWrite), 201).alone(),
 		})
 	},
 	seed: func(t *testing.T, f *matrixFixture) {

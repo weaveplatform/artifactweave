@@ -416,9 +416,10 @@ func TestAccBundleV2ListVersions(t *testing.T) {
 			}
 		}
 		// releaser holds Read and Write on the bundles, which creates and
-		// promotes; the administrator holds everything.
+		// does not promote: promote is true exactly when distribute is. The
+		// administrator holds everything.
 		for user, may := range map[string]map[string]any{
-			"releaser": {"create": true, "promote": true, "distribute": false, "delete": false, "annotate": false},
+			"releaser": {"create": true, "promote": false, "distribute": false, "delete": false, "annotate": false},
 			"admin":    {"create": true, "promote": true, "distribute": true, "delete": true, "annotate": true},
 		} {
 			for _, row := range entries(t, user, w.versionsOf(user, user, "app", "include=messages,permissions"), "release_bundles") {

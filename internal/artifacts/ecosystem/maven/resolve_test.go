@@ -2,6 +2,7 @@ package maven_test
 
 import (
 	"errors"
+	"net/http"
 	"strings"
 	"testing"
 
@@ -245,28 +246,36 @@ func TestUnitResolveSnapshotBehaviours(t *testing.T) {
 	}
 }
 
-// [RELEASE] and [INTEGRATION] resolve among the files the repository's
-// patterns accept, as a snapshot does, and with none left the path is looked
-// up as it is. A file the caller may not read still takes part: the resolved
-// path's own check refuses it.
+// [RELEASE] and [INTEGRATION] name the newest file whatever the repository's
+// patterns and the caller's grants say of it. An excluded one is refused by
+// name, and no older file stands in for it (captured on JFrog 7.184.0 for
+// [RELEASE]). One the caller may not read is left to the route's read check.
 func TestUnitResolveTokensFollowPatterns(t *testing.T) {
+	refused := func(w *world, d format.Download, path string) {
+		t.Helper()
+		_, err := w.items.Resolve(w.ctx, w.c, d)
+		var rejected *format.RejectionError
+		if !errors.As(err, &rejected) || rejected.Status != http.StatusNotFound || !rejected.Policy ||
+			!strings.Contains(rejected.Message, path) {
+			t.Errorf("resolve %s: %v, want the patterns' refusal of %s", d.Path, err, path)
+		}
+	}
 	dir := "com/acme/app/"
 	release := format.Download{Path: dir + "[RELEASE]/app-[RELEASE].jar"}
+	unreadable := release
+	unreadable.Readable = func(p string) bool { return !strings.Contains(p, "/2.0/") }
 	w := newWorld(t, nil)
 	w.deploy(dir+"1.0/app-1.0.jar", dir+"2.0/app-2.0.jar")
 	// The patterns change after the deploys, which they would refuse.
 	excludes, includes := dir+"2.0/**", "org/**"
 	w.c.ExcludesPattern = &excludes
-	if got := w.resolve(release); got != dir+"1.0/app-1.0.jar" {
-		t.Errorf("newest release excluded: %s", got)
+	refused(w, release, dir+"2.0/app-2.0.jar")
+	if got := w.resolve(unreadable); got != dir+"2.0/app-2.0.jar" {
+		t.Errorf("newest release excluded and unreadable: %s", got)
 	}
 	w.c.ExcludesPattern, w.c.IncludesPattern = nil, &includes
-	if got := w.resolve(release); got != release.Path {
-		t.Errorf("every release excluded: %s", got)
-	}
+	refused(w, release, dir+"2.0/app-2.0.jar")
 	w.c.IncludesPattern = nil
-	unreadable := release
-	unreadable.Readable = func(p string) bool { return !strings.Contains(p, "/2.0/") }
 	if got := w.resolve(unreadable); got != dir+"2.0/app-2.0.jar" {
 		t.Errorf("newest release unreadable: %s", got)
 	}
@@ -283,9 +292,7 @@ func TestUnitResolveTokensFollowPatterns(t *testing.T) {
 	excludes = lib + "1.0-20261017100000/**"
 	w.c.ExcludesPattern = &excludes
 	integration := format.Download{Path: lib + "1.0-[INTEGRATION]/lib-1.0-[INTEGRATION].jar"}
-	if got := w.resolve(integration); got != lib+"1.0-20261017090000/lib-1.0-20261017090000.jar" {
-		t.Errorf("newest integration excluded: %s", got)
-	}
+	refused(w, integration, lib+"1.0-20261017100000/lib-1.0-20261017100000.jar")
 }
 
 // Outside the Maven layout -SNAPSHOT is a name like any other, and

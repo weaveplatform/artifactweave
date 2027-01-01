@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/http"
 	"slices"
 
@@ -23,6 +24,7 @@ func (h handler) virtualProvider(w http.ResponseWriter, r *http.Request, q provi
 		return
 	}
 	parts := []virtual.Part[[]tf.ProviderVersion[virtualProviderVersion]]{}
+	mirror := virtualMirror{archives: map[string]remoteMirrorArchive{}}
 	for _, mr := range members {
 		c := pkgroute.RequestFrom(mr).Repo
 		if !providerMember(c) {
@@ -53,7 +55,7 @@ func (h handler) virtualProvider(w http.ResponseWriter, r *http.Request, q provi
 				if version.Version != q.version {
 					continue
 				}
-				doc, reads, paths, e := h.virtualMirrorVersion(r, q, version.Value)
+				archives, reads, paths, e := h.virtualMirrorVersion(r, q, version.Value, mirror.archives)
 				if e != nil {
 					if modulePassedOver(e) {
 						continue
@@ -61,18 +63,80 @@ func (h handler) virtualProvider(w http.ResponseWriter, r *http.Request, q provi
 					h.k.Error(w, r, e)
 					return
 				}
-				h.serveProviderJSON(w, r, doc, reads, paths)
-				return
+				mirror.add(archives, reads, paths)
 			}
 			continue
 		}
 		parts = append(parts, virtual.Part[[]tf.ProviderVersion[virtualProviderVersion]]{Member: c, Doc: versions})
 	}
 	if !q.isList {
-		h.k.Error(w, r, missing())
+		if len(mirror.archives) == 0 {
+			h.k.Error(w, r, missing())
+			return
+		}
+		h.serveProviderJSON(w, r, map[string]any{"archives": mirror.archives}, mirror.reads, mirror.paths)
 		return
 	}
 	h.virtualProviderList(w, r, q, parts)
+}
+
+// virtualMirror is the union of the members' archives of one version, the
+// first member holding a platform supplying it.
+type virtualMirror struct {
+	archives map[string]remoteMirrorArchive
+	reads    []source.Result
+	paths    []disclosed
+}
+
+func (m *virtualMirror) add(archives map[string]remoteMirrorArchive, reads []source.Result, paths []disclosed) {
+	maps.Copy(m.archives, archives)
+	m.reads = append(m.reads, reads...)
+	m.paths = append(m.paths, paths...)
+}
+
+// providerSuppliers groups the members' records of each version in member
+// order.
+func providerSuppliers(parts []virtual.Part[[]tf.ProviderVersion[virtualProviderVersion]]) map[string][]virtualProviderVersion {
+	out := map[string][]virtualProviderVersion{}
+	for _, part := range parts {
+		for _, v := range part.Doc {
+			out[v.Version] = append(out[v.Version], v.Value)
+		}
+	}
+	return out
+}
+
+// unionPlatforms is the listing row of a version several members hold: the
+// first member's, with the platforms of them all, as JFrog 7.184.0 was
+// captured answering. A download of each platform finds its own holder. An
+// upstream may leave platforms out, and the row then leaves them out too,
+// since a partial list would deny what a download serves.
+//
+// used are the members the row is made from. Only they are fenced before
+// delivery: one that adds nothing cannot fail the listing.
+func unionPlatforms(suppliers []virtualProviderVersion) (row remoteProviderVersion, used []virtualProviderVersion) {
+	first := suppliers[0]
+	row, used = first.wire, []virtualProviderVersion{first}
+	row.Platforms = slices.Clone(row.Platforms)
+	if len(row.Platforms) == 0 {
+		return row, used
+	}
+	for _, s := range suppliers[1:] {
+		if len(s.wire.Platforms) == 0 {
+			row.Platforms = s.wire.Platforms
+			return row, []virtualProviderVersion{first, s}
+		}
+		held := len(row.Platforms)
+		for _, p := range s.wire.Platforms {
+			if !slices.Contains(row.Platforms, p) {
+				row.Platforms = append(row.Platforms, p)
+			}
+		}
+		if len(row.Platforms) > held {
+			used = append(used, s)
+		}
+	}
+	return row, used
 }
 
 func (h handler) virtualProviderList(w http.ResponseWriter, r *http.Request, q providerOp, parts []virtual.Part[[]tf.ProviderVersion[virtualProviderVersion]]) {
@@ -86,18 +150,24 @@ func (h handler) virtualProviderList(w http.ResponseWriter, r *http.Request, q p
 			h.k.Error(w, r, missing())
 			return
 		}
+		suppliers := providerSuppliers(parts)
 		rows := []remoteProviderVersion{}
 		mirror := map[string]any{}
 		for _, v := range versions {
-			rows = append(rows, v.Value.wire)
+			row, used := unionPlatforms(suppliers[v.Version])
+			if q.isMirror {
+				// A mirror's index names the version alone.
+				used = used[:1]
+			}
+			rows, suppliers[v.Version] = append(rows, row), used
 			mirror[v.Version] = struct{}{}
 		}
 		var doc any = map[string]any{"versions": rows}
 		if q.isMirror {
 			doc = map[string]any{"versions": mirror}
 		}
-		// Rendering precedes the last ownership fence; a failed retained owner
-		// is removed before the union is recomputed and a later owner selected.
+		// Rendering precedes the last ownership fence; a failed supplier is
+		// removed before the union is recomputed.
 		if _, err := json.Marshal(doc); err != nil {
 			h.k.Error(w, r, fmt.Errorf("terraform provider response: %w", err))
 			return
@@ -105,29 +175,36 @@ func (h handler) virtualProviderList(w http.ResponseWriter, r *http.Request, q p
 		retry := false
 		reads := []source.Result{}
 		for _, v := range versions {
-			if err := h.virtualProviderVersionFence(r, v.Value); err != nil {
-				if !modulePassedOver(err) {
-					h.k.Error(w, r, err)
-					return
-				}
-				owner := pkgroute.RequestFrom(v.Value.member).Repo.Key
-				for i := range parts {
-					if parts[i].Member.Key == owner {
-						parts[i].Doc = slices.DeleteFunc(parts[i].Doc, func(candidate tf.ProviderVersion[virtualProviderVersion]) bool { return candidate.Version == v.Version })
+			for _, value := range suppliers[v.Version] {
+				if err := h.virtualProviderVersionFence(r, value); err != nil {
+					if !modulePassedOver(err) {
+						h.k.Error(w, r, err)
+						return
 					}
+					dropProviderVersion(parts, pkgroute.RequestFrom(value.member).Repo.Key, v.Version)
+					retry = true
+					continue
 				}
-				retry = true
-				continue
+				reads = append(reads, value.reads...)
+				reads = append(reads, source.Result{Revalidate: func(ctx context.Context) error { return h.virtualProviderVersionFence(r.WithContext(ctx), value) }})
 			}
-			reads = append(reads, v.Value.reads...)
-			value := v.Value
-			reads = append(reads, source.Result{Revalidate: func(ctx context.Context) error { return h.virtualProviderVersionFence(r.WithContext(ctx), value) }})
 		}
 		if retry {
 			continue
 		}
 		h.serveProviderJSON(w, r, doc, reads, nil)
 		return
+	}
+}
+
+// dropProviderVersion removes member owner's record of version from parts.
+func dropProviderVersion(parts []virtual.Part[[]tf.ProviderVersion[virtualProviderVersion]], owner, version string) {
+	for i := range parts {
+		if parts[i].Member.Key == owner {
+			parts[i].Doc = slices.DeleteFunc(parts[i].Doc, func(candidate tf.ProviderVersion[virtualProviderVersion]) bool {
+				return candidate.Version == version
+			})
+		}
 	}
 }
 

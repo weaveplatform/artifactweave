@@ -126,13 +126,31 @@ func (s *Service) fresh(
 	if !ok {
 		return nil
 	}
+	return s.ensureFresh(ctx, w.Owed(c, cached, p), p, false)
+}
+
+// settleOwed does the derived work that would otherwise replace a client's
+// file about to be stored at p in c (format.Settler). It runs outside any
+// transaction, as the work it runs does. Parked work does not hold the
+// write up: it runs again only once something asks for it after the file.
+func (s *Service) settleOwed(ctx context.Context, c repo.Config, cached bool, p string) error {
+	w, ok := s.format(c.PackageType).(format.Settler)
+	if !ok {
+		return nil
+	}
+	return s.ensureFresh(ctx, w.Settles(c, cached, p), p, true)
+}
+
+func (s *Service) ensureFresh(ctx context.Context, refs []format.WorkRef, p string, passParked bool) error {
 	f, ok := s.Work.(Freshener)
 	if !ok {
 		return nil
 	}
-	for _, ref := range w.Owed(c, cached, p) {
+	for _, ref := range refs {
 		err := f.EnsureFresh(ctx, ref.Kind, ref.Key)
 		switch {
+		case passParked && errors.Is(err, work.ErrParked):
+			continue
 		case errors.Is(err, work.ErrNoHandler):
 			// A queue built without the formats' handlers, as a test's may
 			// be, runs none of their work: the read is served as stored.

@@ -73,7 +73,9 @@
 //     too (remote_policy.go). An exclude also judges the .nupkg at its
 //     permission path, <id>/<version>/, where no include admits it. Its
 //     searches, listings and flat container version lists check its blackout
-//     alone.
+//     alone. A local or federated repository leaves a version whose .nupkg
+//     the patterns reject out of every list, feed and search
+//     (handler.visible), as captured on JFrog 7.184.0.
 //   - A repository with forceNugetAuthentication on answers an anonymous
 //     request 401 with the Basic challenge before routing, because the
 //     NuGet client sends its credentials only after a 401.

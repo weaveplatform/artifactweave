@@ -144,6 +144,13 @@ func (v faultyVersions) Delete(ctx context.Context, k model.VersionKey) error {
 	return v.VersionStore.Delete(ctx, k) //nolint:wrapcheck // the store's own error
 }
 
+func (v faultyVersions) SetProject(ctx context.Context, repository, project string) error {
+	if err := v.s.hit("SetProject"); err != nil {
+		return err
+	}
+	return v.VersionStore.SetProject(ctx, repository, project) //nolint:wrapcheck // the store's own error
+}
+
 func (v faultyVersions) ForgetRepository(ctx context.Context, repository string) error {
 	if err := v.s.hit("Forget"); err != nil {
 		return err
@@ -306,6 +313,27 @@ func (f *fakeItems) Properties(_ context.Context, repository, path string) (map[
 		out[k] = slices.Clone(values)
 	}
 	return out, nil
+}
+
+// SHA256 is the SHA-256 a file was put by; the fake does not hash what was
+// put as bytes without one.
+func (f *fakeItems) SHA256(_ context.Context, repository, path string) (string, error) {
+	p, ok := f.put[repository+"/"+path]
+	if !ok {
+		return "", kernel.ErrNotFound
+	}
+	return p.SHA256, nil
+}
+
+// SetProperties replaces the property set a file was put with.
+func (f *fakeItems) SetProperties(_ context.Context, repository, path string, properties map[string][]string) error {
+	p, ok := f.put[repository+"/"+path]
+	if !ok {
+		return kernel.ErrNotFound
+	}
+	p.Properties = maps.Clone(properties)
+	f.put[repository+"/"+path] = p
+	return nil
 }
 
 // snapshot returns what puts the fake back as it is now: what the

@@ -128,7 +128,12 @@ remote as for a virtual over it. A `hardFail` member that holds an expired copy 
 and the walk stops there: 7.161.26's `RemoteRepoBase.handleGenericException` throws only when no expired copy is cached, and `internalGetInfo` returns the expired copy for any unfound upstream answer **[S]**, although JFrog's docs say `hardFail` fails immediately. An upstream's own HTTP answer, a 5xx included, is still an
 unfound resource, and a remote already assumed offline is not asked, so neither stops the
 walk. The package handlers' shared walk, the item route's and Docker's manifest, blob and
-tag-list walks stop with the same 500; that 7.x's closed package handlers do is **[I]**. A
+tag-list walks stop with the same 500. JFrog 7.184.0 was captured doing so for plain files,
+gems and `maven-metadata.xml`, but not for a document merged from the members, such as an npm
+packument or a Debian `Packages`, which passes the member over. There artifactweave keeps the
+500, confirmed by the maintainer on 2027-01-01: a silently shorter document can make a client
+resolve another version, which `hardFail` is set to prevent
+([DV-229](../../implementation/deviations.md#api-behaviour)). A
 cache fill that the storage quota refuses is no miss: the walk has
 already found the file when `RemoteRepoBase.downloadAndSave` refuses to keep it, so the
 virtual repository answers that 413 (decision
@@ -222,7 +227,11 @@ is meant, while its UI keeps only a local or federated one (`RepoConfigDescripto
 and JFrog's deploy page says to "set one of the local repositories aggregated by the virtual
 repository as the default deployment target". The other save rules for the
 `defaultDeploymentRepo` are R11's.
-DELETE through a virtual answers 404 with an empty body, since 7.x deletes only in local,
+A package protocol's own delete through a virtual reaches the `defaultDeploymentRepo` and no
+other member, asking Delete there, as captured on JFrog 7.184.0: gem yank, `conan remove` and
+NuGet's `DELETE {id}/{version}`. Without one each answers 400, with its own text, not the 405
+of a deploy.
+DELETE of a path through a virtual answers 404 with an empty body, since 7.x deletes only in local,
 federated and cache repositories
 ([RTFACT-26096](https://jfrog.atlassian.net/browse/RTFACT-26096) is an open request to
 forward it). Copy or move into a virtual is refused with

@@ -111,25 +111,29 @@ func TestAccLocalResolutionPolicy(t *testing.T) {
 		}
 	}
 
-	// A pattern on one version's .nupkg leaves the version listed, with its
-	// content URL, and refuses the .nupkg and its .nuspec alone (RTFACT-6205,
-	// RTFACT-8218).
+	// A pattern on one version's .nupkg hides the version from every list
+	// and refuses the .nupkg and its .nuspec, as captured on JFrog 7.184.0.
 	f.setPolicy(t, "nuget-local", false, "", "**/Acme.Mixed.1.0.0.nupkg")
 	rec := f.do(http.MethodGet, v3+"/flatcontainer/acme.mixed/index.json", "reader")
 	wantStatus(t, rec, http.StatusOK)
-	if got := strings.TrimSpace(rec.Body.String()); got != `{"versions":["1.0.0","2.0.0"]}` {
+	if got := strings.TrimSpace(rec.Body.String()); got != `{"versions":["2.0.0"]}` {
 		t.Errorf("versions %s", got)
 	}
-	rec = f.do(http.MethodGet, v3+"/registration/acme.mixed/1.0.0.json", "reader")
-	wantStatus(t, rec, http.StatusOK)
-	if !strings.Contains(rec.Body.String(), `"packageContent"`) {
-		t.Errorf("leaf %s", rec.Body)
+	for _, p := range []string{
+		v3 + "/registration/acme.mixed/1.0.0.json",
+		v2 + "/Packages(Id='Acme.Mixed',Version='1.0.0')",
+	} {
+		wantStatus(t, f.do(http.MethodGet, p, "reader"), http.StatusNotFound)
 	}
-	rec = f.do(http.MethodGet, v2+"/FindPackagesById()?id='Acme.Mixed'", "reader")
-	wantStatus(t, rec, http.StatusOK)
-	for _, v := range []string{"1.0.0", "2.0.0"} {
-		if !strings.Contains(rec.Body.String(), "Download/Acme.Mixed/"+v) {
-			t.Errorf("FindPackagesById() lacks %s: %s", v, rec.Body)
+	for _, p := range []string{
+		v3 + "/registration/acme.mixed/index.json", v3 + "/query?q=acme", v3 + "/query",
+		v3 + "/autocomplete?id=acme.mixed", v2 + "/FindPackagesById()?id='Acme.Mixed'",
+		v2 + "/Packages()", v2 + "/Search()?searchTerm='acme'",
+	} {
+		rec = f.do(http.MethodGet, p, "reader")
+		wantStatus(t, rec, http.StatusOK)
+		if s := rec.Body.String(); strings.Contains(s, "1.0.0") || !strings.Contains(s, "2.0.0") {
+			t.Errorf("%s: want 2.0.0 alone: %s", p, s)
 		}
 	}
 	for _, p := range []string{"acme.mixed.1.0.0.nupkg", "acme.mixed.nuspec"} {
@@ -138,6 +142,24 @@ func TestAccLocalResolutionPolicy(t *testing.T) {
 	}
 	wantStatus(t, f.do(http.MethodGet, v3+"/flatcontainer/acme.mixed/2.0.0/acme.mixed.nuspec",
 		"reader"), http.StatusOK)
+
+	// With every version rejected the package is as one never pushed.
+	f.setPolicy(t, "nuget-local", false, "", "**/*.nupkg")
+	for _, p := range []string{
+		v3 + "/flatcontainer/acme.mixed/index.json", v3 + "/registration/acme.mixed/index.json",
+	} {
+		wantStatus(t, f.do(http.MethodGet, p, "reader"), http.StatusNotFound)
+	}
+	rec = f.do(http.MethodGet, v3+"/query", "reader")
+	wantStatus(t, rec, http.StatusOK)
+	if s := rec.Body.String(); !strings.Contains(s, `"totalHits":0`) {
+		t.Errorf("query %s", s)
+	}
+	rec = f.do(http.MethodGet, v2+"/Packages()/$count", "reader")
+	wantStatus(t, rec, http.StatusOK)
+	if s := rec.Body.String(); s != "0" {
+		t.Errorf("$count %s", s)
+	}
 
 	f.setPolicy(t, "nuget-local", false, "", ".symbols/**")
 	wantError(t, f.do(http.MethodGet, v3+symbol, "reader"), http.StatusNotFound,

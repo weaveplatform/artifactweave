@@ -53,7 +53,8 @@
 // records the verdict this member then gives it. TestUnitFactsClaim.
 //
 // P23 EVD-01 (#2767): the subject, the record and the verdict. EVD-05
-// (#2773): the revocation.
+// (#2773): the revocation. P24 PRO-03 (#2847): the property of evidence
+// the server wrote itself.
 //
 // # Testing
 //

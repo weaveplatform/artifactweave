@@ -183,6 +183,7 @@ func serve(
 			VirtualCache:                   art.VirtualCache(),
 			EdgeRole:                       cfg.Distribution.EdgeRole,
 			Gate:                           art.Gate(),
+			Protector:                      art.Protector(),
 			AfterHook:                      art.AfterHook(),
 			RemoteHooks:                    art.RemoteHooks(),
 

@@ -187,6 +187,12 @@ type RouterConfig struct {
 	// (artifacts.Module.Gate): the workers module's, which the download
 	// routes consult (HOOK-01). Nil lets every download proceed.
 	Gate artifactsapi.Gate
+	// Protector says which files a promotion of a release bundle v2
+	// version holds (artifacts.Module.Protector): the item services built
+	// for each request refuse a delete, a write over and a move of such a
+	// file. Nil asks Releases for its own when that is set, and protects
+	// nothing otherwise.
+	Protector artifactsapi.ItemProtector
 	// AfterHook is the after-action hook the artifacts module holds
 	// (artifacts.Module.AfterHook): the workers module's, which the
 	// download routes hand their outcomes to (HOOK-09). Nil stages nothing.
@@ -459,9 +465,11 @@ func newRegistry(cfg RouterConfig, kit *itemkit.Kit) *dockerhttp.Registry {
 			return kit.GateDownload(w, r, itemkit.DownloadTarget{Repo: c, Path: p})
 		},
 		// A push asks the item gates (HOOK-03); their refusal is DENIED.
-		Gate:     cfg.Gate,
-		Tokens:   cfg.Access.Tokens,
-		Identity: cfg.Access.Identity,
+		Gate: cfg.Gate,
+		// A push can replace a tag's manifest, which a promotion may hold.
+		Protector: protectorOf(cfg),
+		Tokens:    cfg.Access.Tokens,
+		Identity:  cfg.Access.Identity,
 		CurrentAccess: func(ctx context.Context) (kernel.Principal, accessapi.Decider, error) {
 			p, a, err := kit.CurrentAccess(ctx)
 			if err != nil {
@@ -643,7 +651,7 @@ func withFederation(cfg RouterConfig) RouterConfig {
 		UserQueryLimit: cfg.Search.UserQueryLimit,
 		Lifetimes:      repos.NewRepositoryLifetimes(cfg.Store),
 		Store:          cfg.Store, Access: cfg.Access, Ownership: repos.NewProjectRepositoryLookup(cfg.Store),
-		Repositories: repos.NewRepositories(cfg.Store, cfg.Access.Keys, cfg.Access.Projects),
+		Repositories: projectRepositories(cfg),
 		BaseURL:      cfg.BaseURL,
 		Distribution: federationapi.DistributionSite{EdgeRole: cfg.EdgeRole},
 	}); err == nil {
@@ -672,9 +680,25 @@ func repositoryLifecycle(cfg RouterConfig) artifactsapi.RepositoryLifecycle {
 	return all
 }
 
+// projectRepositories is the repositories that the projects API binds,
+// detaches and, when a project is deleted, unassigns, and that the
+// federation module writes a configuration from a member to. Both can change
+// the project of a storing repository, which its release bundles v2 follow,
+// so they are told. The federation module is not: it keeps nothing of a
+// repository's project, its checks of a federated repository's members
+// would refuse to delete a project over a peer that is gone, and its own
+// writes already do what its lifecycle does.
+func projectRepositories(cfg RouterConfig) artifactsapi.Repositories {
+	var lifecycles []artifactsapi.RepositoryLifecycle
+	if cfg.Releases != nil {
+		lifecycles = append(lifecycles, cfg.Releases.RepositoryLifecycle())
+	}
+	return repos.NewRepositories(cfg.Store, cfg.Access.Keys, cfg.Access.Projects, lifecycles...)
+}
+
 // lateRepositoryLifecycle forwards to a consumer that is built after the
-// artifacts module, which takes its lifecycles at construction: the
-// releases module, whose ports are the artifacts module's. Until to is
+// federation and artifacts modules, which take their lifecycles at
+// construction: the releases module, whose ports are theirs. Until to is
 // set it does nothing, which loses nothing: no storing repository holds a
 // version before the releases module exists.
 type lateRepositoryLifecycle struct {
@@ -785,6 +809,7 @@ func kitDeps(cfg RouterConfig) itemkit.Deps {
 		EnforceIdenticalChecksumDeploy: cfg.EnforceIdenticalChecksumDeploy,
 		EdgeRole:                       cfg.EdgeRole,
 		Gate:                           cfg.Gate,
+		Protector:                      protectorOf(cfg),
 		After:                          cfg.AfterHook,
 		Remote:                         cfg.RemoteHooks,
 		Logger:                         cfg.Logger,
@@ -800,6 +825,16 @@ func kitDeps(cfg RouterConfig) itemkit.Deps {
 		d.ManifestAnnotations = cfg.Releases.ManifestAnnotations()
 	}
 	return d
+}
+
+// protectorOf returns the protector of promoted files the router's item
+// services ask: cfg's own, or else the releases module's. A router without
+// either gets a nil interface, which protects nothing.
+func protectorOf(cfg RouterConfig) artifactsapi.ItemProtector {
+	if cfg.Protector != nil || cfg.Releases == nil {
+		return cfg.Protector
+	}
+	return cfg.Releases.Protector()
 }
 
 // newKit returns the item kit over cfg (kitDeps), for the root's handlers
@@ -1024,7 +1059,7 @@ func NewRouter(cfg RouterConfig) http.Handler {
 		PasswordHash:  cfg.PasswordHash,
 		CompatVersion: cfg.CompatVersion,
 		Log:           routerLogger(cfg, "artifactweave.access"),
-		Repositories:  repos.NewRepositories(cfg.Store, cfg.Access.Keys, cfg.Access.Projects),
+		Repositories:  projectRepositories(cfg),
 		LDAP:          cfg.LDAP,
 
 		HTTPSSOTrustedProxies: httpSSOCount(cfg), HTTPSSOChanged: cfg.HTTPSSO.Invalidate,
@@ -1165,6 +1200,7 @@ func NewRouter(cfg RouterConfig) http.Handler {
 	debianOps.RegisterDebianSnapshotRoutes(r)
 	artAPI.RegisterStorageRoutes(r)
 	evidenceAPI(cfg).RegisterRoutes(r)
+	lifecycleOps.RegisterRoutes(r)
 	artAPI.RegisterTrashRoutes(r)
 	artAPI.RegisterMultipartRoutes(r)
 	r.With(middleware.BodyLimit(managementLimit)).Group(accessHTTP.RegisterRoutes)
@@ -1356,8 +1392,8 @@ func NewRouter(cfg RouterConfig) http.Handler {
 		)
 		// The two operations a generated route cannot serve, the promotions by
 		// a repository path that spans segments and the multipart import, are
-		// hand-written; registerHandwrittenStubs mounts them until PRO-01 and
-		// DST-05 serve them.
+		// hand-written: LifecycleAPI.RegisterRoutes mounts the first, and
+		// registerHandwrittenStubs the second until DST-05 serves it.
 		// A create's refusal that happens while the request is bound, a
 		// body that is not JSON, answers with the captured text (research
 		// 47, "Create"); CreateBindingError leaves every other request to
@@ -2125,6 +2161,10 @@ func withEvidence(cfg RouterConfig) RouterConfig {
 	// performs no I/O.
 	if m, err := evidence.New(d); err == nil {
 		cfg.Evidence = m
+		if cfg.Releases != nil {
+			m.RegisterBundleVersions(cfg.Releases.BundleVersions())
+			cfg.Releases.RegisterRecorder(m.API().Recorder)
+		}
 	}
 	return cfg
 }

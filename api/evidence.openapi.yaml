@@ -56,7 +56,7 @@ paths:
       x-oracle-source: docs/research/46-evidence.md, "REST reads" (captured from 7.x; the reference has no page for it)
   /api/v1/entity/{type}/{id}:
     get:
-      description: Returns the evidence of one entity, newest first. An entity of a reserved type is a file in a repository, and the answer is that file's evidence, as the subject route gives it - `artifact` with the file's path as its id, `package-version` with `<name>/versions/<version>`, both in the repository `repo`, and `build-version` with `<name>/<number>` or `<name>/<number>/<timestamp>` in the project `project` or the default one. For any other type the server keeps a placeholder file in the repository `repo`, `<project>-<type>-entity`, `<application>-<type>-entity` or, without a scope, `<type>-entity`, at `.entities/<type>/<shard>/<id>`; the shard is the first two characters of the SHA-256 of the id. An entity without evidence, and a package version or build with no file the caller may read, answer an empty list. `release-bundle-version` and `application-version` are not supported yet and answer 400.
+      description: Returns the evidence of one entity, newest first. An entity of a reserved type is a file in a repository, and the answer is that file's evidence, as the subject route gives it - `artifact` with the file's path as its id, `package-version` with `<name>/versions/<version>`, both in the repository `repo`, and `build-version` with `<name>/<number>` or `<name>/<number>/<timestamp>` in the project `project` or the default one. A `release-bundle-version`, `<name>/<version>` in the project `project` or in none, is the version's signed statement, `<name>/<version>/release-bundle.json.evd` of its storing repository, and takes no `repo` or `application`. For any other type the server keeps a placeholder file in the repository `repo`, `<project>-<type>-entity`, `<application>-<type>-entity` or, without a scope, `<type>-entity`, at `.entities/<type>/<shard>/<id>`; the shard is the first two characters of the SHA-256 of the id. An entity without evidence, a package version or build with no file the caller may read, and a release bundle version that does not exist or is a draft, answer an empty list. `application-version` is not supported yet and answers 400.
       operationId: getEvidenceByEntity
       parameters:
         - description: Required path parameter. Entity type, such as `gitCommit`. The reserved types are `artifact`, `package-version`, `application-version`, `release-bundle-version` and `build-version`. Any other is at most 64 of the characters `[-_.A-Za-z0-9]`, and not `sha256`.
@@ -154,7 +154,7 @@ paths:
       x-pagination: complete
       x-pagination-next: none
     post:
-      description: Stores a signed evidence document about an entity and returns its record. An entity of a reserved type is a file in a repository, addressed as in the read; the statement names the file's `sha256`, and the evidence is the file's on the subject route too. For any other type the statement's subject digest is exactly `{"<type>":"<id>"}`, and the server stores the entity's placeholder file when it is not there. The repository that holds the placeholder is not created. The caller needs Read and Annotate on the file or the placeholder's path, and no right to deploy there. The document, its signature and its attachment are handled as on the subject route. `release-bundle-version` and `application-version` are not supported yet and answer 400.
+      description: Stores a signed evidence document about an entity and returns its record. An entity of a reserved type is a file in a repository, addressed as in the read; the statement names the file's `sha256`, and the evidence is the file's on the subject route too. For any other type the statement's subject digest is exactly `{"<type>":"<id>"}`, and the server stores the entity's placeholder file when it is not there. The repository that holds the placeholder is not created. The caller needs Read and Annotate on the file or the placeholder's path, and no right to deploy there; for a `release-bundle-version` they are the release bundle's permissions, and a draft is refused with 400. The document, its signature and its attachment are handled as on the subject route. `application-version` is not supported yet and answers 400.
       operationId: deployEvidenceByEntity
       parameters:
         - description: Required path parameter. Entity type, such as `gitCommit`. The reserved types are `artifact`, `package-version`, `application-version`, `release-bundle-version` and `build-version`. Any other is at most 64 of the characters `[-_.A-Za-z0-9]`, and not `sha256`.
@@ -502,7 +502,7 @@ paths:
         size: limit
   /api/v1/evidence/prepare:
     post:
-      description: Returns the in-toto statement of an evidence for the caller to sign, and the URL to post the signed envelope to. The subject is a file by its repository path, a package version, which stands for its lead file, a build run, which stands for its stored build-info document, or an entity, addressed as on the entity route. The statement names that file's `sha256`, or an entity's type and id, the predicate and its type, the caller and the time. It stores nothing. The caller needs Read on the file; a subject the caller may not read is answered as one that does not exist, and an entity as if its repository did not. `release_bundle` and `application_version` subjects, and entities of the types `release-bundle-version` and `application-version`, are refused with 400.
+      description: Returns the in-toto statement of an evidence for the caller to sign, and the URL to post the signed envelope to. The subject is a file by its repository path, a package version, which stands for its lead file, a build run, which stands for its stored build-info document, a release bundle version, which stands for its signed statement, or an entity, addressed as on the entity route. The statement names that file's `sha256`, or an entity's type and id, the predicate and its type, the caller and the time. It stores nothing. The caller needs Read on the file; a subject the caller may not read is answered as one that does not exist, and an entity as if its repository did not. A release bundle the caller may not read is refused with 403; a version that does not exist and a draft answer 404. The statement about a release bundle version carries the version's current `stage`, if it has one. `application_version` subjects, and entities of the type `application-version`, are refused with 400.
       operationId: prepareEvidence
       parameters:
         - description: Optional query parameter. `true` adds the pre-authentication encoding to the answer.
@@ -1062,6 +1062,9 @@ components:
           allOf:
             - $ref: '#/components/schemas/SubjectView'
           description: Optional within this object. Name and version of the subject. Both are empty strings in a list, and filled when the record is read by id.
+        system_evidence:
+          description: Optional within this object. Server-owned. Always `false`, also for evidence the server wrote itself, such as a promotion's.
+          type: boolean
         uri:
           description: Optional within this object. Server-owned. Repository key and path of the evidence document.
           type: string
@@ -1095,7 +1098,7 @@ components:
           description: Required within this object. The predicate type, a URI such as `https://slsa.dev/provenance/v1`.
           type: string
         project_key:
-          description: Optional within this object. Project key. Selects the project's build repository when `subject.subject_type` is `build`, and scopes an entity subject. Omitted or `default` selects the default project. For an entity it is mutually exclusive with `application_key` and `entity_repo`.
+          description: Optional within this object. Project key. Selects the project's build repository when `subject.subject_type` is `build`, its storing repository when it is `release_bundle`, and scopes an entity subject. Omitted or `default` selects the default project. For an entity it is mutually exclusive with `application_key` and `entity_repo`.
           type: string
         provider_id:
           description: Optional within this object. Identifier of the system that supplies the evidence.
@@ -1183,10 +1186,10 @@ components:
           description: Optional within this object. Package version; required when `subject_type` is `package`.
           type: string
         release_bundle_name:
-          description: Optional within this object. Release bundle name; used only when `subject_type` is `release_bundle`, which is refused with 400.
+          description: Optional within this object. Release bundle name; required when `subject_type` is `release_bundle`.
           type: string
         release_bundle_version:
-          description: Optional within this object. Release bundle version; used only when `subject_type` is `release_bundle`, which is refused with 400.
+          description: Optional within this object. Release bundle version; required when `subject_type` is `release_bundle`.
           type: string
         repo_path:
           description: Optional within this object. Repository key and path of the file, joined by `/`; required when `subject_type` is `artifact`.

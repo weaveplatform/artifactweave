@@ -273,12 +273,12 @@ func (r repositories) tx(ctx context.Context, fn func(context.Context) error) er
 	})
 }
 
-func (r repositories) RequestReindex(ctx context.Context, key, by string, at time.Time) error {
+func (r repositories) RequestReindex(ctx context.Context, kind, key, by string, at time.Time) error {
 	// The payload is the one the configuration descriptor has always queued.
 	// A WorkRequest that sets only By always encodes, so the error is nil.
 	payload, _ := json.Marshal(format.WorkRequest{By: by})
 	//nolint:wrapcheck // preserves upstream error identity
-	return r.st.WorkQueue().Enqueue(ctx, format.KindReindex, key, payload, at)
+	return r.st.WorkQueue().Enqueue(ctx, kind, key, payload, at)
 }
 
 func (repositories) Protected(key string) bool { return Protected(key) }
@@ -295,7 +295,22 @@ func (r repositories) CheckKeypairs(ctx context.Context, c repo.Config) error {
 	return CheckKeypairs(ctx, r.keys, c)
 }
 
+// CheckEnvironments applies the rule to c, after LeaveProject when c takes
+// the stored repository of its key out of its project: a caller of the
+// port has no stored configuration to hand over, and every one of them
+// (the attach and the detach of a project, the descriptor) names an
+// existing repository by its key.
 func (r repositories) CheckEnvironments(ctx context.Context, c *repo.Config) error {
+	stored, err := r.st.Repos().Get(ctx, c.Key)
+	switch {
+	case errors.Is(err, kernel.ErrNotFound):
+	case err != nil:
+		return fmt.Errorf("repos: repository %s: %w", c.Key, err)
+	default:
+		if err := LeaveProject(ctx, r.projects, stored, c); err != nil {
+			return err
+		}
+	}
 	return CheckEnvironments(ctx, r.projects, c)
 }
 
@@ -306,6 +321,6 @@ func (repositories) Merge(
 	return Merge(stored, patch)
 }
 
-func (repositories) OwesReindex(stored, updated repo.Config) bool {
-	return OwesReindex(stored, updated)
+func (repositories) OwedReindex(stored, updated repo.Config) string {
+	return OwedReindex(stored, updated)
 }

@@ -22,7 +22,10 @@
 //   - BundleKey (release_bundle:<name>:<version>) and TrackerKey
 //     (distribution:<tracker>[:<edge>]), the readable entity keys, a digest
 //     past the outbox's 1024-byte bound.
-//   - Emit and EmitBundle, which stage one event.
+//   - VersionKey (release_bundle_v2:<repository>/<name>/<version>), the
+//     key of a release bundle v2 version and of its promotions.
+//   - Emit, EmitBundle, EmitVersion and EmitPromotion, which stage one
+//     event.
 //
 // # Invariants
 //
@@ -48,12 +51,14 @@
 //
 // P15: DIST-08 (#2102) publishes the release_bundle, distribution,
 // artifactory_release_bundle and destination events. P19a (#1767)
-// delivers them to receivers.
+// delivers them to receivers. P24: PRO-04 (#2848) publishes the
+// release_bundle_v2 and release_bundle_v2_promotion events.
 //
 // # Testing
 //
 // events_test.go covers the keys, the actor and a stage outside a
-// transaction; the owning services' tests assert the committed topics and
+// transaction, and bundlev2_test.go the v2 events' keys and payloads; the
+// owning services' tests assert the committed topics and
 // payloads, rollback, dry runs and redelivery, and payloads_test.go in the
 // distribution package scans every payload for secret material.
 package events

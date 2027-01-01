@@ -16,6 +16,7 @@ import (
 	"time"
 
 	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/apierror"
 	"github.com/weaveplatform/artifactweave/internal/platform/work"
@@ -985,5 +986,83 @@ func TestUnitBundleV2ForgetRepository(t *testing.T) {
 		if err := ForgetRepository(ctx, w.store, w.items, model.DefaultRepository); !errors.Is(err, errFault) {
 			t.Fatalf("%s: %v, want the fault", name, err)
 		}
+	}
+}
+
+// TestUnitBundleV2FollowProject: the versions of a storing repository take
+// the project it has, and lose theirs with it; another repository's keep
+// their own, and a repository that is gone changes nothing.
+func TestUnitBundleV2FollowProject(t *testing.T) {
+	ctx := t.Context()
+	const moved, other = "alpha-release-bundles-v2", "gamma-release-bundles-v2"
+	w := newCreateWorld(t)
+	key := func(repository string) model.VersionKey {
+		return model.VersionKey{Repository: repository, Name: "app", Version: "1.0"}
+	}
+	for repository, project := range map[string]string{moved: "alpha", other: "gamma"} {
+		must(t, w.store.Store.Versions().Create(ctx, model.Version{
+			Key: key(repository), ProjectKey: project, Status: model.VersionCompleted, Created: createdAt,
+		}))
+	}
+	for _, project := range []string{"beta", ""} {
+		repositories := fakeRepositories{configs: map[string]repo.Config{moved: {Key: moved, ProjectKey: project}}}
+		must(t, FollowProject(ctx, w.store, repositories, moved))
+		must(t, FollowProject(ctx, w.store, repositories, other))
+		if got := w.version(t, key(moved)).ProjectKey; got != project {
+			t.Fatalf("the version belongs to %q, want %q", got, project)
+		}
+		if got := w.version(t, key(other)).ProjectKey; got != "gamma" {
+			t.Fatalf("the other repository's version belongs to %q", got)
+		}
+	}
+	if err := FollowProject(ctx, w.store, fakeRepositories{err: errFault}, moved); !errors.Is(err, errFault) {
+		t.Fatalf("a read that fails = %v", err)
+	}
+	w.store.fail["SetProject"] = everyCall
+	repositories := fakeRepositories{configs: map[string]repo.Config{moved: {Key: moved}}}
+	if err := FollowProject(ctx, w.store, repositories, moved); !errors.Is(err, errFault) {
+		t.Fatalf("a write that fails = %v", err)
+	}
+}
+
+// TestUnitBundleV2RecordsCurrentProject: a version is recorded in the
+// project its storing repository has when the record is written, whatever
+// it had when the request began or when the version was deleted: a create,
+// a create that fails on its sources, and a restore. A repository that
+// cannot be read fails each, and nothing is recorded.
+func TestUnitBundleV2RecordsCurrentProject(t *testing.T) {
+	ctx := caller(t)
+	in := func(project string) fakeRepositories {
+		return fakeRepositories{configs: map[string]repo.Config{
+			model.DefaultRepository: {Key: model.DefaultRepository, Class: repo.Local, PackageType: repo.ReleaseBundles, ProjectKey: project},
+		}}
+	}
+	for name, request := range map[string]CreateRequest{
+		"a create":              artifacts("1.0.0", "libs-local/app/a.txt"),
+		"a create without file": artifacts("1.0.0", "libs-local/none.txt"),
+	} {
+		w := newCreateWorld(t)
+		w.svc.Repositories = fakeRepositories{err: errFault}
+		_, err := w.svc.Create(ctx, request)
+		wantFault(t, name+" whose repository cannot be read", err)
+		w.absent(t, name, request.Key)
+		w.svc.Repositories = in("beta")
+		_, _ = w.svc.Create(ctx, request)
+		if got := w.version(t, request.Key).ProjectKey; got != "beta" {
+			t.Fatalf("%s is recorded in %q, want beta", name, got)
+		}
+	}
+
+	w, k := newDeleteWorld(t)
+	must(t, w.svc.DeleteVersion(ctx, k, true))
+	w.svc.Repositories = fakeRepositories{err: errFault}
+	_, err := w.svc.Restore(ctx, k)
+	wantFault(t, "a restore whose repository cannot be read", err)
+	w.absent(t, "the failed restore", k)
+	w.svc.Repositories = in("beta")
+	v, err := w.svc.Restore(ctx, k)
+	must(t, err)
+	if v.ProjectKey != "beta" {
+		t.Fatalf("the restored version belongs to %q, want beta", v.ProjectKey)
 	}
 }

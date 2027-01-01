@@ -6,8 +6,8 @@ Feature: Evidence
   repository and by its id, for as long as the file holds the content the
   evidence is about. Revoked evidence is kept and leaves the reads that do
   not ask for it. A client that does not build the statement itself asks
-  for the one to sign, about a file, a package version, a build or an
-  entity, and for where to post it. An entity that is no file, such as an
+  for the one to sign, about a file, a package version, a build, a release
+  bundle version or an entity, and for where to post it. An entity that is no file, such as an
   SBOM, is named by a type and an id of the client's own. Evidence follows its file through a copy, a deletion
   and a restore, and is accepted on a file a remote repository has cached.
   A client reads the same evidence with GraphQL queries.
@@ -258,8 +258,8 @@ Feature: Evidence
       """
       {"predicate":{"approved":true},"predicate_type":"https://example.test/approval/v1","subject":{"subject_type":"release_bundle","release_bundle_name":"rb","release_bundle_version":"1"}}
       """
-    Then the response status is 400
-    And the JSON field "errors.0.message" equals "Release bundle subjects are not supported yet (planned for P24)"
+    Then the response status is 404
+    And the JSON field "errors.0.message" equals "File not found: release-bundles-v2/rb/1/release-bundle.json.evd"
     When I POST "/evidence/api/v1/evidence/prepare" with body:
       """
       {"predicate":{"approved":true},"predicate_type":"https://example.test/approval/v1","subject":{"subject_type":"artifact","repo_path":"evd-prepare/app/1.0/app.txt"}}
@@ -494,3 +494,79 @@ Feature: Evidence
     And the JSON field "evidence" has 0 entries
     When I GET "/evidence/api/v1/evidence-by-id/{evd-id}" as admin
     Then the response status is 404
+
+  @jf
+  Scenario: Evidence is attached to a release bundle, read and revoked
+    The statement of a version differs in every run, so the CLI signs the
+    evidence about it. The promotion's own evidence is the server's.
+    Given the JFrog CLI is available
+    And a file "approval.json" with content:
+      """
+      {"approved": true}
+      """
+    When I PUT "/artifactory/api/repositories/evd-rb" as admin with body:
+      """
+      {"rclass": "local", "packageType": "generic", "environments": ["DEV"]}
+      """
+    Then the response status is 200
+    When I PUT "/artifactory/api/repositories/evd-rb-source" as admin with body:
+      """
+      {"rclass": "local", "packageType": "generic"}
+      """
+    Then the response status is 200
+    When I PUT "/artifactory/evd-rb-source/app/app.txt" as admin with body:
+      """
+      the application
+      """
+    Then the response status is 201
+    When I POST "/lifecycle/api/v2/release_bundle?async=false" as admin with body:
+      """
+      {"release_bundle_name": "evd-app", "release_bundle_version": "1.0.0", "source_type": "artifacts",
+       "source": {"artifacts": [{"path": "evd-rb-source/app/app.txt"}]}}
+      """
+    Then the response status is 201
+    When I GET "/evidence/api/v1/entity/release-bundle-version/evd-app/1.0.0" as admin
+    Then the response status is 200
+    And the JSON field "evidence" has 0 entries
+    When I POST "/evidence/api/v1/evidence/prepare" as admin with body:
+      """
+      {"predicate":{"approved":true},"predicate_type":"https://example.test/approval/v1","subject":{"subject_type":"release_bundle","release_bundle_name":"evd-app","release_bundle_version":"1.0.0"}}
+      """
+    Then the response status is 200
+    And the JSON field "post_url" equals "/evidence/api/v1/subject/release-bundles-v2/evd-app/1.0.0/release-bundle.json.evd"
+    When I POST "/access/api/v1/tokens" as admin with body:
+      """
+      {"expires_in":3600}
+      """
+    Then the response status is 200
+    And I keep the JSON field "access_token" of the response as "evd-rb-token"
+    When I run jf "config add evd-rb --url {platform} --artifactory-url {url} --access-token {evd-rb-token} --interactive=false"
+    Then the command succeeds
+    When I run jf "evd generate-key-pair --key-alias evidence-rb-signer --upload-public-key=true --key-file-path {dir}/rb-keys --key-file-name evidence"
+    Then the command succeeds
+    When I run jf "evd create --predicate {dir}/approval.json --predicate-type https://example.test/approval/v1 --subject-repo-path release-bundles-v2/evd-app/1.0.0/release-bundle.json.evd --key {dir}/rb-keys/evidence.key --key-alias evidence-rb-signer"
+    Then the command succeeds
+    And the server answered 201 to POST "/evidence/api/v1/subject/release-bundles-v2/evd-app/1.0.0/release-bundle.json.evd"
+    When I GET "/evidence/api/v1/entity/release-bundle-version/evd-app/1.0.0" as admin
+    Then the response status is 200
+    And the JSON field "evidence" has 1 entries
+    And the JSON field "evidence.0.verified" equals "true"
+    And the JSON field "evidence.0.signing_key.alias" equals "evidence-rb-signer"
+    And I keep the JSON field "name" of the response as "evd-rb-name"
+    When I DELETE "/evidence/api/v1/entity/release-bundle-version/evd-app/1.0.0/{evd-rb-name}" as admin
+    Then the response status is 204
+    When I GET "/evidence/api/v1/entity/release-bundle-version/evd-app/1.0.0" as admin
+    Then the response status is 200
+    And the JSON field "evidence" has 0 entries
+    When I POST "/lifecycle/api/v2/promotion/records/evd-app/1.0.0?async=false" as admin with body:
+      """
+      {"stage": "DEV", "included_repository_keys": ["evd-rb"]}
+      """
+    Then the response status is 201
+    When I GET "/evidence/api/v1/subject/release-bundles-v2/evd-app/1.0.0/release-bundle.json.evd" as admin
+    Then the response status is 200
+    And the JSON field "evidence" has 1 entries
+    And the JSON field "evidence.0.provider_id" equals "jfrog"
+    And the JSON field "evidence.0.stage" equals "DEV"
+    And the JSON field "evidence.0.predicate_type" equals "https://jfrog.com/evidence/promotion/v1"
+    And the JSON field "evidence.0.verified" equals "false"

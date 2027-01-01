@@ -135,6 +135,14 @@ type Service struct {
 	// serve client requests set it; those that make the server's own
 	// writes leave it nil.
 	Gate artapi.Gate
+	// Protector says which files a live promotion of a release bundle v2
+	// version holds: a delete, a write over one and a move of one are
+	// refused with its *artapi.ProtectedError, inside the transaction that
+	// would make the change. Nil protects nothing. Unlike Gate, every
+	// service that removes or replaces a client-visible file carries it,
+	// the server's own included: the releases module's removals pass
+	// because it drops or marks its rows before it touches a file.
+	Protector artapi.ItemProtector
 	// ManifestAnnotations decides a client's property change on the signed
 	// statement of a release bundle v2 version; the format of a storing
 	// repository asks it through Env. Nil, which every service but the
@@ -523,6 +531,9 @@ func (s *Service) storeFile(
 			return model.Item{}, err
 		}
 	}
+	if err := s.settleOwed(ctx, d.Repo, d.Cached, strings.Trim(d.Path, "/")); err != nil {
+		return model.Item{}, err
+	}
 	var stored model.Item
 	err = s.Store.Tx(ctx, func(ctx context.Context) error {
 		if d.CheckCurrent != nil && d.Reusable != nil {
@@ -636,12 +647,55 @@ type fileWrite struct {
 	// join them: a client's matrix parameters, or a format's own set for an
 	// item it derives.
 	shouldReplace bool
+	// derived is a format's write of a file it derives (Env.Derive), a
+	// consequence of a write that was itself admitted: the protector is
+	// not asked, so a deploy beside a promoted index still succeeds.
+	derived bool
 }
 
 type writtenFile struct {
 	Operation artapi.ItemOperation
 	Item      model.Item
 	Before    model.Properties
+}
+
+// admitReplace refuses the write of d at full, where old is, unless it may
+// take old's place.
+func (s *Service) admitReplace(ctx context.Context, d Deploy, fw fileWrite, old model.Item, full string) error {
+	// Identical content is refused as other content is, as captured.
+	protect := func() error {
+		if fw.derived {
+			return nil
+		}
+		return s.protectWrite(ctx, d.Target, full)
+	}
+	if d.IfAbsent {
+		// A file published once is refused as existing. One a promotion
+		// holds says so as well, for the routes that would otherwise
+		// answer as if a delete could make room; it stays ErrExists for
+		// the callers that read "already there" as done.
+		err := protect()
+		var protected *artapi.ProtectedError
+		switch {
+		case errors.As(err, &protected):
+			return fmt.Errorf("%w: %w", ErrExists, err)
+		case err != nil:
+			return err
+		}
+		return fmt.Errorf("%w: %s", ErrExists, full)
+	}
+	if old.Folder {
+		return fmt.Errorf("%w: %s is a folder", ErrConflict, full)
+	}
+	allowed, err := d.mayReplace(ctx, full, old, fw.declared, fw.actual)
+	if err != nil {
+		return err
+	}
+	if !allowed {
+		return &OverwriteDeniedError{Repo: d.Repo.Key, Path: full, User: d.By}
+	}
+	// Protection is no permission, so it is asked after it.
+	return protect()
 }
 
 // writeFile writes, inside the caller's transaction, the item for stored
@@ -681,17 +735,9 @@ func (s *Service) writeFile(
 	}
 	old, err := items.Get(ctx, d.Repo.Key, d.Cached, full)
 	switch {
-	case err == nil && d.IfAbsent:
-		return writtenFile{}, fmt.Errorf("%w: %s", ErrExists, full)
-	case err == nil && old.Folder:
-		return writtenFile{}, fmt.Errorf("%w: %s is a folder", ErrConflict, full)
 	case err == nil:
-		allowed, err := d.mayReplace(ctx, full, old, declared, actual)
-		if err != nil {
+		if err := s.admitReplace(ctx, d, fw, old, full); err != nil {
 			return writtenFile{}, err
-		}
-		if !allowed {
-			return writtenFile{}, &OverwriteDeniedError{Repo: d.Repo.Key, Path: full, User: d.By}
 		}
 		it.Created, it.CreatedBy = old.Created, old.CreatedBy
 	case !errors.Is(err, kernel.ErrNotFound):
@@ -1334,6 +1380,11 @@ func (s *Service) remove(
 			}
 		}
 		removed = append(removed, sidecars...)
+		// One protected file refuses the whole request, before any hook
+		// runs and before anything is removed.
+		if err := s.protectRemoval(ctx, t, full, below, sidecars); err != nil {
+			return err
+		}
 		hooks, env := s.format(t.Repo.PackageType), s.env()
 		var versions []model.PackageVersion
 		for _, it := range removed {

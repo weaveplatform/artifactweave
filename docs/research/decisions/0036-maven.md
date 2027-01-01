@@ -84,25 +84,28 @@ does without `p2` (research 27 section 1.3). Snapshot renaming, sidecar mapping 
   layout, a PUT of `maven-metadata.xml` in a snapshot folder is read and dropped with 202, as
   in Artifactory (`uploadFile` checks it only under `isMavenRepo`). Under `deployer`, or
   another layout, it is stored. Under another layout that folder never gets derived
-  metadata; under `deployer` it does only after a delete (below).
+  metadata, nor does it under `deployer` (below).
 - **Artifact level** (the client's `groupId/artifactId/maven-metadata.xml`). The PUT is stored
   with 201 and queues the package's metadata in the same transaction. The run replaces the
   file with derived metadata whenever the package has a version with a POM, so a read always
   returns the server's metadata; with no such version the client's file stays.
-- **Deployer** (amended 2026-10-19, #418). In a repository whose `snapshotVersionBehavior`
-  is `deployer`, a deploy queues no metadata, so every `maven-metadata.xml` it leaves is the
-  client's. Artifactory 7.x documents the deploy side so ("Metadata will not be generated
-  when selecting the Deployer option", `local-repositories`). A delete of a version's files
-  queues the package's metadata, and a delete of a plugin POM its group's, as under the
-  other behaviours, and the run rewrites the levels it describes. JFrog's Evgeny Karasik
+- **Deployer** (amended 2026-10-19, #418, and 2027-01-01). In a repository whose
+  `snapshotVersionBehavior` is `deployer`, a deploy or a delete of a version's files queues
+  the package's metadata, and the run writes its artifact level. JFrog documents "Metadata
+  will not be generated when selecting the Deployer option" (`local-repositories`), but
+  7.184.0 was captured deriving that level after a deploy, so `latest`, `release` and a
+  version range resolve there without a client's own file. A client's file is stored and
+  stands until a version next changes: the work still owed for earlier changes runs before
+  the file is stored (`format.Settler`). On another member of a federation the file arrives
+  inside the stream's transaction, where no work can run, so work that member still owes may
+  replace it there. A snapshot folder's metadata is the client's alone:
+  7.184.0 writes none after a deploy or a delete. A deploy of a POM, or a delete of a plugin's,
+  queues the group's plugin metadata [I], in a run of its own. JFrog's Evgeny Karasik
   states the delete side on [RTFACT-26651](https://jfrog.atlassian.net/rest/api/2/issue/RTFACT-26651):
   "If the file is not deleted, but only the other files (jars,etc.), the re-calculation
   should be done properly on our end", and 7.27.3 fixed that recalculation emptying the file
   ([RTFACT-26126](https://jfrog.atlassian.net/rest/api/2/issue/RTFACT-26126)). A delete of a
-  `maven-metadata.xml` itself touches no version and queues nothing. A snapshot folder's
-  metadata under `deployer` reads unique names as under `unique`, and gives `buildNumber` 1
-  without one, as 6.20 did. Which levels 7.x rewrites, and what its snapshot level says, is
-  on #216.
+  `maven-metadata.xml` itself touches no version and queues nothing.
 - **Metadata checksums.** A checksum PUT for `maven-metadata.xml` answers 200 and is
   ignored; a metadata file's checksums are always the server's, so the client's later
   `.sha1` never fails under `client-checksums`.
@@ -154,7 +157,9 @@ departures:
   Artifactory writes the part before the first hyphen.
 - **Artifact level,** for each package with a version that holds a POM: `versions` in Mercury
   order, `latest` and `version` the highest of them, `release` the highest release, and
-  `lastUpdated`. Metadata is removed when no POM is left (#279).
+  `lastUpdated`. Metadata is removed when no POM is left (#279). Captured on JFrog 7.184.0:
+  with `2.0-SNAPSHOT`, `2.0-alpha` and `2.0-rc1` stored, `latest` and `release` are both
+  `2.0-rc1`, as the Mercury order gives here.
 - **Plugin level,** for each group with a plugin POM: one `plugin` per artifactId, with
   `prefix` from the artifactId and `name` from the POM of its highest version, where
   Artifactory takes whichever POM its search returns first. It is removed only when the group
@@ -197,15 +202,13 @@ never `maven-metadata.xml`.
   `maven-1-default` or `sbt-default`, the tokens resolve nothing and the path is looked up
   as it is: "Both [folderItegRev] and [fileItegRev] have to be defined in the repository
   layout" (Retrieve Artifact, research 27 section 8).
-- **A file the repository's patterns reject takes no part** (amended 2026-11-11, #1251).
-  `[RELEASE]` and `[INTEGRATION]` resolve among the files the include and exclude patterns
-  accept, as a `-SNAPSHOT` name already did. A token whose newest release is excluded
-  resolves to the newest accepted one. With none accepted, the token's own path is looked up
-  and not found. JFrog documents an excluded artifact as "not resolved from that repository"
-  (Local Repositories). 6.20's `ReleaseVersionsRetriever` filtered by the layout alone and
-  served the excluded release, so #216 asks what a live 7.x does. Read permission is left to
-  the check of the resolved path, as 6.20 leaves it, so a newest release the caller may not
-  read is refused rather than passed over.
+- **A token names the newest file whatever the patterns say** (amended 2027-01-01, replacing
+  #1251's rule). Captured on JFrog 7.184.0: `[RELEASE]` whose newest release is excluded
+  answers 404 with the pattern refusal naming that release, and never an older one. `Resolve`
+  asks the patterns of the path it resolved, since the route asked them of the token's path;
+  a release the caller may not read is left to the read check, so its name is not told.
+  `[INTEGRATION]` follows the same rule [I]. A `-SNAPSHOT` name still resolves only among
+  the files the patterns accept; a capture of that case is missing.
 - **A remote repository's `maven-metadata.xml` that its own blackout or patterns refuse
   counts as absent** when it would resolve a path against the upstream (#1251). A
   non-unique snapshot name or a token is fetched as asked, and the file's own check decides.

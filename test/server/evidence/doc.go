@@ -98,6 +98,8 @@
 // preparation for artifacts, packages and builds. P23 SIG-04: the verdict
 // of a Sigstore bundle, by trust root and signer rule or by trusted key.
 // P23 GQL-01: the evidence queries over GraphQL. P23 EVD-06: the entities.
+// Evidence about release bundles is in test/server/releases, whose world
+// has the releases module (P24 PRO-03, #2847).
 //
 // # Testing
 //

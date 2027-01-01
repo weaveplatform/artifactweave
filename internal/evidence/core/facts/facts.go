@@ -50,6 +50,9 @@ type record struct {
 	CreatedBy         string       `json:"created_by,omitempty"`
 	CreatedAt         time.Time    `json:"created_at"`
 	Attachments       []attachment `json:"attachments,omitempty"`
+	// Generated restores evidenceapi.Evidence.Generated when a record is
+	// made again from its file.
+	Generated bool `json:"generated,omitempty"`
 }
 
 type attachment struct {
@@ -80,6 +83,7 @@ func Of(e evidenceapi.Evidence) map[string][]string {
 		EntityType: s.EntityType, EntityID: s.EntityID, Project: s.Project, Application: s.Application,
 		PredicateType: e.PredicateType, PredicateSlug: e.PredicateSlug, PredicateCategory: e.PredicateCategory,
 		ProviderID: e.ProviderID, Stage: e.Stage, CreatedBy: e.CreatedBy, CreatedAt: e.CreatedAt.UTC(),
+		Generated: e.Generated,
 	}
 	for _, a := range e.Attachments {
 		rec.Attachments = append(rec.Attachments, attachment{
@@ -204,6 +208,7 @@ func ClaimOf(
 		Name: name, Path: documentPath, SHA256: sha256, Size: size,
 		PredicateType: rec.PredicateType, PredicateSlug: rec.PredicateSlug, PredicateCategory: rec.PredicateCategory,
 		ProviderID: rec.ProviderID, Stage: rec.Stage, CreatedAt: rec.CreatedAt.UTC(), CreatedBy: rec.CreatedBy,
+		Generated: rec.Generated,
 	}
 	if len(props[Revocation]) > 0 {
 		var rev revocation

@@ -109,7 +109,14 @@ func (v *view) readable(e evidenceapi.Evidence) (bool, error) {
 	if repo == nil {
 		return false, nil
 	}
-	err := v.r.Authority.Allow(v.ctx, authority.Resource(e.Subject.Type), *repo, e.Subject.Path, authority.Read)
+	target := *repo
+	if e.Subject.Type == evidenceapi.SubjectReleaseBundle {
+		// The releases module judges every storing repository as a local one,
+		// a federated one too, so a bundle and its evidence are readable
+		// together.
+		target.Class = string(artrepo.Local)
+	}
+	err := v.r.Authority.Allow(v.ctx, authority.Resource(e.Subject.Type), target, e.Subject.Path, authority.Read)
 	return err == nil, nil
 }
 
@@ -289,7 +296,8 @@ func (r Reader) ByID(ctx context.Context, id string, includeRevoked bool) (evide
 }
 
 // named fills the subject's name and version where the record stores
-// none: a build's from the path of its document, any other file's from
+// none: a build's from the path of its document, a release bundle's from
+// the path of its statement, any other file's from
 // the package index when the file belongs to exactly one version. A file
 // of no package, or of several, and an entity keep them empty.
 func (v *view) named(e evidenceapi.Evidence) (evidenceapi.Evidence, error) {
@@ -297,10 +305,14 @@ func (v *view) named(e evidenceapi.Evidence) (evidenceapi.Evidence, error) {
 	if s.Name != "" || s.Version != "" || s.Type == evidenceapi.SubjectEntity {
 		return e, nil
 	}
-	if s.Type == evidenceapi.SubjectBuild {
+	switch s.Type {
+	case evidenceapi.SubjectBuild:
 		if name, number, ok := artifactsapi.BuildOfDocument(s.Path); ok {
 			s.Name, s.Version = name, number
 		}
+		return e, nil
+	case evidenceapi.SubjectReleaseBundle:
+		s.Name, s.Version, _ = artifactsapi.ManifestOf(s.Repository, s.Path)
 		return e, nil
 	}
 	if v.r.Packages == nil {

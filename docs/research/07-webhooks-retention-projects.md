@@ -100,7 +100,7 @@ https://docs.jfrog.com/integrations/docs/webhook-event-types):
 | `release_bundle` | `created`, `signed`, `deleted` | `anyReleaseBundle, registeredReleaseBundlesNames[]` |
 | `distribution` | `distribute_started`, `distribute_completed`, `distribute_aborted`, `distribute_failed`, `delete_started`, `delete_completed`, `delete_failed` | as `release_bundle` |
 | `artifactory_release_bundle`, `destination` | `received`, `delete_started`, `delete_completed`, `delete_failed` | as `release_bundle` (7.15.1+) |
-| `release_bundle_v2` | `release_bundle_v2_started`, `release_bundle_v2_failed`, `release_bundle_v2_completed` | `anyReleaseBundle, selectedReleaseBundles` (map of name to versions); project from 7.125.3 |
+| `release_bundle_v2` | `release_bundle_v2_started`, `release_bundle_v2_failed`, `release_bundle_v2_completed` | `anyReleaseBundle, selectedReleaseBundles` (map of the storing repository's key to bundle names, as the Terraform provider sends it), `includePatterns[], excludePatterns[]`; project from 7.125.3 |
 | `release_bundle_v2_promotion` | `release_bundle_v2_promotion_started`, `release_bundle_v2_promotion_failed`, `release_bundle_v2_promotion_completed` | `selectedEnvironments[]` |
 | `artifact_lifecycle` | `archive`, `restore` | as `artifact` |
 | `xray_scan_status` | `done`, `failed`, `partial`, `not_supported` | Xray 3.150+; P26 producer, not emitted today |
@@ -117,8 +117,9 @@ P15: the releases module stages typed `release_bundle`, `distribution`, `artifac
 `destination` events (topics `<domain>.<event_type>` in `internal/releases/api/events.go`) in the transaction
 of each write they describe, the source emitting the first, second and fourth and the edge the third **[I]**
 ([0023](decisions/0023-release-bundles-and-distribution.md#decision), "Events as built"; DIST-08). The archive and restore operations are P16's and their
-`artifact_lifecycle` webhook producer is P28's; RBv2 belongs to P24, AppTrust to P25, Xray to P26 and
-Curation to P27. Additional
+`artifact_lifecycle` webhook producer is P28's; AppTrust belongs to P25, Xray to P26 and
+Curation to P27. P24 added the producers of `release_bundle_v2` and `release_bundle_v2_promotion`
+([47](47-release-lifecycle.md#webhooks), PRO-04). Additional
 estate/pipeline integration events belong to P40 under the
 [capability roadmap](../implementation/capability-roadmap.md).
 

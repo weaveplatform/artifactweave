@@ -379,12 +379,9 @@ func TestAccNativeRejectsInvalidProtocolRequests(t *testing.T) {
 			)
 		}
 	}
-	// A yank through a virtual repository has no 7.x source, so it keeps
-	// its 405 [I]; a push lands in the deployment repository
-	// (TestAccVirtualPushLandsInTheDeploymentRepository).
 	wantError(t,
 		w.do(http.MethodDelete, "/artifactory/api/gems/gems-virtual/api/v1/yank", "admin", nil),
-		http.StatusMethodNotAllowed, "yank requires a local or federated repository")
+		http.StatusBadRequest, "invalid gem identity")
 	status(t, w.do(http.MethodGet, base+"versions", "", nil), http.StatusUnauthorized)
 }
 

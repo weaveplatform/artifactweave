@@ -93,7 +93,8 @@ set out. This section is the author's checklist; the decision holds the reasons.
     empty for the whole body, or `body:archive`, on an operation with a request
     body; or `route` as the only entry.
   - A `none` operation gives `x-idempotency-reason`: `secret-response`,
-    `protocol-reconciliation`, `external-effect` or `read-or-write`.
+    `protocol-reconciliation`, `external-effect`, `read-or-write` or
+    `record-reconciliation`.
   - Only a `key` operation the server honors a key for references
     `#/components/parameters/IdempotencyKey`. No operation declares
     `Idempotency-Key` itself.

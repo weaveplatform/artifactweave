@@ -128,15 +128,14 @@ func TestUnitConvert(t *testing.T) {
 // at most ten tarballs.
 func TestUnitConvertReports(t *testing.T) {
 	w := newWorld(t)
-	off := false
-	w.c.HandleSnapshots = &off
+	w.c.ExcludesPattern = new("left-pad/**")
 	if err := w.st.Repos().Update(w.ctx, w.c); err != nil {
 		t.Fatal(err)
 	}
 	w.deploy("pre.tgz", pkg("left-pad", "2.0.0-rc.1", ""), nil)
 	err := w.run(npm.KindConvert, "")
 	if !errors.Is(err, npm.ErrUnconverted) ||
-		!strings.Contains(err.Error(), "snapshot release handling") {
+		!strings.Contains(err.Error(), "include/exclude pattern") {
 		t.Fatalf("refused: %v", err)
 	}
 	w = newWorld(t)

@@ -23943,7 +23943,7 @@ type GetProjectRepositoryStatusResponse struct {
 		// AssignedTo Optional within this object. Key of the project that owns the repository; absent when it is not assigned.
 		AssignedTo *string `json:"assigned_to,omitempty"`
 
-		// Environments Optional within this object. Environments the repository belongs to, DEV when none was set.
+		// Environments Optional within this object. Environments the repository belongs to. A repository of a project has DEV when none was set; a repository of no project has none then.
 		Environments *[]string `json:"environments,omitempty"`
 
 		// ResourceName Optional within this object. The repository key.
@@ -23982,7 +23982,7 @@ func (r GetProjectRepositoryStatusResponse) GetJSON200() *struct {
 	// AssignedTo Optional within this object. Key of the project that owns the repository; absent when it is not assigned.
 	AssignedTo *string `json:"assigned_to,omitempty"`
 
-	// Environments Optional within this object. Environments the repository belongs to, DEV when none was set.
+	// Environments Optional within this object. Environments the repository belongs to. A repository of a project has DEV when none was set; a repository of no project has none then.
 	Environments *[]string `json:"environments,omitempty"`
 
 	// ResourceName Optional within this object. The repository key.
@@ -43347,7 +43347,7 @@ func ParseGetProjectRepositoryStatusResponse(rsp *http.Response) (*GetProjectRep
 			// AssignedTo Optional within this object. Key of the project that owns the repository; absent when it is not assigned.
 			AssignedTo *string `json:"assigned_to,omitempty"`
 
-			// Environments Optional within this object. Environments the repository belongs to, DEV when none was set.
+			// Environments Optional within this object. Environments the repository belongs to. A repository of a project has DEV when none was set; a repository of no project has none then.
 			Environments *[]string `json:"environments,omitempty"`
 
 			// ResourceName Optional within this object. The repository key.

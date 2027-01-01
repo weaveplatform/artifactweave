@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/weaveplatform/artifactweave/internal/access/api"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/adapters/http/pkgroute"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/downloadadmission"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/format"
@@ -54,8 +55,8 @@ func (g *Registry) registerBlobs() {
 // signed URL when the repository's download redirect says so (decision
 // 0029). A HEAD gets the headers the GET sends, ETag and X-Checksum-* among
 // them, as 7.x sends them since RTFACT-29977, and is never redirected. Both
-// answer with the whole blob whatever Range asks for, and ignore If-Match
-// and If-Unmodified-Since (pullRequest), and name it as the Docker API does
+// ignore If-Match and If-Unmodified-Since, and a GET answers the part Range
+// asks for (pullRequest); both name the blob as the Docker API does
 // (setFileHeaders): the download keeps a Content-Disposition already set.
 func (g *Registry) getBlob(w http.ResponseWriter, r *http.Request, q Request) {
 	if err := q.requirePull(r); err != nil {
@@ -90,7 +91,7 @@ func (g *Registry) getBlob(w http.ResponseWriter, r *http.Request, q Request) {
 	}
 	w.Header().Set(contentDigestHeader, "sha256:"+hex)
 	setFileHeaders(w.Header(), q.Repo, it.Name)
-	g.serveBlob(w, pullRequest(r), q.Repo, it)
+	g.serveBlob(w, pullRequest(r, true), q.Repo, it)
 }
 
 // findBlob finds the copy of the blob hex that a pull of q's image serves, in
@@ -133,7 +134,7 @@ func (g *Registry) streamBlob(
 		}
 		defer done()
 	}
-	http.ServeContent(w, withoutValidators(r), "", it.Modified, content)
+	http.ServeContent(&pkgroute.RangeRefusalWriter{ResponseWriter: w}, withoutValidators(r), "", it.Modified, content)
 }
 
 // deleteBlob refuses: a blob lives as long as the manifests that reference
