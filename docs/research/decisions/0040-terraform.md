@@ -760,13 +760,14 @@ members in ENG-08 order; MODULE members contribute nothing. The virtual's
 virtual when rendering links. Namespace equal to a real member key keeps its
 full storage path.
 
-Versions are unioned and sorted. A duplicate retains its first eligible member's
-whole protocols/platforms record **[I]**. Registry exact downloads independently
-select the first member with the requested version and platform. Mirror version
-JSON instead retains its first eligible version owner's complete visible archive
-map; later complementary platforms are not combined **[I]**. All archive,
-SHA256SUMS, signature, filename and signing-key metadata come from that selected
-member. Raw mirror hash lists remain unchanged; a hashless mirror gets the
+Versions are unioned and sorted. A version several members hold lists the platforms
+of them all (amended 2027-01-01): captured on JFrog 7.184.0 for the registry's
+`versions` and for the mirror's version JSON. Its protocols are the first eligible
+member's **[I]**, and a member that gives no platforms leaves the row without them
+**[I]**, since the others' alone would deny what it serves. A platform two members
+hold is the first one's. Registry exact downloads select the first member with the
+requested version and platform. All archive, SHA256SUMS, signature, filename and
+signing-key metadata of a platform come from that selected member. Raw mirror hash lists remain unchanged; a hashless mirror gets the
 existing computed `h1:` fallback without an invented signer.
 
 Signed URLs last 90 seconds, name the requested virtual and carry the real member.

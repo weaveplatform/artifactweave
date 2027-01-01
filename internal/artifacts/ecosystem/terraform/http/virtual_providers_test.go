@@ -246,7 +246,10 @@ func TestAccVirtualProvidersRegistryMirrorAndSignedBytes(t *testing.T) {
 	expect(t, f.get("", localURL), 403)
 }
 
-func TestAccVirtualProviderVersionOwnerAndPlatformOwnerDiffer(t *testing.T) {
+// A version two members hold lists the platforms of both, in the registry
+// and in the mirror, whichever member comes first, and each platform is
+// downloaded from its own holder (captured on JFrog 7.184.0).
+func TestAccVirtualProviderPlatformsOfEveryMember(t *testing.T) {
 	f, key := virtualProviderFixture(t)
 	local := terraformtest.Release{Type: "null", Version: "1.0.0", Platforms: []string{"linux_amd64"}, Protocols: []string{"6.0"}}
 	for name, body := range local.Files(key) {
@@ -272,8 +275,9 @@ func TestAccVirtualProviderVersionOwnerAndPlatformOwnerDiffer(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, version := range list.Versions {
-		if version.Version == "1.0.0" && (!slices.Equal(version.Protocols, []string{"6.0"}) || !slices.Equal(version.Platforms, []remotePlatform{{OS: "linux", Arch: "amd64"}})) {
-			t.Fatal("mixed whole version ownership", version)
+		if version.Version == "1.0.0" && (!slices.Equal(version.Protocols, []string{"6.0"}) ||
+			!slices.Equal(version.Platforms, []remotePlatform{{OS: "linux", Arch: "amd64"}, {OS: "darwin", Arch: "arm64"}})) {
+			t.Fatal("platforms of one member only", version)
 		}
 	}
 	metadata := f.get("admin", virtualProviderBase+"1.0.0/download/darwin/arm64")
@@ -286,11 +290,18 @@ func TestAccVirtualProviderVersionOwnerAndPlatformOwnerDiffer(t *testing.T) {
 	mirror := f.get("admin", prefix+"virtual/providers/"+host.Host+"/hashicorp/null/1.0.0.json")
 	expect(t, mirror, 200)
 	archives := decode(t, mirror.Body.Bytes())["archives"].(map[string]any)
-	if len(archives) != 1 || archives["linux_amd64"] == nil || archives["darwin_arm64"] != nil {
-		t.Fatal("mirror mixed later platforms", archives)
+	if len(archives) != 2 {
+		t.Fatal("mirror lists one member's platforms only", archives)
 	}
-	// An earlier priority remote owns the whole duplicate version, but exact
-	// Linux download can still use the later hosted holder.
+	for platform, member := range map[string]string{"linux_amd64": "provider", "darwin_arm64": "remote"} {
+		target := archives[platform].(map[string]any)["url"].(string)
+		if got := providerURLClaim(t, f, target).Member; got != member {
+			t.Fatalf("%s comes from %s, want %s", platform, got, member)
+		}
+		expect(t, f.get("", target), 200)
+	}
+	// A priority remote comes first, and the later hosted holder still adds
+	// its platform.
 	patchRepo(t, f.fixture, "remote", func(c *repo.Config) { c.PriorityResolution = repo.Flex(true) })
 	response = f.get("admin", virtualProviderBase+"versions")
 	expect(t, response, 200)
@@ -298,7 +309,7 @@ func TestAccVirtualProviderVersionOwnerAndPlatformOwnerDiffer(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, version := range list.Versions {
-		if version.Version == "1.0.0" && !slices.Equal(version.Platforms, []remotePlatform{{OS: "darwin", Arch: "arm64"}}) {
+		if version.Version == "1.0.0" && !slices.Equal(version.Platforms, []remotePlatform{{OS: "darwin", Arch: "arm64"}, {OS: "linux", Arch: "amd64"}}) {
 			t.Fatal(version)
 		}
 	}
@@ -587,5 +598,29 @@ func TestUnitTerraformStorageFaultNeverBecomesMemberMiss(t *testing.T) {
 		if modulePassedOver(err) || signedAuthorityRefusal(err) {
 			t.Fatal("store fault became a refusal", err)
 		}
+	}
+}
+
+// A member that lists no platforms leaves the row without them, since the
+// others' alone would deny a platform it serves.
+func TestUnitUnionPlatformsWithoutHints(t *testing.T) {
+	linux := []remotePlatform{{OS: "linux", Arch: "amd64"}}
+	row := func(protocol string, platforms []remotePlatform) virtualProviderVersion {
+		return virtualProviderVersion{wire: remoteProviderVersion{
+			Version: "1.0.0", Protocols: []string{protocol}, Platforms: platforms,
+		}}
+	}
+	for name, suppliers := range map[string][]virtualProviderVersion{
+		"first": {row("6.0", nil), row("5.0", linux)},
+		"later": {row("6.0", linux), row("5.0", nil)},
+	} {
+		got := unionPlatforms(suppliers)
+		if len(got.Platforms) != 0 || !slices.Equal(got.Protocols, []string{"6.0"}) {
+			t.Errorf("%s: %+v", name, got)
+		}
+	}
+	both := []virtualProviderVersion{row("6.0", linux), row("5.0", linux)}
+	if got := unionPlatforms(both); !slices.Equal(got.Platforms, linux) {
+		t.Errorf("a platform both hold: %+v", got)
 	}
 }

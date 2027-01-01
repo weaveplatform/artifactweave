@@ -10,7 +10,15 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/apierror"
 )
 
-func (h handler) virtualMirrorVersion(r *http.Request, q providerOp, v virtualProviderVersion) (any, []source.Result, []disclosed, error) {
+// virtualMirrorVersion is one member's archives of a version, without the
+// platforms an earlier member already supplied (have): a remote's archive is
+// downloaded to hash it, which a platform that is not listed does not need.
+func (h handler) virtualMirrorVersion(
+	r *http.Request,
+	q providerOp,
+	v virtualProviderVersion,
+	have map[string]remoteMirrorArchive,
+) (map[string]remoteMirrorArchive, []source.Result, []disclosed, error) {
 	if err := h.virtualProviderVersionFence(r, v); err != nil {
 		return nil, nil, nil, err
 	}
@@ -19,6 +27,9 @@ func (h handler) virtualMirrorVersion(r *http.Request, q providerOp, v virtualPr
 	paths := []disclosed{}
 	if v.local != nil {
 		for _, a := range v.local.archives {
+			if _, ok := have[a.os+"_"+a.arch]; ok {
+				continue
+			}
 			q.os, q.arch = a.os, a.arch
 			target, err := h.virtualLocalProviderURL(r, v.member, q, a.item, 0)
 			if err != nil {
@@ -43,6 +54,9 @@ func (h handler) virtualMirrorVersion(r *http.Request, q providerOp, v virtualPr
 			platforms = providerPlatforms
 		}
 		for _, platform := range platforms {
+			if _, ok := have[platform.OS+"_"+platform.Arch]; ok {
+				continue
+			}
 			q.os, q.arch = platform.OS, platform.Arch
 			q.isUpstreamMirror = v.upstreamMirror
 			var bundle providerBundle
@@ -88,5 +102,5 @@ func (h handler) virtualMirrorVersion(r *http.Request, q providerOp, v virtualPr
 	}
 	value := v
 	reads = append(reads, source.Result{Revalidate: func(ctx context.Context) error { return h.virtualProviderVersionFence(r.WithContext(ctx), value) }})
-	return map[string]any{"archives": out}, reads, paths, nil
+	return out, reads, paths, nil
 }
