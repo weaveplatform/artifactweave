@@ -764,7 +764,8 @@ Checked against Artifactory 7.161.32 on 2026-10-17 ([#341](https://github.com/we
 - **Catalog visibility.** A user with Read on any path of a repository sees every image name
   in its `_catalog`, as in artifactweave (section 2.1).
 - **Error texts.** `MANIFEST_UNKNOWN` carries "The named manifest is not known to the
-  registry." with `{"manifest":"<image>"}` as `detail`, the image without the tag or digest,
+  registry." with `{"manifest":"<image>"}` as `detail`, the image without the tag, or
+  `{"manifest":"sha256:<hex>"}` for a manifest asked for by digest (captured on 7.184.0),
   and `MANIFEST_INVALID` carries "manifest invalid" with `{"description":…}`, as in
   artifactweave ([KB, 7.146.10](https://jfrog.com/help/r/artifactory-404-manifest-unknown-when-retrieving-docker-manifests-from-an-artifactory-remote-repository-using-curl);
   [RTFACT-25069](https://jfrog.atlassian.net/browse/RTFACT-25069), [RTFACT-30468](https://jfrog.atlassian.net/browse/RTFACT-30468),

@@ -68,10 +68,12 @@ names what failed (the digest, the tag, the expected and actual sizes). Four cod
 7.x's own text:
 - `MANIFEST_UNKNOWN` answers `"message":"The named manifest is not known to the registry."`
   with `"detail":{"manifest":"<image>"}`, the image as the client named it, without the tag
-  or digest ([a KB article on 7.146.10](https://jfrog.com/help/r/artifactory-404-manifest-unknown-when-retrieving-docker-manifests-from-an-artifactory-remote-repository-using-curl),
+  ([a KB article on 7.146.10](https://jfrog.com/help/r/artifactory-404-manifest-unknown-when-retrieving-docker-manifests-from-an-artifactory-remote-repository-using-curl),
   [RTFACT-25069](https://jfrog.atlassian.net/browse/RTFACT-25069),
   [RTFACT-30468](https://jfrog.atlassian.net/browse/RTFACT-30468)). A manifest the `Accept`
-  header leaves out answers the same body, as RTFACT-25069 shows. **[I]** On the
+  header leaves out answers the same body, as RTFACT-25069 shows. One asked for by digest,
+  read or deleted, names the digest in place of the image (`"sha256:<hex>"`), as captured on
+  JFrog 7.184.0 (amended 2027-01-01). **[I]** On the
   repository-path method that name begins with the repository key: the KB article's request
   to `/v2/docker/<image>` names `docker/test`, but does not say which part is the key.
 - `MANIFEST_INVALID` answers `"message":"manifest invalid"` with

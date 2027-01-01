@@ -280,21 +280,24 @@ func TestAccDescriptorSizeMismatch(t *testing.T) {
 	}
 }
 
-// MANIFEST_UNKNOWN carries 7.x's message and the image as the client named
-// it, without the reference, as detail.manifest: a missing tag or digest, a
-// delete of one, and a manifest the Accept header leaves out alike.
+// MANIFEST_UNKNOWN carries 7.x's message and, as detail.manifest, the image as
+// the client named it, without the tag: a missing tag, a delete of one, and a
+// manifest the Accept header leaves out alike. A missing digest is named
+// itself, read or deleted, as 7.184.0 answers.
 func TestAccManifestUnknownShape(t *testing.T) {
 	w := newBlobWorld(t)
 	w.uploadBlobs("team/app", imageConfig, "layer")
 	expect(t, w.do(http.MethodPut, "/v2/docker-local/team/app/manifests/v1", image("layer"),
 		ociManifest), http.StatusCreated, "")
 	for _, c := range []struct {
-		method, target, image string
+		method, target, named string
 		headers               map[string]string
 	}{
 		{http.MethodGet, "/v2/docker-local/team/app/manifests/v9", "docker-local/team/app", nil},
 		{http.MethodGet, "/artifactory/api/docker/docker-local/v2/team/app/manifests/" +
-			digestOf("absent"), "team/app", nil},
+			digestOf("absent"), digestOf("absent"), nil},
+		{http.MethodGet, "/v2/docker-local/team/app/manifests/" + digestOf("absent"), digestOf("absent"), nil},
+		{http.MethodDelete, "/v2/docker-local/team/app/manifests/" + digestOf("absent"), digestOf("absent"), nil},
 		{http.MethodDelete, "/v2/docker-local/team/app/manifests/v9", "docker-local/team/app", nil},
 		{
 			http.MethodGet, "/v2/docker-local/team/app/manifests/v1", "docker-local/team/app",
@@ -308,7 +311,7 @@ func TestAccManifestUnknownShape(t *testing.T) {
 		rec := w.do(c.method, c.target, "", c.headers)
 		want := `{"errors":[{"code":"MANIFEST_UNKNOWN",` +
 			`"message":"The named manifest is not known to the registry.",` +
-			`"detail":{"manifest":"` + c.image + `"}}]}`
+			`"detail":{"manifest":"` + c.named + `"}}]}`
 		if rec.Code != http.StatusNotFound {
 			t.Errorf("%s %s: %d", c.method, c.target, rec.Code)
 		}
