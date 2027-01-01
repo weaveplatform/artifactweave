@@ -164,7 +164,9 @@ func entryURIs(list any) []string {
 // no Read of the virtual repository, and the root of one without members.
 // A folder lists the union of its members' local and cache children, never
 // a live upstream's, and never ".index" (getChildrenNamesDeeply). The file
-// list keeps working through a nested virtual repository (RTDEV-62248).
+// list keeps working through a nested virtual repository (RTDEV-62248), and
+// names no file that vb's own patterns reject, which a download through
+// outer does not serve either (#2883).
 // Before, a miss answered "Could not find resource", a root the caller
 // could read in no member 403 or 401, and a folder listed ".index".
 func TestAccVirtualStorageItemInfo(t *testing.T) {
@@ -204,10 +206,22 @@ func TestAccVirtualStorageItemInfo(t *testing.T) {
 	list := virtualStorageJSON(t, w, "admin", "api/storage/outer/?list&deep=1")
 	want := []string{
 		"/dir/.index/i.bin", "/dir/a.bin", "/dir/b.bin", "/dir/c.bin", "/dir/dup",
-		"/dir/dup/f.bin", "/dir/x.secret", "/p.bin", "/q.bin", "/x.bin",
+		"/dir/dup/f.bin", "/p.bin", "/q.bin", "/x.bin",
 	}
 	if got := entryURIs(list["files"]); !slices.Equal(got, want) {
 		t.Errorf("outer's deep list: %v, want %v", got, want)
+	}
+	// The member itself still lists and serves it.
+	list = virtualStorageJSON(t, w, "admin", "api/storage/b-local/dir?list")
+	if got, want := entryURIs(list["files"]), []string{"/b.bin", "/x.secret"}; !slices.Equal(got, want) {
+		t.Errorf("b-local's list: %v, want %v", got, want)
+	}
+	for path, status := range map[string]int{
+		"outer/dir/x.secret": http.StatusNotFound, "b-local/dir/x.secret": http.StatusOK,
+	} {
+		if rec := w.Request(http.MethodGet, "/artifactory/"+path, "admin", ""); rec.Code != status {
+			t.Errorf("GET %s: %d %s, want %d", path, rec.Code, rec.Body, status)
+		}
 	}
 }
 
