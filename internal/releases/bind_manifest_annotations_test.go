@@ -14,6 +14,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/apierror"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/authority"
+	"github.com/weaveplatform/artifactweave/internal/releases/core/bundlev2"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/model"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/port"
 )
@@ -52,7 +53,7 @@ func TestUnitManifestAnnotationsBinding(t *testing.T) {
 	// now is what the caller holds when the change is written; the
 	// request's decider is the one the context carries.
 	now := &accessapitest.Decider{Admin: true}
-	binding := manifestAnnotations{store: db, authority: authority.Authority{
+	binding := bundlev2.ManifestAnnotations{Store: db, Authority: authority.Authority{
 		Authenticator: &accessapitest.Authenticator{},
 		Authorizer: &accessapitest.Authorizer{DecideFunc: func(context.Context, accessapi.Subject, bool) (accessapi.Decider, error) {
 			return now, nil
@@ -101,7 +102,7 @@ func TestUnitManifestAnnotationsBinding(t *testing.T) {
 	}
 	now.Admin = true
 
-	binding.store = unread{db}
+	binding.Store = unread{db}
 	if err := ask(admitted, k); err == nil || errors.As(err, &typed) || errors.Is(err, kernel.ErrNotFound) {
 		t.Fatalf("a store that fails: %v", err)
 	}
@@ -110,8 +111,8 @@ func TestUnitManifestAnnotationsBinding(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	bound, ok := m.ManifestAnnotations().(manifestAnnotations)
-	if !ok || bound.store == nil || bound.authority.Authorizer == nil {
+	bound, ok := m.ManifestAnnotations().(bundlev2.ManifestAnnotations)
+	if !ok || bound.Store == nil || bound.Authority.Authorizer == nil {
 		t.Fatalf("the module's binding is %+v", m.ManifestAnnotations())
 	}
 	if name, version, ok := artifactsapi.ManifestOf(k.Repository, k.ManifestPath()); !ok || name != k.Name || version != k.Version {

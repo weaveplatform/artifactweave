@@ -210,11 +210,14 @@ Feature: Release bundle v2 versions
       """
     When I run jf "release-bundle-create read 1.0.0 --spec {dir}/artifacts-spec.json --signing-key rb2-signer --sync=true --url {platform} --user admin --password {password}"
     Then the command succeeds
-    When I run jf "release-bundle-search versions read --url {platform} --user admin --password {password}"
+    # The search takes no server options and reads the configured server.
+    When I run jf "config add aw --url {platform} --artifactory-url {url} --user admin --password {password} --interactive=false"
+    Then the command succeeds
+    When I run jf "release-bundle-search versions read"
     Then the command succeeds
     And the server answered 200 to GET "/lifecycle/api/v2/release_bundle/records/read" since the last command
     And the server answered no request with 500 since the last command
-    When I run jf "release-bundle-search names --url {platform} --user admin --password {password}"
+    When I run jf "release-bundle-search names"
     Then the command succeeds
     And the server answered 200 to GET "/lifecycle/api/v2/release_bundle/groups" since the last command
     And the server answered no request with 500 since the last command

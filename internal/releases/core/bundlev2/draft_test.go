@@ -235,7 +235,7 @@ func TestUnitBundleV2DraftCreate(t *testing.T) {
 		`"origin":"RLM","draft":true,"sources":[{"sourceId":1,"sourceType":"ARTIFACTS","artifacts":[{"path":"libs-local/props.txt"},` +
 			`{"path":"libs-local/app/a.txt"}],"upstreamSourceIds":[]}],` +
 			`"filters":{"included":[{"path":"libs-local/**"},{"package_name":""}],"excluded":[]}}},"artifacts":[` +
-			`{"path":".","name":"props.txt","packageType":"generic","packageArtifactRole":"STANDALONE","sourceRepoKey":"libs-local",` +
+			`{"path":"","name":"props.txt","packageType":"generic","packageArtifactRole":"STANDALONE","sourceRepoKey":"libs-local",` +
 			`"sha256":"sha-p","size":5,"properties":[{"key":"a","values":["first","second"]},{"key":"z","values":["last"]}],` +
 			`"sourceIds":[1],"sourceRepoPath":"libs-local/props.txt","pathAndName":"props.txt"},` +
 			`{"path":"app","name":"a.txt","packageType":"generic","packageArtifactRole":"STANDALONE","sourceRepoKey":"libs-local",` +

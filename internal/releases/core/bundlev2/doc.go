@@ -170,7 +170,8 @@
 // behind the record, the lists, the search by a file and the tag, each
 // narrowed to what the caller may read (TestUnitBundleV2Reads,
 // TestUnitBundleV2Project, TestUnitBundleV2SetTag and
-// TestUnitBundleV2ReadFaults). RB-05 (#2843): drafts, their update and
+// TestUnitBundleV2ReadFaults), and annotations.go, whether a caller may set
+// properties on a signed statement. RB-05 (#2843): drafts, their update and
 // finalize, filters, and Preview. RB-06 (#2844): Deleter, Service.Restore,
 // Service.Deleted, Purger and ForgetRepository. PromotionRemover is the
 // hook PRO-02 (#2846) binds to remove what a version's promotions placed;
