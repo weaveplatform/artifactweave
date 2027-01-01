@@ -135,6 +135,7 @@ func (h handler) eachPackage(
 ) error {
 	key := pkgroute.RequestFrom(r).Repo.Key
 	q := port.NuGetSearch{RepoKey: key, Terms: s.terms, Prefix: s.prefix}
+	patterns := requestPatterns(r)
 	at := kernel.Page{Limit: listPage}
 	for {
 		found, next, err := h.k.DB().Packages().SearchNuGet(r.Context(), q, at)
@@ -145,7 +146,7 @@ func (h handler) eachPackage(
 			if s.exact && c.Package.Name != s.prefix {
 				return nil
 			}
-			p, ok, err := h.visible(r, c.Package, c.Versions)
+			p, ok, err := h.visible(r, patterns, c.Package, c.Versions)
 			if err != nil {
 				return err
 			}
@@ -193,6 +194,7 @@ func (h handler) pageAll(
 	if err != nil {
 		return 0, fmt.Errorf("nuget: packages of %s: %w", shown.RepoKey, err)
 	}
+	patterns := requestPatterns(r)
 	for offset, left := at.skip, at.take; left > 0; {
 		n := min(left, listPage)
 		found, read, err := port.CandidatesAt(ctx, st, shown, offset, n)
@@ -200,7 +202,7 @@ func (h handler) pageAll(
 			return 0, fmt.Errorf("nuget: packages of %s: %w", shown.RepoKey, err)
 		}
 		for _, c := range found {
-			p, ok, err := h.visible(r, c.Package, c.Versions)
+			p, ok, err := h.visible(r, patterns, c.Package, c.Versions)
 			if err != nil {
 				return 0, err
 			}

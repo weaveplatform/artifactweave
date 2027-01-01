@@ -103,15 +103,21 @@ func (h handler) versionsOf(r *http.Request, found model.Package) (pkg, bool, er
 	if err != nil {
 		return pkg{}, false, fmt.Errorf("nuget: versions of %s: %w", found.Name, err)
 	}
-	return h.visible(r, found, all)
+	return h.visible(r, requestPatterns(r), found, all)
 }
 
 // seesAll reports whether the caller sees every version of the request's
 // repository whose .nupkg is stored, so the store may count and page them
 // alone.
 func (h handler) seesAll(r *http.Request) bool {
-	return repo.PatternsOf(pkgroute.RequestFrom(r).Repo).AcceptsAll() &&
+	return requestPatterns(r).AcceptsAll() &&
 		h.k.CanAll(r, "", api.ActionRead)
+}
+
+// requestPatterns compiles the patterns of the request's repository. A feed
+// compiles them once for all its packages.
+func requestPatterns(r *http.Request) repo.RepoPatterns {
+	return repo.PatternsOf(pkgroute.RequestFrom(r).Repo)
 }
 
 // visible is versionsOf for a package the index returned with all its
@@ -120,11 +126,11 @@ func (h handler) seesAll(r *http.Request) bool {
 // restore resolves another version instead of failing at the download.
 func (h handler) visible(
 	r *http.Request,
+	patterns repo.RepoPatterns,
 	found model.Package,
 	all []model.PackageVersion,
 ) (pkg, bool, error) {
 	p := pkg{name: found.Name}
-	patterns := repo.PatternsOf(pkgroute.RequestFrom(r).Repo)
 	for _, pv := range all {
 		m, err := nugetfmt.DecodeMetadata(pv.Metadata)
 		if err != nil {

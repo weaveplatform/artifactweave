@@ -97,6 +97,7 @@ func (h handler) virtualV2(next http.Handler) http.Handler {
 // store's name/version window is paged; no whole-repository Go slice is built.
 type localV2Cursor struct {
 	h                     handler
+	patterns              repo.RepoPatterns
 	r                     *http.Request
 	q                     v2Query
 	whole, versions, done bool
@@ -105,7 +106,7 @@ type localV2Cursor struct {
 }
 
 func (h handler) localV2Cursor(r *http.Request, q v2Query) (nugetfmt.FeedCursor[v2Owner], error) {
-	c := &localV2Cursor{h: h, r: r, q: q, whole: h.seesAll(r), versions: q.selects != v2SelectsLatest && q.selects != v2SelectsAbsoluteLatest}
+	c := &localV2Cursor{h: h, patterns: requestPatterns(r), r: r, q: q, whole: h.seesAll(r), versions: q.selects != v2SelectsLatest && q.selects != v2SelectsAbsoluteLatest}
 	if c.whole && q.id == "" {
 		var err error
 		if c.versions {
@@ -165,7 +166,7 @@ func (c *localV2Cursor) next(ctx context.Context) (v2Package, bool, error) {
 		var candidates []port.SearchCandidate
 		candidates, err = st.Candidates(ctx, packages)
 		if err == nil && len(candidates) > 0 {
-			p, _, err = c.h.visible(r, candidates[0].Package, candidates[0].Versions)
+			p, _, err = c.h.visible(r, c.patterns, candidates[0].Package, candidates[0].Versions)
 		}
 		advance := 1
 		if c.versions {
@@ -177,7 +178,7 @@ func (c *localV2Cursor) next(ctx context.Context) (v2Package, bool, error) {
 		candidates, c.after, err = c.h.k.DB().Packages().SearchNuGet(ctx, port.NuGetSearch{RepoKey: pkgroute.RequestFrom(r).Repo.Key}, kernel.Page{Limit: 1, After: c.after})
 		c.done = c.after == ""
 		if err == nil && len(candidates) > 0 {
-			p, _, err = c.h.visible(r, candidates[0].Package, candidates[0].Versions)
+			p, _, err = c.h.visible(r, c.patterns, candidates[0].Package, candidates[0].Versions)
 		}
 	}
 	if err != nil {
