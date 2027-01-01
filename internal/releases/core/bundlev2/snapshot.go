@@ -177,9 +177,11 @@ func (s Snapshotter) Run(ctx context.Context, k model.VersionKey) error {
 
 // begun is the time the events of the STARTED version v report as its
 // creation, as captured: for a draft made final the time of that, which the
-// record and the statement do not take over. It is v's update time, since
-// nothing writes a version between its start and its end; for a version
-// that was no draft that is its creation time.
+// record and the statement do not take over. It is v's update time, which
+// nothing changes between the version's start and its end; for a version
+// that was no draft that is its creation time. SetTag, which may write the
+// version in between, must leave the update time alone, or the later events
+// would name another creation time than the start did.
 func begun(v model.Version) time.Time { return v.Updated }
 
 // restoring returns the deleted entry that the version v is being restored
