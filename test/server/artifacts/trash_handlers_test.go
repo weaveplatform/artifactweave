@@ -462,6 +462,34 @@ func TestAccZapMessage(t *testing.T) {
 	}
 }
 
+// A caller who may not annotate the root of a repository still gives it the
+// deleted one's properties with a restore of the whole repository, which asks
+// for no annotate permission, as captured on JFrog 7.184.0 (#2883).
+func TestAccRestoreRootPropertiesWithoutAnnotate(t *testing.T) {
+	w := newItemWorld(t, false)
+	const (
+		root = "/artifactory/api/storage/libs-local?properties"
+		repo = "/artifactory/api/repositories/libs-local"
+	)
+	wantStatus(t, w.do("PUT", "/artifactory/libs-local/a/one.txt", "admin", "one"), http.StatusCreated)
+	wantStatus(t, w.do("PUT", root+"=team=x&recursive=0", "admin", ""), http.StatusNoContent)
+	wantStatus(t, w.do("DELETE", repo, "admin", ""), http.StatusOK)
+	wantStatus(t, w.do("PUT", repo, "admin", `{"rclass":"local"}`, "Content-Type", "application/json"),
+		http.StatusOK)
+	grant(t, w, "restore", "user", "libs-local", api.ActionRead|api.ActionWrite|api.ActionDelete)
+	wantStatus(t, w.do("PUT", root+"=team=y&recursive=0", "user", ""), http.StatusForbidden)
+	wantStatus(t, w.do("GET", root, "admin", ""), http.StatusNotFound)
+
+	wantStatus(t, w.do("POST", "/artifactory/api/trash/restore/libs-local?to=libs-local", "user", ""),
+		http.StatusAccepted)
+	rec := w.do("GET", root, "admin", "")
+	wantStatus(t, rec, http.StatusOK)
+	props, _ := decodeObject(t, rec.Body.String())["properties"].(map[string]any)
+	if team, _ := props["team"].([]any); len(props) != 1 || len(team) != 1 || team[0] != "x" {
+		t.Fatalf("restored root %v", props)
+	}
+}
+
 // TestAccRepositoryDeleteKeepsItsContent: deleting a repository moves its
 // content to the trash can under its key, as deleted by the administrator,
 // and only an administrator sees it there or restores it, into a repository
