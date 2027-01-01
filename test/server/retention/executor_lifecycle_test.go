@@ -153,8 +153,8 @@ func newCleanupExecutorFixture(t *testing.T, db harness.Store) *cleanupExecutorF
 	t.Cleanup(art.Close)
 	storekit.Must(t, art.RegisterWork(ctx))
 	f.artifacts = art.API()
-	auth := storekit.Get[*authn.Authenticator](t)(authn.NewAuthenticator(db.Users(), db.Settings(), authn.Options{Hash: support.TestHash, Groups: db.Groups()}))
-	f.handler = harness.Router(harness.Config{Store: db, Blobs: blobs, Auth: auth, Work: queue, FormatSettings: art.FormatSettings()})
+	auth, tokens := support.Authenticator(t, db, authn.Options{Groups: db.Groups()})
+	f.handler = harness.Router(harness.Config{Store: db, Blobs: blobs, Auth: auth, Tokens: tokens, Work: queue, FormatSettings: art.FormatSettings()})
 	for _, name := range []string{"one.bin", "two.bin"} {
 		path := "package/1/" + name
 		response := support.Do(t, f.handler, http.MethodPut, "/artifactory/execution/"+path, support.Basic("admin", "pw"), "real-"+name)

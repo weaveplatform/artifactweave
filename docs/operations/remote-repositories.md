@@ -210,6 +210,8 @@ The same endpoint relays the checksum database `sum.golang.org` through the firs
 member the caller may read, so a client needs no other way out to verify modules
 ([decision 0035](../research/decisions/0035-go-modules.md#the-checksum-database)). A lookup
 sends the module's path and version to the database: set `GONOSUMDB` for private modules.
+A lookup the cache does not hold needs Deploy/Cache on the remote, like any other download
+that fills it; without it the go command stops with a 403.
 `go.sumdb.enabled` and `go.sumdb.url` ([configuration reference](configuration-reference.md))
 turn it off or name a mirror. The database is relayed, not judged: it is not evidence
 ([evidence guide](evidence.md)).

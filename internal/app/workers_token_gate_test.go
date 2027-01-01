@@ -116,7 +116,10 @@ func testWorkersTokenGateOverStores(t *testing.T, backend string) {
 	}
 
 	// send sends body as JSON when it starts with "{", as a form when it
-	// starts with "form:"; bearer, when set, replaces admin's password.
+	// starts with "form:"; bearer, when set, replaces admin's password. The
+	// Access API takes accessToken instead, but for the token route, which
+	// token.allow_basic_auth opens to the password.
+	accessToken := ""
 	send := func(method, path, body, bearer string) (*http.Response, string) {
 		t.Helper()
 		ctype := ""
@@ -129,6 +132,9 @@ func testWorkersTokenGateOverStores(t *testing.T, backend string) {
 		req, err := http.NewRequestWithContext(t.Context(), method, addr+path, strings.NewReader(body))
 		if err != nil {
 			t.Fatal(err)
+		}
+		if bearer == "" && strings.HasPrefix(path, "/access/") && method+" "+path != "POST /access/api/v1/tokens" {
+			bearer = accessToken
 		}
 		if bearer != "" {
 			req.Header.Set("Authorization", "Bearer "+bearer)
@@ -209,6 +215,10 @@ func testWorkersTokenGateOverStores(t *testing.T, backend string) {
 	}
 
 	must(200, http.MethodPut, "/artifactory/api/repositories/wtok-npm", `{"rclass":"local","packageType":"npm"}`)
+	// Minted before the worker exists, which it would run, and for two days,
+	// so the expiry sweep below leaves it out.
+	_, session := mint(`{"description":"session","expires_in":172800}`)
+	accessToken = session.AccessToken
 	deploy("creator", "BEFORE_CREATE_TOKEN", tokenCreateSource)
 
 	// STOP, as a string and as a number: 403 with the message, no token.

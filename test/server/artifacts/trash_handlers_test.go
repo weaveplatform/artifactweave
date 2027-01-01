@@ -90,8 +90,9 @@ func TestAccTrashListingAndRestore(t *testing.T) {
 }
 
 // TestAccTrashListingFiltered: a caller that is not an administrator sees what
-// was trashed from the repositories it holds deploy or manage on, judged at
-// each item's original path, and nothing else (#439).
+// was trashed from the repositories where it holds read, and deploy or
+// manage, judged at each item's original path, and nothing else (#439;
+// without read captured on JFrog 7.184.0).
 func TestAccTrashListingFiltered(t *testing.T) {
 	w := newItemWorld(t, true)
 	ctx := context.Background()
@@ -145,6 +146,23 @@ func TestAccTrashListingFiltered(t *testing.T) {
 	// Without deploy or manage anywhere the trash can is refused; read is
 	// not enough.
 	refused("user", "", "/libs-local")
+	// Nor does deploy or manage without read show anything: the root opens,
+	// empty, and every path below it is refused.
+	grant("drop", "user", "libs-local", api.ActionWrite, []string{"**"}, nil)
+	grant("drop-other", "user", "other-local", api.ActionManage, []string{"**"}, nil)
+	list("user", "")
+	refused("user", "/libs-local", "/libs-local/a", "/libs-local/a/one.txt",
+		"/libs-local/absent", "/other-local", "/other-local/o.txt")
+	rec := w.do("GET", tc+"?list&deep=1", "user", "")
+	wantStatus(t, rec, http.StatusOK)
+	if strings.Contains(rec.Body.String(), ".txt") {
+		t.Fatalf("the file list without read: %s", rec.Body)
+	}
+	for _, name := range []string{"drop", "drop-other"} {
+		if err := w.db.Permissions().Delete(ctx, name); err != nil {
+			t.Fatal(err)
+		}
+	}
 	grant("read-all", "user", api.TargetAnyLocal, api.ActionRead, []string{"**"}, nil)
 	refused("user", "", "/libs-local/a/one.txt")
 
@@ -221,8 +239,8 @@ func TestAccTrashListingReadFailure(t *testing.T) {
 
 // TestAccTrashRestoreNeedsOrigin: a restore needs, for every item, what
 // 7.161.26's flat move asks of it (TrashServiceImpl.restoreBulk through
-// RepositoryServiceImpl.moveFlat): to see it in the trash (deploy or manage
-// at its original path, AuthorizationServiceBase.canRestoreFromTrashcan),
+// RepositoryServiceImpl.moveFlat): to see it in the trash (read, and deploy
+// or manage, at its original path),
 // delete at its original path (AuthorizationMoveValidator) and delete where
 // it lands (AuthorizationMoveCopyValidator). Manage on the destination is
 // neither needed nor enough (#380, #2496).
@@ -282,6 +300,12 @@ func TestAccTrashRestoreNeedsOrigin(t *testing.T) {
 	grant("dest-delete", "other-local", api.ActionDelete, []string{"**"}, nil)
 	grant("origin-a", "libs-local", api.ActionWrite|api.ActionDelete,
 		[]string{"a/**"}, []string{"a/secret/**"})
+	// Without read, what was trashed is not the caller's to take out.
+	wantStatus(t, restore("libs-local/a/one.txt"), http.StatusBadRequest)
+	if restored("a/one.txt") || trashed() != 8 {
+		t.Fatalf("a restore without read keeps the trash: %d entries", trashed())
+	}
+	grant("origin-read", "libs-local", api.ActionRead, []string{"**"}, nil)
 	rec := restore("libs-local/a")
 	wantStatus(t, rec, http.StatusBadRequest)
 	if !strings.Contains(rec.Body.String(), "everything trashed at 'libs-local/a'") {
@@ -344,7 +368,7 @@ func TestAccTrashRestoreNeedsOrigin(t *testing.T) {
 	grant("any-local", api.TargetAnyLocal, api.ActionWrite|api.ActionDelete|api.ActionManage,
 		[]string{"**"}, nil)
 	wantStatus(t, restore("libs-local/b"), http.StatusBadRequest)
-	grant("any", api.TargetAny, api.ActionWrite|api.ActionDelete, []string{"**"}, nil)
+	grant("any", api.TargetAny, api.ActionRead|api.ActionWrite|api.ActionDelete, []string{"**"}, nil)
 	wantStatus(t, restore("libs-local/b"), http.StatusAccepted)
 	if !restored("b/three.txt") {
 		t.Fatal("a grant on every repository restores from a deleted one")
@@ -454,13 +478,13 @@ func TestAccRepositoryDeleteKeepsItsContent(t *testing.T) {
 	for _, p := range []string{"a/one.txt", "b/two.txt"} {
 		wantStatus(t, w.do("PUT", "/artifactory/libs-local/"+p, "admin", p), http.StatusCreated)
 	}
-	// user manages, deletes and deploys in both repositories, so only the
+	// user holds every one of these rights in both repositories, so only the
 	// deleted repository being gone keeps it out.
 	if err := w.db.Permissions().Create(ctx, accesstest.Permission{
 		Name: "user-all",
 		Resources: map[api.ResourceType]accesstest.Resource{api.ResourceArtifact: {
 			Actions: accesstest.Grants{Users: map[string]api.Actions{
-				"user": api.ActionWrite | api.ActionDelete | api.ActionManage,
+				"user": api.ActionRead | api.ActionWrite | api.ActionDelete | api.ActionManage,
 			}},
 			Targets: map[string]accesstest.Target{
 				"libs-local": {Include: []string{"**"}}, "other-local": {Include: []string{"**"}},

@@ -20,6 +20,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/workers/core/afteraction"
 	wmodel "github.com/weaveplatform/artifactweave/internal/workers/core/model"
 	"github.com/weaveplatform/artifactweave/internal/workers/core/port"
+	"github.com/weaveplatform/artifactweave/test/server/support"
 )
 
 // TestAccWorkersRepositoryOverStores runs the repository workers (HOOK-06)
@@ -126,6 +127,7 @@ func testWorkersRepositoryOverStores(t *testing.T, backend string) {
 			t.Fatal(err)
 		}
 		req.SetBasicAuth("admin", password)
+		support.SignInOver(http.DefaultClient, req)
 		if body != "" {
 			req.Header.Set("Content-Type", "application/json")
 		}

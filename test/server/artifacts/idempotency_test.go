@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/weaveplatform/artifactweave/test/server/support/harness"
 )
 
 func TestAccAppendIdempotencyCanonicalTimestamp(t *testing.T) {
@@ -82,7 +84,9 @@ func TestAccAppendIdempotency(t *testing.T) {
 }
 
 func TestAccUnsupportedIdempotencyKeys(t *testing.T) {
-	w := newItemWorld(t, false)
+	// A key is refused after authentication, and the Access token route
+	// takes a password only with this setting.
+	w := newItemWorld(t, false, func(c *harness.Config) { c.AllowBasicAuthTokens = true })
 	for _, path := range []string{"/access/api/v1/tokens", "/artifactory/api/security/token", buildsPath, "/unknown"} {
 		wantStatus(
 			t,

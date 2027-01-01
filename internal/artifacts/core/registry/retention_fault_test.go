@@ -211,6 +211,13 @@ func TestAccRetentionFailures(t *testing.T) {
 				del: func(p string) bool { return p == "app/v1/manifest.json" },
 			},
 		},
+		{
+			name: "overwrite: trash the manifest",
+			run:  pushWith(func(*repo.Config) {}, "v1"),
+			faults: retentionFaults{
+				del: func(p string) bool { return p == "app/v1/manifest.json" },
+			},
+		},
 		{name: "limit: tags", run: pushWith(limit, "v2"), faults: retentionFaults{versions: true}},
 	}
 	for _, tc := range cases {

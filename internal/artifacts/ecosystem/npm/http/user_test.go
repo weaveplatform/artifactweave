@@ -75,6 +75,20 @@ func (f *accounts) login(name, password string) *httptest.ResponseRecorder {
 	return f.send("PUT", loginPath+name, "", strings.NewReader(body))
 }
 
+// encryptedPassword is name's encrypted password, asked with the password.
+func (f *accounts) encryptedPassword(t *testing.T, name string) string {
+	t.Helper()
+	p, err := f.kit.API().Authenticator.Basic(t.Context(), name, "pw")
+	if err != nil {
+		t.Fatal(err)
+	}
+	secret, err := f.kit.API().Tokens.EncryptedPassword(t.Context(), p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return secret
+}
+
 // tokenOf is the token a successful login answered.
 func tokenOf(t *testing.T, rec *httptest.ResponseRecorder) string {
 	t.Helper()
@@ -269,10 +283,7 @@ func TestAccLoginWithToken(t *testing.T) {
 	}
 	whole := issue("ann", "applied-permissions/user", kernel.IdentityStored)
 	tokenOf(t, f.login("ann", whole.AccessToken))
-	encrypted, err := f.kit.API().Tokens.EncryptedPassword(ctx, "ann")
-	if err != nil {
-		t.Fatal(err)
-	}
+	encrypted := f.encryptedPassword(t, "ann")
 	tokenOf(t, f.login("ann", encrypted))
 	registryToken, err := f.kit.API().Tokens.IssueRegistry(ctx, accessapi.RegistryTokenRequest{
 		Username: "ann", ExpiresIn: time.Minute,
@@ -338,10 +349,7 @@ func TestAccLogout(t *testing.T) {
 	// Gone already, never a token, and a reference token.
 	wantStatus(t, f.do("DELETE", registry+"-/user/token/"+tok, ""), http.StatusOK)
 	wantStatus(t, f.do("DELETE", registry+"-/user/token/not-a-token", ""), http.StatusOK)
-	ref, err := f.kit.API().Tokens.EncryptedPassword(ctx, "ann")
-	if err != nil {
-		t.Fatal(err)
-	}
+	ref := f.encryptedPassword(t, "ann")
 	wantStatus(t, f.do("DELETE", registry+"-/user/token/"+ref, ""), http.StatusOK)
 	if _, err := authn.Token(ctx, ref, "ann"); !errors.Is(err, kernel.ErrBadCredentials) {
 		t.Errorf("reference token after logout: %v", err)

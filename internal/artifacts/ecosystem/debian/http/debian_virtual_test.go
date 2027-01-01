@@ -216,13 +216,13 @@ func TestAccDebianVirtualMetadataMergesReadableMembers(t *testing.T) {
 
 // TestAccDebianVirtualMetadataFailsClosed: a virtual distribution is never
 // composed from part of its members for a fault of this server's own, nor
-// left unsigned when a key is named. A member that cannot be looked up, or
-// whose Release or Packages is unreadable, malformed or disagrees with its
-// Release, a remote member with no source, and a signing key that is not
-// GPG or unusable each answer 500; a signing key that is absent answers
-// 404, as the key's lookup reports it not found. A member of another type
-// and a nested virtual repository are the walk's to pass over or flatten
-// (TestAccDebianVirtualWalksNestedMembersOnce).
+// left unsigned while a key it names exists. A member that cannot be looked
+// up, or whose Release or Packages is unreadable, malformed or disagrees
+// with its Release, a remote member with no source, and a signing key that
+// is not GPG or unusable each answer 500. A deleted key pair leaves the
+// distribution unsigned (TestAccVirtualIndexesOutliveTheirKeyPair). A member
+// of another type and a nested virtual repository are the walk's to pass
+// over or flatten (TestAccDebianVirtualWalksNestedMembersOnce).
 func TestAccDebianVirtualMetadataFailsClosed(t *testing.T) {
 	index := packagesIndex("alpha 1.0 " + debAlpha)
 	notAnIndex := []byte("not an index")
@@ -232,7 +232,6 @@ func TestAccDebianVirtualMetadataFailsClosed(t *testing.T) {
 		members []string
 		keyPair string
 		seed    func(*overlayWorld)
-		missing bool
 	}{
 		{
 			name: "member lookup fails", members: []string{"deb-local"},
@@ -267,10 +266,6 @@ func TestAccDebianVirtualMetadataFailsClosed(t *testing.T) {
 			seed: func(w *overlayWorld) { w.publish("deb-other", notAnIndex) },
 		},
 		{name: "remote member without a source", members: []string{"deb-remote"}},
-		{
-			name: "signing key absent", members: []string{"deb-local"}, keyPair: "absent",
-			missing: true,
-		},
 		{name: "signing key not GPG", members: []string{"deb-local"}, keyPair: "deb-rsa"},
 		{name: "signing key unusable", members: []string{"deb-local"}, keyPair: "deb-gpg"},
 	} {
@@ -297,11 +292,8 @@ func TestAccDebianVirtualMetadataFailsClosed(t *testing.T) {
 			if tc.seed != nil {
 				tc.seed(w)
 			}
-			status, message := http.StatusInternalServerError, "internal error"
-			if tc.missing {
-				status, message = http.StatusNotFound, "Could not find resource"
-			}
-			wantError(t, w.get("deb-virtual", debRelease, "admin"), status, message)
+			wantError(t, w.get("deb-virtual", debRelease, "admin"),
+				http.StatusInternalServerError, "internal error")
 		})
 	}
 }

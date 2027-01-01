@@ -47,10 +47,6 @@ const (
 type permCaller struct {
 	svc permission.Service
 	dec *authz.Decider
-	// canManageResources: the caller holds the Manage Resources role, which manages
-	// every permission as an administrator does and reaches nothing else
-	// (decision 0006).
-	canManageResources bool
 }
 
 func permissionCaller(ctx context.Context, s accessState) (permCaller, error) {
@@ -74,59 +70,43 @@ func permissionCaller(ctx context.Context, s accessState) (permCaller, error) {
 			err,
 		)
 	}
-	// ManagesResources, Holds and the other questions about permission
-	// documents are the evaluator's alone (access/api's Decider leaves them
-	// out), so the permission APIs take the evaluator behind the decider,
-	// which the middleware and Authorizer.For always build.
+	// Holds and the other questions about permission documents are the
+	// evaluator's alone (access/api's Decider leaves them out), so the
+	// permission APIs take the evaluator behind the decider, which the
+	// middleware and Authorizer.For always build.
 	dec, _ := authz.FromAPI(d)
-	resources, err := dec.ManagesResources(ctx, st.Users(), st.Groups())
-	if err != nil {
-		return permCaller{}, s.internalError(
-			ctx,
-			"permission caller",
-			err,
-		)
-	}
 	return permCaller{
 		svc: permission.Service{
 			Store:        st,
 			Repositories: s.deps.Repositories,
 		},
-		dec:                dec,
-		canManageResources: resources,
+		dec: dec,
 	}, nil
 }
 
-// managesAll reports whether the caller manages every permission: an
-// administrator, or a holder of the Manage Resources role, who may "create,
-// edit, and delete permissions on any resource type" and sees every
-// permission target (docs.jfrog.com permissions page; JA-16022 in 7.146.7;
-// decision 0006).
-func (c permCaller) managesAll() bool { return c.dec.IsAdmin() || c.canManageResources }
-
-// admin refuses a caller that does not manage every permission. The
-// permission APIs' writes and their admin-only reads ask it; every other
-// admin-only route still asks for an administrator.
+// admin refuses a caller that is no administrator, which the permission
+// APIs' writes and their admin-only reads ask. A holder of the Manage
+// Resources role is refused too, as captured on JFrog 7.184.0 (decision
+// 0006, "The Manage Resources role").
 func (c permCaller) admin() error {
-	if !c.managesAll() {
+	if !c.dec.IsAdmin() {
 		return kernel.ErrForbidden
 	}
 	return nil
 }
 
-// reader may list every permission and read any one whole: a caller that
-// manages every permission, or a token carrying the system:permissions:r
-// scope. Reading one section is stricter, for those managers alone
+// reader may list every permission and read any one whole: an
+// administrator, or a token carrying the system:permissions:r scope.
+// Reading one section is stricter, for administrators alone
 // (GetPermissionResource).
 func (c permCaller) reader() bool {
-	return c.managesAll() || c.dec.System("permissions", kernel.ScopeRead)
+	return c.dec.IsAdmin() || c.dec.System("permissions", kernel.ScopeRead)
 }
 
-// manages reports whether the caller may manage p through the v2 API: a
-// caller that manages every permission, or a holder of MANAGE in any of
-// its sections.
+// manages reports whether the caller may manage p through the v2 API: an
+// administrator, or a holder of MANAGE in any of its sections.
 func (c permCaller) manages(p model.Permission) bool {
-	if c.managesAll() {
+	if c.dec.IsAdmin() {
 		return true
 	}
 	for _, r := range p.Resources {
@@ -580,7 +560,7 @@ func (s SecurityAPI) CreateOrReplacePermissionTargetV2(
 				// validateUpdateActionPermissions' refusal (705-709), which
 				// the setting hides as a read's.
 				return model.Permission{}, v2Refused(kernel.ErrForbidden)
-			case !c.managesAll():
+			case !c.dec.IsAdmin():
 				if err := permission.CheckManagerEdit(old, p, v2Sections, c.dec); err != nil {
 					return model.Permission{}, fmt.Errorf("permissions: %w", err)
 				}

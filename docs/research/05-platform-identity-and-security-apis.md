@@ -76,11 +76,11 @@ and https://docs.jfrog.com/integrations/docs/deprecated-jfrog-apis.
 | GET | `/api/security/permissions/{name}` | 200 | |
 | PUT | `/api/security/permissions/{name}` | 200 | create or replace, v1 shape |
 | DELETE | `/api/security/permissions/{name}` | 200 | |
-| GET | `/api/v2/security/permissions` | 200 | admin, Manage Resources role, or Manage on the target |
+| GET | `/api/v2/security/permissions` | 200 | admin, or Manage on the target |
 | GET | `/api/v2/security/permissions/{name}` | 200 | |
 | HEAD | `/api/v2/security/permissions/{name}` | 200 / 404 | existence check |
 | POST | `/api/v2/security/permissions/{name}` | **201** | create only; 409 when it exists (jfrog-client-go treats 409 as "exists") |
-| PUT | `/api/v2/security/permissions/{name}` | **200** | create or replace; an omitted section (`build`, `releaseBundle`) is deleted. A `build` section without `repositories` targets `artifactory-build-info`, which "cannot be changed", and a `releaseBundle` section `release-bundles` ([createorreplacepermissiontargetv2](https://docs.jfrog.com/administration/reference/createorreplacepermissiontargetv2)). A Manage holder who is neither an admin nor a Manage Resources holder changes only actions, granting only those it holds and never `manage` (`exclude-manage`, the default), and only in the entries of "other users and groups": never its own entry, nor, **[I]**, the entry of a group it belongs to ([permissions](https://docs.jfrog.com/administration/docs/permissions)). 7.161.26's open handler checks only that the holder manages each section and changes no repository or pattern (`RestSecurityRequestHandlerV2Impl.updatePermissionTarget`); the stricter grant rules are kept on purpose (decision 0006) |
+| PUT | `/api/v2/security/permissions/{name}` | **200** | create or replace; an omitted section (`build`, `releaseBundle`) is deleted. A `build` section without `repositories` targets `artifactory-build-info`, which "cannot be changed", and a `releaseBundle` section `release-bundles` ([createorreplacepermissiontargetv2](https://docs.jfrog.com/administration/reference/createorreplacepermissiontargetv2)). A Manage holder who is no admin changes only actions, granting only those it holds and never `manage` (`exclude-manage`, the default), and only in the entries of "other users and groups": never its own entry, nor, **[I]**, the entry of a group it belongs to ([permissions](https://docs.jfrog.com/administration/docs/permissions)). 7.161.26's open handler checks only that the holder manages each section and changes no repository or pattern (`RestSecurityRequestHandlerV2Impl.updatePermissionTarget`); the stricter grant rules are kept on purpose (decision 0006) |
 | DELETE | `/api/v2/security/permissions/{name}` | 200 | |
 | GET | `/api/v2/security/permissions/users/{u}`, `/groups/{g}` | 200 | targets per principal |
 | POST | `/api/security/apiKey` | **201** | jfrog-client-go hard-checks 201 although the docs say 200. artifactweave answers 400 "API key creation is disabled", matching Artifactory ≥7.98 defaults |
@@ -90,11 +90,11 @@ and https://docs.jfrog.com/integrations/docs/deprecated-jfrog-apis.
 | GET | `/api/security/lockedUsers` | 200 | `["usera","userb"]` |
 | POST | `/api/security/unlockUsers` | 200 | body `["userA"]`; the CLI uses the deprecated path form `POST /api/security/unlockUsers/{name}` with no body, so both are served |
 | POST | `/api/security/unlockAllUsers` | 200 | |
-| POST | `/api/security/users/authorization/expirePassword` | 200 | body `["davids"]` |
-| POST | `/api/security/users/authorization/expirePassword/{userName}` | 200 | admin; no body; deprecated from 7.49.3 but still served ([deprecated JFrog APIs](https://docs.jfrog.com/integrations/docs/deprecated-jfrog-apis), "Expire Password for a Single User"). `text/plain` `<userName>'s credentials have been expired`, and 404 for an unknown user, as the unexpire form documents. **[I]** OSS 6.20 `SecurityUserResource` answers that text, but 400 for an unknown user and 400 "Password expiration is not enforced, please enable it first" while the expiration policy is off; artifactweave expires whatever the policy, as every expiry does (decision 0005) |
+| POST | `/api/security/users/authorization/expirePassword` | 200 | body `["davids"]`. Refused while the expiration policy is off, as the next row's form **[I]** |
+| POST | `/api/security/users/authorization/expirePassword/{userName}` | 200 | admin; no body; deprecated from 7.49.3 but still served ([deprecated JFrog APIs](https://docs.jfrog.com/integrations/docs/deprecated-jfrog-apis), "Expire Password for a Single User"). `text/plain` `<userName>'s credentials have been expired`, and 404 for an unknown user, as the unexpire form documents. **[I]** OSS 6.20 `SecurityUserResource` answers that text, but 400 for an unknown user. While the expiration policy is off: 400 "Password expiration is not enforced, please enable it first", captured on JFrog 7.184.0 and served |
 | POST | `/api/security/users/authorization/changePassword` | 200 | body `{userName,oldPassword,newPassword1,newPassword2}`; "Admin can apply this method to all users, and each (non-anonymous) user can use this method to change their own password" (same page, "Change Password"). `oldPassword` must verify for every caller, an administrator included: the REST API has no reset without it (**[J]** [RTFACT-13313](https://jfrog.atlassian.net/browse/RTFACT-13313), open). An expired `oldPassword` verifies, and a user whose password expired may send the change with it. `text/plain` "Password has been successfully changed"; a wrong or mismatched password is 400 **[I]** (OSS 6.20 `SecurityServiceImpl.changePassword`, `canUserLogin`). artifactweave also applies the password policy, refuses an access token scoped more narrowly than its user (403) as `PUT /access/api/v2/users/{username}/password` does, counts a wrong `oldPassword` against the lock policy, and answers 404 for an administrator naming an unknown user |
-| POST | `/api/security/users/authorization/expirePasswordForAllUsers` | 200 | admin; no body; every internal password, the caller's included; deprecated (same page, "Expire Password for All Users"). `text/plain` "Credentials have been successfully expired for all users" **[I]** (OSS 6.20) |
-| POST | `/api/security/users/authorization/unexpirePassword/{userName}` | 200 | **[I]** JFrog's [deprecations table](https://docs.jfrog.com/releases/docs/artifactory-deprecations) says this endpoint "has been removed from Artifactory REST APIs and the UI", with no version, while its [reference page](https://docs.jfrog.com/administration/reference/unexpirepasswordforsingleuser) still documents it. artifactweave serves it; unconfirmed for 7.x |
+| POST | `/api/security/users/authorization/expirePasswordForAllUsers` | 200 | admin; no body; every internal password, the caller's included; deprecated (same page, "Expire Password for All Users"). `text/plain` "Credentials have been successfully expired for all users" **[I]** (OSS 6.20), and refused while the policy is off as the form for one user is **[I]** |
+| POST | `/api/security/users/authorization/unexpirePassword/{userName}` | 200 | **[I]** JFrog's [deprecations table](https://docs.jfrog.com/releases/docs/artifactory-deprecations) says this endpoint "has been removed from Artifactory REST APIs and the UI", with no version, while its [reference page](https://docs.jfrog.com/administration/reference/unexpirepasswordforsingleuser) still documents it. JFrog 7.184.0 has the route: with the expiration policy off it answers 400 "Password expiration is not enforced, please enable it first", for an unknown user too (captured), and artifactweave does the same |
 | GET / PUT | `/api/security/configuration/passwordExpirationPolicy` | 200 | `{"enabled":true,"passwordMaxAge":60,"notifyByEmail":true}`. The docs show quoted strings but `artifactory_password_expiration_policy` decodes `bool` and `int64`, so real JSON types are emitted |
 | POST | `/api/security/token` | 200 | legacy create or refresh, form-encoded: `grant_type` (`client_credentials` default, `refresh_token`), `username`, `scope` (legacy forms `member-of-groups:<g>`, `api:*`, `jfrt@<id>:admin`; `member-of-groups:*` authenticates as a copy of the real user, admin flag included, per OSS 6.20 `AccessTokenAuthenticationProvider.populateGroups`, and is the scope `jf` requests when it swaps a configured user's password for a token, `jfrog-cli-core` `utils/config/tokenrefresh.go`), `expires_in`, `refreshable`, `audience`, `refresh_token`, `access_token`. Not on JFrog's deprecation page; `jf` still implements it |
 | GET | `/api/security/token` | 200 | admin only, "Requires an admin user" ([deprecated JFrog APIs](https://docs.jfrog.com/integrations/docs/deprecated-jfrog-apis), "Get Tokens"); every user's tokens, `{"tokens":[{token_id,issuer,subject,expiry,refreshable,issued_at}]}` |
@@ -103,12 +103,12 @@ and https://docs.jfrog.com/integrations/docs/deprecated-jfrog-apis.
 | POST | `/api/system/security/certificates/{alias}` | 200 | PEM body, `text/plain`; response `{status,message[]}` |
 | DELETE | `/api/system/security/certificates/{alias}` | 200 | |
 | PUT / GET | `/api/gpg/key/public`, `/api/gpg/key/private`, `/api/gpg/passphrase` | 200 | `text/plain`; passphrase via header `X-GPG-PASSPHRASE`. Each write is admin only and sets one field of the `default-gpg-key` pair, which signs Debian, RPM and Opkg metadata for repositories naming no pair; the read answers 404 until a public key is set ([instance-gpg-key.md](instance-gpg-key.md), #1654) |
-| POST | `/api/security/keypair` | **201** | `{pairName,pairType:"RSA"\|"GPG",alias,privateKey,publicKey,passphrase,vaultKey,vaultPublicKey{path,key}}`; admin only; creates the pair, or replaces a pair of the same name ([createkeypair](https://docs.jfrog.com/administration/reference/createkeypair)). Repositories refer to a pair by name, so those using a replaced pair sign with its new material **[I]** |
+| POST | `/api/security/keypair` | **201** | `{pairName,pairType:"RSA"\|"GPG",alias,privateKey,publicKey,passphrase,vaultKey,vaultPublicKey{path,key}}`; admin only; creates the pair. A name that is taken answers 409 `Key Pair <name> already exists` and keeps the stored pair, as captured on JFrog 7.184.0, although [createkeypair](https://docs.jfrog.com/administration/reference/createkeypair) describes a replacement |
 | GET | `/api/security/keypair` | 200 | list; admin only |
 | PUT | `/api/security/keypair` | 200 | admin only; replaces the pair named in the body |
 | POST | `/api/security/keypair/verify` | 200 | admin only; `text/plain` `Key was verified.` ([verifykeypair](https://docs.jfrog.com/administration/reference/verifykeypair)) |
 | GET | `/api/security/keypair/{name}` | 200 | only `{pairName,pairType,alias,publicKey}`, never the private key or passphrase; any authenticated user, or anonymous when anonymous access is on ([getkeypair](https://docs.jfrog.com/administration/reference/getkeypair)) |
-| DELETE | `/api/security/keypair/{name}` | 200 | admin only; `text/plain` `OK`; the page documents 200, 401, 403, 404 and 500 and no refusal of a pair a repository uses ([deletekeypair](https://docs.jfrog.com/administration/reference/deletekeypair)). artifactweave deletes such a pair and clears it from the repositories that name it, in one transaction **[I]** ([#473](https://github.com/weaveplatform/artifactweave/issues/473)) |
+| DELETE | `/api/security/keypair/{name}` | 200 | admin only; `text/plain` `OK`; the page documents 200, 401, 403, 404 and 500 and no refusal of a pair a repository uses ([deletekeypair](https://docs.jfrog.com/administration/reference/deletekeypair)). The references to it are cleared with the delete and a virtual Debian, RPM or Alpine repository keeps answering its index, captured on JFrog 7.184.0; artifactweave does both in one transaction ([#473](https://github.com/weaveplatform/artifactweave/issues/473)) |
 | GET | `/api/security/keypair/public/repositories/{repo}` | 200 | `text/plain` public key assigned to a repository, "a text/plain attachment" fetched with `curl -O -J`; any authenticated user, or anonymous when anonymous access is on, with no permission on the repository ([getkeypairpublickeyperrepository](https://docs.jfrog.com/administration/reference/getkeypairpublickeyperrepository)). `Content-Disposition: attachment; filename=<alias>.rsa.pub`, or `.gpg.pub` for a GPG pair **[I]**: the jfrog/artifactory provider documents the pair's `alias` as one that "Will be used as a filename when retrieving the public key via REST API" (`docs/resources/keypair.md` at `master`, read 2026-10-19), and the rest of the name is inferred ([#473](https://github.com/weaveplatform/artifactweave/issues/473)) |
 | GET | `/api/security/keypair/{name}/public` | 200 | `text/plain` public half of the named pair, as an attachment named as above; any authenticated user, or anonymous when anonymous access is on; 404 for a missing pair or one with no public half yet. Undocumented: `jf setup apt --import-key` fetches it for a Debian repository that names a `primaryKeyPairRef` and writes the body unchanged as an ASCII-armoured APT keyring (jfrog-cli-artifactory `artifactory/commands/apt/auth.go`, `FetchAndInstallPublicKey`), and JFrog's `TestAptSetup_ImportKey` (jfrog-cli `apt_test.go`) runs that against a live Artifactory, then installs a package the key verifies **[S]**. The REST resource is not in the 7.161.26 source; the callers and the attachment name follow its UI twin (`KeyPairsUIResource.getPublicKey`, which admits ROLE_USER, and `GetPublicKeyService`) and the 404s follow getkeypair **[I]** ([#2514](https://github.com/weaveplatform/artifactweave/issues/2514)) |
 | POST | `/api/v2/repositories/{repo}/keyPairs`, `.../primary`, `.../secondary` | 200 | body is the key-pair name, `text/plain`, without the white space around it; admin only; sets `primaryKeyPairRef` (`.../secondary`: `secondaryKeyPairRef`) as a configuration update does. `Key Pair '<pair>' of repo '<repo>' was set as primary.` or `... as secondary.` ([research 46](46-evidence.md#repository-key-pairs)). 400 for an unknown pair or repository, an empty body and a pair of a type the repository cannot use |
@@ -327,7 +327,7 @@ create conflict, the lookup and the matches outside the group row are **[I]**.
 
 | Method | Path | Status | Notes |
 |---|---|---|---|
-| GET | `/access/api/v2/permissions` | 200 | admin, Manage Resources role or `system:permissions:r`; query `cursor`, `limit` (1 to 99999), `user` (csv, matched case-insensitively), `group` (csv, matched exactly), `include_inherited_groups` (default true), `expand` (needs `user` or `group`). The [reference page](https://docs.jfrog.com/administration/reference/getpermissions) gives `user`, `group`, `include_inherited_groups` and `expand` as available only from Artifactory 7.210.0, later than 7.161.32 and SaaS 7.174.0; artifactweave serves them already ([0006](decisions/0006-authorization-native-permission-model.md)) |
+| GET | `/access/api/v2/permissions` | 200 | admin or `system:permissions:r`; query `cursor`, `limit` (1 to 99999), `user` (csv, matched case-insensitively), `group` (csv, matched exactly), `include_inherited_groups` (default true), `expand` (needs `user` or `group`). The [reference page](https://docs.jfrog.com/administration/reference/getpermissions) gives `user`, `group`, `include_inherited_groups` and `expand` as available only from Artifactory 7.210.0, later than 7.161.32 and SaaS 7.174.0; artifactweave serves them already ([0006](decisions/0006-authorization-native-permission-model.md)) |
 | POST | `/access/api/v2/permissions` | **201** | 409 on conflict |
 | GET | `/access/api/v2/permissions/{name}` | 200 | |
 | DELETE | `/access/api/v2/permissions/{name}` | 204 | |
@@ -383,7 +383,19 @@ Create request:
 ```
 
 The provider sends `project_key` even when empty (`""`) and never sends `force_revocable`.
-For `grant_type: refresh_token` the body carries `refresh_token`.
+For `grant_type: refresh_token` the body carries `refresh_token`, and the request a Bearer
+token. Captured on JFrog 7.184.0:
+
+| Refresh | Answer |
+|---|---|
+| Access route, no credentials, with or without `access_token` in the body | 401 `UNAUTHORIZED` "Authentication required" |
+| Access route, the token being replaced as Bearer, valid or expired | 200 |
+| Access route, any valid token of the same user as Bearer | 200 |
+| Access route, another user's token as Bearer | 403 `FORBIDDEN` |
+| Access route, an unknown or used `refresh_token` | 404 "Token matching the provided refresh token was not found."; artifactweave answers 400 |
+| Legacy route, no credentials, the pair of tokens in the form | 200 |
+| Legacy route, no credentials and no `access_token` | 401 "Authentication is required" |
+| Legacy route, no credentials, a pair from the Access route | 400 `invalid_request` "Invalid username"; artifactweave answers 200 ([DV-228](../implementation/deviations.md)) |
 
 Response: `{"token_id":"...","access_token":"...","refresh_token":"...","reference_token":"...","expires_in":3600,"scope":"...","token_type":"Bearer"}`.
 The docs omit `token_id` from the response schema but the provider reads it to drive
@@ -433,11 +445,17 @@ the Subject". [RTFACT-30181](https://jfrog.atlassian.net/browse/RTFACT-30181) sh
 user's reference token working on 7.68.14, and
 [RTFACT-23934](https://jfrog.atlassian.net/browse/RTFACT-23934) a transient user's token minting
 further time-limited tokens on 7.5.7, under the user `token:<transient username>`; its reporter
-warned that such a chain "can be refreshed indefinitely". artifactweave lets a transient user
-mint for itself, with its own scope and transient identity, a token that expires no later than
-its own and refreshes only if its own does
-([decision 0005](decisions/0005-authentication-and-tokens.md#decision), DV-093,
-[#456](https://github.com/weaveplatform/artifactweave/issues/456)).
+warned that such a chain "can be refreshed indefinitely".
+
+Captured on JFrog 7.184.0, the name must exist when the token acts as its user: without a scope
+or with `applied-permissions/user`, an administrator's request for an unknown name and a
+transient user's for itself both answer 400 `{"error":"invalid_request","error_description":
+"User <name> does not exist."}`. A groups scope gives the unknown name a token (200). On the
+legacy route a transient user that names itself gets 400 "The user: 'token:<name>' can only
+create user token(s) for themselves (requested: <name>)"; it may name itself `token:<name>`
+with a groups scope its groups hold, which artifactweave does not take
+([decision 0005](decisions/0005-authentication-and-tokens.md#decision), DV-093). That a user
+from an OIDC exchange is refused as an administrator's transient user is **[I]**.
 
 ### Scope grammar
 
@@ -1484,9 +1502,14 @@ https://docs.jfrog.com/user-management/docs/identity-tokens.
    - No REST API sets it: **[J]**
      [RTFACT-29875](https://jfrog.atlassian.net/browse/RTFACT-29875), still open, asks for one.
      The setting lives in the UI and in `access.config.patch.yml`.
-   - Access answers Basic credentials it does not take on its APIs with
-     `{"errors":[{"code":"UNAUTHORIZED","message":"Unsupported authentication method Basic"}]}`
-     **[KB]** ([what causes "Unsupported authentication method Basic"](https://jfrog.com/help/r/artifactory-what-causes-the-error-message-unsupported-authentication-method-basic-to-appear-when-using-a-rest-api)).
+   - Access takes no Basic credentials on any of its APIs. Captured on JFrog 7.184.0 for users,
+     groups, SCIM and the ping, a right password answers 401 without a challenge and with
+     `{"errors":[{"code":"UNAUTHORIZED","message":"Unsupported authentication method Basic"}]}`,
+     as the KB says (**[KB]** [what causes "Unsupported authentication method Basic"](https://jfrog.com/help/r/artifactory-what-causes-the-error-message-unsupported-authentication-method-basic-to-appear-when-using-a-rest-api)).
+     An access token as the Basic password answers 401 with the message `HTTP 401 Unauthorized`,
+     the detail `Request has failed. Due to incorrect username/password or locked user.` and a
+     Basic challenge (captured). Decision
+     [0005](decisions/0005-authentication-and-tokens.md) follows both.
    - The legacy `POST /artifactory/api/security/token` takes Basic credentials:
      `jf c add` with a password swaps it for a token there (jfrog-cli-core
      `utils/config/tokenrefresh.go`, `createTokensForConfig`), and `jf rt atc` with a password
@@ -1586,9 +1609,8 @@ terraform-provider-artifactory v12.11.14 and terraform-provider-platform v2.2.11
 
 **Confirmed for 7.x:** the Access token routes, fields and scope grammar; the shapes and
 statuses of the legacy token, user, group, lock-policy and password-expiry APIs; key pair and
-certificate shapes; who may read one key pair or a repository's public key, a create that
-replaces a pair of the same name, and the verify and delete texts (the key pair rows of the
-legacy table, [#407](https://github.com/weaveplatform/artifactweave/issues/407)); Access v2
+certificate shapes; who may read one key pair or a repository's public key, and the verify
+and delete texts (the key pair rows of the legacy table, [#407](https://github.com/weaveplatform/artifactweave/issues/407)); Access v2
 users, groups and permissions; roles and environments; the basic authentication switch and
 the password policy. Every read path and status the two Terraform providers check is met.
 
@@ -1676,10 +1698,9 @@ records.
 
 **Unconfirmed for 7.x**, for the live check on
 [#216](https://github.com/weaveplatform/artifactweave/issues/216):
-- The status and message of `POST /access/api/v1/tokens` with a password while
-  `token.allow-basic-auth` is off. **[I]** 401 with "Unsupported authentication method Basic",
-  from the KB article on Access's answer to Basic credentials it does not take (item 7 of
-  [Authentication](#authentication-accepted-on-every-endpoint)).
+- What the Access API answers a wrong, locked or expired password sent with Basic; a right one
+  is captured (item 7 of [Authentication](#authentication-accepted-on-every-endpoint)). **[I]**
+  The answers of Artifactory's own routes.
 - Whether `token.allow-basic-auth` also governs the legacy `POST /api/security/token`.
   **[I]** It does not: the JFrog CLI's password configurations create their tokens there,
   which would fail on every default instance if it did.
@@ -1704,7 +1725,8 @@ records.
   says it rose from one hour in 7.46.x. A refresh keeps the refreshed token's lifetime there.
   `jf rt atc` sends 3600 itself.
 - Whether token details carry `audience` and `project_key` (Access tokens v1).
-- Whether `unexpirePassword/{userName}` still exists (the legacy table).
+- What `unexpirePassword/{userName}` answers while the expiration policy is on (the legacy
+  table).
 - The answer of the Access APIs to a correct password that has expired, and to a locked
   account. **[I]** The same 403 and message as Artifactory's routes, with its Basic challenge.
   On Artifactory's routes 7.161.26 settles both: `AccessAuthProviderUtils` raises
@@ -1717,8 +1739,9 @@ records.
   `canUserLogin` accepts an expired old password for it.
 - The legacy password endpoints' texts and error statuses: the 200 texts, 400 for a wrong or
   mismatched password, and 404 for an unknown user where OSS 6.20 answers 400 (the legacy
-  table). Whether `expirePassword/{userName}` and `expirePasswordForAllUsers` still refuse
-  while the expiration policy is off, as OSS 6.20 does.
+  table). `expirePassword/{userName}` still refuses while the expiration policy is off, as
+  OSS 6.20 does (captured on 7.184.0); that `expirePasswordForAllUsers` and the form for
+  several users do is **[I]**.
 - Whether `%2B` in a security API name is a space too. **[J]**
   [RTFACT-27304](https://jfrog.atlassian.net/browse/RTFACT-27304) shows it on 7.41.4;
   artifactweave keeps it a plus (DV-075).
@@ -1751,16 +1774,14 @@ records.
   configuration page says.
 - What the seeded `Any Remote` grants on a fresh 7.x instance, which the pages describe only
   as without `anonymous`.
-- The status of `POST /api/security/keypair` when it replaces a pair. **[I]** 201, as for a
-  new pair: [createkeypair](https://docs.jfrog.com/administration/reference/createkeypair)
-  documents no other success status.
-- What a replaced pair does to the repositories that use it. **[I]** They keep referring to
-  it by name and sign with the new material, as after `PUT /api/security/keypair`.
-- What deleting a pair a repository uses does. **[I]** It succeeds, as deletekeypair lists no
-  refusal, and the repositories lose their `primaryKeyPairRef` or `secondaryKeyPairRef` to it
-  in the same transaction, so none names a pair that does not exist. That old Artifactory
-  removed a pair from a repository only by deleting the pair (**[J]**
-  [RTFACT-2807](https://jfrog.atlassian.net/browse/RTFACT-2807)) points the same way.
+- What deleting a pair a repository uses does to signatures. Captured on JFrog 7.184.0: the
+  delete succeeds, the repositories' references to the pair become null, a virtual Debian or
+  RPM index keeps the signature the deleted pair made, and a virtual Alpine index is rebuilt
+  without one. artifactweave clears `primaryKeyPairRef`, `secondaryKeyPairRef` and a virtual
+  repository's `keyPair` in the same transaction. It signs a virtual index as it serves it and
+  stores no signature, so once the merged index's retrieval cache period ends it serves the
+  index unsigned, or signed with the instance GPG key. Local signatures stay until the next
+  reindex in both.
 - The file name of a repository's public key. **[I]** `<alias>.rsa.pub`, or `<alias>.gpg.pub`
   for a GPG pair, sent as `Content-Disposition: attachment; filename=...`.
 - What a live platform answers from the operations under

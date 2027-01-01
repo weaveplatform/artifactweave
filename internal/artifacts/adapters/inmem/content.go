@@ -192,6 +192,7 @@ func (r repos) Including(ctx context.Context, key string) ([]string, error) {
 
 func (r repos) UsingKeypair(ctx context.Context, name string) ([]string, error) {
 	return r.keysWhere(ctx, func(c repo.Config) bool {
-		return name != "" && (c.PrimaryKeyPairRef == name || c.SecondaryKeyPairRef == name)
+		return name != "" && (c.PrimaryKeyPairRef == name || c.SecondaryKeyPairRef == name ||
+			c.Class == repo.Virtual && c.KeyPair == name)
 	})
 }

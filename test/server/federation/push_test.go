@@ -107,6 +107,7 @@ func (w *pushWorld) request(origin, method, path, body string, want int) ([]byte
 	}
 	req.SetBasicAuth("admin", "pw")
 	req.Header.Set("Content-Type", "application/json")
+	support.SignInOver(w.client, req)
 	response, err := w.client.Do(req)
 	if err != nil {
 		w.t.Fatal("owned application request failed", err)

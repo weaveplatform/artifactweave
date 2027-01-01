@@ -91,8 +91,8 @@ type Service struct {
 	Keys *crypt.Keyring
 	// Now is the clock; nil means time.Now.
 	Now func() time.Time
-	// Log records each state a decryption leaves sealed (Decrypt); nil
-	// discards.
+	// Log records each state a decryption leaves sealed (Decrypt) or an
+	// encryption plain (Encrypt); nil discards.
 	Log *slog.Logger
 }
 

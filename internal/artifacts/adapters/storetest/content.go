@@ -177,6 +177,18 @@ func testRepos(t *testing.T, r port.RepoStore) {
 		keys(r.UsingKeypair(ctx, "kp1")),
 	)
 	storekit.Same(t, "UsingKeypair empty name", []string(nil), keys(r.UsingKeypair(ctx, "")))
+	// A virtual repository signs with its keyPair, which only a virtual
+	// repository's document makes a reference.
+	signing := virtual
+	signing.KeyPair, signing.PrimaryKeyPairRef = "kp1", "kp1"
+	storekit.Must(t, r.Update(ctx, signing))
+	storekit.Same(t, "UsingKeypair with a virtual keyPair",
+		[]string{"libs-local", "maven-remote", "maven-virtual"}, keys(r.UsingKeypair(ctx, "kp1")))
+	signing.PrimaryKeyPairRef = ""
+	storekit.Must(t, r.Update(ctx, signing))
+	storekit.Same(t, "UsingKeypair with a virtual keyPair alone",
+		[]string{"libs-local", "maven-remote", "maven-virtual"}, keys(r.UsingKeypair(ctx, "kp1")))
+	storekit.Must(t, r.Update(ctx, virtual))
 
 	// Updates replace the document, the sealed password and the mirrors.
 	remote.Password, remote.URL, remote.SecondaryKeyPairRef = "", "https://repo2.example", ""

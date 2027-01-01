@@ -155,19 +155,25 @@ func tokenStatusRows() []statusCase {
 		// A token that never expires is the administrator's alone, and a
 		// refused expires_in is 403, as createtoken documents (#406).
 		{create, tokens, "user-token", `{"expires_in":0}`, 403},
-		// A transient user mints for itself a token with its own identity
-		// and scope, never refreshable unless its own token is (#456).
-		{create, tokens, "transient", `{}`, 200},
-		{create, tokens, "transient", `{"scope":"applied-permissions/user"}`, 200},
-		{create, tokens, "transient", `{"refreshable":true}`, 403},
+		// A token acting as its user needs that user to exist, whoever asks.
+		{create, tokens, "admin-token", `{"username":"no-such-user"}`, 400},
+		{create, tokens, "admin-token", `{"username":"no-such-user","scope":"applied-permissions/user"}`, 400},
+		{create, tokens, "admin-token", `{"username":"no-such-user","scope":"applied-permissions/groups:readers"}`, 200},
+		{create, tokens, "transient", `{}`, 400},
+		{create, tokens, "transient", `{"scope":"applied-permissions/user"}`, 400},
+		{create, tokens, "transient", `{"refreshable":true}`, 400},
 		{create, tokens, "transient", `{"username":"admin"}`, 403},
 		{create, tokens, "transient", `{"scope":"applied-permissions/groups:readers"}`, 403},
 		{create, tokens, "admin-token", `{"scope":"nonsense"}`, 400},
-		{create, tokens, "admin", `{"grant_type":"password"}`, 400},
-		{create, tokens, "admin", `{"grant_type":"refresh_token"}`, 400},
-		{create, tokens, "admin", `{"grant_type":"refresh_token","refresh_token":"unknown"}`, 400},
+		{create, tokens, "admin-token", `{"grant_type":"password"}`, 400},
+		{create, tokens, "admin-token", `{"grant_type":"refresh_token"}`, 400},
+		{create, tokens, "admin-token", `{"grant_type":"refresh_token","refresh_token":"unknown"}`, 400},
 		{create, tokens, "anonymous", `{}`, 401},
 		{create, tokens, "", `{}`, 401},
+		// A refresh token alone refreshes nothing.
+		{create, tokens, "", `{"grant_type":"refresh_token","refresh_token":"{user-refresh}"}`, 401},
+		{create, tokens, "anonymous", `{"grant_type":"refresh_token","refresh_token":"{user-refresh}"}`, 401},
+		{create, tokens, "expired", `{"grant_type":"password"}`, 401},
 		// An expired access token reaches only a refresh of itself; revoked
 		// and forged tokens are refused before the handler.
 		{create, tokens, "expired", `{}`, 401},
@@ -176,7 +182,7 @@ func tokenStatusRows() []statusCase {
 		{
 			create,
 			tokens,
-			"admin",
+			"admin-token",
 			`{"grant_type":"refresh_token","refresh_token":"{user-refresh}"}`,
 			403,
 		},
@@ -190,7 +196,7 @@ func tokenStatusRows() []statusCase {
 		{
 			create,
 			tokens,
-			"user",
+			"user-token",
 			`{"grant_type":"refresh_token","refresh_token":"{user-2-refresh}"}`,
 			200,
 		},
@@ -233,7 +239,8 @@ func tokenStatusRows() []statusCase {
 		{get, tokens + "/user-token", "user", "", 200},
 		{get, tokens + "/admin-token", "user", "", 403},
 		{get, tokens + "/missing", "admin", "", 404},
-		{get, tokens + "/me", "admin", "", 404},
+		// The Access API takes no password, so every caller has a token.
+		{get, tokens + "/me", "admin", "", 200},
 		{get, tokens + "/admin-token", "", "", 401},
 
 		// A token below the revocable threshold is revocable only when
@@ -273,18 +280,23 @@ func tokenStatusRows() []statusCase {
 		{lCreate, legacy, "admin", "form:username=svc&scope=member-of-groups:readers", 200},
 		// 7.x answers another user's token as invalid_request.
 		{lCreate, legacy, "user", "form:username=admin", 400},
-		{lCreate, legacy, "transient", "form:username=ghost", 200},
-		{lCreate, legacy, "transient", "form:username=ghost&refreshable=true", 403},
+		{lCreate, legacy, "transient", "form:username=ghost", 400},
+		{lCreate, legacy, "transient", "form:scope=api:*", 400},
+		{lCreate, legacy, "admin", "form:username=no-such-user", 400},
+		{lCreate, legacy, "admin", "form:scope=jfrt@other:admin", 400},
+		{lCreate, legacy, "admin", "form:scope=jfrt@*:admin", 400},
 		{lCreate, legacy, "admin", "form:expires_in=soon", 400},
 		{lCreate, legacy, "admin", "form:refreshable=maybe", 400},
 		{lCreate, legacy, "", "form:username=admin", 401},
 		// The legacy refresh, as jf sends it: no credentials, and the token
 		// being refreshed, expired here, as access_token.
-		{lCreate, legacy, "", "form:grant_type=refresh_token&refresh_token={legacy-refresh}", 400},
+		{lCreate, legacy, "", "form:grant_type=refresh_token&refresh_token={legacy-refresh}", 401},
+		{lCreate, legacy, "admin", "form:grant_type=refresh_token&refresh_token={legacy-refresh}", 400},
 		{lCreate, legacy, "", lRefresh("{forged-access}", "{legacy-refresh}"), 401},
 		{lCreate, legacy, "", lRefresh("{legacy-access}", "unknown"), 400},
 		{lCreate, legacy, "", lRefresh("{legacy-access}", "{other-refresh}"), 400},
-		{lCreate, legacy, "", lRefresh("{legacy-access}", "{user-refresh}"), 403},
+		{lCreate, legacy, "", lRefresh("{legacy-access}", "{user-refresh}"), 400},
+		{lCreate, legacy, "admin", lRefresh("{legacy-access}", "{user-refresh}"), 403},
 		{lCreate, legacy, "user", lRefresh("{legacy-access}", "{legacy-refresh}"), 403},
 		{lCreate, legacy, "", lRefresh("{legacy-access}", "{legacy-refresh}"), 200},
 		{lCreate, legacy, "", lRefresh("{legacy-access}", "{legacy-refresh}"), 401},

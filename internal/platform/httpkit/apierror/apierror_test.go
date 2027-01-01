@@ -34,6 +34,13 @@ func TestUnitWriteEnvelopes(t *testing.T) {
 			`{"errors":[{"code":"CONFLICT","message":"exists"}]}`,
 		},
 		{
+			"access detail",
+			ProfileAccess,
+			&Error{Status: 401, Code: "UNAUTHORIZED", Message: "HTTP 401 Unauthorized", Detail: "locked"},
+			401,
+			`{"errors":[{"code":"UNAUTHORIZED","detail":"locked","message":"HTTP 401 Unauthorized"}]}`,
+		},
+		{
 			"oci",
 			ProfileOCI,
 			&Error{

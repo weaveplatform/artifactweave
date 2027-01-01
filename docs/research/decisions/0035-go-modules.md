@@ -179,8 +179,11 @@ database is served.
   `latest`, `lookup/` and hash tiles of height 8 answer the database's bytes. Any other
   path, data tiles included, answers 404 without a request upstream.
 - Requests are authenticated like module reads: 401 without credentials where anonymous
-  access is off. They then need Read at `sumdb/sum.golang.org/...` on the remote, and no
-  Deploy/Cache: the content is public and signed, so Read alone fills the cache **[I]**.
+  access is off. They then need Read at `sumdb/sum.golang.org/...` on the remote, and
+  Deploy/Cache to fill the cache, as for other remote content: without it, a path the cache
+  does not hold answers 403 `Rejected artifact download request: User <user> is not
+  permitted to deploy '<path>' into '<remote>-cache:<path>'.`, and one it holds answers 200
+  (captured on JFrog 7.184.0). An anonymous caller gets 401 instead **[I]**.
 - Every repository that cannot serve the database answers the 404 of a missing one, with the
   same body: a local or federated one, one of another package type, a blacked-out or
   project-scoped remote, a remote the caller may not read, and a virtual without a usable
@@ -191,8 +194,8 @@ database is served.
   and offline settings but without its credentials, unless the host is the remote's own
   origin.
 - Lookups and tiles are immutable and `latest` is metadata, each fresh for the `max-age` the
-  database sends. If the database then cannot be reached, the kept copy is served, except on
-  a remote with `hardFail`, which refuses it **[I]**. An offline remote serves what it has
+  database sends. If the database then cannot be reached, the kept copy is served, also on
+  a remote with `hardFail`, as for any cached file. An offline remote serves what it has
   and answers 404 for the rest.
 - An answer is checked for its shape and size before it is kept. Its signature is not
   checked: the go command does that with the key built into it.
@@ -347,7 +350,8 @@ This assignment describes planned work, not current runtime support.
   201's `X-Checksum-*` headers, the identical republish and the 409, replacing a `.info`
   with and without Delete, and `sumdb/` answering a caller who may not read a remote as
   it answers a missing repository. `TestAccSumDBVirtual` and `TestAccSumDBRepositories`
-  cover which repository answers.
+  cover which repository answers, and `TestAccSumDBFillRefused` and
+  `TestAccGoSumDBFillNeedsDeploy` who may fill the cache.
 - `test/server/artifacts/golang` `TestAccGoSumDB*`: the checksum database's bytes, cache,
   credentials, outages and switch; `test/acceptance/features/go_sumdb.feature`: go builds
   verified through a virtual.

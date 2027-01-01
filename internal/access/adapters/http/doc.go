@@ -54,7 +54,8 @@
 //     such as "Basic Og==", "Bearer" without a token or another scheme,
 //     counts as no credential at all, as do a blank X-JFrog-Art-Api and
 //     Basic credentials naming the anonymous user while anonymous access
-//     is off.
+//     is off. The Access API takes no Basic credentials (accessBasic): the
+//     right password answers 401 there.
 //   - Every principal it lets through is authorised once, and handlers ask
 //     that decider (decision 0006). Project administration additionally
 //     rechecks credentials and authority under the project guard before

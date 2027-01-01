@@ -289,6 +289,11 @@ func TestUnitSignFeedBindsPackagesAndRejectsBadKeys(t *testing.T) {
 	if err := SignFeed(ctx, keys, virtual, files); err != nil {
 		t.Fatalf("virtual signing ref: %v", err)
 	}
+	virtual.KeyPair = "missing"
+	unsigned := map[string][]byte{PackagesName: files[PackagesName]}
+	if err := SignFeed(ctx, keys, virtual, unsigned); err != nil || unsigned[SignatureName] != nil {
+		t.Fatalf("a virtual feed whose key pair was deleted: %v, signature %q", err, unsigned[SignatureName])
+	}
 }
 
 func TestUnitIndexWorkSignsFeedWithEnvKeys(t *testing.T) {

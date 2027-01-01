@@ -103,8 +103,10 @@ Virtual pushes publish into `defaultDeploymentRepo`, an existing local or
 federated member. Deploy permission is checked on that member's image; upload
 locations and token scopes keep the virtual name. Without a DDR, publishing
 answers 405 with `Allow: GET`. Upload sessions support monolithic/chunked writes,
-status and cancellation through the virtual URL. A write-only pusher's unreadable
-HEAD probes return 404; GET still requires Read.
+status and cancellation through the virtual URL. A push needs Read and Deploy on
+that member's image: with Deploy alone the layers upload and the manifest is
+refused. A caller with Deploy alone gets 404 for its unreadable HEAD probes; GET
+still requires Read.
 
 Blob HEAD can find base layers in other readable members. Manifest PUT imports
 missing layers/config and index children into the DDR before the normal presence

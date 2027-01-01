@@ -98,6 +98,9 @@ func TestUnitKeyedOperationsRouteAsTheTableSays(t *testing.T) {
 func TestAccKeyGateThroughRouter(t *testing.T) {
 	now := time.Date(2026, 11, 14, 12, 0, 15, 0, time.UTC)
 	w := newItemWorld(t, false, func(c *RouterConfig) {
+		// A key is refused after authentication, and the Access token route
+		// takes a password only with this setting.
+		c.AllowBasicAuthTokens = true
 		o := apilimit.Default()
 		o.PrincipalPerMinute = 1
 		var err error

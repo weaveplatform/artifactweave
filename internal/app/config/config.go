@@ -243,11 +243,12 @@ type Environments struct {
 
 // Token holds the access token settings (decision 0005).
 type Token struct {
-	// AllowBasicAuth lets a user name and password sent with HTTP Basic
-	// create tokens through POST /access/api/v1/tokens. Off by default, as
-	// Artifactory 7.x ships token.allow-basic-auth ("Enable Token Generation
-	// via API"): a token outlives a change of the password that minted it,
-	// so a leaked password would otherwise leave credentials behind.
+	// AllowBasicAuth lets HTTP Basic credentials create tokens through POST
+	// /access/api/v1/tokens, the one Access route that can take them. Off by
+	// default, as Artifactory 7.x ships token.allow-basic-auth ("Enable
+	// Token Generation via API"): a token outlives a change of the password
+	// that minted it, so a leaked password would otherwise leave
+	// credentials behind.
 	AllowBasicAuth bool `yaml:"allow_basic_auth"`
 }
 

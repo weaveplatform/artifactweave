@@ -20,6 +20,8 @@ import (
 
 	"github.com/getkin/kin-openapi/openapi3"
 
+	"github.com/weaveplatform/artifactweave/internal/access/core/authn"
+	"github.com/weaveplatform/artifactweave/internal/access/core/token"
 	"github.com/weaveplatform/artifactweave/internal/app/adapters/inmem"
 	"github.com/weaveplatform/artifactweave/internal/app/adapters/sql/sqlite"
 	"github.com/weaveplatform/artifactweave/internal/federation/core/model"
@@ -27,6 +29,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/apilimit"
 	"github.com/weaveplatform/artifactweave/internal/platform/instance"
+	"github.com/weaveplatform/artifactweave/test/server/support"
 )
 
 // limitedOperation is one operation of a bundled spec as the admission
@@ -171,10 +174,21 @@ func TestAccAPILimitEveryOperation(t *testing.T) {
 				}
 				admitted[want.policy]++
 				now = now.Add(time.Minute)
-				w := newItemWorld(t, false, func(c *RouterConfig) { c.RequestLimits = limits })
+				// The Access API takes no password. Its token is issued here and
+				// not by a request, which would spend the budget under test.
+				var bearer map[string]string
+				w := newItemWorld(t, false, func(c *RouterConfig) {
+					c.RequestLimits = limits
+					if strings.HasPrefix(l.target, "/access/") {
+						bearer = accessToken(t, c)
+					}
+				})
 				send := func(method, target string) *httptest.ResponseRecorder {
 					if strings.HasPrefix(target, peerPrefix+"/") {
 						return w.peerDo(method, target)
+					}
+					if strings.HasPrefix(target, "/access/") {
+						return do(t, w.h, method, target, bearer, "")
 					}
 					return w.do(method, target, "admin", "")
 				}
@@ -221,6 +235,18 @@ func TestAccAPILimitEveryOperation(t *testing.T) {
 			t.Logf("refused %v", refused)
 		})
 	}
+}
+
+// accessToken gives c a token service and returns the headers of a token of
+// admin's.
+func accessToken(t *testing.T, c *RouterConfig) map[string]string {
+	t.Helper()
+	c.Auth, c.Tokens = support.Authenticator(t, c.Store, authn.Options{})
+	issued, err := c.Tokens.Issue(t.Context(), token.Request{Username: "admin"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return bearerAuth(issued.AccessToken)
 }
 
 // TestAccAPILimitEveryOperationUnavailable: while the budget store fails,

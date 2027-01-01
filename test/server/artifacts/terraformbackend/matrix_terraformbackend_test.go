@@ -29,7 +29,15 @@ var tfbeMatrixPart = matrixPart{
 
 func tfbeAPIMatrixRows() []matrixRow {
 	read := holds("tfbe-local", "workspaces/app", api.ActionRead)
-	write := holds("tfbe-local", "workspaces/app/state.latest.json", api.ActionWrite)
+	// Creating a workspace, changing its lock and writing its state need
+	// Read, Deploy and Annotate; without them the last two answer 404.
+	create := holds("tfbe-local", "workspaces/app/workspace.json", terraformstate.ChangeActions)
+	change := func(p matrixPrincipal) int {
+		if status := create(p); status != 403 {
+			return status
+		}
+		return 404
+	}
 	del := holds("tfbe-local", "workspaces/app", api.ActionDelete)
 	base := tfbeAPI + "/organizations/tfbe-local"
 	ws := tfbeAPI + "/workspaces/tfbe-local__app"
@@ -127,19 +135,19 @@ func tfbeAPIMatrixRows() []matrixRow {
 			"POST "+tfbeAPI+"/organizations/{repo}/workspaces",
 			base+"/workspaces",
 			`{"data":{"type":"workspaces","attributes":{"name":"{p}"}}}`,
-			write,
+			create,
 			201,
 		),
 		row(
 			"POST "+tfbeAPI+"/workspaces/{id}/state-versions",
 			ws+"/state-versions",
 			`{"data":{"type":"state-versions","attributes":{"md5":"00000000000000000000000000000000","serial":3}}}`,
-			write,
+			change,
 			201,
 		),
-		mutate("POST", "/actions/lock", read, 200),
-		mutate("POST", "/actions/unlock", read, 409),
-		mutate("POST", "/actions/force-unlock", del, 409),
+		mutate("POST", "/actions/lock", change, 200),
+		mutate("POST", "/actions/unlock", change, 409),
+		mutate("POST", "/actions/force-unlock", change, 409),
 		mutate("DELETE", "", del, 204),
 		orgDelete,
 	}

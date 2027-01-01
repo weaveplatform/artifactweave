@@ -3,7 +3,9 @@ package docker_test
 import (
 	"bytes"
 	"encoding/json"
+	"net/http/httptest"
 	"net/url"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -393,11 +395,13 @@ func TestAccRegistryVirtualPushOnlyPermissions(t *testing.T) {
 	w := virtualPushWorld(t, repo.Docker)
 	manifest, layer := virtualRegistryPush(t, w, "first", "hidden", "hidden")
 	remoteStatus(t, w.request("HEAD", "/v2/virtual/team/image/manifests/hidden", "reader", ""), 404)
-	if err := w.rt.Store.Users().Create(t.Context(), accesstest.User{Name: "pusher", PasswordHash: support.CheapHash}); err != nil {
-		t.Fatal(err)
+	for _, name := range []string{"pusher", "deployer"} {
+		if err := w.rt.Store.Users().Create(t.Context(), accesstest.User{Name: name, PasswordHash: support.CheapHash}); err != nil {
+			t.Fatal(err)
+		}
 	}
 	if err := w.rt.Store.Permissions().
-		Create(t.Context(), accesstest.Permission{Name: "push-ddr", Resources: map[accessapi.ResourceType]accesstest.Resource{accessapi.ResourceArtifact: {Actions: accesstest.Grants{Users: map[string]accessapi.Actions{"pusher": accessapi.ActionWrite}}, Targets: map[string]accesstest.Target{"second": {Include: []string{"team/**"}}}}}}); err != nil {
+		Create(t.Context(), accesstest.Permission{Name: "push-ddr", Resources: map[accessapi.ResourceType]accesstest.Resource{accessapi.ResourceArtifact: {Actions: accesstest.Grants{Users: map[string]accessapi.Actions{"pusher": accessapi.ActionWrite, "deployer": accessapi.ActionRead | accessapi.ActionWrite}}, Targets: map[string]accesstest.Target{"second": {Include: []string{"team/**"}}}}}}); err != nil {
 		t.Fatal(err)
 	}
 	token := w.request("GET", "/v2/token?scope=repository:virtual/team/image:pull,push,delete", "pusher", "")
@@ -426,21 +430,52 @@ func TestAccRegistryVirtualPushOnlyPermissions(t *testing.T) {
 		remoteStatus(t, w.request("POST", "/v2/virtual/team/image/blobs/uploads/?digest="+registryDigest(layer), auth.user, string(layer), headers...), 201)
 	}
 	// Read-ineligible source config is not copied just because its digest exists.
-	r := w.request("PUT", "/v2/virtual/team/image/manifests/new", "pusher", string(manifest), "Content-Type", layout.MediaTypeOCIManifest)
+	r := w.request("PUT", "/v2/virtual/team/image/manifests/new", "deployer", string(manifest), "Content-Type", layout.MediaTypeOCIManifest)
 	if r.Code != 400 || !strings.Contains(r.Body.String(), "MANIFEST_BLOB_UNKNOWN") {
 		t.Fatal(r.Code, r.Body.String())
 	}
 	config := `{"os":"linux","architecture":"amd64","config":{"Labels":{"fixture":"hidden"}}}`
 	remoteStatus(t, w.request("POST", "/v2/virtual/team/image/blobs/uploads/?digest="+registryDigest([]byte(config)), "", config, "Authorization", "Bearer "+issued.Token), 201)
+	// The manifest needs Read too, by tag and by digest, directly and through
+	// the virtual, whichever credential the push carries.
+	configHex := strings.TrimPrefix(registryDigest([]byte(config)), "sha256:")
+	index := `{"schemaVersion":2,"mediaType":"` + layout.MediaTypeOCIIndex + `","manifests":[{"mediaType":"` + layout.MediaTypeOCIManifest +
+		`","digest":"` + registryDigest(manifest) + `","size":` + strconv.Itoa(len(manifest)) + `}]}`
+	manifestHex := strings.TrimPrefix(registryDigest(manifest), "sha256:")
+	for _, push := range []struct{ key, ref, folder, body, mediaType, blob string }{
+		{"virtual", "new", "new", string(manifest), layout.MediaTypeOCIManifest, configHex},
+		{"second", "new", "new", string(manifest), layout.MediaTypeOCIManifest, configHex},
+		{"second", registryDigest(manifest), registryDigest(manifest), string(manifest), layout.MediaTypeOCIManifest, configHex},
+		{"second", "list", "list", index, layout.MediaTypeOCIIndex, manifestHex},
+	} {
+		path := "/v2/" + push.key + "/team/image/manifests/" + push.ref
+		want := `"description":"Failed to copy blob ` + push.blob + ` to team/image/` + push.folder + `/sha256__` + push.blob + `"`
+		answers := []*httptest.ResponseRecorder{w.request("PUT", path, "pusher", push.body, "Content-Type", push.mediaType)}
+		if push.key == "virtual" {
+			answers = append(answers, w.request("PUT", path, "", push.body, "Authorization", "Bearer "+issued.Token, "Content-Type", push.mediaType))
+		}
+		for _, r := range answers {
+			if r.Code != 400 || !strings.Contains(r.Body.String(), `"MANIFEST_INVALID"`) || !strings.Contains(r.Body.String(), want) {
+				t.Fatalf("%s: %d %s, want %s", path, r.Code, r.Body, want)
+			}
+		}
+		remoteStatus(t, w.request("HEAD", "/v2/second/team/image/manifests/"+push.ref, "admin", ""), 404)
+	}
+	// A token for push alone is enough for a caller who holds Read.
+	token = w.request("GET", "/v2/token?scope=repository:virtual/team/image:push", "deployer", "")
+	remoteStatus(t, token, 200)
+	if err := json.Unmarshal(token.Body.Bytes(), &issued); err != nil {
+		t.Fatal(err)
+	}
 	remoteStatus(
 		t,
 		w.request("PUT", "/v2/virtual/team/image/manifests/new", "", string(manifest), "Authorization", "Bearer "+issued.Token, "Content-Type", layout.MediaTypeOCIManifest),
 		201,
 	)
 	virtualCheckDDR(t, w, manifest)
-	remoteStatus(t, w.request("GET", "/v2/virtual/team/image/manifests/new", "", "", "Authorization", "Bearer "+issued.Token), 403)
+	remoteStatus(t, w.request("GET", "/v2/virtual/team/image/manifests/new", "pusher", ""), 403)
 	other, _ := virtualRegistryPush(t, w, "virtual", "other", "other")
-	remoteStatus(t, w.request("PUT", "/v2/virtual/team/image/manifests/new", "pusher", string(other), "Content-Type", layout.MediaTypeOCIManifest), 403)
+	remoteStatus(t, w.request("PUT", "/v2/virtual/team/image/manifests/new", "deployer", string(other), "Content-Type", layout.MediaTypeOCIManifest), 403)
 	r = w.request("HEAD", "/v2/second/team/image/manifests/new", "admin", "")
 	if r.Code != 200 || r.Header().Get("Docker-Content-Digest") != registryDigest(manifest) {
 		t.Fatal("push-only overwrite changed the manifest", r.Code, r.Header())

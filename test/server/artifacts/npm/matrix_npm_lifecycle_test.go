@@ -26,9 +26,9 @@ var npmLifecycleMatrixPart = matrixPart{
 			row(npmTagList, local+"-/package/work/dist-tags", "",
 				on("work", api.ActionRead), 200),
 			row(npmTagAdd, local+"-/package/work/dist-tags/stable", `"1.0.0"`,
-				on("work", api.ActionAnnotate), 200),
+				on("work", api.ActionWrite|api.ActionAnnotate), 200),
 			row(npmTagRemove, local+"-/package/work/dist-tags/t-{p}", "",
-				on("work", api.ActionAnnotate), 200).
+				on("work", api.ActionWrite|api.ActionAnnotate), 200).
 				seeding(npmVersion("work", "3.0.0-{p}", model.Properties{
 					npmfmt.PropDistTag: {"t-{p}"},
 				})),

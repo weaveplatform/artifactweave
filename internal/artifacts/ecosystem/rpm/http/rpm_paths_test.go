@@ -490,9 +490,10 @@ func TestUnitRPMVirtualRemotePackageRefusesBadBytesAndRevokedCopies(t *testing.T
 // TestUnitRPMCalculateYumRepositoryMetadataChecksPathAndVirtualView: the
 // YUM calculation takes a path only for a virtual repository, and only as a
 // repository-relative repodata directory, and it builds the virtual
-// repodata that path names: an absent signing key is a server fault, never
-// a calculation reported as done, while a member cycle is skipped as any
-// walk skips it (decision 0008, R2).
+// repodata that path names: a signing key that cannot sign is a server
+// fault, never a calculation reported as done, while a deleted one leaves
+// the repodata unsigned and a member cycle is skipped as any walk skips it
+// (decision 0008, R2).
 func TestUnitRPMCalculateYumRepositoryMetadataChecksPathAndVirtualView(t *testing.T) {
 	w := newItemWorld(t)
 	w.rpmRepos(
@@ -500,7 +501,13 @@ func TestUnitRPMCalculateYumRepositoryMetadataChecksPathAndVirtualView(t *testin
 		repo.Config{Key: "rpm-virtual", Class: repo.Virtual, Repositories: []string{"rpm-member"}},
 		repo.Config{Key: "rpm-cycle", Class: repo.Virtual, Repositories: []string{"rpm-cycle"}},
 		repo.Config{Key: "rpm-unsigned", Class: repo.Virtual, KeyPair: "absent"},
+		repo.Config{Key: "rpm-unusable", Class: repo.Virtual, KeyPair: "rpm-rsa"},
 	)
+	if err := w.db.Keys().CreateKeypair(t.Context(), accessapi.Keypair{
+		Name: "rpm-rsa", Type: accessapi.KeypairRSA,
+	}); err != nil {
+		t.Fatal(err)
+	}
 	w.publish("rpm-member", "el/9/")
 	ctx := accessapi.WithCaller(t.Context(), kittest.Admin, kittest.AdminAccess().Decider)
 	const badPath = "YUM path must name a repository-relative repodata directory"
@@ -519,7 +526,11 @@ func TestUnitRPMCalculateYumRepositoryMetadataChecksPathAndVirtualView(t *testin
 			"rpm-cycle", "", http.StatusOK,
 			"YUM metadata for virtual repository rpm-cycle was calculated.",
 		},
-		{"rpm-unsigned", "", http.StatusInternalServerError, "internal error"},
+		{
+			"rpm-unsigned", "", http.StatusOK,
+			"YUM metadata for virtual repository rpm-unsigned was calculated.",
+		},
+		{"rpm-unusable", "", http.StatusInternalServerError, "internal error"},
 		{
 			"rpm-member", "repodata", http.StatusBadRequest,
 			"RPM metadata path calculation is only valid on a virtual repository",
