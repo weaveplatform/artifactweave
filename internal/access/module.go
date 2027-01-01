@@ -62,6 +62,11 @@ type Deps struct {
 	// opening repository secrets. App binds it before constructing either module.
 	// Nil leaves project content grants inactive for an access-only embedding.
 	ProjectRepositories artifactsapi.ProjectRepositoryReader
+	// Repositories unassigns what a project owned when another instance's
+	// change deletes the project (IdentityApplier). App binds it late, as the
+	// artifacts module is built over this one. Nil, for an embedding without
+	// repositories, deletes the project's own records alone.
+	Repositories artifactsapi.Repositories
 	// Authenticator verifies credentials; nil leaves API().Authenticator nil,
 	// as a server without authentication has none.
 	Authenticator *authn.Authenticator
@@ -145,7 +150,7 @@ func New(d Deps) (*Module, error) {
 			OAuth:                  OAuthSettingsOf(d.Store, d.Settings.SignInAvailable()),
 			HTTPSSO:                HTTPSSOSettingsOf(d.Store, d.HTTPSSOTrustedProxies, d.HTTPSSOChanged),
 			Security:               securityPolicies{st: d.Store, a: d.Authenticator},
-			IdentityApplier:        IdentityApplierOf(d.Store),
+			IdentityApplier:        IdentityApplierOf(d.Store, d.Repositories),
 			Settings:               d.Settings,
 		},
 	}

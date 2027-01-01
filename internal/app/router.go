@@ -487,8 +487,10 @@ func withAccess(cfg RouterConfig) RouterConfig {
 		HTTPSSOTrustedProxies: httpSSOCount(cfg), HTTPSSOChanged: cfg.HTTPSSO.Invalidate,
 		NativeRepository:    nativeRepository(cfg.Store),
 		ProjectRepositories: repos.NewProjectRepositoryReader(cfg.Store),
-		SSOProviders:        nativeloginhttp.Registered{Source: cfg.SignInProviders, Log: cfg.Logger},
-		Now:                 cfg.NativeLoginNow,
+		Repositories: repos.NewRepositories(cfg.Store,
+			accessmodule.KeysOf(cfg.Store), accessmodule.ProjectsOf(cfg.Store)),
+		SSOProviders: nativeloginhttp.Registered{Source: cfg.SignInProviders, Log: cfg.Logger},
+		Now:          cfg.NativeLoginNow,
 		Settings: accessapi.Settings{
 			NativeLoginEnabled: cfg.NativeLoginEnabled, NativeLoginOrigin: cfg.NativeLoginOrigin,
 			NativeLoginTokenExpiry: cfg.NPMLoginTokenExpiry,
@@ -692,6 +694,12 @@ func (l *lateRepositoryLifecycle) RefreshRepository(ctx context.Context, key str
 	}
 	return l.to.RefreshRepository(ctx, key) //nolint:wrapcheck // the consumer names what failed
 }
+
+// lateRepositories is the artifacts module's Repositories for the access
+// module, which is built first because the artifacts module needs its API.
+// buildModules sets the embedded value before it returns, so before any
+// call: with its lifecycles, which a binding over the store alone lacks.
+type lateRepositories struct{ artifactsapi.Repositories }
 
 // repositoryLifecycles runs each consumer's lifecycle in turn, inside the
 // repository change's transaction; the first failure stops it and rolls the

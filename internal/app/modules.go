@@ -193,12 +193,14 @@ func buildModules(ctx context.Context, cfg config.Config, d moduleDeps) (modules
 	if d.logging == nil {
 		d.logging = logging.New(d.log)
 	}
+	accessRepositories := &lateRepositories{}
 	acc, err := access.New(access.Deps{
 		Store: d.store, Authenticator: d.auth, Tokens: d.tokens, External: d.external,
 		SSOProviders:          nativeloginhttp.Registered{Source: d.signIn, Log: d.logging.Logger("artifactweave.access")},
 		HTTPSSOTrustedProxies: d.httpSSOTrusted, HTTPSSOChanged: d.httpSSO.Invalidate,
 		NativeRepository:    nativeRepository(d.store),
 		ProjectRepositories: repos.NewProjectRepositoryReader(d.store),
+		Repositories:        accessRepositories,
 		Settings:            cfg.Access(),
 		Log:                 d.logging.Logger("artifactweave.access"),
 	})
@@ -243,6 +245,7 @@ func buildModules(ctx context.Context, cfg config.Config, d moduleDeps) (modules
 		return modules{}, fmt.Errorf("artifacts: %w", err)
 	}
 	artifactsAPI := art.API()
+	accessRepositories.Repositories = artifactsAPI.Repositories
 	conf, err := configuration.New(configuration.Deps{
 		Store:           d.store,
 		Repositories:    artifactsAPI.Repositories,
