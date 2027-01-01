@@ -240,7 +240,7 @@ components:
           type: array
         selectedEnvironments:
           description: 'Optional within this object. release_bundle_v2_promotion: the stages whose promotions match,
-            compared with regard to case. Empty matches none.'
+            compared with regard to case. That domain requires at least one and no null, and answers 400 without.'
           items:
             type: string
           type: array
@@ -250,7 +250,8 @@ components:
               type: string
             type: array
           description: 'Optional within this object. release_bundle_v2: map from the release bundle repository key to
-            the bundle names that match, such as {"release-bundles-v2": ["app"]}. An empty list matches none.'
+            the bundle names that match, such as {"release-bundles-v2": ["app"]}. An empty list of names matches none.
+            That domain requires an entry here or anyReleaseBundle true, and answers 400 without either.'
           type: object
         stages:
           description: 'Optional within this object. app_trust: lifecycle stages whose events match.'

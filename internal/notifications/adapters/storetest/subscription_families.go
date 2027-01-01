@@ -4,6 +4,7 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/notifications/core/model"
 	"github.com/weaveplatform/artifactweave/internal/notifications/core/port"
 	webhooksvc "github.com/weaveplatform/artifactweave/internal/notifications/core/webhook"
@@ -46,7 +47,8 @@ func RunSubscriptionFamilies(t *testing.T, newStore Factory) {
 					Criteria: model.WebhookCriteria{
 						AnyLocal: true, AnyBuild: true, AnyReleaseBundle: true,
 						IncludePatterns: []string{"**"}, SelectedReleaseBundles: map[string][]string{"bundle": {"1"}},
-						Extra: map[string]any{"futureCondition": map[string]any{"nested": []any{"unchanged", true}}},
+						SelectedEnvironments: []string{"DEV"},
+						Extra:                map[string]any{"futureCondition": map[string]any{"nested": []any{"unchanged", true}}},
 					},
 					Handlers: []webhooksvc.HandlerInput{{Type: handler, URL: "https://receiver.example/hook"}},
 				}
@@ -62,5 +64,18 @@ func RunSubscriptionFamilies(t *testing.T, newStore Factory) {
 	}
 	if list := storekit.Get[[]webhooksvc.View](t)(svc.List(ctx, port.WebhookFilter{})); len(list) != 30 {
 		t.Fatalf("stored %d configurations, want 24 provider resources and 6 later-domain variants", len(list))
+	}
+	// Criteria that are refused now were accepted before: one stored with
+	// them is still read.
+	for _, domain := range []model.WebhookDomain{model.DomainReleaseBundleV2, model.DomainReleaseBundleV2Promotion} {
+		in := webhooksvc.Input{
+			Key: "empty-" + string(domain), Enabled: true, Domain: domain, EventTypes: []string{string(domain) + "_started"},
+			Handlers: []webhooksvc.HandlerInput{{Type: model.HandlerWebhook, URL: "https://receiver.example/hook"}},
+		}
+		storekit.WantErr(t, (webhooksvc.Validator{}).Validate(ctx, in), kernel.ErrInvalid)
+		storekit.Get[webhooksvc.View](t)(svc.Create(ctx, in))
+		if read := storekit.Get[webhooksvc.View](t)(svc.Get(ctx, in.Key)); !read.Enabled || read.Criteria.AnyReleaseBundle {
+			t.Fatalf("a stored subscription with empty criteria reads %+v", read)
+		}
 	}
 }

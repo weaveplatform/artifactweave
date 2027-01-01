@@ -322,10 +322,10 @@ type EventFilterCriteria struct {
 	// SelectedBuilds Optional within this object. Build domain: build names that match, in addition to anyBuild.
 	SelectedBuilds *[]string `json:"selectedBuilds,omitempty"`
 
-	// SelectedEnvironments Optional within this object. release_bundle_v2_promotion: the stages whose promotions match, compared with regard to case. Empty matches none.
+	// SelectedEnvironments Optional within this object. release_bundle_v2_promotion: the stages whose promotions match, compared with regard to case. That domain requires at least one and no null, and answers 400 without.
 	SelectedEnvironments *[]string `json:"selectedEnvironments,omitempty"`
 
-	// SelectedReleaseBundles Optional within this object. release_bundle_v2: map from the release bundle repository key to the bundle names that match, such as {"release-bundles-v2": ["app"]}. An empty list matches none.
+	// SelectedReleaseBundles Optional within this object. release_bundle_v2: map from the release bundle repository key to the bundle names that match, such as {"release-bundles-v2": ["app"]}. An empty list of names matches none. That domain requires an entry here or anyReleaseBundle true, and answers 400 without either.
 	SelectedReleaseBundles *map[string][]string `json:"selectedReleaseBundles,omitempty"`
 
 	// Stages Optional within this object. app_trust: lifecycle stages whose events match.
