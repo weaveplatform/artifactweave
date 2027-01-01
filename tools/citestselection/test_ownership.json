@@ -712,6 +712,7 @@
     "test/server/releases": [
       "annotate_test.go",
       "create_test.go",
+      "foundation_test.go",
       "read_test.go",
       "releases_test.go",
       "sources_test.go"

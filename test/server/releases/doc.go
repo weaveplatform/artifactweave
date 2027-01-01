@@ -63,7 +63,9 @@
 // TestAccBundleV2FromBuildRefusals, TestAccBundleV2FromBundles,
 // TestAccBundleV2FromPackage, TestAccBundleV2SourcesMixed,
 // TestAccBundleV2ManifestResolution and TestAccBundleV2ClientBodies, the
-// last over the bodies in testdata as jf sends them. read_test.go:
+// last over the bodies in testdata as jf sends them. foundation_test.go:
+// TestAccBundleV2Foundation, the row and the file of a version in one
+// transaction and neither after a failure in it. read_test.go:
 // TestAccBundleV2ReadVersion, TestAccBundleV2ListVersions,
 // TestAccBundleV2Latest and TestAccBundleV2NamesAndGroups. annotate_test.go:
 // TestAccBundleV2Existence, TestAccBundleV2SearchByArtifact,
