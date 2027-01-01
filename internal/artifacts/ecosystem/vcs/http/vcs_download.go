@@ -87,9 +87,41 @@ func vcsArchiveURLPolicy(
 	}
 }
 
+// cachedArchive is the path 7.184.0 caches the archive of a tag, a branch
+// (heads) or a commit at, which a remote's include and exclude patterns are
+// written for.
+func cachedArchive(owner, name, kind, ref, commit, ext string) string {
+	folder, file := kind, name+"-"+ref+"-"+commit+"."+ext
+	switch kind {
+	case "heads":
+		folder = "branches"
+	case "commits":
+		file = name + "-" + commit + "." + ext
+	}
+	return owner + "/" + name + "/" + folder + "/" + ref + "/" + file
+}
+
+// releaseArchive is the path 7.184.0 caches the archive of a release at,
+// which names no commit.
+func releaseArchive(owner, name, release, ext string) string {
+	return owner + "/" + name + "/releases/" + release + "/" + name + "-" + release + "." + ext
+}
+
 func (s VCSAPI) vcsArchive(
 	ctx context.Context,
 	key, owner, name, kind, ref, ext, propertyFilter string,
+) (vcsServed, error) {
+	return s.vcsArchiveAt(ctx, key, owner, name, kind, ref, ext, propertyFilter, func(commit string) string {
+		return cachedArchive(owner, name, kind, ref, commit, ext)
+	})
+}
+
+// vcsArchiveAt is vcsArchive of an archive, or of the file selected from
+// one, that 7.184.0 caches at cached for the reference's commit.
+func (s VCSAPI) vcsArchiveAt(
+	ctx context.Context,
+	key, owner, name, kind, ref, ext, propertyFilter string,
+	cached func(commit string) string,
 ) (vcsServed, error) {
 	if !ValidExtension(ext) || kind != "tags" && kind != "heads" && kind != "commits" {
 		return vcsServed{}, apierror.New(http.StatusBadRequest, "invalid VCS archive request")
@@ -133,6 +165,7 @@ func (s VCSAPI) vcsArchive(
 	resource := source.Resource{
 		Kind:              source.ResourceKindArtifact,
 		Path:              permissionPath + "/" + name + "-" + commit + "." + ext,
+		PolicyPath:        cached(commit),
 		ExternalURL:       target.String(),
 		CheckURL:          vcsArchiveURLPolicy(a.repo, owner, name, target),
 		NoCrossOriginAuth: true,
@@ -322,7 +355,7 @@ func (s VCSAPI) DownloadVcsRelease(
 	ctx context.Context,
 	req artgen.DownloadVcsReleaseRequestObject,
 ) (artgen.DownloadVcsReleaseResponseObject, error) {
-	a, err := s.vcsArchive(
+	a, err := s.vcsArchiveAt(
 		ctx,
 		req.RepoKey,
 		req.UserOrg,
@@ -331,6 +364,9 @@ func (s VCSAPI) DownloadVcsRelease(
 		req.ReleaseName,
 		vcsExt(req.Params.Ext),
 		"",
+		func(string) string {
+			return releaseArchive(req.UserOrg, req.Repo, req.ReleaseName, vcsExt(req.Params.Ext))
+		},
 	)
 	if err != nil {
 		return nil, err
@@ -495,7 +531,15 @@ func (s VCSAPI) vcsArchiveFile(
 	a vcsAccess,
 	key, owner, name, kind, ref, filename string,
 ) ([]byte, time.Time, error) {
-	tarball, err := s.vcsArchive(ctx, key, owner, name, kind, ref, "tar.gz", "")
+	// 7.184.0 caches the file itself, so an exclude of **/*.tar.gz refuses
+	// the archive and not a file within it.
+	tarball, err := s.vcsArchiveAt(ctx, key, owner, name, kind, ref, "tar.gz", "", func(string) string {
+		folder := kind
+		if kind == "heads" {
+			folder = "branches"
+		}
+		return owner + "/" + name + "/" + folder + "/" + ref + "/" + filename
+	})
 	if err != nil {
 		return nil, time.Time{}, err
 	}

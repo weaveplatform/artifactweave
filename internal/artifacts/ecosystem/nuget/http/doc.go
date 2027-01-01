@@ -66,9 +66,12 @@
 //     request's path, while search, autocomplete, the v2 listing and the
 //     service documents keep their answers. A .nuspec takes its .nupkg's
 //     check, and a symbol file the policy refuses answers the refusal
-//     rather than NuGet's own 404. A remote's documents and feeds check its
-//     blackout alone, so a pattern on a .nupkg refuses only the .nupkg and
-//     its .nuspec and leaves the version listed.
+//     rather than NuGet's own 404. A remote's patterns judge its .nupkg at
+//     the root, where 7.184.0 caches it, so one on a .nupkg refuses only the
+//     .nupkg and its .nuspec and leaves the version listed, and an exclude
+//     that names the package refuses its registration and its own v2 feed
+//     too (remote_policy.go). Its searches, listings and flat container
+//     version lists check its blackout alone.
 //   - A repository with forceNugetAuthentication on answers an anonymous
 //     request 401 with the Basic challenge before routing, because the
 //     NuGet client sends its credentials only after a 401.

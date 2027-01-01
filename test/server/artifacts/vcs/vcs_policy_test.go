@@ -72,6 +72,31 @@ func TestAccVCSRefsFollowThePolicyAtTheirCachedPath(t *testing.T) {
 			base+"downloadCommit/vcs-gitlab/team/project/"+vcsTestOID, "reader", "")
 		wantStatus(t, commit, http.StatusOK)
 	}
+	// Captured on 7.184.0: an archive is judged where it is cached, and a
+	// file within one at its own path, so **/*.tar.gz leaves the file.
+	const release = "releases/v1.0.0/project-v1.0.0.tar.gz"
+	archives := map[string]string{
+		"downloadTag/vcs-gitlab/team/project/v1.0.0":     "tags/v1.0.0/project-v1.0.0-" + vcsTestOID + ".tar.gz",
+		"downloadBranch/vcs-gitlab/team/project/main":    "branches/main/project-main-" + vcsTestOID + ".tar.gz",
+		"downloadRelease/vcs-gitlab/team/project/v1.0.0": release,
+		"downloadCommit/vcs-gitlab/team/project/" + vcsTestOID: "commits/" + vcsTestOID +
+			"/project-" + vcsTestOID + ".tar.gz",
+	}
+	file := base + "downloadTagFile/vcs-gitlab/team/project/v1.0.0!README.md"
+	for path, cached := range archives {
+		for _, exclude := range []string{"**/*.tar.gz", "team/project/" + cached} {
+			patch(func(c *repo.Config) { c.ExcludesPattern = &exclude })
+			refused(path, "The repository 'vcs-gitlab' rejected the artifact "+
+				"'vcs-gitlab:team/project/"+cached+"' due to its include/exclude pattern settings.")
+			wantStatus(t, w.do(http.MethodGet, file, "reader", ""), http.StatusOK)
+		}
+	}
+	exclude := "**/README.md"
+	patch(func(c *repo.Config) { c.ExcludesPattern = &exclude })
+	wantStatus(t, w.do(http.MethodGet, file, "reader", ""), http.StatusNotFound)
+	for path := range archives {
+		wantStatus(t, w.do(http.MethodGet, base+path, "reader", ""), http.StatusOK)
+	}
 	on := true
 	patch(func(c *repo.Config) { c.ExcludesPattern, c.BlackedOut = nil, &on })
 	refused("tags/vcs-gitlab/team/project", "The repository 'vcs-gitlab' is blacked out "+

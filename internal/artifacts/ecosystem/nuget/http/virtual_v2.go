@@ -205,7 +205,11 @@ func (h handler) remoteV2Cursor(r *http.Request, id string) (nugetfmt.FeedCursor
 	if err != nil {
 		return nil, s, err
 	}
-	all, err := s.legacyCollect(target, id)
+	collect := s.legacyCollect
+	if id != "" {
+		collect = s.ownFeed
+	}
+	all, err := collect(target, id)
 	if err != nil {
 		return nil, s, err
 	}
@@ -234,7 +238,8 @@ func (h handler) remoteV2Cursor(r *http.Request, id string) (nugetfmt.FeedCursor
 					return out, false, fmt.Errorf("nuget virtual member authority: %w", err)
 				}
 			}
-			if generic.CheckDownload(pkgroute.RequestFrom(r).Repo, path, false) != nil {
+			p := remotePackage{published: e.entry.meta.ID, legacy: true}
+			if p.check(pkgroute.RequestFrom(r).Repo, name, e.entry.meta.Version) != nil {
 				continue
 			}
 			out.Versions = append(
@@ -519,7 +524,9 @@ func (h handler) virtualV2Download(w http.ResponseWriter, r *http.Request, id, v
 				h.k.Error(w, r, err)
 				return
 			}
-			result, err := owner.session.packageResult(r.Context(), id, key, target, owner.remote.entry.checks, false)
+			result, err := owner.session.packageResult(r.Context(), id, key, remotePackage{
+				target: target, checks: owner.remote.entry.checks, published: owner.meta.ID, legacy: true,
+			}, false)
 			if nugetPassedOver(err) {
 				h.k.WarnPassedOver(mr, err)
 				continue

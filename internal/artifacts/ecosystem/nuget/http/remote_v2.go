@@ -135,7 +135,8 @@ func (s *remoteSession) xmlDocument(
 		Method:           http.MethodGet,
 		PermissionFolder: true,
 		PermissionPath:   id,
-		// The blackout alone refuses a feed, for the reasons document gives.
+		// The blackout alone is checked here: a package's own feed has its
+		// path, which ownFeed judges, and a listing or a search has none.
 		BlackoutOnly: true,
 		Accept:       "application/atom+xml, application/xml, text/xml",
 		ExpectedContentTypes: []string{
@@ -272,7 +273,9 @@ func (s *remoteSession) legacyDownload(
 			s.h.k.Error(w, s.r, e)
 			return
 		}
-		s.deliverPackage(ctx, w, id, key, target, entry.entry.checks, false)
+		s.deliverPackage(ctx, w, id, key, remotePackage{
+			target: target, checks: entry.entry.checks, published: entry.entry.meta.ID, legacy: true,
+		}, false)
 		return
 	}
 	s.h.k.Error(w, s.r, notFound(s.r))

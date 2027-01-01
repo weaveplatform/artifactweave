@@ -14,7 +14,6 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/artifacts/adapters/http/pkgroute"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/remote/source"
 	nugetfmt "github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem/nuget"
-	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/archive"
 )
 
@@ -92,11 +91,11 @@ func (s *remoteSession) flat(ctx context.Context, w http.ResponseWriter, p []str
 	s.packageFile(ctx, w, id, key, nuspec)
 }
 
-func (s *remoteSession) packageTarget(id, key string) (string, kernel.Checksums, error) {
+func (s *remoteSession) packageTarget(id, key string) (remotePackage, error) {
 	if hv, ok := s.preferredHive(); ok {
 		vs, err := s.registrations(hv, id)
 		if err != nil {
-			return "", kernel.Checksums{}, err
+			return remotePackage{}, err
 		}
 		for _, v := range vs {
 			if v.key == key {
@@ -106,18 +105,18 @@ func (s *remoteSession) packageTarget(id, key string) (string, kernel.Checksums,
 				if target == "" {
 					target = stringField(d, "packageContent")
 				}
-				return target, checks, err
+				return remotePackage{target: target, checks: checks, published: stringField(d, "id")}, err
 			}
 		}
-		return "", kernel.Checksums{}, notFound(s.r)
+		return remotePackage{}, notFound(s.r)
 	}
 	// A minimal v3 feed may expose only PackageBaseAddress. No invented hash or
 	// registration resource is required; native signature verification still runs.
 	base, err := s.endpoint("flatcontainer/")
 	if err != nil {
-		return "", kernel.Checksums{}, err
+		return remotePackage{}, err
 	}
-	return appendResource(base, id, key, id+"."+key+".nupkg"), kernel.Checksums{}, nil
+	return remotePackage{target: appendResource(base, id, key, id+"."+key+".nupkg")}, nil
 }
 
 func (s *remoteSession) packageFile(
@@ -136,22 +135,22 @@ func (s *remoteSession) packageFile(
 	if !s.h.k.Require(w, s.r, path, api.ActionRead) {
 		return
 	}
-	target, checks, err := s.packageTarget(id, key)
+	p, err := s.packageTarget(id, key)
 	if err != nil {
 		s.h.k.Error(w, s.r, err)
 		return
 	}
-	s.deliverPackage(ctx, w, id, key, target, checks, nuspec)
+	s.deliverPackage(ctx, w, id, key, p, nuspec)
 }
 
 func (s *remoteSession) deliverPackage(
 	ctx context.Context,
 	w http.ResponseWriter,
-	id, key, target string,
-	checks kernel.Checksums,
+	id, key string,
+	p remotePackage,
 	nuspec bool,
 ) {
-	result, err := s.packageResult(ctx, id, key, target, checks, nuspec)
+	result, err := s.packageResult(ctx, id, key, p, nuspec)
 	if err != nil {
 		s.h.k.Error(w, s.r, err)
 		return
@@ -161,12 +160,17 @@ func (s *remoteSession) deliverPackage(
 
 // Return source failures before writing so a virtual can pass over an absent
 // binary without committing a response from a member that cannot serve it.
-func (s *remoteSession) packageResult(ctx context.Context, id, key, target string, checks kernel.Checksums, nuspec bool) (source.Result, error) {
+func (s *remoteSession) packageResult(ctx context.Context, id, key string, p remotePackage, nuspec bool) (source.Result, error) {
 	path := remotePackagePath(id, key)
 	if err := s.fence(ctx); err != nil {
 		return source.Result{}, fmt.Errorf("nuget package authority: %w", pkgroute.SourceError(err, false))
 	}
+	policy, other := p.names(id, key)
+	if err := checkExcluded(pkgroute.RequestFrom(s.r).Repo, other); err != nil {
+		return source.Result{}, err
+	}
 	resource := pkgroute.Resource(s.r, path, "")
+	resource.PolicyPath = policy
 	resource.Method = http.MethodGet
 	if nuspec {
 		resource.Range = ""
@@ -174,8 +178,8 @@ func (s *remoteSession) packageResult(ctx context.Context, id, key, target strin
 		resource.IfNoneMatch = ""
 		resource.IfModifiedSince = ""
 	}
-	resource.ExternalURL = target
-	resource.Checksums = checks
+	resource.ExternalURL = p.target
+	resource.Checksums = p.checks
 	resource.Query = ""
 	resource.Accept = "application/octet-stream"
 	// Admission sees complete bytes even when the downstream asked for HEAD or

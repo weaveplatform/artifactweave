@@ -3,7 +3,7 @@
 Configure a `nuget` remote with its upstream `url` and `v3FeedUrl`, then point .NET at
 `/artifactory/api/nuget/v3/<repository>/index.json`. Upstream credentials belong to the
 repository configuration. A client uses its own artifactweave credentials and needs
-Read permission; cache population does not require Deploy. `forceNugetAuthentication`
+Read permission, and Deploy to fill the cache with an archive not yet in it. `forceNugetAuthentication`
 challenges anonymous clients before discovery, so NuGet can supply its credentials.
 
 The service index discovers the upstream flat container, registration hives, search,
@@ -18,6 +18,13 @@ reads aggregate configured readable members as described below.
 
 Package identities are case-insensitive and versions use NuGet normalization. A cached
 archive's canonical permission path is `<lower-id>/<normalized-version>/<lower-id>.<normalized-version>.nupkg`.
+The repository's include and exclude patterns use another path, the one Artifactory 7.184.0
+caches the archive at: `<id>.<normalized-version>.nupkg` at the root of the repository, in
+lower case for v3 and as the publisher wrote the id for v2. An exclude pattern is tried in
+both cases. One that names the package, such as `**/Newtonsoft.*/**`, also refuses its
+registration (`.nuGetV3/registration-semver2/<id>/index.json`) and its own v2 feed
+(`.nuget/<id>/<hash>/feed`) with 404; search still finds it. Filling the cache asks Deploy
+at the same path. A pattern on the folder `<lower-id>/` refuses nothing.
 Versions, registration pages/leaves and search/autocomplete responses disclose only
 readable archives. Every disclosed path is checked again immediately before delivery.
 Dependency ranges, listed/unlisted state, SemVer2 rules and compatible catalog metadata

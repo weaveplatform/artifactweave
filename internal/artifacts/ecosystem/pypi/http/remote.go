@@ -377,15 +377,23 @@ func (h handler) remoteArtifact(r *http.Request, p pkgroute.Path) (source.Result
 	return source.Result{}, notFound(r)
 }
 
+// pythonHosted serves pypi.org's files, below packages/.
+const pythonHosted = "files.pythonhosted.org"
+
 // filePolicyPath is the path the remote's download policy is checked at for
 // f and every document about it (remoteFileResource), or "" when f's
-// upstream URL gives no item path.
+// upstream URL gives no item path. 7.184.0 caches a file at its upstream
+// URL's path, and one of pypi.org's without that host's packages/.
 func filePolicyPath(f remoteFile) string {
 	u, err := url.Parse(f.target)
 	if err != nil {
 		return ""
 	}
-	if path := strings.Trim(u.Path, "/"); itemPath(path) {
+	path := strings.Trim(u.Path, "/")
+	if strings.EqualFold(u.Hostname(), pythonHosted) {
+		path = strings.TrimPrefix(path, "packages/")
+	}
+	if itemPath(path) {
 		return path
 	}
 	return ""
@@ -393,13 +401,11 @@ func filePolicyPath(f remoteFile) string {
 
 // remoteFileResource is the read of path, f or, after suffix, its core
 // metadata or signature. The remote's download policy is checked at the
-// path 7.x caches f at, its upstream URL's path, which for PyPI.org is
-// packages/<a>/<b>/<hash>/<file> (RTFACT-31147), rather than at path:
-// JFrog's support answer quoted on RTFACT-17256 has a project's name in a
-// pattern not stop retrieval, as files are stored by hash. The metadata
-// and signature take f's check, as decision 0032 checks a sidecar at its
-// file. [I] The path 7.x keeps a file from another upstream at is not
-// known (#216).
+// path 7.x caches f at (filePolicyPath), which for PyPI.org is
+// <a>/<b>/<hash>/<file>, rather than at path: JFrog's support answer
+// quoted on RTFACT-17256 has a project's name in a pattern not stop
+// retrieval, as files are stored by hash. The metadata and signature take
+// f's check, as decision 0032 checks a sidecar at its file.
 func (h handler) remoteFileResource(
 	r *http.Request,
 	f remoteFile,
