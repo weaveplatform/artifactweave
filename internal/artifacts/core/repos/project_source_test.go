@@ -11,6 +11,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/app/adapters/inmem"
 	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/core/item"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/port"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/apierror"
@@ -114,6 +115,68 @@ func TestUnitProjectScopedRemoteCreateRules(t *testing.T) {
 	}
 	if got, _ := db.Repos().Get(ctx, "beta-npm"); got.UpstreamRepoKey != "" || got.ProjectScoped() || got.URL == "" {
 		t.Fatalf("converted remote: %+v", got)
+	}
+	// It says so for as long as it lives, also when a full update leaves the
+	// field out, since its cache may hold what it read through the share.
+	plain.ProjectScopedReadUpstream = nil
+	if err := r.Update(ctx, plain); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := db.Repos().Get(ctx, "beta-npm"); err != nil || !got.LeftProjectSource() {
+		t.Fatalf("the remote forgot that it was project-scoped: %+v %v", got, err)
+	}
+}
+
+// TestUnitRemoteLeavingItsProjectSourceOwesItsCache: the update that gives a
+// project-scoped remote a URL queues the emptying of its cache in its own
+// transaction, and no other update does. A remote that never was
+// project-scoped is not marked as one that was, whatever a client sends, so
+// its readers look nothing up.
+func TestUnitRemoteLeavingItsProjectSourceOwesItsCache(t *testing.T) {
+	ctx := context.Background()
+	db, projects := sourceWorld(t)
+	r := NewRepositories(db, testKeys, projects)
+	scoped := scopedRemote("beta-npm", "beta", "alpha-npm", repo.NPM)
+	off := false
+	plain := *repo.Defaults(&repo.Config{
+		Key: "plain-npm", Class: repo.Remote, PackageType: repo.NPM, URL: "https://registry.npmjs.org", ProjectScopedReadUpstream: &off,
+	})
+	for _, c := range []repo.Config{scoped, plain} {
+		if err := r.Create(ctx, c); err != nil {
+			t.Fatal(err)
+		}
+		if err := r.Update(ctx, c); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := db.WorkQueue().Get(ctx, item.KindCacheLeaving, c.Key); !errors.Is(err, kernel.ErrNotFound) {
+			t.Errorf("%s owes a renewal: %v", c.Key, err)
+		}
+	}
+	if got, err := db.Repos().Get(ctx, plain.Key); err != nil || got.LeftProjectSource() {
+		t.Errorf("a remote that never was project-scoped: %+v %v", got, err)
+	}
+
+	scoped.ProjectScopedReadUpstream, scoped.UpstreamRepoKey, scoped.URL = nil, "", "https://registry.npmjs.org"
+	failed := errors.New("the rest of the save")
+	if err := db.Tx(ctx, func(ctx context.Context) error {
+		if err := r.Update(ctx, scoped); err != nil {
+			return err
+		}
+		return failed
+	}); !errors.Is(err, failed) {
+		t.Fatal(err)
+	}
+	if _, err := db.WorkQueue().Get(ctx, item.KindCacheLeaving, scoped.Key); !errors.Is(err, kernel.ErrNotFound) {
+		t.Errorf("an update that was rolled back left its work: %v", err)
+	}
+	if err := r.Update(ctx, scoped); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.WorkQueue().Get(ctx, item.KindCacheLeaving, scoped.Key); err != nil {
+		t.Errorf("no work is queued: %v", err)
+	}
+	if got, err := db.Repos().Get(ctx, scoped.Key); err != nil || !got.LeftProjectSource() {
+		t.Errorf("the remote does not say that it was project-scoped: %+v %v", got, err)
 	}
 }
 

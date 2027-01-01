@@ -47,8 +47,9 @@ func Connectable(producer repo.Config, project string, t repo.PackageType, share
 // to c, a create when stored is nil and otherwise an update of stored,
 // inside the write's guarded transaction:
 //
-//   - A remote that is not project-scoped keeps no connection, and a
-//     repository of another class none of the three fields.
+//   - A remote that is not project-scoped keeps no connection, only that it
+//     once had one, and a repository of another class none of the three
+//     fields.
 //   - A project-scoped remote belongs to a project; All Projects cannot
 //     connect (share-repositories-across-multiple-projects.md).
 //   - Its upstreamRepoKey must be connectable for its project
@@ -73,6 +74,14 @@ func (r repositories) prepareProjectSource(ctx context.Context, c *repo.Config, 
 	}
 	if !c.ProjectScoped() {
 		c.UpstreamRepoKey, c.UpstreamProjectKey = "", ""
+		// Whatever the request says of the field, it is false on a remote
+		// that once was project-scoped and absent on every other, so that the
+		// cache's readers can tell them apart and look no further at one that
+		// never was (repo.Config.LeftProjectSource).
+		c.ProjectScopedReadUpstream = nil
+		if stored != nil && stored.ProjectScopedReadUpstream != nil {
+			c.ProjectScopedReadUpstream = new(bool)
+		}
 		return nil
 	}
 	if c.ProjectKey == "" {

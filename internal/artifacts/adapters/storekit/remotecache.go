@@ -27,6 +27,8 @@ type Stores interface {
 // through NewRemoteCache, which maintains CAS and raw blob references.
 type RemoteCacheRecords interface {
 	Source(context.Context, string) (model.RemoteSourceState, error)
+	// PeekSource is Source without the lock.
+	PeekSource(context.Context, string) (model.RemoteSourceState, error)
 	PutSource(context.Context, string, model.RemoteSourceState) error
 	Entry(context.Context, model.RemoteCacheKey) (model.RemoteCacheEntry, error)
 	PutEntry(context.Context, model.RemoteCacheEntry) error
@@ -373,6 +375,10 @@ func (c remoteCache) invalidateEntry(
 
 func (c remoteCache) State(ctx context.Context, key string) (model.RemoteSourceState, error) {
 	return c.records.Source(ctx, key) //nolint:wrapcheck // the records name the operation
+}
+
+func (c remoteCache) PeekState(ctx context.Context, key string) (model.RemoteSourceState, error) {
+	return c.records.PeekSource(ctx, key) //nolint:wrapcheck // the records name the operation
 }
 
 func (c remoteCache) PutState(ctx context.Context, key string, s model.RemoteSourceState) error {

@@ -411,12 +411,29 @@ type Config struct {
 	// Only Full sets it, and Relevant takes out what it leaves out; nothing
 	// stores or decodes it.
 	Shown []string `json:"-" descriptor:"-"`
+
+	// Withheld is true of a project-scoped remote whose project no longer
+	// holds the share it reads through, or whose cache was read from a former
+	// source, so that what it cached may be read by no one (owner decision 5,
+	// #487). It is the answer of the moment the
+	// configuration was read (projectsource.Repositories sets it), not a
+	// setting: nothing stores or decodes it, and a comparison of two
+	// configurations as settings leaves it out.
+	Withheld bool `json:"-" descriptor:"-"`
 }
 
 // ProjectScoped reports whether c is a project-scoped remote: a remote whose
 // projectScopedReadUpstream is true.
 func (c Config) ProjectScoped() bool {
 	return c.Class == Remote && c.ProjectScopedReadUpstream != nil && *c.ProjectScopedReadUpstream
+}
+
+// LeftProjectSource reports whether c is a remote that says it is not
+// project-scoped rather than leaving it out, as one that was and now has a
+// URL does: saving it keeps the false, and takes it from a remote that never
+// was (core/repos). Its cache may still hold files it read through a share.
+func (c Config) LeftProjectSource() bool {
+	return c.Class == Remote && c.ProjectScopedReadUpstream != nil && !*c.ProjectScopedReadUpstream
 }
 
 // UnmarshalJSON decodes a repository document. FlexBool already accepts both

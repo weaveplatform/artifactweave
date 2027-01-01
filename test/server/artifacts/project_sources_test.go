@@ -12,6 +12,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/app/config"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/adapters/upstream/fakeupstream"
+	"github.com/weaveplatform/artifactweave/internal/platform/sql/sqltest"
 	"github.com/weaveplatform/artifactweave/test/server/support"
 	"github.com/weaveplatform/artifactweave/test/server/support/harness"
 )
@@ -25,6 +26,7 @@ type projectSourceWorld struct {
 	t        *testing.T
 	h        *projectRouter
 	upstream *fakeupstream.Server
+	store    harness.Store
 }
 
 type projectRouter struct {
@@ -34,9 +36,20 @@ type projectRouter struct {
 
 func newProjectSourceWorld(t *testing.T) *projectSourceWorld {
 	t.Helper()
-	rt := harness.App(t, func(cfg *config.Config) { cfg.Bootstrap.AdminPassword = "pw" })
+	return newProjectSourceWorldOn(t, "sqlite")
+}
+
+func newProjectSourceWorldOn(t *testing.T, backend string) *projectSourceWorld {
+	t.Helper()
+	rt := harness.App(t, func(cfg *config.Config) {
+		cfg.Bootstrap.AdminPassword = "pw"
+		if backend == "postgres" {
+			cfg.Database.Driver = backend
+			cfg.Database.DSN = sqltest.ScratchDSN(t, sqltest.PostgresDSN(t))
+		}
+	})
 	up := fakeupstream.New(t, fakeupstream.Options{})
-	for _, name := range []string{"bob", "carol"} {
+	for _, name := range []string{"bob", "carol", "alice"} {
 		if err := rt.Store.Users().Create(t.Context(), accesstest.User{Name: name, PasswordHash: support.CheapHash}); err != nil {
 			t.Fatal(err)
 		}
@@ -54,14 +67,15 @@ func newProjectSourceWorld(t *testing.T) *projectSourceWorld {
 	}); err != nil {
 		t.Fatal(err)
 	}
+	projectSourceReaders(t, rt.Store)
 	h := harness.Router(harness.Config{
-		Store: rt.Store, Blobs: rt.Blobs, Auth: rt.Auth, Tokens: rt.Tokens, Keys: rt.Keys,
+		Store: rt.Store, Blobs: rt.Blobs, Work: rt.Work, Auth: rt.Auth, Tokens: rt.Tokens, Keys: rt.Keys,
 		RemoteSources: rt.Artifacts.RemoteSources(), RegistrySources: rt.Artifacts.RegistrySources(),
 		RemoteHTTP:   rt.Artifacts.RemoteHTTP(),
 		VirtualCache: rt.Artifacts.VirtualCache(), Logger: slog.New(slog.DiscardHandler),
 	})
 	rt.Artifacts.SetProjectSourceHandler(h)
-	w := &projectSourceWorld{t: t, upstream: up, h: &projectRouter{serve: func(method, path, user, body string) (int, string) {
+	w := &projectSourceWorld{t: t, upstream: up, store: rt.Store, h: &projectRouter{serve: func(method, path, user, body string) (int, string) {
 		headers := map[string]string{"Content-Type": "application/json"}
 		if user != "" {
 			headers = support.Basic(user, "pw")
@@ -259,6 +273,73 @@ func TestAccProjectScopedRemoteReadsThroughTheShare(t *testing.T) {
 	read = w.object("GET", "/artifactory/api/repositories/beta-generic", "admin", "", 200)
 	if _, ok := read["upstreamRepoKey"]; ok || read["url"] != w.upstream.URL {
 		t.Fatalf("converted remote: %v", read)
+	}
+}
+
+// TestAccProjectScopedRemoteRefusesEveryReadOnceRevoked holds two rows of
+// #487's matrix over SQLite and PostgreSQL. After an unshare, no form of a
+// read of the remote's own path is served from its warm copy: HEAD, a
+// range, a conditional request and a checksum file are refused as the GET
+// is. And the shared repository's project deleted and created again is
+// another project: its share is gone with it, and once the repository is
+// attached and shared again the copy cached under the old one is not
+// served.
+func TestAccProjectScopedRemoteRefusesEveryReadOnceRevoked(t *testing.T) {
+	for _, backend := range []string{"sqlite", "postgres"} {
+		t.Run(backend, func(t *testing.T) { testProjectScopedRemoteRevoked(t, backend) })
+	}
+}
+
+func testProjectScopedRemoteRevoked(t *testing.T, backend string) {
+	w := newProjectSourceWorldOn(t, backend)
+	w.want("PUT", "/artifactory/api/repositories/alpha-generic", "admin",
+		`{"rclass":"local","packageType":"generic","projectKey":"alpha"}`, 200)
+	w.want("PUT", "/artifactory/alpha-generic/dir/file.txt", "admin", "shared bytes", 201)
+	w.share("alpha-generic", "READ_ONLY_PROXIED")
+	w.want("PUT", "/artifactory/api/repositories/beta-generic", "admin", scopedGeneric, 200)
+
+	const file = "/artifactory/beta-generic/dir/file.txt"
+	warm := support.Do(t, w.h.h, http.MethodGet, file, support.Basic("bob", "pw"), "")
+	if warm.Code != http.StatusOK || warm.Body.String() != "shared bytes" || warm.Header().Get("ETag") == "" {
+		t.Fatalf("warm read: %d %s, ETag %q", warm.Code, warm.Body, warm.Header().Get("ETag"))
+	}
+	refused := func(when string) {
+		t.Helper()
+		for _, tc := range []struct{ name, method, path, header, value string }{
+			{"GET", http.MethodGet, file, "", ""},
+			{"HEAD", http.MethodHead, file, "", ""},
+			{"range", http.MethodGet, file, "Range", "bytes=0-3"},
+			{"conditional", http.MethodGet, file, "If-None-Match", warm.Header().Get("ETag")},
+			{"checksum file", http.MethodGet, file + ".sha256", "", ""},
+		} {
+			headers := support.Basic("bob", "pw")
+			if tc.header != "" {
+				headers[tc.header] = tc.value
+			}
+			rec := support.Do(t, w.h.h, tc.method, tc.path, headers, "")
+			if rec.Code != http.StatusForbidden || rec.Header().Get("X-Checksum-Sha256") != "" || strings.Contains(rec.Body.String(), "shared bytes") {
+				t.Errorf("%s, %s: %d %s %v", when, tc.name, rec.Code, rec.Body, rec.Header())
+			}
+		}
+	}
+	w.unshare("alpha-generic")
+	refused("after the unshare")
+	w.share("alpha-generic", "READ_ONLY_PROXIED")
+	if body := w.want("GET", file, "bob", "", 200); body != "shared bytes" {
+		t.Fatalf("read after the share is made again: %q", body)
+	}
+
+	w.want("DELETE", "/access/api/v1/projects/alpha", "admin", "", 204)
+	refused("after the project's deletion")
+	// The deleted project leaves its build-info repository behind, whose
+	// key the new project needs.
+	w.want("DELETE", "/artifactory/api/repositories/alpha-build-info", "admin", "", 200)
+	w.want("POST", "/access/api/v1/projects", "admin", `{"project_key":"alpha","display_name":"Another alpha"}`, 201)
+	w.want("PUT", "/access/api/v1/projects/_/attach/repositories/alpha-generic/alpha", "admin", "", 204)
+	w.want("PUT", "/artifactory/alpha-generic/dir/file.txt", "admin", "bytes of the new project", 201)
+	w.share("alpha-generic", "READ_ONLY_PROXIED")
+	if body := w.want("GET", file, "bob", "", 200); body != "bytes of the new project" {
+		t.Fatalf("read through the new project's share: %q", body)
 	}
 }
 

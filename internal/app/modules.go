@@ -319,8 +319,9 @@ func buildModules(ctx context.Context, cfg config.Config, d moduleDeps) (modules
 		return modules{}, fmt.Errorf("workers: %w", err)
 	}
 	evd, err := evidence.New(evidence.Deps{
-		Store: d.store, Access: accessAPI, Repositories: artifactsAPI.Repositories,
-		Files: artifactsAPI.EvidenceFiles, Packages: artifactsAPI.PackageIndex, EdgeRole: cfg.Distribution.EdgeRole,
+		Store: d.store, Access: accessAPI,
+		Repositories: evidenceRepositories(d.store, accessAPI),
+		Files:        artifactsAPI.EvidenceFiles, Packages: artifactsAPI.PackageIndex, EdgeRole: cfg.Distribution.EdgeRole,
 		Leads: artifactsAPI.LeadFiles, Builds: artifactsAPI.BuildSubjects,
 		TrustRoots: d.evidenceTrust.roots, TrustedSigners: d.evidenceTrust.signers,
 		Log: d.logging.Logger("artifactweave.evidence"), Work: d.work,

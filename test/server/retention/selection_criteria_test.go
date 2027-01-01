@@ -39,6 +39,13 @@ func folderPathRoutes(t *testing.T, db harness.Store) {
 	if got := w.request("PUT", policies+"/folder-policy", "admin", trimmed, 200).Body.String(); !strings.Contains(got, `"includedFolderPaths":["@scope/*"]`) {
 		t.Fatal("folder paths were not trimmed and deduplicated", got)
 	}
+	// A spelling 7.x does not have is no rule: it is neither stored nor taken
+	// for the real one.
+	guessed := strings.NewReplacer("includedFolderPaths", "includedPaths", "excludedFolderPaths", "excludedFolderPath").Replace(body)
+	w.request("PUT", policies+"/folder-policy", "admin", guessed, 200)
+	if read := w.request("GET", policies+"/folder-policy", "admin", "", 200).Body.String(); strings.Contains(read, "Path") {
+		t.Fatal("a guessed spelling was accepted", read)
+	}
 	for _, refused := range []string{`["@scope/*/x"]`, `["@scope/**"]`, `["*/-"]`} {
 		w.request("PUT", policies+"/folder-policy", "admin", strings.Replace(body, `["@scope/*"]`, refused, 1), 400)
 	}

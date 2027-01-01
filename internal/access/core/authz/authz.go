@@ -378,7 +378,17 @@ func (d *Decider) Actions(
 	case rt != accessapi.ResourceArtifact && !d.hasAppliedPermissions:
 		have = 0
 	}
-	return have & d.sharingCeiling(repo.Key)
+	return have & d.sharingCeiling(repo.Key) &^ withheld(rt, repo)
+}
+
+// withheld is the actions no subject holds on repo's rt resource whatever
+// its permissions: reading the artifacts of a Withheld repository. It comes
+// after every grant, an administrator's too.
+func withheld(rt accessapi.ResourceType, repo accessapi.Repo) accessapi.Actions {
+	if rt == accessapi.ResourceArtifact && repo.Withheld {
+		return accessapi.ActionRead
+	}
+	return 0
 }
 
 // Allows reports whether the subject holds every action in want on a file
@@ -436,7 +446,7 @@ func (d *Decider) AllowsAll(
 	case rt != accessapi.ResourceArtifact && !d.hasAppliedPermissions:
 		have = 0
 	}
-	return (have & d.sharingCeiling(repo.Key)).Has(want)
+	return (have & d.sharingCeiling(repo.Key) &^ withheld(rt, repo)).Has(want)
 }
 
 // RepoConfig reports whether a token scope lets the subject read a

@@ -13,6 +13,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/artifacts/adapters/http/pkgroute"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/model"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/core/port"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/registry"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/remote"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/remote/source"
@@ -35,7 +36,7 @@ func unsupportedVirtual(c repo.Config) error {
 // does: a permission target cannot name a virtual repository. The original
 // virtual image scope is checked once; member reads must not require new tokens.
 func virtualReadable(ctx context.Context, rs virtual.Repos, c repo.Config, name string, d accessapi.Decider) (bool, error) {
-	if d.Allows(accessapi.ResourceArtifact, accessapi.Repo{Key: c.Key, Class: string(c.Class)}, name+"/", accessapi.ActionRead) {
+	if d.Allows(accessapi.ResourceArtifact, port.Target(c), name+"/", accessapi.ActionRead) {
 		return true, nil
 	}
 	members, err := virtual.Members(ctx, rs, c, virtual.Options{Order: virtual.Stored})
@@ -51,7 +52,7 @@ func virtualReadable(ctx context.Context, rs virtual.Repos, c repo.Config, name 
 }
 
 func memberReadable(d accessapi.Decider, c repo.Config, name string) bool {
-	return d == nil || d.Allows(accessapi.ResourceArtifact, accessapi.Repo{Key: c.Key, Class: string(c.Class)}, name+"/", accessapi.ActionRead)
+	return d == nil || d.Allows(accessapi.ResourceArtifact, port.Target(c), name+"/", accessapi.ActionRead)
 }
 
 func (g *Registry) requireVirtual(r *http.Request, q Request) error {

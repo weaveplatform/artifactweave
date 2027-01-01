@@ -157,6 +157,8 @@
 //     the member's cache fill (#2497) among them. MemberRequest keeps
 //     its 400 for a nested virtual member, for a protocol that walks a
 //     virtual repository's own list.
+//   - A kept merge is of the sources its project-scoped members read: once
+//     one reads another, no request finds it (projectsource.CacheOf).
 //   - Merged keeps a merge only for a caller who may read the whole of
 //     every member its walk keeps, and all or none of the virtual
 //     repository itself, under a key holding those members; any other
@@ -297,7 +299,7 @@
 // PassedOver and Virtual), and root_test.go RequireRoot and
 // WarnPassedOver; merged_test.go covers Merged, MergedPart and
 // EvictMerged over a cache on a fake clock (expiry, periods, visibility,
-// member lists, a document gone, parts); item_test.go covers ItemKit and
+// member lists, a member's new source, a document gone, parts); item_test.go covers ItemKit and
 // Bind; source_result_test.go tests ServeResult from inside the
 // package; conditional_test.go covers ServeStream's conditional answers and
 // FileNotModified, and etag_test.go a file stream's SHA-1 ETag. Every

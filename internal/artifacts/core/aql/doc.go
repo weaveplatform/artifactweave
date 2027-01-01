@@ -177,7 +177,8 @@
 //     TestUnitFieldsAndRestrictions and TestUnitCheckRestrictedBuilds: the
 //     output rules and the restricted queries.
 //   - TestUnitResolve, TestUnitExpand and TestUnitRoots: repository keys and
-//     roots.
+//     roots. TestUnitResolveHidesWithheldRepositories: no query finds the
+//     items of a repository whose files may be read by no one.
 //   - TestUnitNest, TestUnitNestBudget, TestUnitNestErrors,
 //     TestUnitRelatedCases, TestUnitRelatedIncludes and
 //     TestUnitRelatedPropertyIncludes: the includes of related domains.

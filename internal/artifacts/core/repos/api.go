@@ -13,6 +13,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	artifactevents "github.com/weaveplatform/artifactweave/internal/artifacts/core/events"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/format"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/core/item"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/port"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/trash"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem/terraformbackend"
@@ -125,6 +126,14 @@ func (r repositories) Update(ctx context.Context, c repo.Config) error {
 		}
 		if err := r.st.Repos().Update(ctx, c); err != nil {
 			return err //nolint:wrapcheck // preserves upstream error identity
+		}
+		// In this transaction, so that nobody finds the remote with its URL
+		// and the cache it filled through the share without the work that is
+		// owed for it, by which readers know the cache is not its own.
+		if stored.ProjectScoped() && c.LeftProjectSource() {
+			if err := r.st.WorkQueue().Enqueue(ctx, item.KindCacheLeaving, c.Key, nil, time.Now().UTC()); err != nil {
+				return fmt.Errorf("queue the emptying of the cache of %s: %w", c.Key, err)
+			}
 		}
 		// Queued, not run here: a state that does not open must not refuse
 		// the update, as 7.161.26's PackageConfigurationChangesInterceptorImpl

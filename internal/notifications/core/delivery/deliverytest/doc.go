@@ -33,6 +33,6 @@
 //
 // # Status
 //
-// P21 OBS-01 (#1766). A JFrog trial (P19) compares the fixtures with
+// P19a OBS-01 (#1766). A JFrog trial (P19) compares the fixtures with
 // captured payloads and settles their [I] items.
 package deliverytest

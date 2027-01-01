@@ -56,7 +56,7 @@ available (owner decision 2, #487) [I].
 | Remote fields | `projectScopedReadUpstream`, `upstreamRepoKey` and `upstreamProjectKey` on every create, update, read and batch shape. A project-scoped remote needs a project and an `upstreamRepoKey` that is connectable for it, else 400; `url` is not required, and a `url`, user name, password, proxy, client certificate or custom headers sent with it are cleared (decision 4) [I]. `upstreamProjectKey` is derived from the shared repository's current owner on every read; a different one on input is 400 (decision 3) [I]. Reads write `url: ""`; the project-scoped remote's list row carries `upstreamRepoKey`, and every other row leaves it out: the list definition's prose calls it `null` there, but its example omits it, and 7.161.26's REST `JsonProvider` writes no null field (`NON_NULL`). The XML descriptor holds none of the three (decision 10) [I]. |
 | Discovery | `connectableRepos` lists the local and remote repositories another project shares with the path project in a proxied mode, by name or with every project; `targetPackageType`, `keySearch` (case-insensitive substring) and `limit` (first in key order) filter it [I]. `projectScopedConsumers` lists the connected project-scoped remotes of the path repository, `created` being the share time and `stages` the remote's environments (decision 7) [I]. A missing project or repository is 400 [I]. |
 | Reads | The remote reads the shared repository's own route on this server in process, as its caller, with a decider that allows on the shared repository only what the caller may do on the remote at the same path (decision 1). No token, credential or socket is used. A read-only share, or a caller without Write on the remote, reaches only what the shared repository stores or has cached. |
-| Revocation | Every read, warm or cold, rechecks the share before lookup, before delivery and before a fill is kept: an unshared, re-owned or deleted source answers 403 (decision 5) [I]; a cold read-only miss is 404. The shared repository's and the projects' incarnations are part of the remote's settings revision, so a source deleted and created again serves nothing cached from the old one. |
+| Revocation | Every read, warm or cold, rechecks the share before lookup, before delivery and before a fill is kept: an unshared, re-owned or deleted source answers 403 (decision 5) [I]; a cold read-only miss is 404. The shared repository's and the projects' incarnations, along the whole chain, are part of the remote's settings revision, so the remote fetches again from a source deleted and created again. The remote's cache holds files of one origin, those same incarnations: once the origin is another, what the old one left is withheld and removed in the background before the cache takes a file of the new one ([recreated sources](p19a-qualification.md#recreated-sources)). Every other route to a cached copy (the cache alias, archive entries, folder listings, storage API, searches, AQL, copy and move, virtual repositories) asks the permission decision, which grants Read on a disconnected remote's files to no one, administrators included; deleting them and repairing the remote keep working ([routes and answers](p19a-qualification.md#revocation-on-every-route)). |
 | Cycles and redirects | A save that would make a remote read itself through other project-scoped remotes, or a chain longer than 8, is refused with 400, batch updates included; a read checks the chain it came through again (decision 12) [I]. The shared repository is asked to stream, never to redirect (decision 9). |
 | Metadata | A project-scoped remote's metadata is cached per caller, since the shared repository filters it by the caller's rights; a miss the shared repository answered without fetching is not remembered for others [I]. |
 | Coverage | npm, Maven and generic natively (acceptance `project_scoped_remotes.feature`); Docker at the service level (decision 11); every adapter in the virtual conformance set through the share (`TestAccProjectScopedAdapterConformance`). JFrog names no package type a project-scoped remote cannot have, so every type with a remote class can have one [I]; see [Package types](#package-types). |
@@ -130,7 +130,7 @@ records main `621523d38`. The P11 authority foundation preserves these activatio
   [Source requests](../../internal/artifacts/adapters/http/pkgroute/source.go) derive the
   receiving project from repository configuration. Existing production revalidation uses
   [current identity and a fresh permission decider](../../internal/artifacts/core/remote/authority.go),
-  which P19a must extend with current project/share authority. Ordinary item and Docker
+  which P19a extends with current project/share authority. Ordinary item and Docker
   routes keep their distinct delivery seams under the same source policy.
 
 P9 registers only the external HTTP implementation. Neither a loopback URL nor an unknown
@@ -158,7 +158,7 @@ Standalone reads retain their existing value contract; a coherent combined snaps
 requires one caller transaction. No transaction may span upstream I/O or streaming.
 
 Project-aware publication must acquire the project guard before artifact repository/source
-and cache/item locks. P19a must compose that order into the existing publication checks;
+and cache/item locks. P19a composes that order into the existing publication checks;
 the current external-only source does not acquire project authority. The foundation does
 not resolve the missing sharing-mode wire API or discharge the completion matrix below.
 
@@ -229,7 +229,7 @@ repository and producer; it never presents the fetch as an administrator's read.
 | Self-reference or cycle | Refuse before commit, including a cycle introduced by a batch update. Runtime resolution also checks the visited-incarnation chain and a bounded depth, so stale/imported graphs cannot recurse indefinitely. |
 | Consumer project change | As implemented, the connection is checked when it is made or its `upstreamRepoKey` or package type changes; a later project change, unshare or source deletion leaves the remote saved and every read of it refused with 403 until it is repaired [I]. Existing cache/grants cannot move implicitly with the key. |
 
-P19a must extend the assignment model with a repository-wide sharing mode (`Direct` or
+P19a extends the assignment model with a repository-wide sharing mode (`Direct` or
 `ProjectAware`, on the wire the direct `READ_WRITE`/`READ_ONLY` and the proxied
 `READ_ONLY_PROXIED`/`READ_WRITE_PROXIED`), a share permission ceiling and a durable revision. Keep the set of
 receiving projects, including all-project shares, distinct from the producer owner.
@@ -238,7 +238,10 @@ as a separate concept. The wire field is `mode` and the status property
 `share_permissions` (7.174.0), which `project.ParseShareMode` resolves; the stored mode
 is the assignment's `ShareMode`. No connection table exists: `projectScopedConsumers`
 finds the connected remotes by their `upstreamRepoKey`, and the remote's settings
-revision binds the shared repository's and the projects' incarnations [I].
+revision binds the shared repository's and the projects' incarnations [I]. The remote's source state (`remote_sources`) records in `cache_origin` which
+of them its cached files came from. A remote given a URL owes the work
+`remote.cache-leaving` until what it read through the share is gone, and that
+work item, not `cache_origin`, is the mark.
 
 For each request, the P19a source authorizer performs these checks in order:
 
@@ -303,15 +306,19 @@ on a concurrent caller's authorized external fill.
 | Consumer source or project changes | Conditionally publish only against the old expected generation; old fills/refreshes cannot overwrite the new connection's cache. |
 | Producer item removed but repository/share survives | Distinct from revocation: normal freshness rules determine cached-content reuse. Source item absence alone does not grant new rights or erase consumer cache. Capture exact vendor behavior under #487. |
 
-Revocation is a database state change, not a best-effort purge job. P19a must update the
+Revocation is a database state change, not a best-effort purge job. P19a updates the
 share/connection revision in the same transaction as the mutation. Revalidation reads
 that revision and current authorization; background jobs and flight waiters must not
 reuse an old permit. Cache commit uses a conditional generation/revision check. If a
 source binding changed, discard the staged result and release its temporary references.
 
-The response admission point is the final authorization check before headers or a signed
-URL are handed to the client. A revocation committed before that point denies the request;
-bytes already delivered cannot be recalled. Do not hold a database transaction while
+On the remote's own routes the response admission point is the final authorization check
+before headers or a signed URL are handed to the client. A revocation committed before that
+point denies the request; bytes already delivered cannot be recalled. The routes that answer
+from stored items (the cache alias, storage API, searches and AQL) decide once, when the
+request first reads the remote's configuration: a revocation committed after that denies
+the next request, not the one under way. Deciding again at admission would repeat every read
+of the decision, five for each link of the chain and one for the cache's origin. Do not hold a database transaction while
 streaming. **[I]** Internal project reads must stream through the registry initially:
 ordinary object-store/CDN bearer URLs cannot enforce later unsharing. A future redirect
 needs a capability that rechecks the connection and policy on every redemption, and must
@@ -325,7 +332,8 @@ Use producer project `alpha`, consumer project `beta`, a same-format producer re
 and `beta-source` as the internal remote. A second consumer with different permissions
 must not inherit either the first consumer's cache identity or grant. Prove each row in
 store/service tests and native client acceptance where applicable; fake tests do not
-settle undocumented Artifactory statuses.
+settle undocumented Artifactory statuses. The [P19a qualification record](p19a-qualification.md)
+holds the proof of each row.
 
 | Case | Required proof |
 |---|---|
@@ -344,8 +352,8 @@ settle undocumented Artifactory statuses.
 
 JFrog's published definitions supply the wire evidence; the runtime edges no source
 settles keep an **[I]** mark and are listed in the PR and the research audit. They need
-no #216 entry. They are: the 403 after an unshare (also for a warm cache) and on a
-re-owned or deleted source; clearing a URL or HTTP settings sent with a project-scoped
+no #216 entry. They are: the 403 after an unshare (also for a warm cache, and for an
+administrator) and on a re-owned or deleted source; clearing a URL or HTTP settings sent with a project-scoped
 remote; the 400 for a different `upstreamProjectKey` and for a share in another mode;
 the wording of the refusals; the discovery filters' matching and order and their 400 for
 a missing project or repository; `stages`; the cycle check and the chain bound of 8;

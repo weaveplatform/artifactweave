@@ -12,6 +12,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/build"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/model"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/core/port"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/registry"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/search"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
@@ -73,7 +74,7 @@ func (a bundleAccess) Build(repoKey, path string, folder bool, want accessapi.Ac
 }
 
 func (a bundleAccess) Item(c repo.Config, path string, want accessapi.Actions) bool {
-	return a.d.Allows(accessapi.ResourceArtifact, accessapi.Repo{Key: c.Key, Class: string(c.Class)}, path, want)
+	return a.d.Allows(accessapi.ResourceArtifact, port.Target(c), path, want)
 }
 
 func (b bundleSources) Build(

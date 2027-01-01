@@ -14,6 +14,7 @@ import (
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/format"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/core/port"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/remote"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/remote/source"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/virtual"
@@ -188,7 +189,7 @@ func (s *listingWalk) open(ctx context.Context, prefix, last string, batch int) 
 					path := s.q.Name + "/" + tag + "/" + layout.ManifestFile
 					d, _ := accessapi.DeciderFrom(ctx)
 					if !m.accepts(path, false) ||
-						d != nil && !d.Allows(accessapi.ResourceArtifact, accessapi.Repo{Key: m.c.Key, Class: string(m.c.Class)}, path, accessapi.ActionRead) {
+						d != nil && !d.Allows(accessapi.ResourceArtifact, port.Target(m.c), path, accessapi.ActionRead) {
 						continue
 					}
 					return tag, true, nil
@@ -222,7 +223,7 @@ func (s *listingWalk) eligible(ctx context.Context, m listingMember) bool {
 		return true
 	}
 	d, _ := accessapi.DeciderFrom(ctx)
-	return d == nil || d.AllowsFolder(accessapi.ResourceArtifact, accessapi.Repo{Key: m.c.Key, Class: string(m.c.Class)}, s.q.Name, accessapi.ActionRead)
+	return d == nil || d.AllowsFolder(accessapi.ResourceArtifact, port.Target(m.c), s.q.Name, accessapi.ActionRead)
 }
 
 func (s *listingWalk) found(ctx context.Context) (bool, error) {

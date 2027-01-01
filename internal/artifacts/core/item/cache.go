@@ -169,6 +169,9 @@ func (s *Service) Cache(ctx context.Context, u CacheUpload) (CacheResult, error)
 		if err := s.Store.RemoteCache().Check(ctx, u.Token); err != nil {
 			return storeFault(ctx, fmt.Errorf("cache fence: %w", err))
 		}
+		if err := s.bindCacheOrigin(ctx, u.Repo); err != nil {
+			return storeFault(ctx, err)
+		}
 		now := s.now()
 		e := model.RemoteCacheEntry{
 			OriginalChecksums: d.Declared,

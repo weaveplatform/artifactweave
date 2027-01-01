@@ -419,7 +419,7 @@ type RouterConfig struct {
 func newRegistry(cfg RouterConfig, kit *itemkit.Kit) *dockerhttp.Registry {
 	o := dockerhttp.Options{
 		Sources:        cfg.RegistrySources,
-		Store:          cfg.Store,
+		Store:          content(cfg),
 		Blobs:          cfg.Blobs,
 		SubdomainMatch: cfg.DockerSubdomainMatch,
 		BaseURL:        cfg.BaseURL,
@@ -438,7 +438,7 @@ func newRegistry(cfg RouterConfig, kit *itemkit.Kit) *dockerhttp.Registry {
 		// when the repository says so (decision 0029), and counted.
 		ServeBlob: func(w http.ResponseWriter, r *http.Request, c repo.Config, it model.Item) {
 			p, _ := kernel.FromContext(r.Context())
-			kit.ServeFile(w, r, cfg.Store, itemkit.Found{Repo: c, Item: it}, p)
+			kit.ServeFile(w, r, content(cfg), itemkit.Found{Repo: c, Item: it}, p)
 		},
 		// A manifest at or above the minimum size redirects too, as on 7.x
 		// (RTFACT-29705), carrying its media type to the object store.
@@ -448,7 +448,7 @@ func newRegistry(cfg RouterConfig, kit *itemkit.Kit) *dockerhttp.Registry {
 			return kit.RedirectManifest(
 				w,
 				r,
-				cfg.Store,
+				content(cfg),
 				itemkit.Found{Repo: c, Item: it},
 				mediaType,
 			)
@@ -736,7 +736,7 @@ var overlays = []itemkit.Overlay{
 // artifacts module may not import the configuration module's core.
 func kitDeps(cfg RouterConfig) itemkit.Deps {
 	d := itemkit.Deps{
-		Store:                          cfg.Store,
+		Store:                          content(cfg),
 		Blobs:                          cfg.Blobs,
 		Keys:                           cfg.Keys,
 		Redirect:                       cfg.Redirect,
@@ -769,7 +769,7 @@ func newKit(cfg RouterConfig) *itemkit.Kit { return itemkit.New(kitDeps(cfg)) }
 func artifactsDeps(cfg RouterConfig) artifactshttp.Deps {
 	return artifactshttp.Deps{
 		Deps:                        kitDeps(cfg),
-		Store:                       cfg.Store,
+		Store:                       content(cfg),
 		RepositoryLifecycle:         repositoryLifecycle(cfg),
 		MemberBase:                  memberBase(cfg),
 		RemoteHTTP:                  cfg.RemoteHTTP,
@@ -816,7 +816,7 @@ func leadFiles(cfg RouterConfig) artifactsapi.LeadFiles {
 	if formats == nil {
 		formats = cfg.FormatSettings.For
 	}
-	return artifacts.LeadFilesOver(cfg.Store, cfg.Blobs, formats)
+	return artifacts.LeadFilesOver(content(cfg), cfg.Blobs, formats)
 }
 
 // newArtifactoryAPI returns the artifacts partial over cfg, whose item kit
@@ -946,6 +946,7 @@ func NewRouter(cfg RouterConfig) http.Handler {
 	}
 	r := chi.NewRouter()
 	r.Use(middleware.BodyDeadline(cfg.BodyTimeout))
+	r.Use(decideSharesOnce)
 	artAPI := newArtifactoryAPI(cfg)
 	// Every partial embeds the kit newArtifactoryAPI built, so the routes of
 	// the whole spec share one set of overlays and one redirect throttle.
@@ -1134,7 +1135,7 @@ func NewRouter(cfg RouterConfig) http.Handler {
 	terraformbackendhttp.Register(
 		r,
 		terraformbackendhttp.Options{
-			Items:        artAPI.Items(cfg.Store),
+			Items:        artAPI.Items(content(cfg)),
 			Keys:         cfg.Keys,
 			Fault:        func(r *http.Request, err error) { httpkit.NoteCause(r.Context(), err) },
 			Authorizer:   cfg.Access.Authorizer,
@@ -2069,13 +2070,13 @@ func withEvidence(cfg RouterConfig) RouterConfig {
 	}
 	d := evidence.Deps{
 		Store: cfg.Store, Access: cfg.Access, EdgeRole: cfg.EdgeRole,
-		Repositories: repos.NewRepositories(cfg.Store, cfg.Access.Keys, cfg.Access.Projects),
+		Repositories: evidenceRepositories(cfg.Store, cfg.Access),
 		Packages:     pkgindex.NewReader(cfg.Store, formats),
 		TrustRoots:   cfg.EvidenceTrustRoots, TrustedSigners: cfg.EvidenceSigners,
 	}
 	if cfg.Blobs != nil {
-		d.Files = artifacts.EvidenceFilesOver(cfg.Store, cfg.Blobs, formats, cfg.Access.Keys)
-		d.Leads = artifacts.LeadFilesOver(cfg.Store, cfg.Blobs, formats)
+		d.Files = artifacts.EvidenceFilesOver(content(cfg), cfg.Blobs, formats, cfg.Access.Keys)
+		d.Leads = artifacts.LeadFilesOver(content(cfg), cfg.Blobs, formats)
 		d.Builds = artifacts.BuildSubjectsOver(cfg.Store, d.Files)
 	}
 	// New refuses only a nil store or repositories, excluded above, and

@@ -252,6 +252,7 @@ func New(d Deps) (*Module, error) {
 	// projectsource imports remote, so the root hands remote the share
 	// checks as functions.
 	shares := projectsource.Shares{Projects: d.Access.Projects, Store: d.Store}
+	content := contentStore{Store: d.Store, repositories: projectsource.Repositories(d.Store, d.Access.Projects)}
 	m.authority = &remote.Authority{
 		Access: d.Access, Store: d.Store,
 		Narrow: shares.Narrow, CheckShare: shares.Check,
@@ -271,6 +272,7 @@ func New(d Deps) (*Module, error) {
 		},
 	}
 	m.items.GuardAuthority = m.authority.Guard
+	m.items.CacheOrigin = shares.Origin
 	if d.Access.Projects != nil {
 		m.items.ProjectIncarnation = d.Access.Projects.Incarnation
 	}
@@ -294,12 +296,12 @@ func New(d Deps) (*Module, error) {
 	m.api.FederatedItems = federatedItems{store: d.Store, items: m.items}
 	m.api.BundleItems = bundleItems{store: d.Store, items: m.items}
 	m.api.ReleaseBundleRepositories = repos.NewReleaseBundleRepositories(d.Store, m.api.Repositories, d.Access.Projects)
-	m.api.EvidenceFiles = evidenceFiles{store: d.Store, items: m.items}
-	m.api.LeadFiles = LeadFilesOver(d.Store, d.Blobs, formats.For)
-	queries := newBundleQueries(d.Store, d.Access.Authorizer, d.Settings)
+	m.api.EvidenceFiles = evidenceFiles{store: content, items: m.items}
+	m.api.LeadFiles = LeadFilesOver(content, d.Blobs, formats.For)
+	queries := newBundleQueries(content, d.Access.Authorizer, d.Settings)
 	m.api.BundleQueries = queries
 	m.api.BundleSources = bundleSources{
-		query: queries.query, store: d.Store, blobs: d.Blobs, leads: m.api.LeadFiles, index: m.api.PackageIndex,
+		query: queries.query, store: content, blobs: d.Blobs, leads: m.api.LeadFiles, index: m.api.PackageIndex,
 	}
 	m.api.PropertyReader = propertyReader{store: d.Store}
 	m.api.BuildDocuments = buildDocuments{store: d.Store}
@@ -307,7 +309,7 @@ func New(d Deps) (*Module, error) {
 	// The services are read through the accessors on each call:
 	// OpenRemoteSources opens them after this binding is made.
 	pulls := pull.Runtime{
-		Store: d.Store, Remote: m.RemoteSources, Registry: m.RegistrySources,
+		Store: content, Remote: m.RemoteSources, Registry: m.RegistrySources,
 		Guard: m.authority.Guard, Caller: m.authority.ContentCaller,
 	}
 	m.api.PullSource = pull.Public{Source: pull.Source{

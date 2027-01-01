@@ -35,7 +35,9 @@ type CacheKey struct {
 	// member's part of a document.
 	Document string
 	// Members is the virtual repository's resolved member list (Members),
-	// so a member added or removed misses the entries built before.
+	// so a member added or removed misses the entries built before, with the
+	// source of each project-scoped member, so one that reads another
+	// repository does too.
 	Members string
 	// Visibility is what of those members the caller's walk reads, so two
 	// callers who may read different members never share an entry.

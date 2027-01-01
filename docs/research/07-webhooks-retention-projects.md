@@ -3,7 +3,7 @@
 Checked against: Artifactory 7.161.32
 
 Three platform features that GitOps users manage through Terraform and that artifactweave
-allocates between P11 administration/documented execution and P19a observed compatibility: event subscriptions (`/event/api/v1`), package cleanup policies
+delivers in P11 (administration and documented execution) and P19a (webhook delivery, cleanup path criteria, project-scoped remotes): event subscriptions (`/event/api/v1`), package cleanup policies
 (`/artifactory/api/cleanup`) and projects (`/access/api/v1/projects`). Each section records
 the exact names, shapes and status codes the `jfrog/artifactory` and `jfrog/project`
 providers depend on.
@@ -13,11 +13,11 @@ sharing, quota accounting, typed service events and durable consumers, webhook
 subscription administration and package cleanup execution/reports are implemented.
 The project workflows use the durable authority foundations from #1730/#1731 rather
 than treating repository `projectKey` persistence as sufficient. Webhook outbound
-delivery, subscription test execution and troubleshooting remain P19a capabilities.
+delivery, subscription test execution and troubleshooting are implemented in P19a.
 Single push and pull replication is also implemented. P11 passed its exact
 merged-main qualification (#1765) on 2026-11-23, recorded in the
 [build status](../implementation/plan.md#build-status); the P19a capabilities above
-remain outside that sign-off.
+have [their own record](../implementation/p19a-qualification.md).
 
 Research baseline: **2026-10-12**. Sources: the per-endpoint pages under
 https://docs.jfrog.com/integrations/reference/jfrog-platform-webhooks-api/llms.txt,
@@ -28,9 +28,9 @@ https://docs.jfrog.com/projects/reference/llms.txt, plus the provider sources. I
 ## Webhooks (`/event/api/v1`)
 
 **Current phase ownership:** P11 implements subscription CRUD, validation and secret
-management, with the 24 required Terraform resources. P19a implements observed
-serialization/signing, actual handler delivery, test and troubleshooting after P19.
-The routes and shapes below remain the contract inventory, not a delivery claim.
+management, with the 24 required Terraform resources. P19a implements
+serialization, signing, handler delivery, test and troubleshooting from the documentation
+and the 7.161.26 source ([0011](decisions/0011-webhooks.md)).
 
 Auth: platform admin, project admin (limited to the domains `artifact`, `artifact_property`,
 `docker`, `build`), the Manage Webhooks role (7.137+), or a token scoped
@@ -219,8 +219,6 @@ default is 2 years". artifactweave stores the same two ages. The source tests fo
 only, while its helper is named `isAllNullOrZero`; artifactweave stores 0 as absent, so
 an explicit 0 is defaulted too **[I]**.
 
-Documented selection criteria and package-policy execution remain P11.
-
 Run status enum: `IN_PROGRESS`, `IN_PROGRESS_WITH_ERRORS`, `COMPLETED`,
 `COMPLETED_WITH_ERRORS`, `STOPPED`, `STOPPING`, `FAILED`, `PENDING_WARM`, `PARTIAL_WARMED`,
 `WARMED`.
@@ -244,7 +242,8 @@ format classifier semantics and existing index limits. Internal selection reason
 define the later vendor report fields or authorize deletion.
 
 Cold-storage archive policies (`/artifactory/api/retention/archive/*`, Enterprise+) and
-smart archiving (`/artifactory/api/archive/v2/*`, Cloud only, 7.111+) answer 501. Release
+smart archiving (`/artifactory/api/archive/v2/*`, Cloud only, 7.111+) are served
+([0024](decisions/0024-cold-storage-tier.md)). Release
 bundle v1 retention (`/artifactory/api/v1/bundle/retention/*`, Distribution) serves its
 eight operations from P15 (RET-01): configuration, enablement, keep marks, the report,
 deletion, the audit and the scheduled run, in the releases module
@@ -358,8 +357,8 @@ or item locks, refresh credentials and policy, then retain that guard through th
 metadata commit. Client and upstream streams are staged first. Batched trash and
 repository deletion retain their native partial-progress boundaries and recheck
 authority for each independent commit. The implemented attachment/sharing, quota
-and cleanup owners consume this current authority. Observed project-aware source
-sharing remains separately owned by P19a #487.
+and cleanup owners consume this current authority. Project-aware source
+sharing is P19a's (#487).
 
 Primary URLs: https://docs.jfrog.com/integrations/reference/jfrog-platform-webhooks-api/llms.txt,
 https://docs.jfrog.com/integrations/docs/webhook-event-types,

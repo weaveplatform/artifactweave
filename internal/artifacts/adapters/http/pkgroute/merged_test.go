@@ -15,9 +15,12 @@ import (
 
 	"github.com/weaveplatform/artifactweave/internal/access/accesstest"
 	"github.com/weaveplatform/artifactweave/internal/access/api"
+	"github.com/weaveplatform/artifactweave/internal/access/api/accessapitest"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/adapters/http/pkgroute"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/format"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/core/port"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/core/projectsource"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/virtual"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/apierror"
@@ -292,6 +295,80 @@ func TestAccMergedVisibility(t *testing.T) {
 	}
 	if got := body(t, w.get(t, "outer/cached/idx/versions", "partial")); strings.Contains(got, "local-b") {
 		t.Fatalf("partial got another caller's merge: %s", got)
+	}
+}
+
+// gatedStore is a store whose configurations say what a project-scoped
+// remote's cache is of, as the server's is.
+type gatedStore struct {
+	pkgroute.Store
+	repositories port.RepoStore
+}
+
+func (s gatedStore) Repos() port.RepoStore { return s.repositories }
+
+// TestAccMergedSource: a document, and a member's part of one, merged while
+// a project-scoped member read one repository is not found once another has
+// that repository's key, within the period too. Until then it is, so such a
+// member's documents are kept as every other's are.
+func TestAccMergedSource(t *testing.T) {
+	projects := &accessapitest.Projects{
+		Projects: map[string]accessapitest.Project{"alpha": {Incarnation: "alpha-1"}, "beta": {Incarnation: "beta-1"}},
+		Shares:   map[string][]string{"alpha-shared": {"beta"}},
+		Modes:    map[string]string{"alpha-shared": "READ_ONLY_PROXIED"},
+	}
+	w := cacheFixture(t, true, func(o *pkgroute.Options) {
+		st, ok := o.Store.(projectsource.GateStore)
+		if !ok {
+			t.Fatal("the fixture's store cannot be gated")
+		}
+		o.Store = gatedStore{Store: o.Store, repositories: projectsource.Repositories(st, projects)}
+	})
+	routes := w.h
+	w.h = http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+		routes.ServeHTTP(rw, r.WithContext(projectsource.WithDecisions(r.Context())))
+	})
+	remote, err := w.db.Repos().Get(t.Context(), "remote-a")
+	if err != nil {
+		t.Fatal(err)
+	}
+	shared := *repo.Defaults(&repo.Config{Key: "alpha-shared", Class: repo.Local, PackageType: remote.PackageType, ProjectKey: "alpha"})
+	if err := w.db.Repos().Create(t.Context(), shared); err != nil {
+		t.Fatal(err)
+	}
+	w.patch(t, "remote-a", func(c *repo.Config) {
+		on := true
+		c.ProjectKey, c.ProjectScopedReadUpstream, c.UpstreamRepoKey, c.URL = "beta", &on, shared.Key, ""
+	})
+	reads := func(path string) int {
+		t.Helper()
+		before := len(w.remote.reads)
+		w.get(t, path, "merger")
+		return len(w.remote.reads) - before
+	}
+	paths := []string{"outer/cached/idx/versions", "outer/parts/idx/versions", "outer/rawparts/idx/versions"}
+	for _, path := range paths {
+		if first, second := reads(path), reads(path); first != 1 || second != 0 {
+			t.Errorf("%s: %d and %d reads of the remote, want 1 and 0", path, first, second)
+		}
+	}
+	if err := w.db.Repos().Delete(t.Context(), shared.Key); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.db.Repos().Create(t.Context(), shared); err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range paths {
+		if first, second := reads(path), reads(path); first != 1 || second != 0 {
+			t.Errorf("%s: %d and %d reads of the remote with a new source, want 1 and 0", path, first, second)
+		}
+	}
+	// A request that was told nothing of the remote can name no entry.
+	w.h = routes
+	for _, path := range paths {
+		if first, second := reads(path), reads(path); first != 1 || second != 1 {
+			t.Errorf("%s: %d and %d reads of the remote without an answer, want 1 and 1", path, first, second)
+		}
 	}
 }
 

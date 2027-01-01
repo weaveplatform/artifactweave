@@ -6,6 +6,7 @@ import (
 	"net/http"
 
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/core/port"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 )
 
@@ -35,7 +36,7 @@ func (g *Registry) tx(ctx context.Context, fn func(context.Context) error) error
 func (g *Registry) checkImportRead(ctx context.Context, r *http.Request, read virtualRead) error {
 	if g.currentAccess != nil {
 		d, _ := accessapi.DeciderFrom(ctx)
-		if !d.Allows(accessapi.ResourceArtifact, accessapi.Repo{Key: read.q.Repo.Key, Class: string(read.q.Repo.Class)}, read.q.Name+"/", accessapi.ActionRead) {
+		if !d.Allows(accessapi.ResourceArtifact, port.Target(read.q.Repo), read.q.Name+"/", accessapi.ActionRead) {
 			p, _ := kernel.FromContext(ctx)
 			return read.q.refuse(r.Method, p)
 		}

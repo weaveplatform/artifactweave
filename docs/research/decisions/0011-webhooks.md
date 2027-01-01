@@ -37,7 +37,7 @@ update semantics (omit keeps, a value rotates, an empty string wipes).
 
 **Phase allocation (2026-11-19):** P11 owns subscription CRUD, both handler
 configurations, criteria/template validation, sealed secrets and redacted reads. P19a
-owns the execution contract after P19 observations: serialization, authentication/signing,
+owns the execution contract: serialization, authentication/signing,
 actor context, actual handler delivery, test and troubleshooting. P11 completes against
 its administrative and event-foundation exits without awaiting that phase.
 

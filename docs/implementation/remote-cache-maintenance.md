@@ -67,6 +67,16 @@ otherwise independently eligible, as with a direct cache deletion. No local-cont
 trash or build-retention policy is implied by this worker. Unreferenced content is
 collected by the existing blob GC, not deleted from storage inside this transaction.
 
+## Renewal for a new source
+
+The cache of a [project-scoped remote](project-remote-sources.md) holds files of one source. When the shared
+repository or a project has been deleted and created again, or the remote reads another source, the
+`remote.cache-renewal` work empties the cache whatever its age, 128 items to a run, and keeps the evidence. Nobody can
+read the old files meanwhile. Reads that meet such a cache queue the work, and so do each start and the hourly scan.
+The update that gives the remote a URL queues the same work as `remote.cache-leaving`, in its own transaction, and the
+cache is withheld for as long as that item is there, parked too. A read or the hourly scan asks for a parked one again.
+See [recreated sources](p19a-qualification.md#recreated-sources).
+
 ## Evidence
 
 P23 [LIFE-01b](https://github.com/weaveplatform/artifactweave/issues/2783) lets a client

@@ -53,6 +53,21 @@ func (s *Service) RegisterCacheMaintenance(ctx context.Context, q *work.Queue) e
 	if err := q.Handle(KindCacheCleanup, s.cacheCleanupWork); err != nil {
 		return fmt.Errorf("item: register cache cleanup: %w", err)
 	}
+	for _, kind := range []string{KindCacheRenewal, KindCacheLeaving} {
+		if err := q.Handle(kind, s.cacheRenewalWork); err != nil {
+			return fmt.Errorf("item: register cache renewal: %w", err)
+		}
+	}
+	// A start may be an upgrade from a version that recorded no origin.
+	configs, err := s.Store.Repos().List(ctx, port.RepoFilter{Class: repo.Remote})
+	if err != nil {
+		return fmt.Errorf("item: list caches to renew: %w", err)
+	}
+	for _, c := range configs {
+		if err := s.queueOwedRenewal(ctx, c); err != nil {
+			return err
+		}
+	}
 	return s.cacheMaintenanceTx(ctx, func(ctx context.Context) error {
 		_, err := s.Store.WorkQueue().Get(ctx, KindCacheCleanupSchedule, "scan")
 		if errors.Is(err, kernel.ErrNotFound) {
@@ -70,6 +85,9 @@ func (s *Service) scheduleCacheCleanup(ctx context.Context, _ work.WorkItem) err
 		return fmt.Errorf("item: list cleanup repositories: %w", err)
 	}
 	for _, c := range configs {
+		if err := s.queueOwedRenewal(ctx, c); err != nil {
+			return err
+		}
 		if !cacheCleanupEnabled(c) {
 			continue
 		}

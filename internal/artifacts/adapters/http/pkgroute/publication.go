@@ -8,6 +8,7 @@ import (
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/item"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/core/port"
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit"
 )
 
@@ -49,7 +50,7 @@ func (k *Kit) writeTarget(c repo.Config, path string) item.Target {
 			if folder {
 				allows = d.AllowsFolder
 			}
-			if !allows(accessapi.ResourceArtifact, accessapi.Repo{Key: c.Key, Class: string(c.Class)}, path, want) {
+			if !allows(accessapi.ResourceArtifact, port.Target(c), path, want) {
 				return fmt.Errorf("%w: %w", item.ErrPermissionDenied, httpkit.Denied(p))
 			}
 			return nil

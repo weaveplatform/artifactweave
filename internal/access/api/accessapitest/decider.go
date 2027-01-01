@@ -16,7 +16,8 @@ var _ accessapi.Decider = (*Decider)(nil)
 // narrows, as the evaluator allows an administrator whose token scope does
 // not narrow it; AllowsAll is the exception, as its comment says. Allows,
 // AllowsFolder and AllowsAll refuse a question that asks for no action
-// before they consult a field, as every Decider does.
+// before they consult a field, as every Decider does. So do they one
+// that asks for Read on an artifact of a Withheld repository.
 //
 // Use a *Decider: a Decider value holds functions, and an interface holding
 // such a value panics when compared, as tests compare the decider a context
@@ -147,7 +148,7 @@ func (d *Decider) Allows(
 	want accessapi.Actions,
 ) bool {
 	switch {
-	case want == 0:
+	case want == 0 || withheld(rt, repo, want):
 		return false
 	case d.AllowsFunc != nil:
 		return d.AllowsFunc(rt, repo, path, want)
@@ -167,7 +168,7 @@ func (d *Decider) AllowsFolder(
 	want accessapi.Actions,
 ) bool {
 	switch {
-	case want == 0:
+	case want == 0 || withheld(rt, repo, want):
 		return false
 	case d.AllowsFolderFunc != nil:
 		return d.AllowsFolderFunc(rt, repo, path, want)
@@ -189,13 +190,19 @@ func (d *Decider) AllowsAll(
 	want accessapi.Actions,
 ) bool {
 	switch {
-	case want == 0:
+	case want == 0 || withheld(rt, repo, want):
 		return false
 	case d.AllowsAllFunc != nil:
 		return d.AllowsAllFunc(rt, repo, folder, want)
 	default:
 		return d.Admin && d.AllowsFunc == nil && d.AllowsFolderFunc == nil
 	}
+}
+
+// withheld reports a question no Decider grants: one that asks for Read on
+// an artifact of a Withheld repository.
+func withheld(rt accessapi.ResourceType, repo accessapi.Repo, want accessapi.Actions) bool {
+	return repo.Withheld && rt == accessapi.ResourceArtifact && want&accessapi.ActionRead != 0
 }
 
 // System answers with SystemFunc, or with Admin when it is nil.
