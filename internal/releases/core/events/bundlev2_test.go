@@ -70,3 +70,45 @@ func TestUnitEmitReleaseBundleV2(t *testing.T) {
 		t.Fatalf("long key %q", got)
 	}
 }
+
+// A message of any length is cut between two characters so that the event
+// stays within half of what the outbox takes, for a version and for a
+// promotion, also when encoding makes the text longer.
+func TestUnitEmitReleaseBundleV2LongMessage(t *testing.T) {
+	const most = outbox.MaxEventPayload / 2
+	at := time.Date(2026, 12, 3, 11, 0, 0, 0, time.UTC)
+	k := model.VersionKey{Repository: "release-bundles-v2", Name: "app", Version: "1.0.0"}
+	for name, unit := range map[string]string{"one byte": "a", "two bytes": "é", "four bytes": "😀", "escaped": "<"} {
+		t.Run(name, func(t *testing.T) {
+			s := relinmem.New(memtx.New())
+			message := strings.Repeat(unit, 2*outbox.MaxEventPayload/len(unit))
+			if err := s.Tx(t.Context(), func(ctx context.Context) error {
+				if err := events.EmitVersion(ctx, s, releasesapi.ReleaseBundleV2Failed, model.Version{Key: k},
+					events.VersionChange{At: at, Created: at, Message: message}); err != nil {
+					return err
+				}
+				return events.EmitPromotion(ctx, s, releasesapi.ReleaseBundleV2PromotionFailed,
+					model.Promotion{Key: k, Created: at, Stage: "DEV"}, "", message, at)
+			}); err != nil {
+				t.Fatal(err)
+			}
+			got := relstoretest.ModuleEvents(t, s)
+			if len(got) != 2 {
+				t.Fatalf("%d events, want 2", len(got))
+			}
+			for _, e := range got {
+				var payload releasesapi.BundleV2Event
+				if err := json.Unmarshal(e.Payload, &payload); err != nil {
+					t.Fatal(err)
+				}
+				// No character takes more than six bytes encoded.
+				if n := len(e.Payload); n > most || n < most-6 {
+					t.Errorf("%s: the payload is %d bytes, want at most %d and nearly that", e.Topic, n, most)
+				}
+				if n := len(payload.Message); n%len(unit) != 0 || payload.Message != message[:n] {
+					t.Errorf("%s: the message of %d bytes is no beginning of the one given", e.Topic, n)
+				}
+			}
+		})
+	}
+}
