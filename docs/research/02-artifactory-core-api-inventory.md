@@ -422,7 +422,7 @@ protocols these sit beside are in [04-package-protocols.md](04-package-protocols
 | Ecosystem | Method and path | Status | Notes |
 |---|---|---|---|
 | Docker and OCI | `GET /api/docker/{repo}/v2/_catalog`, `GET /api/docker/{repo}/v2/{image}/tags/list`, and the distribution endpoints `manifests`, `blobs`, `blobs/uploads`, `referrers` under `/api/docker/{repo}/v2/{image}/` | per OCI | Also reachable through the repository-path, subdomain and port access methods. |
-| | `GET /api/docker/{repo}/v2/auth` (legacy `/v1/auth`) | 200 | Returns a `config.json` auth entry `{"auth":base64(user:pass),"email"}`. |
+| | `GET /api/docker/{repo}/v2/auth` (legacy `/v1/auth`) | 200 | Returns a `config.json` auth entry `{"auth":base64(user:secret),"email"}`, the secret being the token the caller sent or, for a password, the encrypted password (captured on 7.184.0). |
 | | `POST /api/docker/{repo}/v2/promote` | 200 | Body `{"targetRepo","dockerRepository","targetDockerRepository"?,"tag"?,"targetTag"?,"copy":false}`. Local and federated sources. Also used for Helm OCI. |
 | | `DELETE /api/docker/{repo}/v2/delete` | 200 | Body `{"dockerRepository","tag"}`; deletes a multi-architecture tag. 7.91+. |
 | | `POST /api/docker/{repo}/v2/parentManifests` | 200 | 7.119+. |

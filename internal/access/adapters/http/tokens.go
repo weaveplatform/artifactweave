@@ -2,7 +2,6 @@ package accesshttp
 
 import (
 	"context"
-	"crypto/sha256"
 	"errors"
 	"fmt"
 	"net/http"
@@ -1201,12 +1200,8 @@ func (s SecurityAPI) revokeLegacyToken(w http.ResponseWriter, r *http.Request) {
 //
 // It stands for the internal password, so only a login that password proved
 // may ask for one (decision 0005; 7.x: "The request needs to be
-// authenticated using a clear-text password"). Principal.Password does not
-// say that: it is also set for a login that a directory or an external
-// provider proved, HTTP SSO's header included, whose PasswordRevision is
-// that provider's proof and not the stored hash's digest. Such a user has
-// no internal password as a rule, and was issued a value Basic then refused
-// (#2733). 7.x documents nothing for a directory user [I].
+// authenticated using a clear-text password"). 7.x documents nothing for a
+// directory user [I].
 func (s SecurityAPI) GetUserEncryptedPassword(
 	ctx context.Context,
 	_ artgen.GetUserEncryptedPasswordRequestObject,
@@ -1225,14 +1220,12 @@ func (s SecurityAPI) GetUserEncryptedPassword(
 			"The encrypted password needs a password login, not an access token",
 		)
 	}
-	u, err := t.deps.Store.Users().Get(ctx, model.FoldUsername(p.Name))
-	if err != nil && !errors.Is(err, kernel.ErrNotFound) {
+	proved, err := authn.ProvedByInternalPassword(ctx, t.deps.Store.Users(), p)
+	if err != nil {
 		return nil, t.internalError(ctx, "encrypted password user", err)
 	}
-	// Not found is a transient external user, who stores nothing at all.
-	if err != nil || len(u.PasswordHash) == 0 || u.InternalPasswordDisabled ||
-		p.PasswordRevision != sha256.Sum256(u.PasswordHash) {
-		return nil, httpkit.BadRequestf("The encrypted password needs a login with the internal password")
+	if !proved {
+		return nil, httpkit.BadRequestf("%s", accessapi.NeedsInternalPassword)
 	}
 	secret, err := svc.EncryptedPassword(ctx, p.Name)
 	if err != nil {

@@ -370,6 +370,7 @@ func TestAccRefusedAccountsCarryTheChallenge(t *testing.T) {
 	admin := jsonHeaders(basic("admin", "pw"))
 	expire := func(h http.Handler) {
 		t.Helper()
+		enforceExpiry(t, h)
 		if rec := do(
 			t,
 			h,

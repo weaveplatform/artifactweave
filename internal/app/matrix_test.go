@@ -1559,7 +1559,8 @@ func securityMatrix() []matrixRow {
 		at("GET "+secExpiry, "", administrators, 200),
 		at("GET "+secConfig, "", administrators, 200),
 		at("GET "+oauthPath, "", administrators, 200),
-		at("PUT "+secExpiry, `{"enabled":"false","passwordMaxAge":"30"}`, administrators, 200),
+		// On, as the expiry rows below need.
+		at("PUT "+secExpiry, `{"enabled":"true","passwordMaxAge":"30"}`, administrators, 200),
 		at("POST "+secExpire, `["v-{p}"]`, administrators, 200),
 		row("POST "+secUnexpire+"{userName}", secUnexpire+"v-{p}", "", administrators, 200),
 		row(
@@ -1946,6 +1947,9 @@ func newMatrixFixture(t *testing.T) *matrixFixture {
 		db.Settings().
 			Put(ctx, settings.SettingFolderDownload, artmodel.FolderDownloadSettings{Enabled: true}),
 	)
+	// The legacy expiry operations answer only while the policy is on.
+	must(db.Settings().Put(ctx, settings.SettingPasswordExpirationPolicy,
+		map[string]any{"enabled": true, "max_age_days": 30}))
 	idp := oidc.Service{Store: db}
 	for _, p := range names {
 		name, issuer, mapping, user, scope := "pv-"+p, "https://ci.example", "m-"+p, "ci",

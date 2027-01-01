@@ -94,6 +94,14 @@ func TestAccEncryptedPasswordNeedsInternalPassword(t *testing.T) {
 				if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "needs a login with the internal password") {
 					t.Fatalf("encryptedPassword for a directory user: %d %s", rec.Code, rec.Body)
 				}
+				// Nor do the routes that write it into a client's settings
+				// hand one out, or the password in its place.
+				for _, path := range []string{"/artifactory/api/npm/auth", "/artifactory/api/docker/any-local/v1/auth"} {
+					rec := do(t, w.h, http.MethodGet, path, creds, "")
+					if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "needs a login with the internal password") {
+						t.Fatalf("%s for a directory user: %d %s", path, rec.Code, rec.Body)
+					}
+				}
 				stored, _, err := w.rt.Store.Tokens().List(
 					t.Context(), accesstest.TokenFilter{Purpose: "encrypted_password"}, kernel.Page{Limit: 100},
 				)

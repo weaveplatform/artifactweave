@@ -399,10 +399,13 @@ behaviour from [research 23](../23-docker-oci-registry.md) section 3; routes in
   `{"<scheme>://<host>": {"auth": base64(<user>:<secret>), "email"}}`, as 7.x does
   ([additional-docker-information](https://docs.jfrog.com/artifactory/docs/additional-docker-information#set-your-docker-credentials-manually),
   "Set Your Docker Credentials Manually"). The key is the scheme and host of the base URL
-  the request resolved, with no path; a port is kept. The secret is the credential the
-  request authenticated with; an anonymous request answers 401. Which secret Artifactory
-  returns for token callers, and which host it keys the entry by when the base URL and the
-  request differ **[I]**, are on the live-capture list.
+  the request resolved, with no path; a port is kept. As captured on JFrog 7.184.0, a token
+  caller gets the token it sent, and a caller that sent its password gets its encrypted
+  password, never the password itself; an anonymous request answers 401. A login a directory
+  proved has no encrypted password and answers 400 **[I]**, here and on npm's `auth` routes.
+  JFrog also answers a transient user's token 400 "You must be authenticated."; artifactweave
+  gives the caller its own token back. Which host the entry is keyed by when the base URL and
+  the request differ **[I]** is on the live-capture list.
 - **Artifactory 7.x.** The audit against KB, Jira and client sources found three
   points, two of them deviations ([research 17](../17-undocumented-shapes.md#docker-token-challenge-and-token-endpoint),
   [research 23 section 12](../23-docker-oci-registry.md#12-artifactory-7x-check)):
@@ -472,11 +475,16 @@ decodes them; string spellings such as `"true"` and `"60"` are accepted on write
     the last one. Tokens are never suspended.
   - The state is per node and in memory, as JFrog documents it, bounded at 10,000 names.
   - `clientLoginSuspensionEnabled` false, or a zero delay, turns it off.
-- **A password expires** when an administrator expires it (whatever the policy) or
+- **A password expires** when an administrator expires it or
   when the expiration policy is enabled and the password is older than
   `passwordMaxAge` days. Age counts from the recorded change, so passwords set before
   it was recorded never expire on their own. Expiry is reported only after the
-  password verifies, as 403 with "Password has expired" on every route but the user's own
+  password verifies. The legacy expire and unexpire operations answer 400 "Password
+  expiration is not enforced, please enable it first" while the policy is off, as captured on
+  JFrog 7.184.0 for one user and **[I]** for several and for all. The Access forms ask no
+  policy, as their documentation has it, and a password expired earlier stays expired when
+  the policy is turned off. An expired password answers
+  403 with "Password has expired" on every route but the user's own
   password change. That is the answer of Artifactory's entry point to an expired password,
   the status it gives a locked account too, with another message: 7.161.26's
   `AccessAuthProviderUtils` turns Access's `PASSWORD_EXPIRED` into a

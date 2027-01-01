@@ -2,6 +2,7 @@ package docker_test
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"net/http"
 	"net/url"
@@ -1309,5 +1310,31 @@ func TestAccMultiArchDeleteStoreFailures(t *testing.T) {
 				t.Fatalf("%d %s", rec.Code, rec.Body)
 			}
 		})
+	}
+}
+
+// TestAccDockerAuthEntryKeepsThePasswordOut: the config.json entry a caller
+// gets for its password carries the encrypted password, which logs in to
+// the registry, and never the password (captured on JFrog 7.184.0).
+func TestAccDockerAuthEntryKeepsThePasswordOut(t *testing.T) {
+	h := statusFixture(t, false)
+	for _, path := range []string{"v2/auth", "v1/auth"} {
+		rec := do(t, h, http.MethodGet, "/artifactory/api/docker/libs-local/"+path, basic("admin", "pw"), "")
+		var entries map[string]struct {
+			Auth string `json:"auth"`
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &entries); err != nil || rec.Code != http.StatusOK || len(entries) != 1 {
+			t.Fatalf("%s: %d %s (%v)", path, rec.Code, rec.Body, err)
+		}
+		for _, e := range entries {
+			raw, err := base64.StdEncoding.DecodeString(e.Auth)
+			user, secret, _ := strings.Cut(string(raw), ":")
+			if err != nil || user != "admin" || secret == "" || secret == "pw" {
+				t.Fatalf("%s: the entry holds %q (%v)", path, raw, err)
+			}
+			if rec := do(t, h, http.MethodGet, "/v2/", basic(user, secret), ""); rec.Code != http.StatusOK {
+				t.Fatalf("%s: the entry does not log in: %d %s", path, rec.Code, rec.Body)
+			}
+		}
 	}
 }

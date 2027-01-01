@@ -560,20 +560,46 @@ func (s SecurityAPI) forgetPolicies() {
 	}
 }
 
+// errExpiryNotEnforced refuses the four legacy expiry operations while the
+// password expiration policy is off, whoever they name: captured on JFrog
+// 7.184.0 for one user, and [I] for several and for all, which share the
+// check on OSS 6.20. The Access forms, which no capture covers, keep to
+// their documentation and ask no policy.
+var errExpiryNotEnforced = apierror.New(http.StatusBadRequest,
+	"Password expiration is not enforced, please enable it first")
+
+// expiring returns the identity service for an administrator's expiry
+// request, or the refusal while the policy is off.
+func (s SecurityAPI) expiring(ctx context.Context) (*identity.Service, error) {
+	st, err := s.adminStore(ctx)
+	if err != nil {
+		return nil, err
+	}
+	svc := s.identity(st)
+	policy, err := svc.ExpirationPolicy(ctx)
+	if err != nil {
+		return nil, s.internalError(ctx, "password expiration policy", err)
+	}
+	if !policy.Enabled {
+		return nil, errExpiryNotEnforced
+	}
+	return svc, nil
+}
+
 // ExpirePasswordForMultipleUsers forces the named users to change their
 // passwords; unknown names are reported, not refused.
 func (s SecurityAPI) ExpirePasswordForMultipleUsers(
 	ctx context.Context,
 	req artgen.ExpirePasswordForMultipleUsersRequestObject,
 ) (artgen.ExpirePasswordForMultipleUsersResponseObject, error) {
-	st, err := s.adminStore(ctx)
+	svc, err := s.expiring(ctx)
 	if err != nil {
 		return nil, err
 	}
 	if req.Body == nil || len(*req.Body) == 0 {
 		return nil, httpkit.BadRequestf("name at least one user")
 	}
-	unknown, err := s.identity(st).ExpirePasswords(ctx, *req.Body)
+	unknown, err := svc.ExpirePasswords(ctx, *req.Body)
 	if err != nil {
 		return nil, s.internalError(ctx, "expire passwords", err)
 	}
@@ -591,11 +617,11 @@ func (s SecurityAPI) UnexpirePasswordForSingleUser(
 	ctx context.Context,
 	req artgen.UnexpirePasswordForSingleUserRequestObject,
 ) (artgen.UnexpirePasswordForSingleUserResponseObject, error) {
-	st, err := s.adminStore(ctx)
+	svc, err := s.expiring(ctx)
 	if err != nil {
 		return nil, err
 	}
-	if err := s.identity(st).UnexpirePassword(ctx, req.UserName); err != nil {
+	if err := svc.UnexpirePassword(ctx, req.UserName); err != nil {
 		return nil, s.identityErr(ctx, "unexpire password", userNotFound(req.UserName), err)
 	}
 	return artgen.UnexpirePasswordForSingleUser200TextResponse(
@@ -608,11 +634,11 @@ func (s SecurityAPI) ExpirePasswordForSingleUser(
 	ctx context.Context,
 	req artgen.ExpirePasswordForSingleUserRequestObject,
 ) (artgen.ExpirePasswordForSingleUserResponseObject, error) {
-	st, err := s.adminStore(ctx)
+	svc, err := s.expiring(ctx)
 	if err != nil {
 		return nil, err
 	}
-	unknown, err := s.identity(st).ExpirePasswords(ctx, []string{req.UserName})
+	unknown, err := svc.ExpirePasswords(ctx, []string{req.UserName})
 	if err != nil {
 		return nil, s.internalError(ctx, "expire password", err)
 	}
@@ -629,11 +655,11 @@ func (s SecurityAPI) ExpirePasswordForAllUsers(
 	ctx context.Context,
 	_ artgen.ExpirePasswordForAllUsersRequestObject,
 ) (artgen.ExpirePasswordForAllUsersResponseObject, error) {
-	st, err := s.adminStore(ctx)
+	svc, err := s.expiring(ctx)
 	if err != nil {
 		return nil, err
 	}
-	if err := s.identity(st).ExpireAllPasswords(ctx); err != nil {
+	if err := svc.ExpireAllPasswords(ctx); err != nil {
 		return nil, s.internalError(ctx, "expire passwords", err)
 	}
 	return artgen.ExpirePasswordForAllUsers200TextResponse(

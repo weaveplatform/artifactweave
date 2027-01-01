@@ -319,6 +319,10 @@ func TestAccUsernamesFoldCase(t *testing.T) {
 			// Password expiry and unlocks name the user in any case; the
 			// text answers repeat the request's spelling.
 			{
+				admin, http.MethodPut, secExpiry, `{"enabled":true,"passwordMaxAge":90}`, http.StatusOK,
+				`{"enabled":true,"notifyByEmail":true,"passwordMaxAge":90}`,
+			},
+			{
 				admin, http.MethodPost, secExpire + "/BOB", "", http.StatusOK,
 				"BOB's credentials have been expired",
 			},

@@ -10522,15 +10522,12 @@
     "handler": "internal/access/adapters/http/tokens.go: SecurityAPI.GetUserEncryptedPassword",
     "direct_calls": [
       "artgen.GetUserEncryptedPassword200TextResponse",
-      "errors.Is",
+      "authn.ProvedByInternalPassword",
       "fmt.Errorf",
       "httpkit.BadRequestf",
       "kernel.RequireAuthenticated",
-      "model.FoldUsername",
-      "sha256.Sum256",
       "svc.EncryptedPassword",
       "t.deps.Store.Users",
-      "t.deps.Store.Users().Get",
       "t.internalError",
       "t.service"
     ],
@@ -23841,15 +23838,14 @@
     "spec": "artifactory.openapi.yaml",
     "operation_id": "expirePasswordForMultipleUsers",
     "state": "implemented",
-    "contract": "Forces each named user to change their password at the next login. Admin only. Unknown users are reported in the message rather than failing the call.",
+    "contract": "Forces each named user to change their password at the next login. Admin only. Unknown users are reported in the message rather than failing the call. Refused with 400 while the password expiration policy is off.",
     "handler": "internal/access/adapters/http/security.go: SecurityAPI.ExpirePasswordForMultipleUsers",
     "direct_calls": [
       "httpkit.BadRequestf",
-      "s.adminStore",
-      "s.identity",
-      "s.identity().ExpirePasswords",
+      "s.expiring",
       "s.internalError",
-      "strings.Join"
+      "strings.Join",
+      "svc.ExpirePasswords"
     ],
     "review_family": "identity",
     "effects": "resource mutation/action; see served contract and handler calls",
@@ -23872,16 +23868,15 @@
     "spec": "artifactory.openapi.yaml",
     "operation_id": "expirePasswordForSingleUser",
     "state": "implemented",
-    "contract": "Forces the user to set a new password, whether or not the password expiration policy is enabled. Until then, requests that authenticate with the expired password answer 403, except the caller's own password change. Admin only. Deprecated in favour of POST /access/api/v2/users/{username}/password/expire.",
+    "contract": "Forces the user to set a new password. Until then, requests that authenticate with the expired password answer 403, except the caller's own password change. Refused with 400 `Password expiration is not enforced, please enable it first` while the password expiration policy is off. Admin only. Deprecated in favour of POST /access/api/v2/users/{username}/password/expire.",
     "handler": "internal/access/adapters/http/security.go: SecurityAPI.ExpirePasswordForSingleUser",
     "direct_calls": [
       "apierror.New",
       "artgen.ExpirePasswordForSingleUser200TextResponse",
       "fmt.Sprintf",
-      "s.adminStore",
-      "s.identity",
-      "s.identity().ExpirePasswords",
-      "s.internalError"
+      "s.expiring",
+      "s.internalError",
+      "svc.ExpirePasswords"
     ],
     "review_family": "identity",
     "effects": "resource mutation/action; see served contract and handler calls",
@@ -23904,14 +23899,13 @@
     "spec": "artifactory.openapi.yaml",
     "operation_id": "expirePasswordForAllUsers",
     "state": "implemented",
-    "contract": "Forces every user with an internal password, the caller included, to set a new one; users whose internal password is disabled are unaffected. Until then, requests that authenticate with an expired password answer 403, except the caller's own password change. Admin only. Deprecated in favour of POST /access/api/v2/users/expire_password_for_all_users.",
+    "contract": "Forces every user with an internal password, the caller included, to set a new one; users whose internal password is disabled are unaffected. Until then, requests that authenticate with an expired password answer 403, except the caller's own password change. Refused with 400 while the password expiration policy is off. Admin only. Deprecated in favour of POST /access/api/v2/users/expire_password_for_all_users.",
     "handler": "internal/access/adapters/http/security.go: SecurityAPI.ExpirePasswordForAllUsers",
     "direct_calls": [
       "artgen.ExpirePasswordForAllUsers200TextResponse",
-      "s.adminStore",
-      "s.identity",
-      "s.identity().ExpireAllPasswords",
-      "s.internalError"
+      "s.expiring",
+      "s.internalError",
+      "svc.ExpireAllPasswords"
     ],
     "review_family": "identity",
     "effects": "resource mutation/action; see served contract and handler calls",
@@ -23934,15 +23928,14 @@
     "spec": "artifactory.openapi.yaml",
     "operation_id": "unexpirePasswordForSingleUser",
     "state": "implemented",
-    "contract": "Clears the forced password change for one user. Admin only.",
+    "contract": "Clears the forced password change for one user. Refused with 400 while the password expiration policy is off. Admin only.",
     "handler": "internal/access/adapters/http/security.go: SecurityAPI.UnexpirePasswordForSingleUser",
     "direct_calls": [
       "artgen.UnexpirePasswordForSingleUser200TextResponse",
       "fmt.Sprintf",
-      "s.adminStore",
-      "s.identity",
-      "s.identity().UnexpirePassword",
-      "s.identityErr"
+      "s.expiring",
+      "s.identityErr",
+      "svc.UnexpirePassword"
     ],
     "review_family": "identity",
     "effects": "resource mutation/action; see served contract and handler calls",

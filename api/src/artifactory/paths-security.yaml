@@ -2368,7 +2368,8 @@ paths:
   /api/security/users/authorization/expirePassword:
     post:
       description: Forces each named user to change their password at the next login. Admin only. Unknown users
-        are reported in the message rather than failing the call.
+        are reported in the message rather than failing the call. Refused with 400 while the password expiration
+        policy is off.
       operationId: expirePasswordForMultipleUsers
       requestBody:
         content:
@@ -2393,7 +2394,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: 'The body names no user. [I]'
+          description: 'The password expiration policy is off, answered with the message `Password expiration is not
+            enforced, please enable it first`, or the body names no user. [I]'
         '401':
           $ref: '#/components/responses/SecurityUnauthorized'
         '403':
@@ -2411,10 +2413,10 @@ paths:
   /api/security/users/authorization/expirePassword/{userName}:
     post:
       deprecated: true
-      description: Forces the user to set a new password, whether or not the password expiration policy is
-        enabled. Until then, requests that authenticate with the expired password answer 403, except the
-        caller's own password change. Admin only. Deprecated in favour of POST
-        /access/api/v2/users/{username}/password/expire.
+      description: Forces the user to set a new password. Until then, requests that authenticate with the expired
+        password answer 403, except the caller's own password change. Refused with 400 `Password expiration is not
+        enforced, please enable it first` while the password expiration policy is off. Admin only. Deprecated in
+        favour of POST /access/api/v2/users/{username}/password/expire.
       operationId: expirePasswordForSingleUser
       parameters:
       - description: Required path parameter. The user name. A `+` in the path stands for a space; `%2B` is a
@@ -2433,6 +2435,8 @@ paths:
                 description: Confirmation text.
                 type: string
           description: The password has expired.
+        '400':
+          $ref: '#/components/responses/SecurityBadRequest'
         '401':
           $ref: '#/components/responses/SecurityUnauthorized'
         '403':
@@ -2454,8 +2458,9 @@ paths:
       deprecated: true
       description: Forces every user with an internal password, the caller included, to set a new one; users
         whose internal password is disabled are unaffected. Until then, requests that authenticate with an
-        expired password answer 403, except the caller's own password change. Admin only. Deprecated in
-        favour of POST /access/api/v2/users/expire_password_for_all_users.
+        expired password answer 403, except the caller's own password change. Refused with 400 while the password
+        expiration policy is off. Admin only. Deprecated in favour of POST
+        /access/api/v2/users/expire_password_for_all_users.
       operationId: expirePasswordForAllUsers
       responses:
         '200':
@@ -2465,6 +2470,8 @@ paths:
                 description: Confirmation text.
                 type: string
           description: Every internal password has expired.
+        '400':
+          $ref: '#/components/responses/SecurityBadRequest'
         '401':
           $ref: '#/components/responses/SecurityUnauthorized'
         '403':
@@ -2482,7 +2489,8 @@ paths:
   /api/security/users/authorization/unexpirePassword/{userName}:
     post:
       deprecated: true
-      description: Clears the forced password change for one user. Admin only.
+      description: Clears the forced password change for one user. Refused with 400 while the password expiration
+        policy is off. Admin only.
       operationId: unexpirePasswordForSingleUser
       parameters:
       - description: Required path parameter. The user name. A `+` in the path stands for a space; `%2B` is a
@@ -2501,6 +2509,8 @@ paths:
                 description: Confirmation text.
                 type: string
           description: The password is no longer expired.
+        '400':
+          $ref: '#/components/responses/SecurityBadRequest'
         '401':
           $ref: '#/components/responses/SecurityUnauthorized'
         '403':

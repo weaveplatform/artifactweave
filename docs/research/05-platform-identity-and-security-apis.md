@@ -90,11 +90,11 @@ and https://docs.jfrog.com/integrations/docs/deprecated-jfrog-apis.
 | GET | `/api/security/lockedUsers` | 200 | `["usera","userb"]` |
 | POST | `/api/security/unlockUsers` | 200 | body `["userA"]`; the CLI uses the deprecated path form `POST /api/security/unlockUsers/{name}` with no body, so both are served |
 | POST | `/api/security/unlockAllUsers` | 200 | |
-| POST | `/api/security/users/authorization/expirePassword` | 200 | body `["davids"]` |
-| POST | `/api/security/users/authorization/expirePassword/{userName}` | 200 | admin; no body; deprecated from 7.49.3 but still served ([deprecated JFrog APIs](https://docs.jfrog.com/integrations/docs/deprecated-jfrog-apis), "Expire Password for a Single User"). `text/plain` `<userName>'s credentials have been expired`, and 404 for an unknown user, as the unexpire form documents. **[I]** OSS 6.20 `SecurityUserResource` answers that text, but 400 for an unknown user and 400 "Password expiration is not enforced, please enable it first" while the expiration policy is off; artifactweave expires whatever the policy, as every expiry does (decision 0005) |
+| POST | `/api/security/users/authorization/expirePassword` | 200 | body `["davids"]`. Refused while the expiration policy is off, as the next row's form **[I]** |
+| POST | `/api/security/users/authorization/expirePassword/{userName}` | 200 | admin; no body; deprecated from 7.49.3 but still served ([deprecated JFrog APIs](https://docs.jfrog.com/integrations/docs/deprecated-jfrog-apis), "Expire Password for a Single User"). `text/plain` `<userName>'s credentials have been expired`, and 404 for an unknown user, as the unexpire form documents. **[I]** OSS 6.20 `SecurityUserResource` answers that text, but 400 for an unknown user. While the expiration policy is off: 400 "Password expiration is not enforced, please enable it first", captured on JFrog 7.184.0 and served |
 | POST | `/api/security/users/authorization/changePassword` | 200 | body `{userName,oldPassword,newPassword1,newPassword2}`; "Admin can apply this method to all users, and each (non-anonymous) user can use this method to change their own password" (same page, "Change Password"). `oldPassword` must verify for every caller, an administrator included: the REST API has no reset without it (**[J]** [RTFACT-13313](https://jfrog.atlassian.net/browse/RTFACT-13313), open). An expired `oldPassword` verifies, and a user whose password expired may send the change with it. `text/plain` "Password has been successfully changed"; a wrong or mismatched password is 400 **[I]** (OSS 6.20 `SecurityServiceImpl.changePassword`, `canUserLogin`). artifactweave also applies the password policy, refuses an access token scoped more narrowly than its user (403) as `PUT /access/api/v2/users/{username}/password` does, counts a wrong `oldPassword` against the lock policy, and answers 404 for an administrator naming an unknown user |
-| POST | `/api/security/users/authorization/expirePasswordForAllUsers` | 200 | admin; no body; every internal password, the caller's included; deprecated (same page, "Expire Password for All Users"). `text/plain` "Credentials have been successfully expired for all users" **[I]** (OSS 6.20) |
-| POST | `/api/security/users/authorization/unexpirePassword/{userName}` | 200 | **[I]** JFrog's [deprecations table](https://docs.jfrog.com/releases/docs/artifactory-deprecations) says this endpoint "has been removed from Artifactory REST APIs and the UI", with no version, while its [reference page](https://docs.jfrog.com/administration/reference/unexpirepasswordforsingleuser) still documents it. artifactweave serves it; unconfirmed for 7.x |
+| POST | `/api/security/users/authorization/expirePasswordForAllUsers` | 200 | admin; no body; every internal password, the caller's included; deprecated (same page, "Expire Password for All Users"). `text/plain` "Credentials have been successfully expired for all users" **[I]** (OSS 6.20), and refused while the policy is off as the form for one user is **[I]** |
+| POST | `/api/security/users/authorization/unexpirePassword/{userName}` | 200 | **[I]** JFrog's [deprecations table](https://docs.jfrog.com/releases/docs/artifactory-deprecations) says this endpoint "has been removed from Artifactory REST APIs and the UI", with no version, while its [reference page](https://docs.jfrog.com/administration/reference/unexpirepasswordforsingleuser) still documents it. JFrog 7.184.0 has the route: with the expiration policy off it answers 400 "Password expiration is not enforced, please enable it first", for an unknown user too (captured), and artifactweave does the same |
 | GET / PUT | `/api/security/configuration/passwordExpirationPolicy` | 200 | `{"enabled":true,"passwordMaxAge":60,"notifyByEmail":true}`. The docs show quoted strings but `artifactory_password_expiration_policy` decodes `bool` and `int64`, so real JSON types are emitted |
 | POST | `/api/security/token` | 200 | legacy create or refresh, form-encoded: `grant_type` (`client_credentials` default, `refresh_token`), `username`, `scope` (legacy forms `member-of-groups:<g>`, `api:*`, `jfrt@<id>:admin`; `member-of-groups:*` authenticates as a copy of the real user, admin flag included, per OSS 6.20 `AccessTokenAuthenticationProvider.populateGroups`, and is the scope `jf` requests when it swaps a configured user's password for a token, `jfrog-cli-core` `utils/config/tokenrefresh.go`), `expires_in`, `refreshable`, `audience`, `refresh_token`, `access_token`. Not on JFrog's deprecation page; `jf` still implements it |
 | GET | `/api/security/token` | 200 | admin only, "Requires an admin user" ([deprecated JFrog APIs](https://docs.jfrog.com/integrations/docs/deprecated-jfrog-apis), "Get Tokens"); every user's tokens, `{"tokens":[{token_id,issuer,subject,expiry,refreshable,issued_at}]}` |
@@ -1709,7 +1709,8 @@ records.
   says it rose from one hour in 7.46.x. A refresh keeps the refreshed token's lifetime there.
   `jf rt atc` sends 3600 itself.
 - Whether token details carry `audience` and `project_key` (Access tokens v1).
-- Whether `unexpirePassword/{userName}` still exists (the legacy table).
+- What `unexpirePassword/{userName}` answers while the expiration policy is on (the legacy
+  table).
 - The answer of the Access APIs to a correct password that has expired, and to a locked
   account. **[I]** The same 403 and message as Artifactory's routes, with its Basic challenge.
   On Artifactory's routes 7.161.26 settles both: `AccessAuthProviderUtils` raises
@@ -1722,8 +1723,9 @@ records.
   `canUserLogin` accepts an expired old password for it.
 - The legacy password endpoints' texts and error statuses: the 200 texts, 400 for a wrong or
   mismatched password, and 404 for an unknown user where OSS 6.20 answers 400 (the legacy
-  table). Whether `expirePassword/{userName}` and `expirePasswordForAllUsers` still refuse
-  while the expiration policy is off, as OSS 6.20 does.
+  table). `expirePassword/{userName}` still refuses while the expiration policy is off, as
+  OSS 6.20 does (captured on 7.184.0); that `expirePasswordForAllUsers` and the form for
+  several users do is **[I]**.
 - Whether `%2B` in a security API name is a space too. **[J]**
   [RTFACT-27304](https://jfrog.atlassian.net/browse/RTFACT-27304) shows it on 7.41.4;
   artifactweave keeps it a plus (DV-075).

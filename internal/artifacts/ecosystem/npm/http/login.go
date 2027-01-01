@@ -2,6 +2,7 @@ package npmhttp
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/url"
 	"strings"
@@ -128,7 +129,11 @@ func (s NPMAPI) npmCredential(ctx context.Context) (Credential, error) {
 	if s.Access.Tokens == nil {
 		return Credential{}, apierror.ErrNotImplemented
 	}
-	secret, err := s.Access.Tokens.EncryptedPassword(ctx, p.Name)
+	secret, err := s.Access.Tokens.EncryptedPassword(ctx, p)
+	if errors.Is(err, accessapi.ErrNoInternalPassword) {
+		// A directory's password has no stand-in, and is not written back.
+		return Credential{}, httpkit.BadRequestf("%s", accessapi.NeedsInternalPassword)
+	}
 	if err != nil {
 		return Credential{}, s.InternalError(ctx, "npm encrypted password", err)
 	}

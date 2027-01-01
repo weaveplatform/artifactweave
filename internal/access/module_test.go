@@ -425,10 +425,29 @@ func TestUnitTokensBinding(t *testing.T) {
 		t.Errorf("IssueRegistry for two hours = %v, want the service's ErrInvalidRequest", err)
 	}
 
-	pw, err := tk.EncryptedPassword(ctx, "ann")
-	again, err2 := tk.EncryptedPassword(ctx, "ann")
+	// Only a login the internal password proved has an encrypted password:
+	// not a token, a user without a password, a name that is no user, nor
+	// another proof.
+	must(t, w.st.Users().Create(ctx, model.User{Name: "proved", PasswordHash: []byte("hash")}))
+	proved := kernel.Principal{Name: "proved", Password: true, PasswordRevision: sha256.Sum256([]byte("hash"))}
+	pw, err := tk.EncryptedPassword(ctx, proved)
+	again, err2 := tk.EncryptedPassword(ctx, proved)
 	if err != nil || err2 != nil || pw == "" || pw != again {
 		t.Errorf("EncryptedPassword = %q, %v then %q, %v; want one value", pw, err, again, err2)
+	}
+	asToken := proved
+	asToken.TokenID = issued.TokenID
+	for name, p := range map[string]kernel.Principal{
+		"a token":       asToken,
+		"another proof": {Name: "proved", Password: true},
+		"no user":       {Name: "nobody", Password: true},
+	} {
+		if pw, err := tk.EncryptedPassword(ctx, p); pw != "" || !errors.Is(err, accessapi.ErrNoInternalPassword) {
+			t.Errorf("EncryptedPassword for %s = %q, %v; want ErrNoInternalPassword", name, pw, err)
+		}
+	}
+	if pw, err := tk.EncryptedPassword(canceledContext(ctx), proved); pw != "" || !errors.Is(err, context.Canceled) {
+		t.Errorf("EncryptedPassword with a canceled context = %q, %v", pw, err)
 	}
 
 	must(t, tk.RevokeValue(ctx, issued.AccessToken))

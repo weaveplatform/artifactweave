@@ -12980,7 +12980,7 @@ type ClientInterface interface {
 
 	// ExpirePasswordForMultipleUsersWithBody Expire passwords
 	//
-	// Forces each named user to change their password at the next login. Admin only. Unknown users are reported in the message rather than failing the call.
+	// Forces each named user to change their password at the next login. Admin only. Unknown users are reported in the message rather than failing the call. Refused with 400 while the password expiration policy is off.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -12989,7 +12989,7 @@ type ClientInterface interface {
 
 	// ExpirePasswordForMultipleUsers Expire passwords
 	//
-	// Forces each named user to change their password at the next login. Admin only. Unknown users are reported in the message rather than failing the call.
+	// Forces each named user to change their password at the next login. Admin only. Unknown users are reported in the message rather than failing the call. Refused with 400 while the password expiration policy is off.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -12998,7 +12998,7 @@ type ClientInterface interface {
 
 	// ExpirePasswordForSingleUser Expire one user's password (legacy)
 	//
-	// Forces the user to set a new password, whether or not the password expiration policy is enabled. Until then, requests that authenticate with the expired password answer 403, except the caller's own password change. Admin only. Deprecated in favour of POST /access/api/v2/users/{username}/password/expire.
+	// Forces the user to set a new password. Until then, requests that authenticate with the expired password answer 403, except the caller's own password change. Refused with 400 `Password expiration is not enforced, please enable it first` while the password expiration policy is off. Admin only. Deprecated in favour of POST /access/api/v2/users/{username}/password/expire.
 	//
 	// Corresponds with POST /api/security/users/authorization/expirePassword/{userName} (the `ExpirePasswordForSingleUser` operationId).
 	//
@@ -13007,7 +13007,7 @@ type ClientInterface interface {
 
 	// ExpirePasswordForAllUsers Expire every password (legacy)
 	//
-	// Forces every user with an internal password, the caller included, to set a new one; users whose internal password is disabled are unaffected. Until then, requests that authenticate with an expired password answer 403, except the caller's own password change. Admin only. Deprecated in favour of POST /access/api/v2/users/expire_password_for_all_users.
+	// Forces every user with an internal password, the caller included, to set a new one; users whose internal password is disabled are unaffected. Until then, requests that authenticate with an expired password answer 403, except the caller's own password change. Refused with 400 while the password expiration policy is off. Admin only. Deprecated in favour of POST /access/api/v2/users/expire_password_for_all_users.
 	//
 	// Corresponds with POST /api/security/users/authorization/expirePasswordForAllUsers (the `ExpirePasswordForAllUsers` operationId).
 	//
@@ -13016,7 +13016,7 @@ type ClientInterface interface {
 
 	// UnexpirePasswordForSingleUser Unexpire a password
 	//
-	// Clears the forced password change for one user. Admin only.
+	// Clears the forced password change for one user. Refused with 400 while the password expiration policy is off. Admin only.
 	//
 	// Corresponds with POST /api/security/users/authorization/unexpirePassword/{userName} (the `UnexpirePasswordForSingleUser` operationId).
 	//
@@ -20344,7 +20344,7 @@ func (c *Client) ChangePassword(ctx context.Context, body ChangePasswordJSONRequ
 
 // ExpirePasswordForMultipleUsersWithBody Expire passwords
 //
-// Forces each named user to change their password at the next login. Admin only. Unknown users are reported in the message rather than failing the call.
+// Forces each named user to change their password at the next login. Admin only. Unknown users are reported in the message rather than failing the call. Refused with 400 while the password expiration policy is off.
 //
 // Takes any type of body and a specified content type.
 //
@@ -20363,7 +20363,7 @@ func (c *Client) ExpirePasswordForMultipleUsersWithBody(ctx context.Context, con
 
 // ExpirePasswordForMultipleUsers Expire passwords
 //
-// Forces each named user to change their password at the next login. Admin only. Unknown users are reported in the message rather than failing the call.
+// Forces each named user to change their password at the next login. Admin only. Unknown users are reported in the message rather than failing the call. Refused with 400 while the password expiration policy is off.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -20382,7 +20382,7 @@ func (c *Client) ExpirePasswordForMultipleUsers(ctx context.Context, body Expire
 
 // ExpirePasswordForSingleUser Expire one user's password (legacy)
 //
-// Forces the user to set a new password, whether or not the password expiration policy is enabled. Until then, requests that authenticate with the expired password answer 403, except the caller's own password change. Admin only. Deprecated in favour of POST /access/api/v2/users/{username}/password/expire.
+// Forces the user to set a new password. Until then, requests that authenticate with the expired password answer 403, except the caller's own password change. Refused with 400 `Password expiration is not enforced, please enable it first` while the password expiration policy is off. Admin only. Deprecated in favour of POST /access/api/v2/users/{username}/password/expire.
 //
 // Corresponds with POST /api/security/users/authorization/expirePassword/{userName} (the `ExpirePasswordForSingleUser` operationId).
 // Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
@@ -20400,7 +20400,7 @@ func (c *Client) ExpirePasswordForSingleUser(ctx context.Context, userName strin
 
 // ExpirePasswordForAllUsers Expire every password (legacy)
 //
-// Forces every user with an internal password, the caller included, to set a new one; users whose internal password is disabled are unaffected. Until then, requests that authenticate with an expired password answer 403, except the caller's own password change. Admin only. Deprecated in favour of POST /access/api/v2/users/expire_password_for_all_users.
+// Forces every user with an internal password, the caller included, to set a new one; users whose internal password is disabled are unaffected. Until then, requests that authenticate with an expired password answer 403, except the caller's own password change. Refused with 400 while the password expiration policy is off. Admin only. Deprecated in favour of POST /access/api/v2/users/expire_password_for_all_users.
 //
 // Corresponds with POST /api/security/users/authorization/expirePasswordForAllUsers (the `ExpirePasswordForAllUsers` operationId).
 // Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
@@ -20418,7 +20418,7 @@ func (c *Client) ExpirePasswordForAllUsers(ctx context.Context, reqEditors ...Re
 
 // UnexpirePasswordForSingleUser Unexpire a password
 //
-// Clears the forced password change for one user. Admin only.
+// Clears the forced password change for one user. Refused with 400 while the password expiration policy is off. Admin only.
 //
 // Corresponds with POST /api/security/users/authorization/unexpirePassword/{userName} (the `UnexpirePasswordForSingleUser` operationId).
 // Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
@@ -44208,7 +44208,7 @@ type ClientWithResponsesInterface interface {
 
 	// ExpirePasswordForMultipleUsersWithBodyWithResponse Expire passwords
 	//
-	// Forces each named user to change their password at the next login. Admin only. Unknown users are reported in the message rather than failing the call.
+	// Forces each named user to change their password at the next login. Admin only. Unknown users are reported in the message rather than failing the call. Refused with 400 while the password expiration policy is off.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -44217,7 +44217,7 @@ type ClientWithResponsesInterface interface {
 
 	// ExpirePasswordForMultipleUsersWithResponse Expire passwords
 	//
-	// Forces each named user to change their password at the next login. Admin only. Unknown users are reported in the message rather than failing the call.
+	// Forces each named user to change their password at the next login. Admin only. Unknown users are reported in the message rather than failing the call. Refused with 400 while the password expiration policy is off.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -44226,7 +44226,7 @@ type ClientWithResponsesInterface interface {
 
 	// ExpirePasswordForSingleUserWithResponse Expire one user's password (legacy)
 	//
-	// Forces the user to set a new password, whether or not the password expiration policy is enabled. Until then, requests that authenticate with the expired password answer 403, except the caller's own password change. Admin only. Deprecated in favour of POST /access/api/v2/users/{username}/password/expire.
+	// Forces the user to set a new password. Until then, requests that authenticate with the expired password answer 403, except the caller's own password change. Refused with 400 `Password expiration is not enforced, please enable it first` while the password expiration policy is off. Admin only. Deprecated in favour of POST /access/api/v2/users/{username}/password/expire.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -44237,7 +44237,7 @@ type ClientWithResponsesInterface interface {
 
 	// ExpirePasswordForAllUsersWithResponse Expire every password (legacy)
 	//
-	// Forces every user with an internal password, the caller included, to set a new one; users whose internal password is disabled are unaffected. Until then, requests that authenticate with an expired password answer 403, except the caller's own password change. Admin only. Deprecated in favour of POST /access/api/v2/users/expire_password_for_all_users.
+	// Forces every user with an internal password, the caller included, to set a new one; users whose internal password is disabled are unaffected. Until then, requests that authenticate with an expired password answer 403, except the caller's own password change. Refused with 400 while the password expiration policy is off. Admin only. Deprecated in favour of POST /access/api/v2/users/expire_password_for_all_users.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -44248,7 +44248,7 @@ type ClientWithResponsesInterface interface {
 
 	// UnexpirePasswordForSingleUserWithResponse Unexpire a password
 	//
-	// Clears the forced password change for one user. Admin only.
+	// Clears the forced password change for one user. Refused with 400 while the password expiration policy is off. Admin only.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -72414,6 +72414,8 @@ type ExpirePasswordForSingleUserResponse503Headers struct {
 type ExpirePasswordForSingleUserResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *SecurityBadRequest
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *SecurityUnauthorized
 	// JSON403 the response for an HTTP 403 `application/json` response
@@ -72430,6 +72432,11 @@ type ExpirePasswordForSingleUserResponse struct {
 	Headers429 *ExpirePasswordForSingleUserResponse429Headers
 	// Headers503 the parsed response headers for an HTTP 503 response
 	Headers503 *ExpirePasswordForSingleUserResponse503Headers
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ExpirePasswordForSingleUserResponse) GetJSON400() *SecurityBadRequest {
+	return r.JSON400
 }
 
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
@@ -72508,6 +72515,8 @@ type ExpirePasswordForAllUsersResponse503Headers struct {
 type ExpirePasswordForAllUsersResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *SecurityBadRequest
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *SecurityUnauthorized
 	// JSON403 the response for an HTTP 403 `application/json` response
@@ -72522,6 +72531,11 @@ type ExpirePasswordForAllUsersResponse struct {
 	Headers429 *ExpirePasswordForAllUsersResponse429Headers
 	// Headers503 the parsed response headers for an HTTP 503 response
 	Headers503 *ExpirePasswordForAllUsersResponse503Headers
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ExpirePasswordForAllUsersResponse) GetJSON400() *SecurityBadRequest {
+	return r.JSON400
 }
 
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
@@ -72595,6 +72609,8 @@ type UnexpirePasswordForSingleUserResponse503Headers struct {
 type UnexpirePasswordForSingleUserResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *SecurityBadRequest
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *SecurityUnauthorized
 	// JSON403 the response for an HTTP 403 `application/json` response
@@ -72611,6 +72627,11 @@ type UnexpirePasswordForSingleUserResponse struct {
 	Headers429 *UnexpirePasswordForSingleUserResponse429Headers
 	// Headers503 the parsed response headers for an HTTP 503 response
 	Headers503 *UnexpirePasswordForSingleUserResponse503Headers
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r UnexpirePasswordForSingleUserResponse) GetJSON400() *SecurityBadRequest {
+	return r.JSON400
 }
 
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
@@ -88828,7 +88849,7 @@ func (c *ClientWithResponses) ChangePasswordWithResponse(ctx context.Context, bo
 
 // ExpirePasswordForMultipleUsersWithBodyWithResponse Expire passwords
 //
-// Forces each named user to change their password at the next login. Admin only. Unknown users are reported in the message rather than failing the call.
+// Forces each named user to change their password at the next login. Admin only. Unknown users are reported in the message rather than failing the call. Refused with 400 while the password expiration policy is off.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -88843,7 +88864,7 @@ func (c *ClientWithResponses) ExpirePasswordForMultipleUsersWithBodyWithResponse
 
 // ExpirePasswordForMultipleUsersWithResponse Expire passwords
 //
-// Forces each named user to change their password at the next login. Admin only. Unknown users are reported in the message rather than failing the call.
+// Forces each named user to change their password at the next login. Admin only. Unknown users are reported in the message rather than failing the call. Refused with 400 while the password expiration policy is off.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -88858,7 +88879,7 @@ func (c *ClientWithResponses) ExpirePasswordForMultipleUsersWithResponse(ctx con
 
 // ExpirePasswordForSingleUserWithResponse Expire one user's password (legacy)
 //
-// Forces the user to set a new password, whether or not the password expiration policy is enabled. Until then, requests that authenticate with the expired password answer 403, except the caller's own password change. Admin only. Deprecated in favour of POST /access/api/v2/users/{username}/password/expire.
+// Forces the user to set a new password. Until then, requests that authenticate with the expired password answer 403, except the caller's own password change. Refused with 400 `Password expiration is not enforced, please enable it first` while the password expiration policy is off. Admin only. Deprecated in favour of POST /access/api/v2/users/{username}/password/expire.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -88875,7 +88896,7 @@ func (c *ClientWithResponses) ExpirePasswordForSingleUserWithResponse(ctx contex
 
 // ExpirePasswordForAllUsersWithResponse Expire every password (legacy)
 //
-// Forces every user with an internal password, the caller included, to set a new one; users whose internal password is disabled are unaffected. Until then, requests that authenticate with an expired password answer 403, except the caller's own password change. Admin only. Deprecated in favour of POST /access/api/v2/users/expire_password_for_all_users.
+// Forces every user with an internal password, the caller included, to set a new one; users whose internal password is disabled are unaffected. Until then, requests that authenticate with an expired password answer 403, except the caller's own password change. Refused with 400 while the password expiration policy is off. Admin only. Deprecated in favour of POST /access/api/v2/users/expire_password_for_all_users.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -88892,7 +88913,7 @@ func (c *ClientWithResponses) ExpirePasswordForAllUsersWithResponse(ctx context.
 
 // UnexpirePasswordForSingleUserWithResponse Unexpire a password
 //
-// Clears the forced password change for one user. Admin only.
+// Clears the forced password change for one user. Refused with 400 while the password expiration policy is off. Admin only.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -122729,6 +122750,13 @@ func ParseExpirePasswordForSingleUserResponse(rsp *http.Response) (*ExpirePasswo
 	}
 
 	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest SecurityBadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
 		var dest SecurityUnauthorized
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
@@ -122841,6 +122869,13 @@ func ParseExpirePasswordForAllUsersResponse(rsp *http.Response) (*ExpirePassword
 	}
 
 	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest SecurityBadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
 		var dest SecurityUnauthorized
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
@@ -122946,6 +122981,13 @@ func ParseUnexpirePasswordForSingleUserResponse(rsp *http.Response) (*UnexpirePa
 	}
 
 	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest SecurityBadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
 		var dest SecurityUnauthorized
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {

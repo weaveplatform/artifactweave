@@ -14,6 +14,14 @@ import (
 // threshold that was neither forced revocable nor refreshable.
 var ErrNotRevocable = errors.New("token: token is not revocable")
 
+// ErrNoInternalPassword refuses an encrypted password to a caller whose
+// internal password did not prove the login.
+var ErrNoInternalPassword = errors.New("token: the login was not proved by an internal password")
+
+// NeedsInternalPassword is what the operations that hand out the encrypted
+// password answer for ErrNoInternalPassword, with 400.
+const NeedsInternalPassword = "The encrypted password needs a login with the internal password"
+
 // The refusals of Tokens.Refresh, which the token service's own errors
 // cannot carry to a module that may not import it.
 var (
@@ -184,11 +192,13 @@ type Tokens interface {
 	// that value, and ErrNotRevocable when the token is short-lived and was
 	// neither forced revocable nor refreshable.
 	RevokeValue(ctx context.Context, raw string) error
-	// EncryptedPassword returns user's encrypted password: the reference
+	// EncryptedPassword returns p's encrypted password: the reference
 	// token of their encrypted-password token, which never expires. It is
 	// created on first use and the same value after, so every client given
-	// it keeps working until the password changes and revokes it.
-	EncryptedPassword(ctx context.Context, user string) (string, error)
+	// it keeps working until the password changes and revokes it. It
+	// refuses with ErrNoInternalPassword unless p signed in with its
+	// internal password, for which alone the value stands.
+	EncryptedPassword(ctx context.Context, p kernel.Principal) (string, error)
 	// DeleteExpired removes the records of tokens that expired before
 	// before and returns how many it removed; tokens that never expire stay.
 	DeleteExpired(ctx context.Context, before time.Time) (int64, error)

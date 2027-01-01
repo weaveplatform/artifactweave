@@ -1025,6 +1025,7 @@ func TestAccEncryptedPasswordFollowsThePassword(t *testing.T) {
 	if second == first || works(second) != http.StatusOK {
 		t.Fatalf("after a password change: %q", second)
 	}
+	enforceExpiry(t, h)
 	admin(http.MethodPost, secExpire, `["user"]`)
 	if code := works(second); code != http.StatusUnauthorized {
 		t.Fatalf("the encrypted password of an expired password: %d", code)
