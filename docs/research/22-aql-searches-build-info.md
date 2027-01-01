@@ -692,8 +692,10 @@ The search APIs' rate limiting ([7.125.4](https://docs.jfrog.com/releases/docs/a
   - **[S] The source's default differs.** 7.161.26 defines the setting with a default of
     false (`ConstantValues.buildBlockDuplicateEntries`, `build.block.duplicate.entries`,
     read by `BuildSysConfigService.isBuildBlockDuplicateEntries` in `BuildCreateCommand`),
-    where the known issue documents true. artifactweave follows the documented default
-    (decision 0014, #2496).
+    where the known issue documents true.
+  - **Captured on JFrog 7.184.0.** A publish whose module lists an artifact twice answers 204
+    and both copies are returned, so the check is off there. artifactweave's default follows
+    it (decision 0014, #2883).
   - **What the sources say.** The known issue describes the case as "the same artifact was
     used in the build more than once", and the [7.90.13 note](https://docs.jfrog.com/releases/docs/artifactory-self-managed-releases#artifactory-79013-self-managed) as "duplicate artifacts"
     making the publish fail "with an error". Neither defines a duplicate, or gives the status
@@ -712,7 +714,8 @@ The search APIs' rate limiting ([7.125.4](https://docs.jfrog.com/releases/docs/a
     different names, such as a `.nupkg` and its `.snupkg`, apart (its `RELEASE.md`).
   - **[I] artifactweave's rule** follows from these: within one module, two artifacts with
     the same name, path and checksums, or two dependencies with the same id and checksums,
-    are a duplicate, answered with 400 (decision 0014).
+    are a duplicate, answered with 400 when `build.block_duplicate_entries` is on
+    (decision 0014).
 - **Same-checksum dependencies.** Promotion finds every dependency, even when several share
   a SHA ([7.125.4](https://docs.jfrog.com/releases/docs/artifactory-self-managed-releases#artifactory-71254-self-managed)).
   In 7.161.26 each is chosen without regard to the others, so several may be one file.

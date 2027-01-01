@@ -24613,7 +24613,7 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/ErrorResponse'
-      description: The request was malformed, for example an unreadable build-info document, a missing required field, or a module that lists one file twice.
+      description: The request was malformed, for example an unreadable build-info document, a missing required field, or, with `build.block_duplicate_entries` on, a module that lists one file twice.
     ArtifactoryBuildsApiForbidden:
       content:
         application/json:

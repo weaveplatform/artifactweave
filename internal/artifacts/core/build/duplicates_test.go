@@ -32,9 +32,9 @@ func moduleOf(id string, artifacts, dependencies []string) string {
 		id, strings.Join(artifacts, ","), strings.Join(dependencies, ","))
 }
 
-// TestUnitDuplicateEntries refuses, by default, a publish whose module lists
-// one file twice, as Artifactory 7.x does (RTDEV-47671), and accepts what
-// only looks alike.
+// TestUnitDuplicateEntries refuses, unless the service allows it, a publish
+// whose module lists one file twice, as Artifactory 7.x does with the check
+// on (RTDEV-47671), and accepts what only looks alike.
 func TestUnitDuplicateEntries(t *testing.T) {
 	a := entry("", "a.bin", "app/a.bin", "a")
 	upper := strings.Replace(a, sha1Hex("a"), strings.ToUpper(sha1Hex("a")), 1)

@@ -149,7 +149,7 @@ work:
     lease: 5m0s
     max_attempts: 4
 build:
-    block_duplicate_entries: false
+    block_duplicate_entries: true
 npm:
     login_token_expiry: 48h0m0s
     tag_latest_by_publish: true
