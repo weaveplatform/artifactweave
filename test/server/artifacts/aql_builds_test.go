@@ -197,15 +197,18 @@ func TestAccSearchAQLBuilds(t *testing.T) {
 	if rows, _ := buildRows(t, h, one, named); !slices.Equal(rows, []string{"app/1"}) {
 		t.Fatalf("narrowed builds %q", rows)
 	}
-	rec = do(t, h, http.MethodPost, aqlURL, one, `build.promotions.find()`)
-	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"released"`) {
-		t.Fatalf("scoped promotions %d %s", rec.Code, rec.Body)
+	// Promotions are an administrator's to query: 7.184.0 answers anyone else
+	// 200 without rows, whatever runs the token covers.
+	for _, query := range []string{`build.promotions.find()`, `build.promotions.find().include("status","build.number")`} {
+		for name, as := range map[string]map[string]string{"one run": one, "every run": scoped} {
+			rec = do(t, h, http.MethodPost, aqlURL+"?compact=true", as, query)
+			if want := `{"results":[],"range":{"start_pos":0,"end_pos":0,"total":0}}`; rec.Code != http.StatusOK || rec.Body.String() != want {
+				t.Fatalf("%s by a token of %s: %d %s, want %s", query, name, rec.Code, rec.Body, want)
+			}
+		}
 	}
-	two := bearerFor(t, tokens, "build:artifactory-build-info/app/2-*:r")
-	rec = do(t, h, http.MethodPost, aqlURL, two, `build.promotions.find()`)
-	if rec.Code != http.StatusOK || strings.Contains(rec.Body.String(), `"released"`) {
-		t.Fatalf("a promotion of an unreadable run %d %s", rec.Code, rec.Body)
-	}
+	// A query that does not parse is refused before that.
+	wantStatus(t, do(t, h, http.MethodPost, aqlURL, one, `build.promotions.find().include("nope")`), http.StatusBadRequest)
 	// A build scope reaches no artifact.
 	rows, _ = aqlRows(t, &itemWorld{t: t, h: h}, "", `items.find().include("repo","path","name")`,
 		"Authorization", scoped["Authorization"])
