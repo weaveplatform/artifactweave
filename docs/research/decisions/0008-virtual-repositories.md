@@ -133,7 +133,7 @@ gems and `maven-metadata.xml`, but not for a document merged from the members, s
 packument or a Debian `Packages`, which passes the member over. There artifactweave keeps the
 500, confirmed by the maintainer on 2027-01-01: a silently shorter document can make a client
 resolve another version, which `hardFail` is set to prevent
-([DV-227](../../implementation/deviations.md#api-behaviour)). A
+([DV-229](../../implementation/deviations.md#api-behaviour)). A
 cache fill that the storage quota refuses is no miss: the walk has
 already found the file when `RemoteRepoBase.downloadAndSave` refuses to keep it, so the
 virtual repository answers that 413 (decision
