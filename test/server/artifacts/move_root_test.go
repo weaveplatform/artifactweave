@@ -34,26 +34,29 @@ func TestAccMoveRepositoryRootNeedsNoAdministrator(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	// The source holds these two files alone.
-	wantStatus(t, w.do(http.MethodDelete, "/artifactory/libs-local/", "admin", ""), http.StatusNoContent)
-	w.put("/artifactory/libs-local/a/1.txt", "1")
-	w.put("/artifactory/libs-local/b/2.txt", "2")
-	const move = "/artifactory/api/move/libs-local/?to=/other-local/in"
+	for target, root := range map[string]string{"in": "libs-local", "in2": "libs-local/"} {
+		// The source holds these two files alone.
+		wantStatus(t, w.do(http.MethodDelete, "/artifactory/libs-local/", "admin", ""), http.StatusNoContent)
+		w.put("/artifactory/libs-local/a/1.txt", "1")
+		w.put("/artifactory/libs-local/b/2.txt", "2")
+		move := "/artifactory/api/move/" + root + "?to=/other-local/" + target
 
-	wantStatus(t, w.do(http.MethodPost, move, "copier", ""), http.StatusForbidden)
-	if !w.hasItem("libs-local", "a/1.txt") || w.hasItem("other-local", "in/a/1.txt") {
-		t.Fatal("a refused move moved an item")
-	}
+		wantStatus(t, w.do(http.MethodPost, move, "copier", ""), http.StatusForbidden)
+		if !w.hasItem("libs-local", "a/1.txt") || w.hasItem("other-local", target+"/a/1.txt") {
+			t.Fatal("a refused move moved an item")
+		}
 
-	rec := w.do(http.MethodPost, move, "mover", "")
-	wantStatus(t, rec, http.StatusOK)
-	const want = "moving libs-local: to other-local:in completed successfully, 2 artifacts and 3 folders were moved"
-	if m := report(t, rec.Body.Bytes()); len(m) != 1 || m[0]["level"] != "INFO" || m[0]["message"] != want {
-		t.Fatalf("report %v, want %q", m, want)
-	}
-	for _, p := range []string{"a/1.txt", "b/2.txt"} {
-		if w.hasItem("libs-local", p) || !w.hasItem("other-local", "in/"+p) {
-			t.Errorf("%s was not moved", p)
+		rec := w.do(http.MethodPost, move, "mover", "")
+		wantStatus(t, rec, http.StatusOK)
+		want := "moving libs-local: to other-local:" + target +
+			" completed successfully, 2 artifacts and 3 folders were moved"
+		if m := report(t, rec.Body.Bytes()); len(m) != 1 || m[0]["level"] != "INFO" || m[0]["message"] != want {
+			t.Fatalf("report %v, want %q", m, want)
+		}
+		for _, p := range []string{"a/1.txt", "b/2.txt"} {
+			if w.hasItem("libs-local", p) || !w.hasItem("other-local", target+"/"+p) {
+				t.Errorf("%s was not moved", p)
+			}
 		}
 	}
 	wantStatus(t, w.do(http.MethodGet, "/artifactory/api/repositories/libs-local", "admin", ""), http.StatusOK)

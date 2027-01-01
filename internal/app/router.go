@@ -1051,6 +1051,7 @@ func NewRouter(cfg RouterConfig) http.Handler {
 		middleware.NormalizeContentType(keepContentType),
 		middleware.CollectionSlash(slashes),
 		accesshttp.PlusAsSpace,
+		artifactshttp.RootSlash,
 		// After the path rewrites above, whose result it routes, and ahead
 		// of everything that reads the method.
 		head.Enter,

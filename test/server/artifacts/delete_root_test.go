@@ -95,7 +95,17 @@ func TestAccDeleteRepositoryRootIsForAdministrators(t *testing.T) {
 		refused("/artifactory/libs-local", "libs-local")
 		refused("/artifactory/libs-local/", "libs-local")
 		refused("/artifactory/up-cache/", "up-cache")
+		// Named as asked: the answer does not say that up is remote.
+		refused("/artifactory/up/", "up")
 	}
+	// The form without the slash is the delete's alone: other methods and
+	// keys that name no repository keep their 404.
+	wantStatus(t, w.do(http.MethodGet, "/artifactory/libs-local", "admin", ""), http.StatusNotFound)
+	wantStatus(t, w.do(http.MethodPut, "/artifactory/libs-local", "admin", "x"), http.StatusNotFound)
+	for _, key := range []string{"api", "missing", "libs-local;a=b", "libs-local%2Fd"} {
+		wantStatus(t, w.do(http.MethodDelete, "/artifactory/"+key, "admin", ""), http.StatusNotFound)
+	}
+	kept()
 
 	// An administrator whose rights end while the delete waits for the
 	// guard keeps no right to the root, although a grant still names them.
@@ -115,10 +125,12 @@ func TestAccDeleteRepositoryRootIsForAdministrators(t *testing.T) {
 
 	wantStatus(t, w.do(http.MethodDelete, "/artifactory/libs-local/d/b.txt", "deleter", ""), http.StatusNoContent)
 	wantStatus(t, w.do(http.MethodDelete, "/artifactory/libs-local/d", "deleter", ""), http.StatusNoContent)
-	w.put("/artifactory/libs-local/d/a.txt", "a")
-	wantStatus(t, w.do(http.MethodDelete, "/artifactory/libs-local/", "admin", ""), http.StatusNoContent)
-	if w.hasItem("libs-local", "d/a.txt") {
-		t.Error("an administrator's delete of the root left its content")
+	for _, root := range []string{"/artifactory/libs-local/", "/artifactory/libs-local"} {
+		w.put("/artifactory/libs-local/d/a.txt", "a")
+		wantStatus(t, w.do(http.MethodDelete, root, "admin", ""), http.StatusNoContent)
+		if w.hasItem("libs-local", "d/a.txt") {
+			t.Errorf("an administrator's DELETE %s left its content", root)
+		}
 	}
 	wantStatus(t, w.do(http.MethodGet, "/artifactory/api/repositories/libs-local", "admin", ""), http.StatusOK)
 }
