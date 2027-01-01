@@ -133,6 +133,9 @@ func TestUnitUnassignMissingProjectsReadsAgain(t *testing.T) {
 		c, err := db.Repos().Get(ctx, key)
 		must(t, err)
 		c.ProjectKey, c.Environments = "", []string{"DEV"}
+		if c.PackageType != repo.Generic {
+			c.Environments = nil
+		}
 		must(t, db.Repos().Update(ctx, c))
 	}
 	s := project.Service{Store: db, Repositories: r}
