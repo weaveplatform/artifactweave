@@ -2419,7 +2419,7 @@ type TokenSpec struct {
 	// GroupsPatterns Optional within this object. Group patterns in evaluation order. Every pattern must resolve at least one group. The issued token carries the results in one groups scope. Up to ten distinct patterns may be supplied. Blank values and duplicates after trimming are invalid. An update to a stored list must include this field. Send an empty array to clear it. The same update may set a singular pattern or a static groups scope.
 	GroupsPatterns *OidcGroupPatterns `json:"groups_patterns,omitempty"`
 
-	// ResourcePattern Not accepted. Artifactory names this field resource_scope_pattern, and a request that sends resource_pattern answers 400. Responses never carry it.
+	// ResourcePattern Optional within this object. Not accepted. A request that sends it answers 400. Send `resource_scope_pattern` instead. Responses never carry it.
 	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	ResourcePattern *string `json:"resource_pattern,omitempty"`
 

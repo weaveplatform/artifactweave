@@ -1284,8 +1284,8 @@ components:
           x-omitempty: true
         resource_pattern:
           deprecated: true
-          description: Not accepted. Artifactory names this field resource_scope_pattern, and a request that
-            sends resource_pattern answers 400. Responses never carry it.
+          description: Optional within this object. Not accepted. A request that sends it answers 400. Send
+            `resource_scope_pattern` instead. Responses never carry it.
           type: string
         resource_scope_pattern:
           description: 'Optional within this object. Pattern whose values limit the repositories the issued token
