@@ -49,7 +49,7 @@ func crowdWorld(t *testing.T) crowdWorldT {
 	}
 	logs := &bytes.Buffer{}
 	h := New(Config{
-		CompatVersion: "7.155.0", Store: db, Auth: a, PasswordHash: testHash,
+		CompatVersion: "7.155.0", Store: db, Auth: a, Tokens: tokens, PasswordHash: testHash,
 		Logger: slog.New(slog.NewJSONHandler(logs, nil)),
 	})
 	if err := db.Users().Create(ctx, accesstest.User{

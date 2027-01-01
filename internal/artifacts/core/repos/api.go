@@ -138,9 +138,9 @@ func (r repositories) Update(ctx context.Context, c repo.Config) error {
 		// Queued, not run here: a state that does not open must not refuse
 		// the update, as 7.161.26's PackageConfigurationChangesInterceptorImpl
 		// hands the change on only after the save and logs what fails.
-		if terraformbackend.OwesDecrypt(stored, c) {
-			if err := r.st.WorkQueue().Enqueue(ctx, terraformbackend.KindDecrypt, c.Key, nil, time.Now().UTC()); err != nil {
-				return fmt.Errorf("queue the decryption of %s: %w", c.Key, err)
+		if kind, ok := terraformbackend.Owes(stored, c); ok {
+			if err := r.st.WorkQueue().Enqueue(ctx, kind, c.Key, nil, time.Now().UTC()); err != nil {
+				return fmt.Errorf("queue %s of %s: %w", kind, c.Key, err)
 			}
 		}
 		if r.projects != nil {

@@ -14,6 +14,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/federation/core/model"
 	"github.com/weaveplatform/artifactweave/internal/platform/instance"
 	"github.com/weaveplatform/artifactweave/internal/platform/sql/sqltest"
+	"github.com/weaveplatform/artifactweave/test/server/support"
 )
 
 // gridJPD is the part of a JPDResponse the scenario reads.
@@ -162,6 +163,7 @@ func testGridJPDs(t *testing.T, backend string) {
 		t.Fatal(err)
 	}
 	req.SetBasicAuth("admin", password)
+	support.SignInOver(server.Client(), req)
 	req.Header.Set("Content-Type", "application/json")
 	resp, err := server.Client().Do(req)
 	if err != nil {

@@ -91,8 +91,9 @@ for repo in oci-conformance oci-mount; do
 done
 user=conformance
 user_password=Conformance-pass1
-admin -X POST -d "{\"username\":\"$user\",\"email\":\"$user@example.com\",\"password\":\"$user_password\"}" \
-	"$url/access/api/v2/users"
+# Not the Access API, which takes no password.
+admin -X PUT -d "{\"name\":\"$user\",\"email\":\"$user@example.com\",\"password\":\"$user_password\"}" \
+	"$url/artifactory/api/security/users/$user"
 # Read, Deploy and Delete: Deploy for pushes, Delete for the manifest deletes
 # and for pushing over an existing tag (DV-035).
 admin -X PUT -d "{\"name\":\"oci-conformance\",\"repo\":{\"repositories\":[\"oci-conformance\",\"oci-mount\"],

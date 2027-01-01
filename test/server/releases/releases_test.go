@@ -90,10 +90,7 @@ func newWorld(t *testing.T, st harness.Store, tune ...func(*releases.Deps)) *wor
 	t.Helper()
 	ctx := t.Context()
 	support.Seed(t, st)
-	auth, err := authn.NewAuthenticator(st.Users(), st.Settings(), authn.Options{Hash: support.TestHash})
-	if err != nil {
-		t.Fatal(err)
-	}
+	auth, tokens := support.Authenticator(t, st, authn.Options{})
 	for _, name := range []string{"releaser", "partial", "reader"} {
 		if err := st.Users().Create(ctx, accesstest.User{Name: name, PasswordHash: support.CheapHash}); err != nil {
 			t.Fatal(err)
@@ -150,7 +147,7 @@ func newWorld(t *testing.T, st harness.Store, tune ...func(*releases.Deps)) *wor
 		t.Fatal(err)
 	}
 	w.module = module
-	w.h = harness.Router(harness.Config{Store: st, Blobs: blobs, Auth: auth, Releases: module})
+	w.h = harness.Router(harness.Config{Store: st, Blobs: blobs, Auth: auth, Tokens: tokens, Releases: module})
 
 	const all = "**"
 	create := accessapi.ActionRead | accessapi.ActionWrite

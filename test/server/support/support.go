@@ -134,13 +134,15 @@ func Do(
 }
 
 // DoWithBody serves an in-process request using the supplied reader, including
-// UnreadBody when the test needs to observe whether the handler reads it.
+// UnreadBody when the test needs to observe whether the handler reads it. A
+// password for the Access API goes as a token (SignIn).
 func DoWithBody(t *testing.T, h http.Handler, method, path string, headers map[string]string, body io.Reader) *httptest.ResponseRecorder {
 	t.Helper()
 	r := httptest.NewRequest(method, path, body)
 	for k, v := range headers {
 		r.Header.Set(k, v)
 	}
+	SignIn(h, r)
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, r)
 	return rec

@@ -28,6 +28,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/platform/gen/operations"
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/middleware"
 	"github.com/weaveplatform/artifactweave/internal/platform/settings"
+	"github.com/weaveplatform/artifactweave/test/server/support"
 )
 
 // headTarget is a request target for op's path that the generated binder
@@ -100,6 +101,7 @@ func TestAccHeadAnswersEveryGeneratedGet(t *testing.T) {
 					req = req.WithContext(ctx)
 				}
 				req.Header.Set("Authorization", admin)
+				support.SignIn(h, req)
 				rec := httptest.NewRecorder()
 				h.ServeHTTP(rec, req)
 				return rec

@@ -42,6 +42,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/platform/testkit/storekit"
 	"github.com/weaveplatform/artifactweave/internal/platform/work"
 	"github.com/weaveplatform/artifactweave/internal/workers/core/runctx"
+	"github.com/weaveplatform/artifactweave/test/server/support"
 )
 
 func TestAccRevocationConfigured(t *testing.T) {
@@ -200,6 +201,7 @@ func TestAccRevocationConfigured(t *testing.T) {
 		req.Header.Set("Content-Type", "application/json")
 		if admin {
 			req.SetBasicAuth("admin", cfg.Bootstrap.AdminPassword)
+			support.SignInOver(http.DefaultClient, req)
 		}
 		res := storekit.Get[*http.Response](t)(http.DefaultClient.Do(req))
 		defer res.Body.Close()

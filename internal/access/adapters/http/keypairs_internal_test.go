@@ -16,7 +16,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/app/adapters/inmem"
 	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
-	"github.com/weaveplatform/artifactweave/internal/kernel"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem/terraform/terraformtest"
 	artgen "github.com/weaveplatform/artifactweave/internal/platform/gen/artifactory"
 	"github.com/weaveplatform/artifactweave/test/server/support"
 )
@@ -67,36 +67,31 @@ func TestAccPublicKeyFile(t *testing.T) {
 	}
 }
 
-// vanishingKeys is a key store whose pair someone else deletes between the
-// create that finds it and the update that would replace it.
-type vanishingKeys struct {
-	port.KeyStore
-	creates   int
-	updateErr error
-}
+// keyCreateFails is a store whose key pair create fails with errBoom.
+type keyCreateFails struct{ *inmem.Store }
 
-func (v *vanishingKeys) CreateKeypair(context.Context, api.Keypair) error {
-	v.creates++
-	if v.creates == 1 {
-		return kernel.ErrConflict
+func (s keyCreateFails) Keys() port.KeyStore { return failingKeyCreate{s.Store.Keys()} }
+
+type failingKeyCreate struct{ port.KeyStore }
+
+func (failingKeyCreate) CreateKeypair(context.Context, api.Keypair) error { return errBoom }
+
+// TestUnitCreateKeyPairStoreFault: a store that cannot create the pair is a
+// 500, never the 409 of a taken name, which would tell the caller that the
+// pair is there.
+func TestUnitCreateKeyPairStoreFault(t *testing.T) {
+	key, err := terraformtest.NewKey()
+	if err != nil {
+		t.Fatal(err)
 	}
-	return nil
-}
-
-func (v *vanishingKeys) UpdateKeypair(context.Context, api.Keypair) error {
-	return v.updateErr
-}
-
-func TestAccPutKeypairRaces(t *testing.T) {
-	ctx := context.Background()
-	gone := &vanishingKeys{updateErr: kernel.ErrNotFound}
-	if err := putKeypair(ctx, gone, api.Keypair{Name: "kp"}); err != nil || gone.creates != 2 {
-		t.Fatalf("a pair deleted before its update: %v after %d creates", err, gone.creates)
-	}
-	errDown := errors.New("store down")
-	broken := &vanishingKeys{updateErr: errDown}
-	if err := putKeypair(ctx, broken, api.Keypair{Name: "kp"}); !errors.Is(err, errDown) {
-		t.Fatalf("a failed update: %v", err)
+	s := New(Deps{Store: keyCreateFails{inmem.New()}}).Security
+	_, err = s.CreateKeyPair(asAdmin(context.Background()), artgen.CreateKeyPairRequestObject{
+		Body: &artgen.KeyPairInput{
+			PairName: "kp", PairType: "GPG", Alias: "kp", PublicKey: key.Public, PrivateKey: &key.Private,
+		},
+	})
+	if got := errStatus(err); got != http.StatusInternalServerError {
+		t.Fatalf("a failed create: status %d, want 500: %v", got, err)
 	}
 }
 
@@ -131,8 +126,8 @@ func (f faultyRepos) UsingKeypair(ctx context.Context, name string) ([]string, e
 	return f.Repositories.UsingKeypair(ctx, name) //nolint:wrapcheck // test double
 }
 
-// TestAccDropKeypairRefs clears a pair from the primary and the secondary
-// references that name it, leaves other pairs alone, and passes on a
+// TestAccDropKeypairRefs clears a pair from the primary, secondary and
+// virtual references that name it, leaves other pairs alone, and passes on a
 // failure at any step, which the delete answers 500 and undoes (#473).
 func TestAccDropKeypairRefs(t *testing.T) {
 	ctx := context.Background()
@@ -140,6 +135,8 @@ func TestAccDropKeypairRefs(t *testing.T) {
 	for _, c := range []repo.Config{
 		{Key: "both", Class: repo.Local, PrimaryKeyPairRef: "kp", SecondaryKeyPairRef: "kp"},
 		{Key: "second", Class: repo.Local, PrimaryKeyPairRef: "other", SecondaryKeyPairRef: "kp"},
+		{Key: "view", Class: repo.Virtual, PackageType: repo.Debian, KeyPair: "kp"},
+		{Key: "other-view", Class: repo.Virtual, PackageType: repo.Debian, KeyPair: "other"},
 	} {
 		if err := db.Repos().Create(ctx, *repo.Defaults(&c)); err != nil {
 			t.Fatal(err)
@@ -172,10 +169,12 @@ func TestAccDropKeypairRefs(t *testing.T) {
 	if err := dropKeypairRefs(ctx, support.Repositories(db), "kp"); err != nil {
 		t.Fatal(err)
 	}
-	for key, want := range map[string][2]string{"both": {"", ""}, "second": {"other", ""}} {
+	for key, want := range map[string][3]string{
+		"both": {"", "", ""}, "second": {"other", "", ""}, "view": {"", "", ""}, "other-view": {"", "", "other"},
+	} {
 		c, err := db.Repos().Get(ctx, key)
-		if err != nil || c.PrimaryKeyPairRef != want[0] || c.SecondaryKeyPairRef != want[1] {
-			t.Errorf("%s: %q %q, %v", key, c.PrimaryKeyPairRef, c.SecondaryKeyPairRef, err)
+		if got := [3]string{c.PrimaryKeyPairRef, c.SecondaryKeyPairRef, c.KeyPair}; err != nil || got != want {
+			t.Errorf("%s: %q, %v, want %q", key, got, err, want)
 		}
 	}
 }

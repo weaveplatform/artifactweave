@@ -439,7 +439,8 @@ func scopeOf(raw string, admin bool) (kernel.Scope, error) {
 }
 
 // refresh exchanges the form's refresh token, which is the credential: a
-// caller who signed in must be its token's user.
+// caller who signed in must be its token's user. Access and Artifactory ask
+// for the access token too; what Distribution asks for was not captured [I].
 func refresh(
 	ctx context.Context,
 	tokens accessapi.Tokens,

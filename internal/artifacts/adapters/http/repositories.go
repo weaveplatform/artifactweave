@@ -544,16 +544,20 @@ func (s ArtifactoryAPI) readOne(
 	if err != nil {
 		return p, repo.Config{}, err
 	}
+	whole, err := s.readsWhole(ctx, p)
+	if err != nil {
+		return p, repo.Config{}, err
+	}
 	c, err := st.Repos().Get(ctx, key)
 	switch {
 	case errors.Is(err, kernel.ErrNotFound):
 		return p, repo.Config{}, itemkit.NotFoundRepo(key)
 	case err != nil:
 		return p, repo.Config{}, s.InternalError(ctx, "get repository", err)
-	case !can(c):
+	case !whole && !can(c):
 		return p, repo.Config{}, httpkit.Denied(p)
 	}
-	c = itemkit.View(p, c)
+	c = itemkit.View(whole, c)
 	if err := s.resolveMembers(ctx, &c); err != nil {
 		return p, repo.Config{}, err
 	}
@@ -561,6 +565,21 @@ func (s ArtifactoryAPI) readOne(
 		return p, repo.Config{}, err
 	}
 	return p, c, nil
+}
+
+// readsWhole reports whether p reads any repository's whole configuration:
+// an administrator, or a holder of the Manage Resources role, for whom it is
+// all the role gives, as captured on JFrog 7.184.0 (decision 0006).
+func (s ArtifactoryAPI) readsWhole(ctx context.Context, p kernel.Principal) (bool, error) {
+	d, ok := accessapi.DeciderFrom(ctx)
+	if p.Admin || p.Anonymous || !ok {
+		return p.Admin, nil
+	}
+	held, err := s.cfg.Access.Authorizer.ManagesResources(ctx, d)
+	if err != nil {
+		return false, s.InternalError(ctx, "read the caller's roles", err)
+	}
+	return held, nil
 }
 
 // resolveMembers gives a federated repository's own member, stored as
@@ -596,9 +615,9 @@ func refusal(err error) (*apierror.Error, bool) {
 }
 
 // GetRepositoryConfiguration returns a repository's configuration as the
-// caller may see it (itemkit.View), in the class's vendor media type when
-// the client asks for it. A missing key answers 404, and a key the caller
-// may not see is refused as httpkit.Denied refuses a read.
+// caller may see it (itemkit.View, readsWhole), in the class's vendor media
+// type when the client asks for it. A missing key answers 404, and a key the
+// caller may not see is refused as httpkit.Denied refuses a read.
 func (s ArtifactoryAPI) GetRepositoryConfiguration(
 	ctx context.Context,
 	req artgen.GetRepositoryConfigurationRequestObject,
@@ -761,7 +780,7 @@ func (s ArtifactoryAPI) GetBatchOfRepositoriesByName(
 		case err != nil:
 			return nil, s.InternalError(ctx, "get repository", err)
 		case can(c):
-			view := itemkit.View(p, c)
+			view := itemkit.View(p.Admin, c)
 			if err := s.resolveMembers(ctx, &view); err != nil {
 				return nil, err
 			}

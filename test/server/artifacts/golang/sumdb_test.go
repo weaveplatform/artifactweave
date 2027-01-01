@@ -184,8 +184,7 @@ func TestAccGoSumDBCache(t *testing.T) {
 			w.Repo.HardFail = &hardFail
 			w.Update()
 			for _, c := range ages {
-				// Read alone fills the cache.
-				w.wantAnswer("remote", c.path, "auditor")
+				w.wantAnswer("remote", c.path, "admin")
 				n := w.db.Count("", "/"+c.path)
 				w.age(c.path, c.inside)
 				w.wantAnswer("remote", c.path, "auditor")
@@ -193,7 +192,7 @@ func TestAccGoSumDBCache(t *testing.T) {
 					t.Errorf("%s: %d requests inside its max-age", c.path, again-n)
 				}
 				w.age(c.path, c.after)
-				w.wantAnswer("remote", c.path, "auditor")
+				w.wantAnswer("remote", c.path, "admin")
 				if again := w.db.Count("", "/"+c.path); again == n {
 					t.Errorf("%s: not asked for again after its max-age", c.path)
 				}
@@ -201,22 +200,20 @@ func TestAccGoSumDBCache(t *testing.T) {
 			w.db.Close()
 			for _, c := range ages {
 				w.wantAnswer("remote", c.path, "auditor")
+				// hardFail refuses no copy the cache holds, as for any file.
 				w.age(c.path, c.after)
-				if !hardFail {
-					w.wantAnswer("remote", c.path, "auditor")
-					continue
-				}
-				rec := w.get("remote", c.path, "auditor")
-				if rec.Code < http.StatusInternalServerError || rec.Body.String() == string(w.answers[c.path].Body) {
-					t.Errorf("%s: a hardFail remote answered %d %q", c.path, rec.Code, rec.Body)
-				}
+				w.wantAnswer("remote", c.path, "auditor")
+				w.wantAnswer("remote", c.path, "admin")
+			}
+			if rec := w.get("remote", "lookup/example.com/first@v1.0.0", "admin"); rec.Code < http.StatusInternalServerError {
+				t.Errorf("not kept: %d %q, want a source error", rec.Code, rec.Body)
 			}
 		})
 	}
 	t.Run("offline", func(t *testing.T) {
 		w := newSumDBWorld(t)
 		for _, c := range ages[:2] {
-			w.wantAnswer("remote", c.path, "auditor")
+			w.wantAnswer("remote", c.path, "admin")
 			w.age(c.path, c.after)
 		}
 		offline := true
@@ -233,6 +230,40 @@ func TestAccGoSumDBCache(t *testing.T) {
 			t.Errorf("an offline remote made %d requests", again-n)
 		}
 	})
+}
+
+// TestAccGoSumDBFillNeedsDeploy: with an empty cache a caller with Read
+// alone is refused and nothing is kept; once a caller with Deploy/Cache has
+// filled it, Read is enough.
+func TestAccGoSumDBFillNeedsDeploy(t *testing.T) {
+	for _, key := range []string{"remote", "virtual"} {
+		t.Run(key, func(t *testing.T) {
+			w := newSumDBWorld(t)
+			cache := w.Runtime.Store.RemoteCache()
+			for _, path := range sumDBPaths {
+				at := sumDBRoot + path
+				want := "Rejected artifact download request: User auditor is not permitted to deploy '" + at +
+					"' into 'remote-cache:" + at + "'.\n"
+				if rec := w.get(key, path, "auditor"); rec.Code != http.StatusForbidden || rec.Body.String() != want {
+					t.Errorf("%s: %d %q, want 403 %q", path, rec.Code, rec.Body, want)
+				}
+				entries, _, err := cache.Exact(t.Context(), w.Repo.Key, at, kernel.Page{Limit: 10})
+				if err != nil {
+					t.Fatal(err)
+				}
+				for _, e := range entries {
+					if e.Blob.Checksums.SHA256 != "" {
+						t.Errorf("%s: the refused read was kept", path)
+					}
+				}
+				if n := w.db.Count(http.MethodGet, "/"+path); n != 0 {
+					t.Errorf("%s: the refused read downloaded it %d times", path, n)
+				}
+				w.wantAnswer(key, path, "admin")
+				w.wantAnswer(key, path, "auditor")
+			}
+		})
+	}
 }
 
 // TestAccGoSumDBCredentials: the remote's credentials go to its own upstream

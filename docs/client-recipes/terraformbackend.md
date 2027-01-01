@@ -73,6 +73,7 @@ terraform state pull
 Classes outside **local** are not registered for this format. Commands above apply only to each operation's listed classes. Federated evidence is for one node; it does not establish cross-vendor replication.
 
 - Only local repositories are supported.
+- plan and apply lock the workspace, which needs Read, Deploy and Annotate. With Read alone, run terraform plan -lock=false.
 - This implements remote state and workspace locking with local execution, not Terraform Cloud remote plans/runs.
 - Backend migration and force-unlock are operational actions and are deliberately not part of connection setup.
 

@@ -7,7 +7,6 @@ import (
 	"fmt"
 
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
-	"github.com/weaveplatform/artifactweave/internal/artifacts/core/aql"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/item"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/model"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/port"
@@ -46,28 +45,35 @@ func (s *Service) Reseal(ctx context.Context) (ResealReport, error) {
 		if !tfbe.Serves(c.PackageType) {
 			continue
 		}
-		hits, err := s.store().Items().Search(ctx, &aql.Query{Criteria: aql.And{
-			aql.RepoSet{Refs: []aql.RepoRef{{Key: c.Key}}},
-			&aql.FieldCriterion{Field: aql.FieldType, Op: aql.OpEq, Text: "file"},
-			&aql.FieldCriterion{Field: aql.FieldPath, Op: aql.OpMatch, Text: tfbe.Root + "/*"},
-		}}, aql.Options{})
+		var unreadable []string
+		err := settle(func() (bool, error) {
+			hits, err := s.listed(ctx, c)
+			if err != nil {
+				return false, err
+			}
+			moved := false
+			unreadable = nil
+			for _, h := range hits {
+				f, ok := tfbe.FileOf(h.Item)
+				if !ok {
+					continue
+				}
+				did, err := s.reseal(ctx, c, f.Workspace, h.Item)
+				switch {
+				case errors.Is(err, errUnreadable):
+					unreadable = append(unreadable, c.Key+"/"+h.Item.FullPath())
+				case err != nil:
+					return false, err
+				case did == replaced:
+					rep.Resealed++
+				}
+				moved = moved || did != untouched
+			}
+			return moved, nil
+		})
+		rep.Unreadable = append(rep.Unreadable, unreadable...)
 		if err != nil {
-			return rep, fmt.Errorf("terraformstate: states of %s: %w", c.Key, err)
-		}
-		for _, h := range hits {
-			f, ok := tfbe.FileOf(h.Item)
-			if !ok {
-				continue
-			}
-			done, err := s.reseal(ctx, c, f.Workspace, h.Item)
-			switch {
-			case errors.Is(err, errUnreadable):
-				rep.Unreadable = append(rep.Unreadable, c.Key+"/"+h.Item.FullPath())
-			case err != nil:
-				return rep, err
-			case done:
-				rep.Resealed++
-			}
+			return rep, fmt.Errorf("terraformstate: reseal the states of %s: %w", c.Key, err)
 		}
 	}
 	return rep, nil
@@ -78,37 +84,49 @@ func (s *Service) Reseal(ctx context.Context) (ResealReport, error) {
 var errUnreadable = errors.New("terraformstate: the state does not open")
 
 // reseal seals it, a state of workspace ws, anew when an older version
-// sealed it, and reports whether it did.
+// sealed it, and reports what it did.
 func (s *Service) reseal(
 	ctx context.Context,
 	c repo.Config,
 	ws string,
 	it model.Item,
-) (bool, error) {
+) (replacement, error) {
 	stored, err := tfbe.ReadStored(ctx, s.Items.Blobs, it.Actual.SHA256)
 	if err != nil {
-		return false, err //nolint:wrapcheck // the format names it
+		return untouched, err //nolint:wrapcheck // the format names it
 	}
 	if v, err := crypt.Version(stored); err != nil || v == s.Keys.Active() {
 		// Plain, or sealed under the active version already.
-		return false, nil
+		return untouched, nil
 	}
 	plain, err := tfbe.Open(s.Keys, c.Key, ws, stored)
 	if err != nil {
-		return false, fmt.Errorf("%w: %w", errUnreadable, err)
+		return untouched, fmt.Errorf("%w: %w", errUnreadable, err)
 	}
 	sealed, err := tfbe.Seal(s.Keys, c.Key, ws, plain)
 	if err != nil {
-		return false, err //nolint:wrapcheck // the format names it
+		return untouched, err //nolint:wrapcheck // the format names it
 	}
 	return s.replace(ctx, c, ws, it, sealed, nil)
 }
 
+// replacement is what became of one state a run looked at.
+type replacement int
+
+const (
+	// untouched: it has the form wanted, or the change is not wanted.
+	untouched replacement = iota
+	// replaced: its content is stored anew.
+	replaced
+	// overtaken: it was written or deleted since it was listed, and what it
+	// held may be stored under another name now.
+	overtaken
+)
+
 // replace stores content as the content of it, a state of workspace ws,
 // keeping its path, times and properties, and lets the index follow. It
-// does nothing, and reports false, when the item was written or deleted
-// since it was read, or when still, given, says inside the transaction
-// that the change is no longer wanted.
+// does nothing when the item was overtaken, or when still, given, says
+// inside the transaction that the change is no longer wanted.
 func (s *Service) replace(
 	ctx context.Context,
 	c repo.Config,
@@ -116,20 +134,21 @@ func (s *Service) replace(
 	it model.Item,
 	content []byte,
 	still func(context.Context) (bool, error),
-) (bool, error) {
+) (replacement, error) {
 	meta := tfbe.MetaOf(s.Keys, c.Key, ws, content)
 	info, err := s.Items.Upload(ctx, item.Deploy{
 		Target: target(c, it.FullPath()), Body: bytes.NewReader(content),
 	})
 	if err != nil {
-		return false, fmt.Errorf("terraformstate: store %s: %w", it.FullPath(), err)
+		return untouched, fmt.Errorf("terraformstate: store %s: %w", it.FullPath(), err)
 	}
 	actual := kernel.Checksums{
 		SHA256: info.Digests.SHA256, SHA512: info.Digests.SHA512,
 		SHA1: info.Digests.SHA1, MD5: info.Digests.MD5,
 	}
-	var done bool
+	var did replacement
 	err = s.store().Tx(ctx, func(ctx context.Context) error {
+		did = untouched
 		if still != nil {
 			if ok, err := still(ctx); err != nil || !ok {
 				return err
@@ -139,8 +158,7 @@ func (s *Service) replace(
 		cur, err := items.Get(ctx, c.Key, false, it.FullPath())
 		if errors.Is(err, kernel.ErrNotFound) ||
 			err == nil && cur.Actual.SHA256 != it.Actual.SHA256 {
-			// Written or deleted since it was read: whatever is there now is
-			// in the form its writer chose, or gone.
+			did = overtaken
 			return nil
 		}
 		if err != nil {
@@ -166,11 +184,11 @@ func (s *Service) replace(
 		if err := h.Deployed(ctx, env, c, cur); err != nil {
 			return err //nolint:wrapcheck // the format's own error
 		}
-		done = true
+		did = replaced
 		return nil
 	})
 	if err != nil {
-		return false, err //nolint:wrapcheck // the transaction returns ours
+		return untouched, err //nolint:wrapcheck // the transaction returns ours
 	}
-	return done, nil
+	return did, nil
 }

@@ -199,7 +199,7 @@ func (h handler) authorizeUpload(r *http.Request, c repo.Config, name string, cl
 		accessapi.ResourceArtifact,
 		port.Target(c),
 		tfbe.LatestPath(name),
-		accessapi.ActionWrite,
+		terraformstate.ChangeActions,
 	) {
 		return forbidden
 	}

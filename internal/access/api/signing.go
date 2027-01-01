@@ -61,6 +61,22 @@ func MetadataSigningPair(ctx context.Context, keys Keys, ref string) (Keypair, b
 	return k, true, nil
 }
 
+// VirtualSigningPair is MetadataSigningPair for a virtual repository, whose
+// index is signed while it is served: a pair that does not exist counts as
+// none named. DeleteKeyPair clears the references to a pair it deletes, so
+// one is left only by a request that read its repository before the delete,
+// or by a version that did not clear keyPair, and neither may take the index
+// away from clients (captured on JFrog 7.184.0). Every other failure to read
+// the pair stays an error: an index that should be signed is not served
+// unsigned because a store did not answer.
+func VirtualSigningPair(ctx context.Context, keys Keys, ref string) (Keypair, bool, error) {
+	pair, signs, err := MetadataSigningPair(ctx, keys, ref)
+	if ref != "" && errors.Is(err, kernel.ErrNotFound) {
+		return MetadataSigningPair(ctx, keys, "")
+	}
+	return pair, signs, err
+}
+
 // instanceSigns reports whether the instance pair k can sign: a GPG pair
 // whose private half the passphrase unlocks and whose public half carries
 // the same primary key. The public half passed the complete-field public

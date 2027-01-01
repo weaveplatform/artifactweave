@@ -20,6 +20,12 @@ import (
 // string.
 const maxTagBody = 64 << 10
 
+// tagActions are the rights a dist-tag change needs on each tarball that
+// gains or loses the tag, as captured on JFrog 7.184.0: Deploy as well as
+// Annotate, since moving a tag such as latest changes what a client
+// installs. Deprecating a version needs Annotate alone.
+const tagActions = api.ActionWrite | api.ActionAnnotate
+
 // tagPath reads the path of npm's dist-tag operations,
 // /-/package/<name>/dist-tags[/<tag>] (R25 2.2); tag is "" for the list.
 // The route matched its first two segments.
@@ -67,7 +73,7 @@ func (h handler) listTags(w http.ResponseWriter, r *http.Request) {
 
 // addTag answers npm dist-tag add: the body names a version as a JSON
 // string, whose tarball gains npm.disttag=<tag>; the npm format takes the
-// tag from the version that had it. Both tarballs need Annotate.
+// tag from the version that had it. Both tarballs need tagActions.
 func (h handler) addTag(w http.ResponseWriter, r *http.Request) {
 	var ok bool
 	r, ok = h.deploymentRequest(w, r)
@@ -100,7 +106,7 @@ func (h handler) addTag(w http.ResponseWriter, r *http.Request) {
 	}
 	for _, v := range versions {
 		if v.number != version && slices.Contains(v.tags, tag) &&
-			!h.require(w, r, npmfmt.CanonicalPath(name, v.number), api.ActionAnnotate) {
+			!h.require(w, r, npmfmt.CanonicalPath(name, v.number), tagActions) {
 			return
 		}
 	}
@@ -113,7 +119,7 @@ func (h handler) addTag(w http.ResponseWriter, r *http.Request) {
 }
 
 // removeTag answers npm dist-tag rm: the tag is taken off the tarball
-// that carries it, which needs Annotate. latest taken off goes to the
+// that carries it, which needs tagActions. latest taken off goes to the
 // version that outranks the others, as the npm format settles it, which
 // may be the version it was taken from.
 func (h handler) removeTag(w http.ResponseWriter, r *http.Request) {
@@ -150,7 +156,7 @@ func (h handler) removeTag(w http.ResponseWriter, r *http.Request) {
 }
 
 // tagged reads a dist-tag change's path, refusing a tag npm would take for
-// a version range and a caller who may annotate nothing in the package.
+// a version range and a caller who holds tagActions nowhere in the package.
 // A PUT of the whole map, which npm never sends, is not served.
 func (h handler) tagged(w http.ResponseWriter, r *http.Request) (name, tag string, ok bool) {
 	name, tag, err := tagPath(r)
@@ -167,7 +173,7 @@ func (h handler) tagged(w http.ResponseWriter, r *http.Request) (name, tag strin
 		h.k.Error(w, r, badRequest("Tag name must not be a valid SemVer range: "+tag))
 		return "", "", false
 	}
-	return name, tag, h.requireFolder(w, r, name, api.ActionAnnotate)
+	return name, tag, h.requireFolder(w, r, name, tagActions)
 }
 
 // indexedVersion is one indexed version with the state npm changes after
@@ -209,7 +215,7 @@ func (h handler) indexedOr404(
 // retag changes the npm.disttag of each version change names, by the
 // function it gives, in one transaction, and answers the dist-tags the
 // caller then sees, as the npm registry answers a dist-tag change. Each
-// tarball needs Annotate, which is checked before anything changes.
+// tarball needs tagActions, which is checked before anything changes.
 func (h handler) retag(
 	w http.ResponseWriter,
 	r *http.Request,
@@ -223,7 +229,7 @@ func (h handler) retag(
 			h.k.Error(w, r, err)
 			return
 		}
-		if !h.require(w, r, it.FullPath(), api.ActionAnnotate) {
+		if !h.require(w, r, it.FullPath(), tagActions) {
 			return
 		}
 		props, err := h.k.DB().Items().Properties(r.Context(), it.ID)

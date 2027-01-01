@@ -61,6 +61,7 @@ func newSumDBFixture(t *testing.T, format goformat.Settings) *sumDBFixture {
 		{Key: "dark", Class: repo.Remote, BlackedOut: &yes},
 		{Key: "narrow", Class: repo.Remote, IncludesPattern: &github},
 		{Key: "scoped", Class: repo.Remote, ProjectScopedReadUpstream: &yes},
+		{Key: "open", Class: repo.Remote},
 		{Key: "v", Class: repo.Virtual, Repositories: []string{local, "remote", "second"}},
 		{Key: "v-second", Class: repo.Virtual, Repositories: []string{"second", "remote"}},
 		{Key: "v-unreadable", Class: repo.Virtual, Repositories: []string{"unreadable", "remote"}},
@@ -90,6 +91,15 @@ func newSumDBFixture(t *testing.T, format goformat.Settings) *sumDBFixture {
 		Resources: map[api.ResourceType]accesstest.Resource{api.ResourceArtifact: {
 			Actions: accesstest.Grants{Users: map[string]api.Actions{"reader": api.ActionRead}},
 			Targets: readable,
+		}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.db.Permissions().Create(ctx, accesstest.Permission{
+		Name: "open",
+		Resources: map[api.ResourceType]accesstest.Resource{api.ResourceArtifact: {
+			Actions: accesstest.Grants{Users: map[string]api.Actions{kernel.AnonymousUser: api.ActionRead}},
+			Targets: map[string]accesstest.Target{"open": {}},
 		}},
 	}); err != nil {
 		t.Fatal(err)
@@ -172,7 +182,7 @@ func TestAccSumDBVirtual(t *testing.T) {
 				t.Errorf("read through %v, want %v", f.read, want)
 			}
 			for _, r := range f.asked {
-				if !r.SeparateHost || !r.BlackoutOnly || !r.NoCacheFile || !r.NoCrossOriginAuth {
+				if !r.SeparateHost || !r.BlackoutOnly || r.NoCacheFile || !r.NoCrossOriginAuth {
 					t.Errorf("%s: resource %+v", r.Path, r)
 				}
 			}
@@ -205,6 +215,41 @@ func TestAccSumDBVirtual(t *testing.T) {
 			}
 			if !slices.Equal(f.read, []string{"remote"}) {
 				t.Errorf("read through %v, want remote alone", f.read)
+			}
+		})
+	}
+}
+
+// TestAccSumDBFillRefused: a caller who may not fill the cache is told so,
+// through the remote and through a virtual, and no other remote is asked.
+func TestAccSumDBFillRefused(t *testing.T) {
+	const at = "sumdb/sum.golang.org/" + sumDBLookup
+	for _, c := range []struct {
+		name, key, through, user string
+		status                   int
+		body                     string
+	}{
+		{
+			"remote", "remote", "remote", "reader", http.StatusForbidden,
+			"Rejected artifact download request: User reader is not permitted to deploy '" + at +
+				"' into 'remote-cache:" + at + "'.\n",
+		},
+		{
+			"virtual", "v", "remote", "reader", http.StatusForbidden,
+			"Rejected artifact download request: User reader is not permitted to deploy '" + at +
+				"' into 'remote-cache:" + at + "'.\n",
+		},
+		{"anonymous", "open", "open", "", http.StatusUnauthorized, "Unauthorized\n"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			f := newSumDBFixture(t, goformat.Settings{})
+			f.fail[c.through] = &source.CacheFillDenied{User: c.user, Repo: c.through, Path: at}
+			rec := f.do(http.MethodGet, c.key, sumDBPath+sumDBLookup, c.user)
+			if rec.Code != c.status || rec.Body.String() != c.body {
+				t.Errorf("%d %q, want %d %q", rec.Code, rec.Body, c.status, c.body)
+			}
+			if !slices.Equal(f.read, []string{c.through}) {
+				t.Errorf("read through %v, want %s alone", f.read, c.through)
 			}
 		})
 	}

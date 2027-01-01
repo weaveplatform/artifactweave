@@ -15,6 +15,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/platform/instance"
 	"github.com/weaveplatform/artifactweave/internal/platform/outbox"
 	"github.com/weaveplatform/artifactweave/internal/platform/sql/sqltest"
+	"github.com/weaveplatform/artifactweave/test/server/support"
 )
 
 // TestAccGridMonitoringOverStores serves Grid monitoring over a runtime on
@@ -85,6 +86,7 @@ func testGridMonitoring(t *testing.T, backend string) {
 		}
 		if auth {
 			req.SetBasicAuth("admin", password)
+			support.SignInOver(server.Client(), req)
 		}
 		if body != "" {
 			req.Header.Set("Content-Type", "application/json")

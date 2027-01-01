@@ -504,7 +504,7 @@ func newIdentityWorld(t *testing.T) identityWorld {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h := New(Config{CompatVersion: "7.155.0", Store: db, Auth: a, PasswordHash: testHash})
+	h := New(Config{CompatVersion: "7.155.0", Store: db, Auth: a, Tokens: tokens, PasswordHash: testHash})
 	return identityWorld{h: h, db: db, tokens: tokens}
 }
 

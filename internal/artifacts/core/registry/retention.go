@@ -144,8 +144,10 @@ func setting(v *int, def int) int {
 // previous manifest moves with its blobs to its own digest folder, still
 // naming the tag (decision 0031). When that folder already exists because
 // the manifest was also pushed by digest, as Helm 3.18 pushes every chart,
-// that twin becomes the retained version in its place (adoptTwin); either
-// way the tag folder's contents go, as an overwrite replaces a file. A
+// that twin becomes the retained version in its place (adoptTwin). What
+// is not moved goes as an overwrite replaces a file, except that the
+// previous manifest goes to the trash can when it is on, as captured on
+// JFrog 7.184.0; its layers do not, there or here. A
 // list overwritten by an image that way takes its descriptive tags and the
 // platform manifests nothing else names along, as 7.x removes "all of the
 // sub-manifests related to the original revision"
@@ -161,27 +163,25 @@ func (s *Service) replace(
 	list bool,
 ) error {
 	dir := p.Name + "/" + folder
-	if !layout.IsDigestFolder(folder) &&
+	old, stored, err := layout.FolderManifest(ctx, s.Store.Items(), p.Repo.Key, false, dir)
+	if err != nil {
+		return err //nolint:wrapcheck // the layout names itself
+	}
+	if stored && !layout.IsDigestFolder(folder) &&
 		setting(p.Repo.DockerTagRetention, repo.DefaultDockerTagRetention) >= 2 {
-		old, ok, err := layout.FolderManifest(ctx, s.Store.Items(), p.Repo.Key, false, dir)
-		if err != nil {
-			return err //nolint:wrapcheck // the layout names itself
+		to := p.Name + "/" + layout.DigestFolder(old.Actual.SHA256)
+		_, err := s.Store.Items().Get(ctx, p.Repo.Key, false, to)
+		switch {
+		case errors.Is(err, kernel.ErrNotFound):
+			return s.keep(ctx, items, p, dir, to)
+		case err != nil:
+			return fmt.Errorf("registry: get %s: %w", to, err)
 		}
-		if ok {
-			to := p.Name + "/" + layout.DigestFolder(old.Actual.SHA256)
-			_, err := s.Store.Items().Get(ctx, p.Repo.Key, false, to)
-			switch {
-			case errors.Is(err, kernel.ErrNotFound):
-				return s.keep(ctx, items, p, dir, to)
-			case err != nil:
-				return fmt.Errorf("registry: get %s: %w", to, err)
-			}
-			if err := s.adoptTwin(ctx, items, p, folder, old.Actual.SHA256); err != nil {
-				return err
-			}
-			if err := s.shareEvidence(ctx, items, p, folder, to); err != nil {
-				return err
-			}
+		if err := s.adoptTwin(ctx, items, p, folder, old.Actual.SHA256); err != nil {
+			return err
+		}
+		if err := s.shareEvidence(ctx, items, p, folder, to); err != nil {
+			return err
 		}
 	}
 	var tags, orphans []string
@@ -194,7 +194,13 @@ func (s *Service) replace(
 	// An overwrite of each file the tag held, not their deletion: the
 	// evidence about them stays, hidden, and shows again if the same image
 	// returns to the tag (P23 decision 62). A delete of the tag takes it.
-	if _, err := items.Purge(ctx, item.Target{Repo: p.Repo, Path: dir, KeepEvidence: true}); err != nil {
+	replaced := item.Target{Repo: p.Repo, Path: dir, KeepEvidence: true}
+	if stored {
+		err = items.PurgeReplaced(ctx, replaced, old, p.By)
+	} else {
+		_, err = items.Purge(ctx, replaced)
+	}
+	if err != nil {
 		return fmt.Errorf("registry: replace %s: %w", dir, err)
 	}
 	return removeFolders(ctx, items, p.Owner, slices.Concat(tags, orphans))

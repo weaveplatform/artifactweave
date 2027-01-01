@@ -335,6 +335,9 @@ profile; registry errors and format policy refusals keep their codes and envelop
     tracked with the remote index filename in the operations guide and #216.
   - Pushing a different manifest over an existing tag needs Delete, as Artifactory's
     Strict Tag Overwrite does, and replaces the folder's contents in one transaction.
+    Unless Tag Retention keeps it, the manifest the tag had goes to the trash can when it is
+    on, at its path in the tag folder and without the image's layers, as captured on
+    JFrog 7.184.0.
     Pushing the identical manifest again changes nothing and needs only Deploy, so a
     repeated `docker push` by a deployer succeeds and the build properties `jf` set on
     the layers stay.
@@ -516,8 +519,9 @@ The following operations apply to local and federated repositories. A virtual re
 |---|---|
 | `HEAD`/`GET` a blob or manifest, tags list, referrers, `parentManifests` | Read on `<name>/` |
 | Catalogs | Read on any path of the repository, which lists all of its images |
-| Upload a blob, push a manifest by digest or to a new tag | Deploy on `<name>/` |
-| Push a different manifest over an existing tag | Deploy and Delete; the identical manifest needs Deploy only |
+| Upload a blob | Deploy on `<name>/` |
+| Push a manifest by digest or to a new tag | Read and Deploy on `<name>/`. Without Read the blob uploads succeed and the manifest is refused with 400 `MANIFEST_INVALID`, `Failed to copy blob <hex> to <name>/<tag>/sha256__<hex>`, directly and through a virtual repository, as captured on JFrog 7.184.0 |
+| Push a different manifest over an existing tag | Read, Deploy and Delete; the identical manifest needs Read and Deploy only |
 | Mount | Read on the source and Deploy on the target |
 | Delete a tag, a manifest or a multi-architecture tag | Delete |
 | Promote | Read on the source (and Delete when moving), Deploy on the target (and Delete when a target tag holds a different manifest, as DV-035 has it for a push) |

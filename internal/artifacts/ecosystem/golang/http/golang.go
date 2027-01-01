@@ -31,9 +31,9 @@ func Protocol(o Options) pkgroute.Protocol {
 		repo.Virtual: pkgroute.Virtual{},
 	}
 	if o.RemoteSources != nil {
-		sources[repo.Remote] = pkgroute.Remote{Service: goformat.GoSource{
+		sources[repo.Remote] = pkgroute.Remote{Service: sumDBSource{goformat.GoSource{
 			Source: o.RemoteSources, SumDB: o.Format.SumDB,
-		}}
+		}}}
 	}
 	return pkgroute.Protocol{
 		Name:         "go",

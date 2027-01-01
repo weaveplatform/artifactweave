@@ -190,7 +190,7 @@ func (s DebianAPI) buildVirtualDebian(
 	if err != nil {
 		return nil, err //nolint:wrapcheck // the merge's not-found and limit are the answers
 	}
-	pair, signs, err := accessapi.MetadataSigningPair(r.Context(), s.Access.Keys, c.KeyPair)
+	pair, signs, err := accessapi.VirtualSigningPair(r.Context(), s.Access.Keys, c.KeyPair)
 	if err != nil {
 		return nil, fmt.Errorf("debian virtual signing key: %w", err)
 	}

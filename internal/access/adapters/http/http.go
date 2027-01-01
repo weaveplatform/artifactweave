@@ -61,8 +61,8 @@ type Deps struct {
 	// IDTokens verifies the subject tokens of the OIDC token exchange and
 	// caches each provider's signing keys. Nil makes New build one.
 	IDTokens *idtoken.Verifier
-	// Settings holds token.allow_basic_auth, which lets a password sent with
-	// Basic create tokens, and the global environment limit of the roles API.
+	// Settings holds the global environment limit of the roles API. Its
+	// token.allow_basic_auth is the middleware's (AuthnOptions).
 	Settings accessapi.Settings
 	// PasswordHash is the cost of the passwords the security API sets; the
 	// zero value is production's.

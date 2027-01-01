@@ -8,7 +8,6 @@ import (
 	"testing"
 
 	"github.com/weaveplatform/artifactweave/internal/access/accesstest"
-	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/federation/core/accessfed"
 	"github.com/weaveplatform/artifactweave/internal/federation/core/model"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
@@ -113,18 +112,11 @@ func (in *Instance) AccessEvents(t testing.TB, topics ...string) []outbox.Event 
 // scenario's own store handle would bypass.
 func (in *Instance) MintFor(t testing.TB, user string) (id, value string) {
 	t.Helper()
-	// A password mints no token over the Access API while
-	// token.allow_basic_auth is off, its default.
-	admin, err := in.Access(t).API().Tokens.Issue(t.Context(), accessapi.TokenRequest{Username: AdminUser})
-	if err != nil {
-		t.Fatalf("peers: %s issues its administrator a token: %v", in.Name, err)
-	}
 	body, err := json.Marshal(map[string]string{"username": user, "scope": "applied-permissions/user"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	status, _, data := in.DoHeader(t, http.MethodPost, "/access/api/v1/tokens", string(body),
-		http.Header{"Authorization": {"Bearer " + admin.AccessToken}, "Content-Type": {"application/json"}})
+	status, data := in.Do(t, http.MethodPost, "/access/api/v1/tokens", string(body))
 	var out struct {
 		ID    string `json:"token_id"`
 		Value string `json:"access_token"`

@@ -691,7 +691,8 @@ REST surfaces 7.161.26 also hides, each with its own answer:
 - Path deletion: `assertNonRootPathDelete` (3428-3444) records `ARTIFACT_NOT_FOUND`, so
   a `DELETE` without Delete answers 404 `Artifact deletion error: Could not locate
   artifact. Path: '<repo>/<path>'`, under a remote's cache key. The root's refusal
-  (`isForbiddenRootPathDelete`) is never hidden.
+  (`isForbiddenRootPathDelete`), which every caller but an administrator gets, is never
+  hidden.
 - Overwriting on deploy ([#1916](https://github.com/weaveplatform/artifactweave/issues/1916)):
   `assertValidDeployPathAndPermissions` runs the same check with `assertOverwrite`
   (2848-2853), and `UploadServiceImpl.handleInvalidDeployPathError` (379-391) sends its

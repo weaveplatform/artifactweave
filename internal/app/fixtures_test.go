@@ -342,7 +342,7 @@ func newIdentityWorld(t *testing.T) identityWorld {
 		t.Fatal(err)
 	}
 	h := NewRouter(
-		RouterConfig{CompatVersion: "7.155.0", Store: db, Auth: a, PasswordHash: testHash},
+		RouterConfig{CompatVersion: "7.155.0", Store: db, Auth: a, Tokens: tokens, PasswordHash: testHash},
 	)
 	return identityWorld{h: h, db: db, tokens: tokens}
 }
@@ -564,8 +564,8 @@ func keypairStatusRows() []statusCase {
 		{create, kp, "admin", good, 201},
 		// The Terraform provider posts to the collection with a trailing slash.
 		{create, kp + "/", "admin", keypairBody("kp-slash", "slash", k.public), 201},
-		// A name in use is replaced, not refused (createkeypair).
-		{create, kp, "admin", keypairBody("kp-slash", "again", k.public), 201},
+		// A name in use is refused (captured on JFrog 7.184.0).
+		{create, kp, "admin", keypairBody("kp-slash", "again", k.public), 409},
 		{create, kp, "admin", keypairBody("kp-bad", "x", k.otherPublic), 400},
 		{create, kp, "admin", `{"pairName":"kp-empty"}`, 400},
 		{create, kp, "user", good, 403},
@@ -921,6 +921,11 @@ func securityStatusRows() []statusCase {
 		{putExpiry, secExpiry, "admin", `{"enabled":"false","passwordMaxAge":"30"}`, 200},
 		{putExpiry, secExpiry, "admin", `{"passwordMaxAge":0}`, 400},
 		{putExpiry, secExpiry, "user", `{"enabled":false}`, 403},
+		{expire, secExpire, "admin", `["sec-user"]`, 400},
+		{unexpire, secUnexpire + "sec-user", "admin", "", 400},
+		{expireOne, secExpire + "/sec-user", "admin", "", 400},
+		{expireAll, secExpire + "ForAllUsers", "admin", "", 400},
+		{putExpiry, secExpiry, "admin", `{"enabled":true,"passwordMaxAge":30}`, 200},
 		{expire, secExpire, "admin", `["sec-user","ghost"]`, 200},
 		{expire, secExpire, "admin", `[]`, 400},
 		{expire, secExpire, "user", `["sec-user"]`, 403},

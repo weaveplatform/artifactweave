@@ -262,8 +262,10 @@ Each item below is on #216 for the live comparison in P19:
 3. The statuses and bodies of publish, dist-tag, deprecate and unpublish answers, the status
    of a publish the `client-checksums` policy refuses among them, apart from a successful
    publish's 201, which the audit settled (section 2.1).
-4. Which permission dist-tag and deprecate need. The audit settled where a deprecation is
-   stored: the `npm.deprecated` property ([J] RTFACT-30928, RTFACT-14726, section 5).
+4. Which permission dist-tag and deprecate need. Answered on JFrog 7.184.0: adding or
+   removing a dist-tag needs Read, Deploy and Annotate, and deprecating needs Annotate
+   without Deploy. The audit settled where a deprecation is stored: the `npm.deprecated`
+   property ([J] RTFACT-30928, RTFACT-14726, section 5).
 5. Whether a local repository's `.npm/` items show to the storage API and AQL. The audit
    found that 7.x writes `.npm/<package>/package.json` there ([KB] 000005641, section 5).
 6. Settled by the audit: `npm.keywords` is one value holding a JSON array of strings ([J]

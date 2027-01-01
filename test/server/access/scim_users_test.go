@@ -565,9 +565,11 @@ func TestAccSCIMUsersDeactivate(t *testing.T) {
 				minted := decodeObject(t, ldapCall(t, w.h, http.MethodPost, "/access/api/v1/tokens", w.admin,
 					fmt.Sprintf(`{"username":%q,"scope":"applied-permissions/user","expires_in":3600}`, name), http.StatusOK))
 				token, _ := minted["access_token"].(string)
+				// The Access API takes no password, and do would first try one
+				// for a token: two failed logins, which suspend the next one.
 				signIn := func(what string, want int) {
 					t.Helper()
-					if rec := do(t, w.h, http.MethodGet, self, basic(name, password), ""); rec.Code != want {
+					if rec := do(t, w.h, http.MethodGet, "/artifactory/api/repositories", basic(name, password), ""); rec.Code != want {
 						t.Errorf("%s: Basic %d, want %d", what, rec.Code, want)
 					}
 				}

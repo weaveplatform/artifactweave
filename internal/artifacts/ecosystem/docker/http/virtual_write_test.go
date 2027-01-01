@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 
+	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
+	"github.com/weaveplatform/artifactweave/internal/access/api/accessapitest"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/port"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/registry"
@@ -45,6 +47,46 @@ func TestAccVirtualImportsRevalidateBeforePublication(t *testing.T) {
 			}
 			if _, err := layout.FindManifest(t.Context(), w.db.Items(), c.Key, q.Name, hex); !errors.Is(err, kernel.ErrNotFound) {
 				t.Fatal(err)
+			}
+		})
+	}
+}
+
+// A push whose caller loses Read, or whose access cannot be read again,
+// before its transaction stores nothing.
+func TestAccManifestPushRechecksRead(t *testing.T) {
+	for name, tc := range map[string]struct {
+		read   bool
+		fail   error
+		status int
+		answer string
+	}{
+		"kept":  {read: true, status: 201},
+		"lost":  {status: 400, answer: "Failed to copy blob"},
+		"fault": {read: true, fail: errBoom, status: 500},
+	} {
+		t.Run(name, func(t *testing.T) {
+			calls := 0
+			d := &accessapitest.Decider{AllowsFunc: func(_ accessapi.ResourceType, _ accessapi.Repo, _ string, want accessapi.Actions) bool {
+				return want == accessapi.ActionWrite || want == accessapi.ActionRead && tc.read
+			}}
+			w := newBlobWorld(t, func(o *Options) {
+				o.CurrentAccess = func(context.Context) (kernel.Principal, accessapi.Decider, error) {
+					// The push's Deploy is checked first.
+					if calls++; calls > 1 && tc.fail != nil {
+						return kernel.Principal{}, nil, tc.fail
+					}
+					return kernel.Principal{Name: "writer"}, d, nil
+				}
+			})
+			body := `{"schemaVersion":2,"mediaType":"application/vnd.oci.image.index.v1+json","manifests":[]}`
+			r := w.do("PUT", "/v2/docker-local/app/manifests/v1", body, map[string]string{"Content-Type": layout.MediaTypeOCIIndex})
+			if r.Code != tc.status || !strings.Contains(r.Body.String(), tc.answer) {
+				t.Fatalf("%d %s, want %d %q", r.Code, r.Body, tc.status, tc.answer)
+			}
+			_, err := layout.FindManifest(t.Context(), w.db.Items(), "docker-local", "app", strings.TrimPrefix(digestOf(body), "sha256:"))
+			if stored := err == nil; stored != (tc.status == 201) {
+				t.Errorf("stored %t after %d: %v", stored, tc.status, err)
 			}
 		})
 	}

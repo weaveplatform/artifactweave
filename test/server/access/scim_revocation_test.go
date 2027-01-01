@@ -117,8 +117,8 @@ func (w *firstSignIn) wantAll(what string, c revCreds, want int) {
 // refresh sends c's refresh grant and returns the status.
 func (w *firstSignIn) refresh(c revCreds) int {
 	w.t.Helper()
-	grant := url.Values{"grant_type": {"refresh_token"}, "refresh_token": {c.refresh}, "access_token": {c.access}}.Encode()
-	return do(w.t, w.h, http.MethodPost, "/access/api/v1/tokens", formAs(nil), grant).Code
+	grant := url.Values{"grant_type": {"refresh_token"}, "refresh_token": {c.refresh}}.Encode()
+	return do(w.t, w.h, http.MethodPost, "/access/api/v1/tokens", formAs(bearerAuth(c.access)), grant).Code
 }
 
 // tokenIDs is the ids of the stored tokens whose subject names name, in

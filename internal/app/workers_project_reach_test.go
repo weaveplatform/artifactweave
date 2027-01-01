@@ -16,6 +16,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/workers"
 	"github.com/weaveplatform/artifactweave/internal/workers/core/afteraction"
 	"github.com/weaveplatform/artifactweave/internal/workers/core/port"
+	"github.com/weaveplatform/artifactweave/test/server/support"
 )
 
 // TestAccWorkersProjectReachOverStores runs project workers (#2331) through
@@ -72,6 +73,7 @@ func testWorkersProjectReachOverStores(t *testing.T, backend string) {
 			t.Fatal(err)
 		}
 		req.SetBasicAuth("admin", password)
+		support.SignInOver(http.DefaultClient, req)
 		if strings.HasPrefix(body, "{") {
 			req.Header.Set("Content-Type", "application/json")
 		}

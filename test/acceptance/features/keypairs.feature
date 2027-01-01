@@ -39,11 +39,12 @@ Feature: Key pairs and client certificates
     When I GET "/artifactory/api/security/keypair/public/repositories/alpine-signed" as admin
     Then the response status is 404
 
-  Scenario: A create replaces a pair of the same name, and any user reads its public half
+  Scenario: A create keeps a pair of the same name, and any user reads its public half
     When I create the RSA key pair "rotating" with alias "first" as admin
     Then the response status is 201
     When I create the RSA key pair "rotating" with alias "second" as admin
-    Then the response status is 201
+    Then the response status is 409
+    And the response body contains "Key Pair rotating already exists"
     When I PUT "/artifactory/api/security/users/viewer" as admin with body:
       """
       {"name": "viewer", "email": "viewer@example.com", "password": "Viewer-pass1"}
@@ -51,7 +52,7 @@ Feature: Key pairs and client certificates
     Then the response status is 201
     When I GET "/artifactory/api/security/keypair/rotating" as "viewer" with password "Viewer-pass1"
     Then the response status is 200
-    And the JSON field "alias" equals "second"
+    And the JSON field "alias" equals "first"
     And the JSON field "publicKey" is not empty
     And the response body does not contain "PRIVATE KEY"
     When I GET "/artifactory/api/security/keypair" as "viewer" with password "Viewer-pass1"

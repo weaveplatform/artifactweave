@@ -679,6 +679,7 @@ func TestAccUnimplementedOperationsAnswer501(t *testing.T) {
 					req.Header.Set("Content-Type", contentType)
 				}
 				req.Header.Set("Authorization", admin)
+				support.SignIn(h, req)
 				for _, p := range params {
 					if p.Value.Required && p.Value.In == "header" {
 						req.Header.Set(p.Value.Name, plausibleValue(p.Value))

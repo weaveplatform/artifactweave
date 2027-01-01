@@ -20,6 +20,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/workers/adapters/sandbox"
 	workersapi "github.com/weaveplatform/artifactweave/internal/workers/api"
 	wmodel "github.com/weaveplatform/artifactweave/internal/workers/core/model"
+	"github.com/weaveplatform/artifactweave/test/server/support"
 )
 
 // The Chain operations (#2311): platform administrators, or project
@@ -227,6 +228,7 @@ func testWorkersChainsOverStores(t *testing.T, backend string) {
 			t.Fatal(err)
 		}
 		req.SetBasicAuth("admin", password)
+		support.SignInOver(http.DefaultClient, req)
 		if body != "" {
 			req.Header.Set("Content-Type", "application/json")
 		}

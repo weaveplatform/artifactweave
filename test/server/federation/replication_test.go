@@ -58,12 +58,9 @@ func newReplicationWorldWithStore(t *testing.T, db app.RouterStore) *replication
 			t.Fatal(err)
 		}
 	}
-	auth, err := authn.NewAuthenticator(db.Users(), db.Settings(), authn.Options{Hash: support.TestHash, Groups: db.Groups()})
-	if err != nil {
-		t.Fatal(err)
-	}
+	auth, tokens := support.Authenticator(t, db, authn.Options{Groups: db.Groups()})
 	w := &replicationWorld{t: t, db: db}
-	w.h = harness.Router(harness.Config{Store: db, Auth: auth, PasswordHash: support.TestHash, Logger: slog.New(slog.NewTextHandler(&w.logs, nil))})
+	w.h = harness.Router(harness.Config{Store: db, Auth: auth, Tokens: tokens, PasswordHash: support.TestHash, Logger: slog.New(slog.NewTextHandler(&w.logs, nil))})
 	return w
 }
 

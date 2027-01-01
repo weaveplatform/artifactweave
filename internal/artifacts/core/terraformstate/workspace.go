@@ -191,7 +191,7 @@ func (s *Service) CreateWorkspace(
 		return Workspace{}, err //nolint:wrapcheck // the worker's refusal is the answer
 	}
 	err = s.store().Tx(item.WithCreatesGated(ctx), func(ctx context.Context) error {
-		if err := s.checkCurrent(ctx, c, tfbe.RecordPath(name), false, accessapi.ActionWrite); err != nil {
+		if err := s.checkCurrent(ctx, c, tfbe.RecordPath(name), false, ChangeActions); err != nil {
 			return err
 		}
 		ctx = tfbe.Writing(ctx, nil)
@@ -256,10 +256,15 @@ func (s *Service) DeleteWorkspace(ctx context.Context, c repo.Config, name, by s
 	return nil
 }
 
+// ChangeActions are the rights that creating a workspace, locking or
+// unlocking it, anyone's lock included, and writing its state need, as
+// captured on JFrog 7.184.0. Only deleting a workspace needs Delete.
+const ChangeActions = accessapi.ActionRead | accessapi.ActionWrite | accessapi.ActionAnnotate
+
 // Lock locks workspace name of c for by. Any lock refuses it with a
 // *LockedError, the caller's own included, as Terraform takes a lock once.
 func (s *Service) Lock(ctx context.Context, c repo.Config, name, by string) (Workspace, error) {
-	return s.changeLock(ctx, c, name, accessapi.ActionRead, func(lock *Lock) (model.Properties, []string, error) {
+	return s.changeLock(ctx, c, name, func(lock *Lock) (model.Properties, []string, error) {
 		if lock != nil {
 			return nil, nil, &LockedError{Workspace: name, Holder: lock.By}
 		}
@@ -273,7 +278,7 @@ func (s *Service) Lock(ctx context.Context, c repo.Config, name, by string) (Wor
 // Unlock releases by's lock on workspace name of c: a *NotLockedError when
 // there is none, and a *LockedError when another user holds it.
 func (s *Service) Unlock(ctx context.Context, c repo.Config, name, by string) (Workspace, error) {
-	return s.changeLock(ctx, c, name, accessapi.ActionRead, func(lock *Lock) (model.Properties, []string, error) {
+	return s.changeLock(ctx, c, name, func(lock *Lock) (model.Properties, []string, error) {
 		switch {
 		case lock == nil:
 			return nil, nil, &NotLockedError{Workspace: name}
@@ -287,7 +292,7 @@ func (s *Service) Unlock(ctx context.Context, c repo.Config, name, by string) (W
 // ForceUnlock releases anyone's lock on workspace name of c: a
 // *NotLockedError when there is none.
 func (s *Service) ForceUnlock(ctx context.Context, c repo.Config, name string) (Workspace, error) {
-	return s.changeLock(ctx, c, name, accessapi.ActionDelete, func(lock *Lock) (model.Properties, []string, error) {
+	return s.changeLock(ctx, c, name, func(lock *Lock) (model.Properties, []string, error) {
 		if lock == nil {
 			return nil, nil, &NotLockedError{Workspace: name}
 		}
@@ -304,11 +309,10 @@ func (s *Service) changeLock(
 	ctx context.Context,
 	c repo.Config,
 	name string,
-	want accessapi.Actions,
 	change func(*Lock) (set model.Properties, remove []string, err error),
 ) (Workspace, error) {
 	err := s.store().Tx(ctx, func(ctx context.Context) error {
-		if err := s.checkCurrent(ctx, c, tfbe.Folder(name), true, want); err != nil {
+		if err := s.checkCurrent(ctx, c, tfbe.RecordPath(name), false, ChangeActions); err != nil {
 			return err
 		}
 		folder, err := s.holdWorkspace(ctx, c, name)

@@ -123,16 +123,9 @@ func statusFixture(t *testing.T, anonymous bool, tune ...harness.Tune) http.Hand
 	if err != nil {
 		t.Fatal(err)
 	}
-	a, err := authn.NewAuthenticator(
-		db.Users(),
-		db.Settings(),
-		authn.Options{Hash: support.TestHash},
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
+	a, tokens := support.Authenticator(t, db, authn.Options{})
 	cfg := Config{
-		CompatVersion: "7.155.0", Store: db, Blobs: blobs, Auth: a, PasswordHash: support.TestHash,
+		CompatVersion: "7.155.0", Store: db, Blobs: blobs, Auth: a, Tokens: tokens, PasswordHash: support.TestHash,
 	}
 	for _, f := range tune {
 		f(&cfg)
@@ -183,16 +176,13 @@ func newRepoWorld(t *testing.T) *repoWorld {
 	if err := db.Users().Create(ctx, reader); err != nil {
 		t.Fatal(err)
 	}
-	a, err := authn.NewAuthenticator(db.Users(), db.Settings(), authn.Options{Hash: testHash})
-	if err != nil {
-		t.Fatal(err)
-	}
+	a, tokens := support.Authenticator(t, db, authn.Options{})
 	w := &repoWorld{t: t, db: db, fail: map[string]bool{}}
 	w.remoteHTTP = new(upstream.Pool)
 	t.Cleanup(w.remoteHTTP.Close)
 	w.h = New(Config{
 		BaseURL: "https://reg.example", CompatVersion: "7.155.0",
-		Store: faultyStore{Store: db, fail: w.fail}, Auth: a,
+		Store: faultyStore{Store: db, fail: w.fail}, Auth: a, Tokens: tokens,
 		RemoteHTTP: w.remoteHTTP,
 	})
 	return w

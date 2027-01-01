@@ -49,8 +49,8 @@ type matrixPrincipal struct {
 	identity kernel.TokenIdentity
 	// admin: acts as an administrator.
 	admin bool
-	// resources: holds the Manage Resources role, which manages every
-	// permission and reaches nothing else (decision 0006).
+	// resources: holds the Manage Resources role, which reads every
+	// repository's configuration and reaches nothing else (decision 0006).
 	resources bool
 	grants    []matrixGrant
 	// excludes are the path suffixes its grants leave out, as a permission
@@ -76,8 +76,8 @@ var matrixPrincipals = []matrixPrincipal{
 	{name: "gadmin", user: "gadmin", admin: true, grants: []matrixGrant{{"*", "", allContent}}},
 	{name: "nobody", user: "nobody"},
 	// Manage Resources holders, through the user's flag and through a
-	// group's: they manage every permission, and hold no content and no
-	// other admin route.
+	// group's: they read every repository's configuration, and hold no
+	// content and no admin route.
 	{name: "resmgr", user: "resmgr", resources: true},
 	{name: "gresmgr", user: "gresmgr", resources: true},
 	// resmgr's token scoped to A, where it holds nothing: a scope of

@@ -167,7 +167,9 @@ where neither shows it, the claim is **[I]** and the point is on the live-captur
   turns that off, and "you can control this feature on the client side with the GOPRIVATE
   and GONOSUMDB environment variables".
 - Captured: 7.184.0 answers `supported` and `lookup` with 200 through a remote repository and
-  404 on a local one ([research 46](46-evidence.md)). A virtual was not captured.
+  404 on a local one ([research 46](46-evidence.md)). Through a virtual repository a lookup
+  the cache does not hold answers a caller without Deploy/Cache on the remote 403
+  `Rejected artifact download request: ...`, and once it is cached Read is enough.
 - `sum.golang.org` sends `Cache-Control: max-age=10800` with lookups and tiles and
   `max-age=300` with `latest`. `proxy.golang.org` answers 404 below
   `/sumdb/sum.golang.org/`, so the database is asked at its own host.

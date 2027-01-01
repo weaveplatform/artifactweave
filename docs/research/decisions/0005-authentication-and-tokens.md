@@ -49,9 +49,23 @@ no credential, as in 7.x, and neither do Basic credentials naming `anonymous` wh
 access is off. They count as no `Authorization` header and no failed login
 ([research 05](../05-platform-identity-and-security-apis.md#authentication-accepted-on-every-endpoint),
 item 8; [#1451](https://github.com/weaveplatform/artifactweave/issues/1451)). Basic auth can be
-disabled platform-wide through the Access configuration endpoint. A password does not create
-tokens through the Access token API unless `token.allow_basic_auth` is on (**Token API**
-below).
+disabled platform-wide through the Access configuration endpoint.
+
+**The Access API takes no Basic credentials**, on any route under `/access/`, its public ping
+and SCIM included, as captured on JFrog 7.184.0. Bearer tokens, and a reference token in an API
+key header, stay good there.
+
+- A right password answers 401 with the code `UNAUTHORIZED`, the message `Unsupported
+  authentication method Basic` and no challenge.
+- A token sent as the Basic password answers 401 with the message `HTTP 401 Unauthorized`, the
+  detail `Request has failed. Due to incorrect username/password or locked user.` and a Basic
+  challenge. JFrog's challenge names the realm `JFrog`; ours keeps `Artifactory Realm`.
+- The password is verified first. So a wrong one counts as a failed login, and it, a locked
+  account, an expired password and a suspended login answer as they do on every other route
+  **[I]**.
+- `token.allow_basic_auth` opens `POST /access/api/v1/tokens` alone (**Token API** below).
+- A fresh installation's first token comes from the legacy `POST /api/security/token`, which is
+  Artifactory's own route and takes a password.
 
 **Access tokens** are JWTs signed with a per-instance RS256 key. Subject
 `jfac@<service-id>/users/<name>`, the scope string as issued, `token_id` persisted for
@@ -94,7 +108,10 @@ construction, with no search.
 - **Issuer and subject:** the issuer is `jfac@<uuid>`, taken from the instance id `jfrt@<uuid>`
   created at first start. `GET /artifactory/api/system/service_id` returns that id to
   administrators, and the legacy scope `jfrt@<id>:admin` that `jf rt atc --grant-admin` builds
-  from it is `applied-permissions/admin` (#391). On a copy that `artifactweave instance
+  from it is `applied-permissions/admin` (#391). As captured on JFrog 7.184.0, another
+  instance's id is refused with 400 `invalid_request`, "Admin can create token with admin
+  privileges only on this Artifactory instance: <own id> (requested: <id>)", and `jfrt@*:admin`
+  with "Unaccepted scope: 'jfrt@*:admin'". On a copy that `artifactweave instance
   clone` prepared (CLONE-01, #2395) the issuer follows the new instance id, and the tokens
   kept from the backup still name the original's issuer in their subjects: listing one's own
   tokens and revoking one without administrator rights accept either issuer. The clone
@@ -113,13 +130,17 @@ issue tokens from the same service, under these rules:
   any scope.
   A project administrator may mint a token for themselves with currently delegated project
   roles, subject to [ADR 0006](0006-authorization-native-permission-model.md#implementation-notes-internalaccesscoreauthz-75).
-- *Transient users (#406):* an administrator may name a user that is not stored, and the token
-  is then marked `transient`. It authenticates as the stored user of that name when there is
+- *Transient users (#406):* an administrator may name a user that is not stored, when the scope
+  does not act as the user, and the token is then marked `transient`. Without a scope, or with
+  `applied-permissions/user`, the request answers 400 `invalid_request`, "User <name> does not
+  exist.", on both routes, as captured on JFrog 7.184.0 for the Access route; the legacy
+  route's answer is **[I]**. The token authenticates as the stored user of that name when there is
   one. Otherwise it authenticates as a transient user, held for the request and never saved,
   as JFrog's [access-tokens page](https://docs.jfrog.com/administration/docs/access-tokens)
   describes ("Support Authentication for Non-existing Users", "Transient Users and Auto Join
   Groups"). Its permissions are what the scope gives:
-  - `applied-permissions/user` gives grants to the name and to the auto-join groups;
+  - `applied-permissions/user`, which an OIDC exchange gives, gives grants to the name and to
+    the auto-join groups;
   - a groups scope gives the groups it names alone;
   - `applied-permissions/admin` makes an administrator.
 
@@ -128,44 +149,54 @@ issue tokens from the same service, under these rules:
   read and revoked through the token API like any other. Creating a user of that name makes
   the tokens act as that user, and deleting that user then revokes them with the user's own.
   Only an administrator's token is marked: a non-administrator mints for themselves alone.
-- *A transient user mints for itself (#456).* The subject of a `transient` token, from an
-  administrator or an OIDC exchange, may mint tokens for itself as any user may, with `jf atc`
-  or `jf rt atc`. Each new token carries the caller's `transient` marker and the caller's
-  scope, so it resolves to the same user with the same groups and acts exactly as the caller
-  does. For a caller acting as a transient user, `applied-permissions/user` means "as I am".
-  Issued for a stored user, as everyone else's is, the token would answer 401 on
-  every use. It never gains more than the caller holds:
+- *A transient user mints nothing for itself.* The subject of a `transient` token, from an
+  administrator or an OIDC exchange, is refused while no user of its name is stored: on the
+  Access route with "User <name> does not exist.", and on the legacy route, when it names
+  itself, with "The user: 'token:<name>' can only create user token(s) for themselves
+  (requested: <name>)", both 400 and captured on JFrog 7.184.0. This replaces #456, which let
+  it mint. Once a user of the name is stored, the token acts as that user and mints for it.
+  Each new token still carries the caller's `transient` marker and the caller's
+  scope, and never gains more than the caller holds:
   - it expires no later than the caller's token, whatever `expires_in` asks;
   - it may be refreshable only when the caller's token is, or the request answers 403 "The
     requested token details are forbidden", since each refresh would extend an identity that
     ends with the caller's token. The 24-hour limit of an OIDC mapping would otherwise mean
     nothing ([DV-093](../../implementation/deviations.md#security)).
 
-  A caller whose scope narrows its identity, a groups-only transient token or a synthetic
-  subject among them, mints nothing, as the next item says.
+  A caller whose scope narrows its identity mints nothing, as the next item says. The
+  Distribution token API keeps #456's rule, since no capture covers it.
 - A token whose scope is narrower than its user's identity (groups or resources only) may not
   mint tokens at all, so a narrowed token cannot obtain a broader one. For the same reason it
   may not set its user's password (`PUT /access/api/v2/users/{username}/password`), which would
   turn it into a credential with all of the user's rights (#84).
-- The refresh grant is authenticated by the refresh token itself, so both create routes let a
-  request through without other credentials, and the handlers require a user for every other
-  grant.
-- *Token creation with a password (#385):* a user name and password sent with Basic create
-  tokens through `POST /access/api/v1/tokens` only while the application setting
-  `token.allow_basic_auth` is on. It is off by default, as 7.x ships `token.allow-basic-auth`
+- A refresh token alone refreshes nothing, as captured on JFrog 7.184.0:
+  - `POST /access/api/v1/tokens` also asks for a Bearer token: any valid token of the same
+    user, or the token being replaced, even when it has expired. Without one it answers 401
+    "Authentication required", whatever the body carries.
+  - The legacy `POST /api/security/token` takes the refresh token with the `access_token` it
+    was issued with and no other credentials. Without either it answers 401 "Authentication
+    is required".
+  - 7.184.0's legacy route refuses a pair that the Access route issued, with 400 "Invalid
+    username". artifactweave refreshes it, since `jf c import` files every refresh token as a
+    legacy one ([DV-228](../../implementation/deviations.md)).
+  - Distribution's `POST /distribution/api/v1/security/token` takes the refresh token alone
+    **[I]**: what JFrog asks for there was not captured.
+- *Token creation with a password (#385):* Basic credentials reach `POST /access/api/v1/tokens`
+  only while the application setting `token.allow_basic_auth` is on. It is off by default, as
+  7.x ships `token.allow-basic-auth`
   ("Enable Token Generation via API";
   [research 05](../05-platform-identity-and-security-apis.md#authentication-accepted-on-every-endpoint),
   item 7). It is configuration only, because 7.x has no REST API for it either.
-  - A refused request answers 401 with `Unsupported authentication method Basic`, the code and
-    message Access gives Basic credentials it does not take **[I]**.
-  - An access or reference token, as Bearer or as the Basic password, is not a password and is
-    not refused; nor is a refresh grant, whose credential is its refresh token.
+  - While it is off, the route answers Basic credentials as the rest of the Access API does,
+    a token in the password's place and a refresh grant sent beside them included.
+  - A Bearer token is not affected.
   - The legacy `POST /api/security/token` takes a password whatever the setting says **[I]**.
     In 7.x it is Artifactory's own route, where `jf c add` with a password swaps it for a token
     and `jf rt atc` creates one, so refusing it would break every such configuration.
 - *Refresh statuses (#106):* both create routes answer a refresh grant as follows:
-  - **400** for an unknown, expired, revoked or malformed refresh token. This is inferred, as
-    the analogue of OAuth's `invalid_grant`; Access documents no status for it.
+  - **400** for an unknown, expired, revoked or malformed refresh token, the analogue of
+    OAuth's `invalid_grant`. The Access route of JFrog 7.184.0 answers an unknown or used one
+    404 "Token matching the provided refresh token was not found."
   - **403** when the refresh token belongs to another user than the caller. The documented
     rule is "The authenticated user must match the user of the access token being refreshed
     (identified by the refresh token)", and the operation lists 403 as forbidden
@@ -173,7 +204,6 @@ issue tokens from the same service, under these rules:
     administrator exception.
   - **401** for missing or invalid credentials, including a revoked or forged token presented
     as the token being refreshed.
-  - A refresh with no credentials at all still succeeds on the refresh token alone.
 - *Refresh with an expired token (#106):* the JFrog CLI refreshes with the access token it is
   replacing as its `Authorization: Bearer` credential (jfrog-cli-core
   `utils/config/tokenrefresh.go`; jfrog-client-go `access/services/accesstoken.go`,
@@ -196,10 +226,12 @@ issue tokens from the same service, under these rules:
   `artifactory/services/security.go`, `RefreshToken` and `buildRefreshTokenUrlValues`;
   jfrog-cli-core `utils/config/tokenrefresh.go`, `refreshArtifactoryExpiredToken` with
   `noCredsDetails`). The handler applies the following rules:
-  - `access_token` is required (400 without it);
+  - `access_token` is required: without it, a caller without credentials gets 401, and one
+    with them 400;
   - its signature, key, record, subject and user are verified with expiry ignored (401 if
     any fails);
-  - it must pair with `refresh_token` (same token id), with the statuses above;
+  - it must pair with `refresh_token` (same token id), or the answer is 400, as for an
+    unknown one, whoever's token it is;
   - an authenticated caller must also be its user (403).
 - Every token has a record. Non-revocable tokens (shorter than the revocable threshold and
   neither `force_revocable` nor `refreshable`) are left out of the token lists and refuse
@@ -391,10 +423,13 @@ behaviour from [research 23](../23-docker-oci-registry.md) section 3; routes in
   `{"<scheme>://<host>": {"auth": base64(<user>:<secret>), "email"}}`, as 7.x does
   ([additional-docker-information](https://docs.jfrog.com/artifactory/docs/additional-docker-information#set-your-docker-credentials-manually),
   "Set Your Docker Credentials Manually"). The key is the scheme and host of the base URL
-  the request resolved, with no path; a port is kept. The secret is the credential the
-  request authenticated with; an anonymous request answers 401. Which secret Artifactory
-  returns for token callers, and which host it keys the entry by when the base URL and the
-  request differ **[I]**, are on the live-capture list.
+  the request resolved, with no path; a port is kept. As captured on JFrog 7.184.0, a token
+  caller gets the token it sent, and a caller that sent its password gets its encrypted
+  password, never the password itself; an anonymous request answers 401. A login a directory
+  proved has no encrypted password and answers 400 **[I]**, here and on npm's `auth` routes.
+  JFrog also answers a transient user's token 400 "You must be authenticated."; artifactweave
+  gives the caller its own token back. Which host the entry is keyed by when the base URL and
+  the request differ **[I]** is on the live-capture list.
 - **Artifactory 7.x.** The audit against KB, Jira and client sources found three
   points, two of them deviations ([research 17](../17-undocumented-shapes.md#docker-token-challenge-and-token-endpoint),
   [research 23 section 12](../23-docker-oci-registry.md#12-artifactory-7x-check)):
@@ -464,12 +499,17 @@ decodes them; string spellings such as `"true"` and `"60"` are accepted on write
     the last one. Tokens are never suspended.
   - The state is per node and in memory, as JFrog documents it, bounded at 10,000 names.
   - `clientLoginSuspensionEnabled` false, or a zero delay, turns it off.
-- **A password expires** when an administrator expires it (whatever the policy) or
+- **A password expires** when an administrator expires it or
   when the expiration policy is enabled and the password is older than
   `passwordMaxAge` days. Age counts from the recorded change, so passwords set before
   it was recorded never expire on their own. Expiry is reported only after the
-  password verifies, as 403 with "Password has expired" on every route but the user's own
-  password change. That is the answer of Artifactory's entry point to an expired password,
+  password verifies. The legacy expire and unexpire operations answer 400 "Password
+  expiration is not enforced, please enable it first" while the policy is off, as captured on
+  JFrog 7.184.0 for one user and **[I]** for several and for all. The Access forms ask no
+  policy, as their documentation has it, and a password expired earlier stays expired when
+  the policy is turned off. An expired password answers
+  403 with "Password has expired" on every route but the legacy password change, where it
+  may replace itself. That is the answer of Artifactory's entry point to an expired password,
   the status it gives a locked account too, with another message: 7.161.26's
   `AccessAuthProviderUtils` turns Access's `PASSWORD_EXPIRED` into a
   `CredentialsExpiredException("Password has expired")`, which
@@ -510,11 +550,11 @@ decodes them; string spellings such as `"true"` and `"60"` are accepted on write
     (#2495). Which providers Access counts is closed **[I]**. A directory list that
     cannot be read writes nothing.
 - **An expired password may set its own replacement.** The middleware lets a correct but
-  expired password through for two requests: `PUT /access/api/v2/users/{own name}/password`
-  and the legacy `POST /artifactory/api/security/users/authorization/changePassword`. The
-  legacy change names its user in the body, so its handler holds an expired password to its
-  own name, administrator or not. Without these requests, a user whose password expired could
-  not choose a new one.
+  expired password through for one request, the legacy
+  `POST /artifactory/api/security/users/authorization/changePassword`. It names its user in the
+  body, so its handler holds an expired password to its own name, administrator or not. Without
+  it, a user whose password expired could not choose a new one. The Access v2 change
+  (`PUT /access/api/v2/users/{username}/password`) takes no password, expired or not.
 - **The legacy password change** proves itself with the current password, which must verify
   for every caller, an administrator included; an expired one verifies. A wrong one counts
   against the lock policy as a wrong login does, since the request is already authenticated
@@ -593,8 +633,8 @@ Reporting a recent Artifactory version is necessary: the providers silently disa
 newer code paths when the version is older, and the CLI expects the multipart probe to
 exist. Reporting the real artifactweave version elsewhere keeps the lie bounded.
 
-A token never outlives the identity it stands for. A transient user exists only through its
-token, so the tokens it mints for itself end with that token and refresh only if it does
+A token never outlives the identity it stands for. A transient identity exists only through its
+token, so the tokens minted with it end with that token and refresh only if it does
 ([DV-093](../../implementation/deviations.md#security)); without that bound, one exchanged
 OIDC token, limited to 24 hours, would become a credential with no end.
 
@@ -682,8 +722,9 @@ their own one-hour defaults.
     (`assertUserPermissionScopeForNonAdmin`);
   - a negative `expires_in`, which the lifetime bound above covers.
 
-  `jfrt@*:admin` and `applied-permissions/admin` keep the 403: 7.x accepts them through a
-  pattern and a matcher whose source is not open, so its text for them is unknown. 7.x lets a
+  `applied-permissions/admin` keeps the 403: 7.x accepts it through a matcher whose source is
+  not open, so its text for it is unknown. `jfrt@*:admin` is refused as an administrator's is.
+  7.x lets a
   non-administrator mint a token for its own groups, `api:*` with them, and repository-path
   tokens; artifactweave still refuses those with the Access route's 403.
 - The legacy route refuses a create or refresh whose caller authenticated with a reference
@@ -722,9 +763,8 @@ their own one-hour defaults.
   [supported Access configurations](https://docs.jfrog.com/installation/docs/supported-access-configurations),
   [security configuration](https://docs.jfrog.com/administration/docs/security-configuration)).
   artifactweave matches it with `token.allow_basic_auth`, off by default (**Token API** above,
-  [#385](https://github.com/weaveplatform/artifactweave/issues/385)). The 401 it answers and
-  the legacy route staying open are inferred, and on
-  [#216](https://github.com/weaveplatform/artifactweave/issues/216).
+  [#385](https://github.com/weaveplatform/artifactweave/issues/385)). Captured on JFrog
+  7.184.0, the whole Access API refuses Basic credentials.
 - A token an administrator mints for a user that does not exist authenticates as a transient
   user, and a groups-scoped one acts with its groups' permissions
   ([access tokens](https://docs.jfrog.com/administration/docs/access-tokens), "Support
@@ -740,15 +780,11 @@ their own one-hour defaults.
 - A transient user's token mints further tokens for that user: on 7.5.7 "access token with
   time limit is eligible to be used for new access tokens" (**[J]**
   [RTFACT-23934](https://jfrog.atlassian.net/browse/RTFACT-23934), closed without a fix), and
-  the access-tokens page lets every user assign tokens to themselves. artifactweave's
-  self-minted token acts as its caller (**Token API** above,
-  [#456](https://github.com/weaveplatform/artifactweave/issues/456)). Two points go further,
-  as [DV-093](../../implementation/deviations.md#security) records: the token expires no later
-  than the caller's, and is refreshable only when the caller's is. RTFACT-23934's reporter
-  asked for exactly that, since a chain of such tokens "can be refreshed indefinitely". That
-  the new token keeps the caller's scope and transient identity, rather than the
-  `token:<transient username>` user the report saw, is inferred **[I]**, and on
-  [#216](https://github.com/weaveplatform/artifactweave/issues/216).
+  the access-tokens page lets every user assign tokens to themselves. JFrog 7.184.0 refuses it
+  on the Access route and, for the caller's own name, on the legacy route, so artifactweave
+  refuses it too (**Token API** above). The legacy route still gives a token to
+  `token:<transient username>` with a groups scope;
+  [DV-093](../../implementation/deviations.md#security) records why artifactweave does not.
 
 **Account policies and seeded principals:**
 - Failed Basic logins also suspend the account for a moment, answering 403 for a delay that
@@ -858,7 +894,8 @@ source states are inferred and listed on
 ## Verification
 
 - Token issue, refresh, revoke and reference-token tests through the Access API
-  (`TestAccScopedTokenLifecycle` and `TestAccTokenRefreshAndRevokeByValue`).
+  (`TestAccScopedTokenLifecycle` and `TestAccTokenRefreshAndRevokeByValue`), and what a
+  refresh asks for on both routes and every store (`TestAccRefreshAsksForTheReplacedToken`).
 - `TestAccProjectAdministratorMintsCurrentOwnProjectRoles` checks current project-role
   delegation.
 - `TestUnitCLIDecodesThePayload` checks that issued JWT payloads decode with
@@ -867,11 +904,16 @@ source states are inferred and listed on
 - Transient users, the admin scope, the default lifetime and the revocation statuses (#406):
   `TestAccTransientUserToken`, `TestAccRevokeNonRevocable`, `TestAccDefaultExpiryApplies`, the status
   table, the matrix's `tok-transient` and `tok-admin-scope` principals, and `tokens.feature`.
-- A transient user's own tokens (#456): `TestAccTransientSelfMint` for an administrator's
-  transient token and `TestAccOIDCSelfMint` for an exchanged one, each following the new token
-  to what it may read and deploy; `TestUnitNotAfterCapsTheLifetime`; the status table's
-  `transient` rows; the matrix's `tok-transient-user` principal and its refreshable row; and
-  `oidc.feature`, where `jf atc` mints with an exchanged token and the new token downloads.
+- A token needs its user: `TestAccTokenNeedsItsUser` for the refusals, and
+  `TestAccTransientSelfMint` and `TestAccOIDCSelfMint` for a token whose user is stored later,
+  each following the new token to what it may read and deploy;
+  `TestUnitNotAfterCapsTheLifetime`; the status table's `transient` rows; the matrix's
+  transient principals; and `oidc.feature`, where `jf atc` is refused with an exchanged token
+  and mints once its user is stored.
+- The legacy admin scope: `TestAccLegacyAdminScopeNamesThisInstance`.
+- The Access API and Basic credentials: `TestAccAccessAPITakesNoBasic` for the captured
+  answers, the unchanged store, the failed login a wrong password counts and the first token,
+  `TestAccAccessTokenWithPassword` for the setting, and `TestAccExpiredPasswordChangesItself`.
 - A locked account (#475): `TestUnitLockoutThroughBasic`, `TestUnitLockBeforeSuspensionAndPassword`,
   `TestAccLockout`, and the status table's `locked` rows before and after the unlock.
 - The wording of credentials that do not verify (#1486): 401 "Bad Credentials", the exact

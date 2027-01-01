@@ -315,6 +315,27 @@ var faultOps = map[string]func(w *world) error{
 		}
 		return err
 	},
+	// The world's states are sealed, so they are made plain first; both
+	// conversions count.
+	"Encrypt": func(w *world) error {
+		c := w.c
+		c.EncryptStates = new(bool)
+		if err := w.st.Repos().Update(w.ctx, c); err != nil {
+			return err
+		}
+		off, err := w.svc.Decrypt(w.ctx, c)
+		if err != nil {
+			return err
+		}
+		if err := w.st.Repos().Update(w.ctx, w.c); err != nil {
+			return err
+		}
+		on, err := w.svc.Encrypt(w.ctx, w.c)
+		if failed := append(off.Failed, on.Failed...); err == nil && len(failed) > 0 {
+			err = errors.New(strings.Join(failed, "; "))
+		}
+		return err
+	},
 	"Reindex": func(w *world) error {
 		pkgs, _, err := w.st.Packages().List(w.ctx, tfKey, kernel.Page{Limit: 10})
 		for _, p := range pkgs {

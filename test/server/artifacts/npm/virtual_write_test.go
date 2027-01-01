@@ -251,19 +251,22 @@ func TestAccNPMVirtualMutationRights(t *testing.T) {
 	virtualNPMLocal(t, w, "first", "pkg", "1.0.0", "one")
 	virtualNPMLocal(t, w, "first", "pkg", "2.0.0", "two")
 	virtualNPMGrant(t, w, "annotator", "first", api.ActionAnnotate)
+	virtualNPMGrant(t, w, "tagger", "first", api.ActionAnnotate|api.ActionWrite)
 	virtualNPMGrant(t, w, "deleter", "first", api.ActionDelete)
 	virtualNPMGrant(t, w, "version-deleter", "first", api.ActionDelete, "pkg/-/pkg-1.0.0.tgz")
-	virtualNPMGrant(t, w, "partial-annotator", "first", api.ActionAnnotate, "pkg/-/pkg-2.0.0.tgz")
+	virtualNPMGrant(t, w, "partial-tagger", "first", api.ActionAnnotate|api.ActionWrite, "pkg/-/pkg-2.0.0.tgz")
 	base := npmBase + "virtual/"
-	harness.WantStatus(t, w.Request("PUT", base+"-/package/pkg/dist-tags/next", "annotator", `"1.0.0"`), 200)
-	// Moving a tag needs Annotate on both the old and new holder. Refuse atomically.
-	harness.WantStatus(t, w.Request("PUT", base+"-/package/pkg/dist-tags/next", "partial-annotator", `"2.0.0"`), 403)
+	harness.WantStatus(t, w.Request("PUT", base+"-/package/pkg/dist-tags/next", "annotator", `"1.0.0"`), 403)
+	harness.WantStatus(t, w.Request("PUT", base+"-/package/pkg/dist-tags/next", "tagger", `"1.0.0"`), 200)
+	// Moving a tag needs Deploy and Annotate on both the old and new holder. Refuse atomically.
+	harness.WantStatus(t, w.Request("PUT", base+"-/package/pkg/dist-tags/next", "partial-tagger", `"2.0.0"`), 403)
+	harness.WantStatus(t, w.Request("DELETE", base+"-/package/pkg/dist-tags/next", "annotator", ""), 403)
 	r := w.Request("GET", npmBase+"first/-/package/pkg/dist-tags", "admin", "")
 	if virtualNPMJSON(t, r.Body.Bytes())["next"] != "1.0.0" {
 		t.Fatal(r.Body.String())
 	}
 	harness.WantStatus(t, w.Request("PUT", base+"pkg", "annotator", `{"versions":{"1.0.0":{"deprecated":"old"}}}`), 200)
-	harness.WantStatus(t, w.Request("DELETE", base+"-/package/pkg/dist-tags/next", "annotator", ""), 200)
+	harness.WantStatus(t, w.Request("DELETE", base+"-/package/pkg/dist-tags/next", "tagger", ""), 200)
 	// A whole-package deletion checks every actual tarball before removing any.
 	harness.WantStatus(t, w.Request("DELETE", base+"pkg/-rev/1-0", "version-deleter", ""), 403)
 	harness.WantStatus(t, w.Request("GET", npmBase+"first/pkg/1.0.0", "admin", ""), 200)

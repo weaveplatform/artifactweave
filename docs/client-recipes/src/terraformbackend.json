@@ -50,6 +50,7 @@
   },
   "limitations": [
     "Only local repositories are supported.",
+    "plan and apply lock the workspace, which needs Read, Deploy and Annotate. With Read alone, run terraform plan -lock=false.",
     "This implements remote state and workspace locking with local execution, not Terraform Cloud remote plans/runs.",
     "Backend migration and force-unlock are operational actions and are deliberately not part of connection setup."
   ],
