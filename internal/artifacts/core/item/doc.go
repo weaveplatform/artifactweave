@@ -51,7 +51,11 @@
 //     store holds but the index does not.
 //   - Derived work queued on the persistent work queue (decision 0033), and
 //     its runs: reindexes (Reindex, ReindexPath) and the remote cache
-//     cleanup (KindCacheCleanupSchedule, KindCacheCleanup).
+//     cleanup (KindCacheCleanupSchedule, KindCacheCleanup) and renewal
+//     (KindCacheRenewal, and KindCacheLeaving for a remote given a URL, with
+//     QueueCacheLeaving for that update, and CacheHolds, LeftCacheOwes,
+//     QueueCacheRenewal and AwaitCacheRenewal for the readers that meet a
+//     cache that owes one).
 //   - Errors the HTTP layer maps onto statuses: ErrChecksumMismatch,
 //     ErrBadChecksum, ErrNoBlob, ErrConflict, ErrCollected, ErrBadArchive,
 //     ErrOverwriteDenied with OverwriteDeniedError (and ArtifactNotFound,
@@ -83,6 +87,11 @@
 //   - Content is written to the blob store before the transaction opens, so
 //     no blob write holds the write lock; the item and its blob reference
 //     then commit together or not at all.
+//   - The cache of a project-scoped remote holds files of one source. The
+//     first file binds an empty cache to what CacheOrigin names, a file of
+//     another source is refused while the cache holds anything, and the
+//     renewal empties it in batches and binds it anew with the last of them
+//     (cache_renewal.go, #1771).
 //   - Every write runs the repository's format hooks inside its transaction,
 //     so a format indexes what it deploys and a delete prunes the package
 //     index for every format.
@@ -257,6 +266,9 @@
 //     the store failed to run under a hook, its cleanup, smart remote
 //     properties, restore and zap. cache_restart_test.go's TestAcc tests run
 //     the cleanup over SQLite across a restart and a concurrent download.
+//     cache_renewal_test.go: a cache is of one source, over a renewal of
+//     several runs, upstream documents alone count, a remote given a URL
+//     empties its cache once, and what queues and awaits a renewal.
 //   - work_test.go: derived work and reindexes; fault_test.go,
 //     guard_test.go and the *_absent_test.go files: store failures, write
 //     guards and races.

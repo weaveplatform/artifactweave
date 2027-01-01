@@ -7,6 +7,7 @@ import (
 
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/core/port"
 	layout "github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem/docker"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/apierror"
@@ -82,9 +83,7 @@ func (q Request) Require(r *http.Request, path string, want accessapi.Actions) e
 		}
 		return q.refuse(r.Method, p)
 	}
-	if !d.Allows(accessapi.ResourceArtifact, accessapi.Repo{
-		Key: q.Repo.Key, Class: string(q.Repo.Class),
-	}, path, want) {
+	if !d.Allows(accessapi.ResourceArtifact, port.Target(q.Repo), path, want) {
 		return q.refuse(r.Method, p)
 	}
 	if p.Registry != nil && !q.granted(p.Registry, r.Method, want) {
@@ -286,7 +285,5 @@ func (g *Registry) readsAnything(r *http.Request, c repo.Config) bool {
 	if d == nil {
 		return !g.authenticated
 	}
-	return d.AllowsFolder(accessapi.ResourceArtifact, accessapi.Repo{
-		Key: c.Key, Class: string(c.Class),
-	}, "", accessapi.ActionRead)
+	return d.AllowsFolder(accessapi.ResourceArtifact, port.Target(c), "", accessapi.ActionRead)
 }

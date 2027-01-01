@@ -54,7 +54,7 @@
 // # Status
 //
 // P11 WEB-01/WEB-02 supply safe secret handling and protected subscription CRUD.
-// P21 OBS-01 to OBS-04 (#1766-#1769) add delivery, signing, test execution
+// P19a OBS-01 to OBS-04 (#1766-#1769) add delivery, signing, test execution
 // and troubleshooting, built from documentation, Jira and source; a JFrog
 // trial (P19) compares them with live payloads.
 //

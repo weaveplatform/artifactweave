@@ -107,7 +107,7 @@ func samePackages(asked, member repo.PackageType) bool {
 func (r Resolver) stored(
 	ctx context.Context, d accessapi.Decider, c repo.Config, name, version string,
 ) (string, error) {
-	target := accessapi.Repo{Key: c.Key, Class: string(c.Class)}
+	target := port.Target(c)
 	// Nothing in the repository is readable, so nothing in it is read.
 	if !d.AllowsFolder(accessapi.ResourceArtifact, target, "", accessapi.ActionRead) {
 		return "", kernel.ErrNotFound

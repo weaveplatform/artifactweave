@@ -16,6 +16,7 @@ import (
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/item"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/core/port"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/terraformstate"
 	tfbe "github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem/terraformbackend"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
@@ -229,7 +230,7 @@ func can(r *http.Request, c repo.Config, path string, action accessapi.Actions, 
 	if !ok || p.Anonymous || d == nil {
 		return false
 	}
-	target := accessapi.Repo{Key: c.Key, Class: string(c.Class)}
+	target := port.Target(c)
 	if folder {
 		return d.AllowsFolder(accessapi.ResourceArtifact, target, path, action)
 	}

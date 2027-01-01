@@ -86,4 +86,10 @@
 //     every migration stream counts and names the tables its migrations
 //     leave on each store, and no other; the second proves each rule can
 //     fail.
+//   - TestUnitPermissionTargetsComeFromTheConfiguration,
+//     TestUnitPermissionTargetRuleDetectsViolations: in the artifacts module
+//     a permission target is made by core/port.Target, which carries whether
+//     the repository's files may be read at all, or names a local
+//     repository; the exempt files carry a reason and an unused exemption
+//     fails. The second proves the rule can fail.
 package layout

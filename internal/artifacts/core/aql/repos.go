@@ -30,6 +30,9 @@ type Repository struct {
 	Class RepoClass
 	// Members are a virtual repository's members, in order.
 	Members []string
+	// Withheld is repo.Config's: the cached items of a project-scoped remote
+	// whose share is gone, which no query may return (Resolve).
+	Withheld bool
 }
 
 // Repositories are the configured repositories, by key.
@@ -62,11 +65,23 @@ func AQLRepositories(configs map[string]repo.Config) Repositories {
 	for key, c := range configs {
 		switch c.Class {
 		case repo.Remote:
-			out[key] = Repository{Class: RepoRemote}
+			out[key] = Repository{Class: RepoRemote, Withheld: c.Withheld}
 		case repo.Virtual:
 			out[key] = Repository{Class: RepoVirtual, Members: c.Repositories}
 		default:
 			out[key] = Repository{Class: RepoLocal}
+		}
+	}
+	return out
+}
+
+// withheld returns the stored locations of the Withheld repositories, by
+// key.
+func (r Repositories) withheld() []RepoRef {
+	var out []RepoRef
+	for _, key := range sortedKeys(r) {
+		if r[key].Withheld {
+			out = append(out, RepoRef{Key: key}, RepoRef{Key: key, Cached: true})
 		}
 	}
 	return out
@@ -112,17 +127,34 @@ func (s RepoSet) match(it model.Item) bool {
 // before. A query whose $eq names a virtual repository returns virtual_repos
 // on every row, as Artifactory does.
 //
+// The items of a Withheld repository match nothing, whoever asks and
+// whatever the criteria: an administrator's rows are not filtered by
+// permission afterwards, and a limit must count only the rows a caller gets.
+// A query over repositories that are all readable is not changed.
+//
 // An items query parsed from AQL text also learns the repositories' roots
 // (Roots).
 func (q *Query) Resolve(ctx context.Context, repos Repositories) {
 	if q.Criteria != nil {
 		q.Criteria = q.resolve(ctx, q.Criteria, repos)
 	}
+	if hidden := repos.withheld(); len(hidden) > 0 {
+		// Beside the query's own criteria, not around them: the nesting of
+		// related rows reads the root And's terms.
+		root, ok := q.Criteria.(And)
+		if !ok && q.Criteria != nil {
+			root = And{q.Criteria}
+		}
+		q.Criteria = append(slices.Clone(root), RepoSet{Refs: hidden, Negate: true})
+	}
 	if !q.isRooted {
 		return
 	}
 	q.roots = nil
 	for _, key := range sortedKeys(repos) {
+		if repos[key].Withheld {
+			continue
+		}
 		switch repos[key].Class {
 		case RepoLocal:
 			q.roots = append(q.roots, RepoRef{Key: key})

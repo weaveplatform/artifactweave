@@ -84,6 +84,11 @@ func TestUnitProjectDeciderAllowsOnTheProducerWhatTheConsumerAllows(t *testing.T
 	if !ProjectDecider(outer, projectRead(true)).Allows(art, producer, "a/b", accessapi.ActionWrite) {
 		t.Error("a read that may reach the network cannot fill the producer")
 	}
+	gone := producer
+	gone.Withheld = true
+	if d.Allows(art, gone, "a/b", accessapi.ActionRead) || d.AllowsFolder(art, gone, "a", accessapi.ActionRead) || d.AllowsAll(art, gone, "", accessapi.ActionRead) {
+		t.Error("a shared repository whose own share is gone is read")
+	}
 	none := ProjectDecider(nil, projectRead(true))
 	if none.Allows(art, producer, "a/b", accessapi.ActionRead) || none.Groups() != nil {
 		t.Error("a nil caller decider allows something")

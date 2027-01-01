@@ -13,6 +13,7 @@ import (
 
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/core/port"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/remote/source"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 )
@@ -98,7 +99,7 @@ func ListFolder(ctx context.Context, service *source.Service, q source.Request,
 			if !repo.PatternsOf(q.Repo).Accepts(entry.Path, entry.Folder) ||
 				!allows(
 					accessapi.ResourceArtifact,
-					accessapi.Repo{Key: q.Repo.Key, Class: string(q.Repo.Class)},
+					port.Target(q.Repo),
 					entry.Path,
 					accessapi.ActionRead,
 				) {

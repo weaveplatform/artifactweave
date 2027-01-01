@@ -86,16 +86,28 @@ func RemoveRepository(ctx context.Context, st BindingStore, key string, removed 
 // revision read in the same transaction; kernel.ErrNotFound when the
 // repository has no binding or does not share with project. The store's
 // errors pass through unwrapped.
+//
+// That there is no share is an answer, which callers act on inside their own
+// transaction, so it must not leave the function given to Tx as an error: an
+// SQL store would fail the enclosing transaction for it (tx.Runner).
 func RepositoryShare(ctx context.Context, st BindingStore, key, project string) (accessapi.ProjectShare, error) {
-	var out accessapi.ProjectShare
+	var (
+		out     accessapi.ProjectShare
+		missing error
+	)
 	err := st.Tx(ctx, func(ctx context.Context) error {
 		a, err := st.Projects().Assignment(ctx, key)
+		if errors.Is(err, kernel.ErrNotFound) {
+			missing = err
+			return nil
+		}
 		if err != nil {
 			return err //nolint:wrapcheck // the store's errors are the contract's
 		}
 		share, ok := ShareOf(a, project)
 		if !ok {
-			return fmt.Errorf("repository %q is not shared with project %q: %w", key, project, kernel.ErrNotFound)
+			missing = fmt.Errorf("repository %q is not shared with project %q: %w", key, project, kernel.ErrNotFound)
+			return nil
 		}
 		authority, err := st.Projects().SharingAuthority(ctx, key)
 		if err != nil {
@@ -105,6 +117,9 @@ func RepositoryShare(ctx context.Context, st BindingStore, key, project string) 
 		out = share
 		return nil
 	})
+	if err == nil {
+		err = missing
+	}
 	return out, err //nolint:wrapcheck // the store's errors are the contract's
 }
 

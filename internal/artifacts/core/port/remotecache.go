@@ -58,6 +58,11 @@ type RemoteCacheStore interface {
 	// Otherwise entries become tombstones and release raw metadata references.
 	Invalidate(ctx context.Context, repoKey, prefix string, metadataOnly bool) (int64, error)
 	State(ctx context.Context, repoKey string) (model.RemoteSourceState, error)
+	// PeekState is State without the lifetime lock State takes inside a
+	// transaction, for a reader that only decides what to answer: a list
+	// that locked each remote it names would order its locks against the
+	// publications'.
+	PeekState(ctx context.Context, repoKey string) (model.RemoteSourceState, error)
 	PutState(ctx context.Context, repoKey string, state model.RemoteSourceState) error
 }
 
@@ -88,6 +93,7 @@ func RemoteSourceConfig(c repo.Config) repo.Config {
 	c.HardFail, c.Offline, c.StoreArtifactsLocally = nil, nil, nil
 	c.IncludesPattern, c.ExcludesPattern = nil, nil
 	c.BlackedOut = nil
+	c.Withheld = false
 	return c
 }
 
@@ -95,6 +101,9 @@ func RemoteSourceConfig(c repo.Config) repo.Config {
 // be re-authorized after these edits even when content retains its identity.
 func RemotePolicyChanged(a, b repo.Config) bool {
 	a.Description, a.Notes, b.Description, b.Notes = "", "", "", ""
+	// An answer about the share, not an edit: a read whose share went away in
+	// flight is refused by the share check, not superseded.
+	a.Withheld, b.Withheld = false, false
 	return !reflect.DeepEqual(a, b)
 }
 

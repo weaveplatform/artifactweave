@@ -22,7 +22,6 @@ func (s *Store) RemoteCache() port.RemoteCacheStore {
 type remoteRecords struct{ s *Store }
 
 func (r remoteRecords) Source(ctx context.Context, key string) (model.RemoteSourceState, error) {
-	var doc sql.NullString
 	// The lifetime lock precedes the cache row lock in every mutation, including
 	// configuration edits and deletion. No network I/O runs while it is held.
 	var found string
@@ -32,8 +31,17 @@ func (r remoteRecords) Source(ctx context.Context, key string) (model.RemoteSour
 	if err != nil {
 		return model.RemoteSourceState{}, r.s.Wrap("lock remote repository", err)
 	}
-	err = r.s.Q(ctx).
-		QueryRowContext(ctx, r.s.Dialect().Rebind("SELECT doc FROM remote_sources WHERE repo_key = ?"+r.s.LockClause(ctx)), key).
+	return r.source(ctx, key, r.s.LockClause(ctx))
+}
+
+func (r remoteRecords) PeekSource(ctx context.Context, key string) (model.RemoteSourceState, error) {
+	return r.source(ctx, key, "")
+}
+
+func (r remoteRecords) source(ctx context.Context, key, lock string) (model.RemoteSourceState, error) {
+	var doc sql.NullString
+	err := r.s.Q(ctx).
+		QueryRowContext(ctx, r.s.Dialect().Rebind("SELECT doc FROM remote_sources WHERE repo_key = ?"+lock), key).
 		Scan(&doc)
 	var out model.RemoteSourceState
 	if err != nil {

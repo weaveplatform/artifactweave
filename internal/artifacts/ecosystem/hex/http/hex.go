@@ -15,6 +15,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/artifacts/adapters/http/pkgroute"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/model"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/core/port"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/remote/source"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/virtual"
 	hexfmt "github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem/hex"
@@ -416,6 +417,6 @@ func (h handler) virtualReadable(r *http.Request, path string) bool {
 	if !ok {
 		return false
 	}
-	hasVirtual := d.AllowsFolder(accessapi.ResourceArtifact, accessapi.Repo{Key: v.Key, Class: string(v.Class)}, "", accessapi.ActionRead)
+	hasVirtual := d.AllowsFolder(accessapi.ResourceArtifact, port.Target(v), "", accessapi.ActionRead)
 	return !hasVirtual || h.k.Can(r, path, accessapi.ActionRead)
 }

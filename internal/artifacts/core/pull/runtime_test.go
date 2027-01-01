@@ -24,12 +24,16 @@ func current(service **source.Service) func() *source.Service {
 }
 
 func TestUnitPullBindingRefreshesCurrentCallerAndRefusesUnusableRepositories(t *testing.T) {
-	for _, mode := range []string{"remote", "unopened", "alias", "project-revoked", "credential-revoked", "anonymous", "registry caller", "missing access contracts", "authorizer failed", "missing", "denied", "local"} {
+	for _, mode := range []string{"remote", "unopened", "alias", "project-revoked", "credential-revoked", "anonymous", "registry caller", "missing access contracts", "authorizer failed", "missing", "denied", "local", "unshared"} {
 		t.Run(mode, func(t *testing.T) {
 			db := inmem.New()
 			config := *repo.Defaults(&repo.Config{Key: "remote", Class: repo.Remote, PackageType: repo.Generic, URL: "https://upstream.example/artifactory/source"})
 			if mode == "local" {
 				config.Class = repo.Local
+			}
+			if mode == "unshared" {
+				// What the module's store says of a remote whose share is gone.
+				config.Withheld = true
 			}
 			if err := db.Repos().Create(t.Context(), config); err != nil {
 				t.Fatal(err)
@@ -70,7 +74,7 @@ func TestUnitPullBindingRefreshesCurrentCallerAndRefusesUnusableRepositories(t *
 				want = kernel.ErrBadCredentials
 			case "missing":
 				key, want = "missing", kernel.ErrNotFound
-			case "denied":
+			case "denied", "unshared":
 				want = kernel.ErrForbidden
 			case "local":
 				want = source.ErrInvalidRequest

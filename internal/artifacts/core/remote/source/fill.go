@@ -7,6 +7,7 @@ import (
 
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/model"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/core/port"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 )
 
@@ -98,7 +99,7 @@ func AuthorizeFill(q Request) error {
 		want = accessapi.ActionAnnotate
 	}
 	if q.Access != nil && q.Access.Allows(accessapi.ResourceArtifact,
-		accessapi.Repo{Key: q.Repo.Key, Class: string(q.Repo.Class)}, at, want) {
+		port.Target(q.Repo), at, want) {
 		return nil
 	}
 	return &CacheFillDenied{User: q.Subject.Name, Repo: q.Repo.Key, Path: at, Annotate: annotate}

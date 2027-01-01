@@ -247,7 +247,7 @@ func (a *Authority) Revalidate(ctx context.Context, q source.Request, permit sou
 	}
 	if !allows(
 		accessapi.ResourceArtifact,
-		accessapi.Repo{Key: q.Repo.Key, Class: string(q.Repo.Class)},
+		port.Target(q.Repo),
 		path,
 		accessapi.ActionRead,
 	) {

@@ -61,7 +61,7 @@
 // Implemented P2: WebhookStore, with the metadata store's in-memory, SQLite
 // and PostgreSQL stores (pull request 3). Moved here in P9d, where Store is
 // declared. The webhook services that call it arrive with P11; the pending
-// events and record trim with P21 OBS-02 (#1767).
+// events and record trim with P19a OBS-02 (#1767).
 //
 // # Testing
 //

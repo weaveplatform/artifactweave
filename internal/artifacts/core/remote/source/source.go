@@ -22,6 +22,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/aql"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/format"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/model"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/core/port"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem/generic"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 )
@@ -937,7 +938,7 @@ func authorizePath(q Request, checkedPath string) error {
 		allows = q.Access.AllowsFolder
 	}
 	if !allows(accessapi.ResourceArtifact,
-		accessapi.Repo{Key: q.Repo.Key, Class: string(q.Repo.Class)},
+		port.Target(q.Repo),
 		checkedPath, accessapi.ActionRead) {
 		return ErrDenied
 	}

@@ -41,6 +41,11 @@ func (r remoteRecords) Source(ctx context.Context, key string) (model.RemoteSour
 	return out, err
 }
 
+// PeekSource is Source, which takes no lock of its own here.
+func (r remoteRecords) PeekSource(ctx context.Context, key string) (model.RemoteSourceState, error) {
+	return r.Source(ctx, key)
+}
+
 func (r remoteRecords) PutSource(ctx context.Context, key string, s model.RemoteSourceState) error {
 	return r.s.Tx(ctx, func(ctx context.Context) error {
 		previous, err := r.Source(ctx, key)

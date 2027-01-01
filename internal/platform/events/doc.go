@@ -66,7 +66,7 @@
 // poison parking, crash after committed Ack, takeover/expiry rollback, maximum
 // payload handoff and shutdown. The first production consumer is the workers
 // module's workers.after-actions (P17 HOOK-02, #2257), which hands each
-// matching after-action off as its own work item. Vendor webhook
-// serialization/delivery remains P19a; operator replay and queue
+// matching after-action off as its own work item. The notifications
+// module's webhook delivery (P19a, #1767) is another; operator replay and queue
 // administration remain P38.
 package events
