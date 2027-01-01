@@ -704,8 +704,9 @@ Anonymous access must still be enabled globally for that distinction to matter.
 
 [I] Pending #216/P19: virtual publication maps to the real local/federated DDR
 and retains its 201/409, including the DDR key in a duplicate refusal. Missing or
-unusable DDRs retain R6's 405 and `Allow: GET`. Virtual delete/relist return an
-empty 404 without mutating a member. Virtual reindex accepts the documented text
+unusable DDRs retain R6's 405 and `Allow: GET`. A virtual delete deletes the package
+from the DDR, and is 400 without one (captured on JFrog 7.184.0); a virtual relist returns
+an empty 404 without mutating a member. Virtual reindex accepts the documented text
 with 200 but queues no work, since the virtual owns no package index. Symbol
 reads use effective member order and the first readable eligible PDB, preserving
 remote cache-only/offline and current-source delivery fences. Read refusals count

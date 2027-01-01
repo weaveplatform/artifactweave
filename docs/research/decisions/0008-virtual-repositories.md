@@ -222,7 +222,11 @@ is meant, while its UI keeps only a local or federated one (`RepoConfigDescripto
 and JFrog's deploy page says to "set one of the local repositories aggregated by the virtual
 repository as the default deployment target". The other save rules for the
 `defaultDeploymentRepo` are R11's.
-DELETE through a virtual answers 404 with an empty body, since 7.x deletes only in local,
+A package protocol's own delete through a virtual reaches the `defaultDeploymentRepo` and no
+other member, asking Delete there, as captured on JFrog 7.184.0: gem yank, `conan remove` and
+NuGet's `DELETE {id}/{version}`. Without one each answers 400, with its own text, not the 405
+of a deploy.
+DELETE of a path through a virtual answers 404 with an empty body, since 7.x deletes only in local,
 federated and cache repositories
 ([RTFACT-26096](https://jfrog.atlassian.net/browse/RTFACT-26096) is an open request to
 forward it). Copy or move into a virtual is refused with

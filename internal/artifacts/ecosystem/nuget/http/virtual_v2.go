@@ -38,8 +38,14 @@ func (h handler) virtualV2(next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
-		if r.Method == http.MethodDelete || r.Method == http.MethodPost {
+		if r.Method == http.MethodPost {
 			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		if r.Method == http.MethodDelete {
+			if mr := h.virtualDeletion(w, r); mr != nil {
+				next.ServeHTTP(w, mr)
+			}
 			return
 		}
 		if r.Method == http.MethodPut {
