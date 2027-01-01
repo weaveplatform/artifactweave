@@ -86,10 +86,22 @@ func (m *Module) registerDeleteWork(queue *work.Queue) error {
 // records in step with its storing repositories, for the artifacts module
 // to call inside a repository change's transaction.
 func (m *Module) RepositoryLifecycle() artifactsapi.RepositoryLifecycle {
-	return storingLifecycle{m: m}
+	return RepositoryLifecycleOver(m.deps.Store, m.deps.Repositories, m.deps.BundleItems)
 }
 
-type storingLifecycle struct{ m *Module }
+// RepositoryLifecycleOver is the module's RepositoryLifecycle over st alone,
+// for config apply and the bootstrap descriptor, which change and delete
+// repositories without the modules. repositories and items may be nil: the
+// versions then keep their project, and no hold is released.
+func RepositoryLifecycleOver(st Store, repositories bundlev2.RepositoryReader, items artifactsapi.BundleItems) artifactsapi.RepositoryLifecycle {
+	return storingLifecycle{store: st, repositories: repositories, items: items}
+}
+
+type storingLifecycle struct {
+	store        Store
+	repositories bundlev2.RepositoryReader
+	items        artifactsapi.BundleItems
+}
 
 // ResetRepository forgets everything kept of a storing repository that is
 // deleted or created: bundlev2.ForgetRepository. Any other repository holds
@@ -98,15 +110,14 @@ func (l storingLifecycle) ResetRepository(ctx context.Context, key string) error
 	if !artifactsapi.IsStoringRepositoryKey(key) {
 		return nil
 	}
-	return bundlev2.ForgetRepository(ctx, l.m.deps.Store, l.m.deps.BundleItems, key) //nolint:wrapcheck // names what failed
+	return bundlev2.ForgetRepository(ctx, l.store, l.items, key) //nolint:wrapcheck // names what failed
 }
 
 // RefreshRepository gives the versions of a storing repository the project
-// it has now: bundlev2.FollowProject. A module that reads no repositories
-// learns of none.
+// it has now: bundlev2.FollowProject.
 func (l storingLifecycle) RefreshRepository(ctx context.Context, key string) error {
-	if l.m.deps.Repositories == nil || !artifactsapi.IsStoringRepositoryKey(key) {
+	if l.repositories == nil || !artifactsapi.IsStoringRepositoryKey(key) {
 		return nil
 	}
-	return bundlev2.FollowProject(ctx, l.m.deps.Store, l.m.deps.Repositories, key) //nolint:wrapcheck // names what failed
+	return bundlev2.FollowProject(ctx, l.store, l.repositories, key) //nolint:wrapcheck // names what failed
 }

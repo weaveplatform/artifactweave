@@ -298,7 +298,7 @@ func TestAccWebhookReleaseBundleV2FailedAndDraft(t *testing.T) {
 		w.must(http.StatusCreated, http.MethodPut, "/artifactory/wh-src/app/b.txt", "more of it")
 		w.create(http.StatusCreated, "app", "wh-src/app/a.txt", "", `,"draft":true`)
 		w.must(http.StatusOK, http.MethodPatch, bundleVersions+"?async=false", `{"release_bundle_name":"app","release_bundle_version":"1.0.0",`+
-			`"add_sources":[{"source_type":"artifacts","source":{"artifacts":[{"path":"wh-src/app/b.txt"}]}}]}`)
+			`"add_sources":[{"source_type":"artifacts","artifacts":[{"path":"wh-src/app/b.txt"}]}]}`)
 		drafted := w.created("app", "")
 		want = append(want, draftEvent("started", "app", drafted, ""))
 		w.equal("the draft and its update", w.marked("any", 5), want...)
@@ -433,7 +433,8 @@ func TestAccWebhookReleaseBundleV2PromotionProjectScope(t *testing.T) {
 // TestAccWebhookReleaseBundleV2FollowsRepository: once a storing repository
 // is given to another project, by the projects API or by an update of the
 // repository, the events of the versions it holds go to that project's
-// subscriptions and no longer to the first one's.
+// subscriptions and no longer to the first one's. Detached, or once its
+// project is deleted, it is in no project, and they go to none's.
 func TestAccWebhookReleaseBundleV2FollowsRepository(t *testing.T) {
 	overBundleHooks(t, func(t *testing.T, w *bundleHooks) {
 		const (
@@ -444,21 +445,33 @@ func TestAccWebhookReleaseBundleV2FollowsRepository(t *testing.T) {
 			w.project(project)
 			w.hook(project, domain, promotionTypes, `{"selectedEnvironments":["DEV"]}`, `"project_key":"`+project+`",`)
 		}
-		for _, name := range []string{"one", "two", "three"} {
+		w.hook("every", domain, promotionTypes, `{"selectedEnvironments":["DEV"]}`, "")
+		for _, name := range []string{"one", "two", "three", "four", "five"} {
 			w.create(http.StatusCreated, name, "wh-src/app/a.txt", "&project=alpha")
 		}
+		var all []string
 		want := map[string][]string{}
 		promote := func(project, name string) {
 			t.Helper()
 			created, millis := w.promote(name, "&repository_key="+storing)
-			want[project] = promotionEventsIn(project, storing, name, created, millis)
-			w.equal("the promotion in "+project, w.sent(project, domain, 2), want[project]...)
+			events := promotionEventsIn(project, storing, name, created, millis)
+			all = append(all, events...)
+			w.equal("the promotion of "+name+" to every project", w.sent("every", domain, len(all)), all...)
+			if project != "default" {
+				want[project] = events
+				w.equal("the promotion in "+project, w.sent(project, domain, 2), events...)
+			}
 		}
+		const attached = "/access/api/v1/projects/_/attach/repositories/" + storing
 		promote("alpha", "one")
-		w.must(http.StatusNoContent, http.MethodPut, "/access/api/v1/projects/_/attach/repositories/"+storing+"/beta?force=true", "")
+		w.must(http.StatusNoContent, http.MethodPut, attached+"/beta?force=true", "")
 		promote("beta", "two")
+		w.must(http.StatusNoContent, http.MethodDelete, attached, "")
+		promote("default", "three")
 		w.must(http.StatusOK, http.MethodPost, "/artifactory/api/repositories/"+storing, `{"projectKey":"gamma"}`)
-		promote("gamma", "three")
+		promote("gamma", "four")
+		w.must(http.StatusNoContent, http.MethodDelete, "/access/api/v1/projects/gamma", "")
+		promote("default", "five")
 		for project, events := range want {
 			w.equal("to "+project+" in all", w.sent(project, domain, 2), events...)
 		}

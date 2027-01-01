@@ -122,8 +122,9 @@
 // versions older than the trash can's retention (Deps.StoragePolicies; it
 // is registered only with that port). RepositoryLifecycle is the module's
 // artifacts/api.RepositoryLifecycle: a storing repository that is deleted
-// takes its versions and deleted versions with it
-// (TestUnitBundlesV2DeleteBinding). PRO-01 (#2845): the promotion of a
+// takes its versions and deleted versions with it, and its versions follow
+// its project (TestUnitBundlesV2DeleteBinding); RepositoryLifecycleOver is
+// the same over a store alone. PRO-01 (#2845): the promotion of a
 // version to a stage and the promotion reads, with the work kind
 // releases.promote-bundle that bind_promotions.go registers
 // (TestUnitPromotionsBinding). PRO-02 (#2846): Protector

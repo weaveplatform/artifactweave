@@ -678,6 +678,20 @@ func repositoryLifecycle(cfg RouterConfig) artifactsapi.RepositoryLifecycle {
 	return all
 }
 
+// projectRepositories is the repositories the projects API binds, detaches
+// and, when a project is deleted, unassigns. The release bundles v2 in a
+// storing repository follow its project, so they are told. The federation
+// module is not: it keeps nothing of a repository's project, and its checks
+// of a federated repository's members would refuse to delete a project over
+// a peer that is gone.
+func projectRepositories(cfg RouterConfig) artifactsapi.Repositories {
+	var lifecycles []artifactsapi.RepositoryLifecycle
+	if cfg.Releases != nil {
+		lifecycles = append(lifecycles, cfg.Releases.RepositoryLifecycle())
+	}
+	return repos.NewRepositories(cfg.Store, cfg.Access.Keys, cfg.Access.Projects, lifecycles...)
+}
+
 // lateRepositoryLifecycle forwards to a consumer that is built after the
 // artifacts module, which takes its lifecycles at construction: the
 // releases module, whose ports are the artifacts module's. Until to is
@@ -1035,7 +1049,7 @@ func NewRouter(cfg RouterConfig) http.Handler {
 		PasswordHash:  cfg.PasswordHash,
 		CompatVersion: cfg.CompatVersion,
 		Log:           routerLogger(cfg, "artifactweave.access"),
-		Repositories:  repos.NewRepositories(cfg.Store, cfg.Access.Keys, cfg.Access.Projects),
+		Repositories:  projectRepositories(cfg),
 		LDAP:          cfg.LDAP,
 
 		HTTPSSOTrustedProxies: httpSSOCount(cfg), HTTPSSOChanged: cfg.HTTPSSO.Invalidate,

@@ -101,9 +101,10 @@ func (b bundleItems) PruneFolder(ctx context.Context, repository, path string) e
 
 // BundleItemsOver returns BundleItems over items for a caller that builds
 // no module: `artifactweave instance clone` releases the content an
-// unfinished received distribution job held through it. items needs only
-// the store for Release; the other methods need what the module gives its
-// own item service.
+// unfinished received distribution job held through it, and config apply
+// that of the deleted release bundles of a storing repository it deletes.
+// items needs only the store for Release; the other methods need what the
+// module gives its own item service.
 func BundleItemsOver(st Store, items *item.Service) artifactsapi.BundleItems {
 	return bundleItems{store: st, items: items}
 }

@@ -1,10 +1,16 @@
 package app
 
 import (
+	"errors"
 	"log/slog"
 	"net/http"
+	"os"
 	"testing"
+	"time"
 
+	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
+	configapi "github.com/weaveplatform/artifactweave/internal/configuration/api"
+	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/model"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/port"
 )
@@ -133,6 +139,69 @@ func TestAccBundleV2StoringRepositoryDeletedInApp(t *testing.T) {
 				t.Fatalf("the deleted repository left %d versions and %d deleted ones", versions, deleted)
 			}
 			wantStatus(t, do(t, h, http.MethodGet, bundleV2StatusPath+"/app/1.0.0", admin, ""), http.StatusNotFound)
+		})
+	}
+}
+
+// TestAccBundleV2StoringRepositoryConfigApply: config apply, which runs
+// without the modules, keeps the release bundles of a storing repository in
+// step as the repositories API does: they take the project a descriptor
+// gives the repository, and go, the deleted ones too, with a repository it
+// deletes.
+func TestAccBundleV2StoringRepositoryConfigApply(t *testing.T) {
+	for _, backend := range []string{"sqlite", "postgres"} {
+		t.Run(backend, func(t *testing.T) {
+			const (
+				password = "rb-v2-password"
+				storing  = "alpha-release-bundles-v2"
+			)
+			rt, h := releaseSigningRuntime(t, backend, password, slog.New(slog.DiscardHandler))
+			ctx := t.Context()
+			admin := basic("admin", password)
+			adminJSON := map[string]string{"Authorization": admin["Authorization"], "Content-Type": "application/json"}
+			for _, project := range []string{"alpha", "beta"} {
+				wantStatus(t, do(t, h, http.MethodPost, "/access/api/v1/projects", adminJSON,
+					`{"project_key":"`+project+`","display_name":"`+project+`"}`), http.StatusCreated)
+			}
+			wantStatus(t, do(t, h, http.MethodPut, "/artifactory/api/repositories/rb6-local", adminJSON,
+				`{"rclass":"local","packageType":"generic"}`), http.StatusOK)
+			wantStatus(t, do(t, h, http.MethodPut, "/artifactory/rb6-local/app/a.txt", admin, "alpha"), http.StatusCreated)
+			for _, version := range []string{"0.9.0", "1.0.0"} {
+				wantStatus(t, do(t, h, http.MethodPost, bundleV2CreatePath+"?async=false&project=alpha", adminJSON,
+					`{"release_bundle_name":"app","release_bundle_version":"`+version+`","source_type":"artifacts",`+
+						`"source":{"artifacts":[{"path":"rb6-local/app/a.txt"}]}}`), http.StatusCreated)
+			}
+			wantStatus(t, do(t, h, http.MethodDelete, bundleV2Records+"/app/0.9.0?async=false&project=alpha", admin, ""), http.StatusNoContent)
+
+			d := configurationOver(rt.Store, configapi.Settings{}, accessapi.Settings{}, func() int { return 0 }).Descriptor
+			apply := func(entry string) {
+				t.Helper()
+				p, err := d.Parse([]byte("localRepositories:\n  "+storing+":"+entry+"\n"), os.LookupEnv)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if _, err := d.Apply(ctx, p, time.Now(), false); err != nil {
+					t.Fatal(err)
+				}
+			}
+			live := model.VersionKey{Repository: storing, Name: "app", Version: "1.0.0"}
+			if v, err := rt.Store.Versions().Get(ctx, live); err != nil || v.ProjectKey != "alpha" {
+				t.Fatalf("the version is in %q, %v; want alpha", v.ProjectKey, err)
+			}
+			apply("\n    projectKey: beta")
+			if v, err := rt.Store.Versions().Get(ctx, live); err != nil || v.ProjectKey != "beta" {
+				t.Fatalf("once its repository is given to beta the version is in %q, %v", v.ProjectKey, err)
+			}
+			if _, n, err := rt.Store.DeletedVersions().List(ctx, storing, "", false, port.Window{Limit: 10}); err != nil || n != 1 {
+				t.Fatalf("before the repository is deleted it has %d deleted versions, %v; want 1", n, err)
+			}
+			apply(" null")
+			if _, err := rt.Store.Versions().Get(ctx, live); !errors.Is(err, kernel.ErrNotFound) {
+				t.Fatalf("the version after its repository is deleted: %v", err)
+			}
+			if _, n, err := rt.Store.DeletedVersions().List(ctx, storing, "", false, port.Window{Limit: 10}); err != nil || n != 0 {
+				t.Fatalf("the deleted repository left %d deleted versions, %v", n, err)
+			}
 		})
 	}
 }
