@@ -48,7 +48,9 @@ var (
 	errBadVersion    = badRequest("Release Bundle version must begin with a {letter | _ | digit} and consist of {letters | _ | . | - | + | digits}")
 	errBadSourceType = badRequest("Supported values for 'source_type': {aql, builds, artifacts, release_bundles, packages}")
 	errBadResolution = badRequest("Supported values for 'conflict_resolution': {automatic, manual}")
-	errBadTag        = badRequest("Release Bundle tag must consist of {letters | _ | . | - | digits} and be at most 128 characters")
+	// The two refusals of a tag, as captured, of a create and of a tag set.
+	errBadTag        = badRequest("Release Bundle tag must not contain spaces or special characters")
+	errLongTag       = badRequest("Release Bundle tag must be less than or equal to 128 characters")
 	errMalformedJSON = apierror.New(http.StatusBadRequest, "An error has occurred while attempting to parse the sent JSON")
 	errNoDrafts      = apierror.New(http.StatusNotImplemented, "Draft Release Bundles are not available yet")
 
@@ -65,8 +67,11 @@ func errMissing(member string) error {
 // checkTag is the rule of a version's tag, on create and on the tag
 // operation alike.
 func checkTag(tag string) error {
-	if len(tag) > maxBundleTag || !bundleTag.MatchString(tag) {
+	if !bundleTag.MatchString(tag) {
 		return errBadTag
+	}
+	if len(tag) > maxBundleTag {
+		return errLongTag
 	}
 	return nil
 }
@@ -326,15 +331,35 @@ var createBooleans = []string{"async", "fail_fast", "dry_run"}
 // it could not bind, for the two refusals of a create that happen there,
 // before any handler of this package runs: a body that is not the JSON the
 // operation takes, and a boolean query parameter that is not one. Both get
-// the text research 47 captured or its form; every other request, and a
+// the text research 47 captured or its form. A tag set whose body is not
+// that JSON gets the same text as the create's. Every other request, and a
 // body that is too large or too slow, goes to next unchanged.
 func CreateBindingError(next func(http.ResponseWriter, *http.Request, error)) func(http.ResponseWriter, *http.Request, error) {
 	return func(w http.ResponseWriter, r *http.Request, err error) {
-		if r.Method == http.MethodPost && strings.HasSuffix(strings.TrimSuffix(r.URL.Path, "/"), "/api/v2/release_bundle") {
+		path := strings.TrimSuffix(r.URL.Path, "/")
+		switch {
+		case r.Method == http.MethodPost && strings.HasSuffix(path, "/api/v2/release_bundle"):
 			err = createBindingError(err)
+		case r.Method == http.MethodPut && strings.Contains(path, "/api/v2/release_bundle/records/") && strings.HasSuffix(path, "/tag"):
+			err = bodyBindingError(err)
 		}
 		next(w, r, err)
 	}
+}
+
+// bodyBindingError is the answer for a body the generated server could not
+// decode; an error that is not of the decoding is returned as it is.
+func bodyBindingError(err error) error {
+	var (
+		tooLarge *http.MaxBytesError
+		timeout  *httpkit.BodyTimeoutError
+		typed    *apierror.Error
+	)
+	if errors.As(err, &tooLarge) || errors.As(err, &timeout) || errors.As(err, &typed) ||
+		!strings.HasPrefix(err.Error(), "can't decode JSON body") {
+		return err
+	}
+	return errMalformedJSON
 }
 
 func createBindingError(err error) error {

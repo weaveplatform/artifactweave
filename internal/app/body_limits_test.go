@@ -35,6 +35,7 @@ func TestAccManagementBodyLimitIsConfigured(t *testing.T) {
 	for _, tc := range []struct{ name, method, path string }{
 		{"generated", http.MethodPut, "/artifactory/api/repositories/example"},
 		{"lifecycle", http.MethodPost, "/lifecycle/api/v2/release_bundle"},
+		{"lifecycle_tag", http.MethodPut, "/lifecycle/api/v2/release_bundle/records/app/1/tag"},
 		{"descriptor", http.MethodPatch, "/artifactory/api/system/configuration"},
 		{"service_trust", http.MethodPost, "/artifactory/api/v1/service_trust/exchange"},
 		{"access", http.MethodPost, "/artifactory/api/security/token"},

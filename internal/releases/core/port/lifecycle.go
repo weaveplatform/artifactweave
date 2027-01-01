@@ -25,14 +25,23 @@ func (w Window) Check() error {
 
 // The orders of a version list. Each sorts descending unless the query
 // asks for ascending, and ties fall back on name and then version,
-// ascending.
+// ascending. OrderPromotionCreated lists the versions never promoted last
+// in both directions, and OrderSemver the versions that are not semantic
+// ones, as JFrog documents both.
 const (
 	OrderCreated          = "created"
 	OrderCreatedBy        = "created_by"
 	OrderName             = "release_bundle_name"
 	OrderVersion          = "release_bundle_version"
 	OrderPromotionCreated = "promotion_created"
+	// OrderSemver orders by semantic version precedence (SortSemver). It
+	// orders only the SemverScan versions created last among those the
+	// query selects, the bound JFrog documents for this order.
+	OrderSemver = "release_bundle_semver"
 )
+
+// SemverScan is how many versions OrderSemver orders.
+const SemverScan = 1000
 
 // VersionQuery selects and orders the versions of one storing repository.
 // An empty field does not narrow the list.
@@ -44,7 +53,21 @@ type VersionQuery struct {
 	ReleaseStatus model.ReleaseStatus
 	Statuses      []model.VersionStatus
 	// Stage keeps the versions whose current stage it is.
-	Stage   string
+	Stage string
+	// Tags keeps the versions whose tag one of these patterns matches
+	// (MatchTag): a tag, or the start of one followed by "*".
+	Tags []string
+	// ReleaseStatuses keeps the versions with one of these release statuses.
+	ReleaseStatuses []model.ReleaseStatus
+	// Prefix keeps the versions whose version or creator starts with it,
+	// with regard to case, as captured.
+	Prefix string
+	// Allowed keeps the versions it accepts; nil keeps all. A permission is
+	// a pattern of a permission target and no column, so the store takes it
+	// as a predicate and applies it before it counts and cuts the window:
+	// the total and the window describe what the caller may read.
+	// It must not read the store: it runs while the list's rows are open.
+	Allowed func(k model.VersionKey) bool
 	OrderBy string // OrderCreated when empty
 	Asc     bool
 	Window
@@ -60,7 +83,7 @@ func (q VersionQuery) Normalize() (VersionQuery, error) {
 	switch q.OrderBy {
 	case "":
 		q.OrderBy = OrderCreated
-	case OrderCreated, OrderCreatedBy, OrderName, OrderVersion, OrderPromotionCreated:
+	case OrderCreated, OrderCreatedBy, OrderName, OrderVersion, OrderPromotionCreated, OrderSemver:
 	default:
 		return q, fmt.Errorf("version list order %q: %w", q.OrderBy, kernel.ErrInvalid)
 	}
@@ -97,6 +120,11 @@ type VersionStore interface {
 	// Names returns, ordered, the distinct names that have a version of
 	// repository in one of statuses; an empty list means every status.
 	Names(ctx context.Context, repository string, statuses []model.VersionStatus) ([]string, error)
+	// Groups returns one window of the bundle names q selects, each with a
+	// summary of its versions, in q's order, and how many q selects in
+	// all; kernel.ErrInvalid for a query Normalize refuses. It reads the
+	// names with one query, never version by version.
+	Groups(ctx context.Context, q GroupQuery) ([]model.VersionGroup, int, error)
 }
 
 // VersionFileStore persists the files of release bundle v2 versions.
@@ -111,10 +139,10 @@ type VersionFileStore interface {
 	// by package type and path, and how many it has; kernel.ErrNotFound
 	// when the version does not exist.
 	List(ctx context.Context, k model.VersionKey, w Window) ([]model.VersionFile, int, error)
-	// Containing returns, ordered, the versions that hold a file. With a
-	// sha256 the file is matched by it, narrowed by the source repository
-	// and the path where they are given. Without one both of those are
-	// required and matched alone. Anything less is kernel.ErrInvalid. An
+	// Containing returns, ordered, the versions that hold a file: one that
+	// has each of the sha256, the source repository and the path that is
+	// given. A sha256 or a path is required; neither is
+	// kernel.ErrInvalid. An
 	// empty repository searches every storing repository.
 	Containing(ctx context.Context, repository, sha256, sourceRepository, path string) ([]model.VersionKey, error)
 }

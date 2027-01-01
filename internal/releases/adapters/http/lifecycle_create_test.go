@@ -166,7 +166,8 @@ func TestUnitLifecycleCreateForm(t *testing.T) {
 		badName    = "Bad request: [`Release Bundle name must begin with a {letter | _ | digit} and consist of {letters | _ | . | - | digits}`]"
 		badVersion = "Bad request: [`Release Bundle version must begin with a {letter | _ | digit} and consist of {letters | _ | . | - | + | digits}`]"
 		badSource  = "Bad request: [`Supported values for 'source_type': {aql, builds, artifacts, release_bundles, packages}`]"
-		badTag     = "Bad request: [`Release Bundle tag must consist of {letters | _ | . | - | digits} and be at most 128 characters`]"
+		badTag     = "Bad request: [`Release Bundle tag must not contain spaces or special characters`]"
+		longTag    = "Bad request: [`Release Bundle tag must be less than or equal to 128 characters`]"
 	)
 	long := strings.Repeat("a", 256)
 	of := func(sourceType, source string) string {
@@ -249,7 +250,7 @@ func TestUnitLifecycleCreateForm(t *testing.T) {
 		},
 		"a tag with a space": {`{"release_bundle_name":"app","release_bundle_version":"1","tag":"a b",` + fromArtifact + `}`, params{}, 400, badTag},
 		"a tag too long": {
-			`{"release_bundle_name":"app","release_bundle_version":"1","tag":"` + long[:129] + `",` + fromArtifact + `}`, params{}, 400, badTag,
+			`{"release_bundle_name":"app","release_bundle_version":"1","tag":"` + long[:129] + `",` + fromArtifact + `}`, params{}, 400, longTag,
 		},
 	} {
 		_, err := api.CreateBundleVersion(nobody, createRequest(t, c.body, c.params))

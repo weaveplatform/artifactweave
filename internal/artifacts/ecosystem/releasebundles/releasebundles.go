@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 
+	artapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	artifactevents "github.com/weaveplatform/artifactweave/internal/artifacts/core/events"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/format"
@@ -107,13 +108,17 @@ func (Handler) AdmitFolder(ctx context.Context, _ format.Env, c repo.Config, _ s
 // AQL properties.update and a folder create's matrix parameters. A bundle
 // write sets the file's properties with its deploy, which Admit sees.
 //
+// One path is open: the signed statement of a release bundle v2 version,
+// to the storage API's property routes, where the releases module decides
+// (env.ManifestAnnotation; research 47, "Clients").
+//
 // In a v2 storing repository the answer is the captured one of a property
 // set, for a property delete and an AQL update too [I].
 func (Handler) AdmitAnnotation(
 	ctx context.Context,
-	_ format.Env,
+	env format.Env,
 	c repo.Config,
-	_ model.Item,
+	it model.Item,
 	_ format.Annotation,
 ) error {
 	switch {
@@ -121,9 +126,14 @@ func (Handler) AdmitAnnotation(
 		return nil
 	case c.StoresBundlesV2():
 		// The one place a client's annotation of a v2 storing repository
-		// is decided. RB-04 opens <name>/<version>/release-bundle.json.evd
-		// here for a caller who may annotate the bundle; until then that
-		// path is refused like any other.
+		// is decided. A version's signed statement is open to a caller the
+		// releases module lets annotate the bundle, when the service that
+		// asks carries that module's port, which only the storage API's
+		// property routes do. Every other path, and every other road to
+		// this one, is refused.
+		if name, version, ok := artapi.ManifestOf(c.Key, it.FullPath()); ok && !it.Folder && env.ManifestAnnotation != nil {
+			return env.ManifestAnnotation(ctx, c.Key, name, version) //nolint:wrapcheck // the releases module's answer, as it is
+		}
 		return format.Rejectf(http.StatusBadRequest, "%s", item.StoringProperty)
 	default:
 		return Refusal()

@@ -107,7 +107,10 @@
 // the copy of a version's files on the work queue, and the status read.
 // RB-03 (#2841): the create from builds, packages and other release bundle
 // versions, from several sources at once, and with the files a registry
-// manifest links.
+// manifest links. RB-04 (#2842): the reads, lists and tags of versions, and
+// bind_manifest_annotations.go, which lets the artifacts module ask whether
+// a caller may set properties on a version's signed statement
+// (TestUnitManifestAnnotationsBinding).
 //
 // P37 CLONE-01 (#2395): PrepareClone fails every source job that was not final
 // with GeneralCloned, "Instance was cloned" [I], through Distributor.Received

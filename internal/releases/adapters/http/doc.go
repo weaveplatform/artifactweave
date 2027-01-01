@@ -165,5 +165,14 @@
 // builds, packages and release bundles and from a list of sources
 // (TestUnitLifecycleCreateSources; the TestAccBundleV2From,
 // TestAccBundleV2SourcesMixed, TestAccBundleV2ManifestResolution and
-// TestAccBundleV2ClientBodies suites of test/server/releases).
+// TestAccBundleV2ClientBodies suites of test/server/releases). RB-04
+// (#2842) serves the record of a version and of the latest one, the
+// existence check, the lists of versions, names and groups, the search by
+// a file, and the tag (lifecycle_read.go, lifecycle_list.go and
+// lifecycle_tag.go; TestUnitLifecycleReadsWithoutService,
+// TestUnitLifecycleReadFaults, TestUnitLifecycleReadAnswers and
+// TestUnitLifecycleTagBindingError; the suites of read_test.go and
+// annotate_test.go in test/server/releases). A refused parameter answers
+// before the permission is asked, in the words research 47 captured
+// ("Reads").
 package releaseshttp

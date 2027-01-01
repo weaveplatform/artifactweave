@@ -57,6 +57,11 @@ func (s *Service) env() format.Env {
 	if s.Blobs != nil {
 		env.Blobs = s.Blobs
 	}
+	// A nil port must stay a nil func: the format tells by it whether the
+	// path is open.
+	if s.ManifestAnnotations != nil {
+		env.ManifestAnnotation = s.ManifestAnnotations.AllowAnnotation
+	}
 	// A service built without a store leaves both nil rather than panicking.
 	if s.Store != nil {
 		env.Leases, env.WorkQueue = s.Store.Leases(), s.Store.WorkQueue()

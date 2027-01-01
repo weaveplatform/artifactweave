@@ -63,6 +63,13 @@ func v2Reads(ctx context.Context, s *relsql.Store) map[string]error {
 		"Versions.List": pageErr(s.Versions().List(ctx, port.VersionQuery{
 			Repository: v2Version.Repository, Window: v2All,
 		})),
+		// The lists that read every row the query selects.
+		"Versions.List with a predicate": pageErr(s.Versions().List(ctx, port.VersionQuery{
+			Repository: v2Version.Repository, Window: v2All, Allowed: func(model.VersionKey) bool { return true },
+		})),
+		"Versions.List by semantic version": pageErr(s.Versions().List(ctx, port.VersionQuery{
+			Repository: v2Version.Repository, Window: v2All, OrderBy: port.OrderSemver,
+		})),
 		"VersionFiles.List": pageErr(s.VersionFiles().List(ctx, v2Version, v2All)),
 		"Promotions.Get":    sqltest.Err(s.Promotions().Get(ctx, v2Version, v2Promoted)),
 		"Promotions.List": pageErr(s.Promotions().List(ctx, port.PromotionQuery{
@@ -85,10 +92,13 @@ func TestAccLifecycleClosedDatabase(t *testing.T) {
 	ctx := context.Background()
 	calls := v2Reads(ctx, s)
 	for name, err := range map[string]error{
-		"Versions.Create":         s.Versions().Create(ctx, model.Version{Key: v2Version}),
-		"Versions.Update":         s.Versions().Update(ctx, model.Version{Key: v2Version}),
-		"Versions.Delete":         s.Versions().Delete(ctx, v2Version),
-		"Versions.Names":          sqltest.Err(s.Versions().Names(ctx, v2Version.Repository, nil)),
+		"Versions.Create": s.Versions().Create(ctx, model.Version{Key: v2Version}),
+		"Versions.Update": s.Versions().Update(ctx, model.Version{Key: v2Version}),
+		"Versions.Delete": s.Versions().Delete(ctx, v2Version),
+		"Versions.Names":  sqltest.Err(s.Versions().Names(ctx, v2Version.Repository, nil)),
+		"Versions.Groups": pageErr(s.Versions().Groups(ctx, port.GroupQuery{
+			Repository: v2Version.Repository, Window: v2All,
+		})),
 		"VersionFiles.Add":        s.VersionFiles().Add(ctx, v2Version, []model.VersionFile{v2File}),
 		"VersionFiles.Replace":    s.VersionFiles().Replace(ctx, v2Version, nil),
 		"VersionFiles.Containing": sqltest.Err(s.VersionFiles().Containing(ctx, "", "aa", "", "")),
@@ -136,9 +146,14 @@ func TestAccLifecycleCorruptRows(t *testing.T) {
 	}
 	sqltest.Exec(t, s.DB(),
 		"UPDATE release_bundle_v2_files SET size = 0, properties = '{'",
+		// A group reads no list of a version, only its creation time.
+		"UPDATE release_bundle_v2_versions SET created_ms = 'x'",
 	)
 	sqltest.Fails(t, map[string]error{
 		"VersionFiles.List": pageErr(s.VersionFiles().List(ctx, v2Version, v2All)),
+		"Versions.Groups": pageErr(s.Versions().Groups(ctx, port.GroupQuery{
+			Repository: v2Version.Repository, Window: v2All,
+		})),
 	})
 }
 

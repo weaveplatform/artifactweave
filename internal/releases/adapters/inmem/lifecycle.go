@@ -158,7 +158,16 @@ func compareVersions(orderBy string, asc bool) func(a, b model.Version) int {
 	case port.OrderCreatedBy:
 		first = func(a, b model.Version) int { return strings.Compare(a.CreatedBy, b.CreatedBy) }
 	case port.OrderPromotionCreated:
-		first = func(a, b model.Version) int { return a.CurrentPromotion.Compare(b.CurrentPromotion) }
+		// A version never promoted is last whichever way the list runs.
+		return func(a, b model.Version) int {
+			switch za, zb := a.CurrentPromotion.IsZero(), b.CurrentPromotion.IsZero(); {
+			case za != zb && za:
+				return 1
+			case za != zb:
+				return -1
+			}
+			return cmp.Or(directed(asc, a.CurrentPromotion.Compare(b.CurrentPromotion)), byName(a, b), byVersion(a, b))
+		}
 	default:
 		first = func(a, b model.Version) int { return a.Created.Compare(b.Created) }
 	}
@@ -181,6 +190,10 @@ func (v versionStore) List(ctx context.Context, q port.VersionQuery) ([]model.Ve
 		total int
 	)
 	err = v.s.Do(ctx, func() error {
+		order := compareVersions(q.OrderBy, q.Asc)
+		if q.OrderBy == port.OrderSemver {
+			order = compareVersions(port.OrderCreated, false)
+		}
 		rows := v.s.v2Versions().Sorted(func(k model.VersionKey, rb model.Version) bool {
 			return k.Repository == q.Repository &&
 				(q.Name == "" || k.Name == q.Name) &&
@@ -188,9 +201,19 @@ func (v versionStore) List(ctx context.Context, q port.VersionQuery) ([]model.Ve
 				(q.Tag == "" || rb.Tag == q.Tag) &&
 				(q.ReleaseStatus == "" || rb.ReleaseStatus == q.ReleaseStatus) &&
 				(q.Stage == "" || rb.CurrentStage == q.Stage) &&
-				hasStatus(q.Statuses, rb.Status)
-		}, compareVersions(q.OrderBy, q.Asc))
-		out, total = window(rows, q.Window)
+				(len(q.Tags) == 0 || port.MatchTag(q.Tags, rb.Tag)) &&
+				(len(q.ReleaseStatuses) == 0 || slices.Contains(q.ReleaseStatuses, rb.ReleaseStatus)) &&
+				(strings.HasPrefix(k.Version, q.Prefix) || strings.HasPrefix(rb.CreatedBy, q.Prefix)) &&
+				hasStatus(q.Statuses, rb.Status) &&
+				(q.Allowed == nil || q.Allowed(k))
+		}, order)
+		all := len(rows)
+		if q.OrderBy == port.OrderSemver {
+			rows = slices.Clone(rows[:min(len(rows), port.SemverScan)])
+			port.SortSemver(rows, q.Asc)
+		}
+		out, _ = window(rows, q.Window)
+		total = all
 		return nil
 	})
 	return out, total, err
@@ -209,6 +232,49 @@ func (v versionStore) Names(ctx context.Context, repository string, statuses []m
 		return nil
 	})
 	return out, err
+}
+
+// Groups builds every name's summary from the versions and leaves the
+// selection to the query, as the SQL stores do.
+func (v versionStore) Groups(ctx context.Context, q port.GroupQuery) ([]model.VersionGroup, int, error) {
+	q, err := q.Normalize()
+	if err != nil {
+		return nil, 0, err //nolint:wrapcheck // already a store sentinel
+	}
+	var (
+		out   []model.VersionGroup
+		total int
+	)
+	err = v.s.Do(ctx, func() error {
+		groups := map[string]*model.VersionGroup{}
+		inRange := map[string]bool{}
+		for k, rb := range v.s.v2Versions().Rows {
+			if k.Repository != q.Repository {
+				continue
+			}
+			g := groups[k.Name]
+			if g == nil {
+				g = &model.VersionGroup{Name: k.Name}
+				groups[k.Name] = g
+			}
+			g.Versions++
+			if g.Versions == 1 || cmp.Or(rb.Created.Compare(g.Created), strings.Compare(k.Version, g.LatestVersion)) > 0 {
+				g.LatestVersion, g.Created, g.Draft, g.ServiceID = k.Version, rb.Created, rb.Draft(), rb.ServiceID
+			}
+			if at, ok := q.EventTime(rb); q.Event == "" || ok && q.InRange(at) {
+				inRange[k.Name] = true
+			}
+		}
+		all := make([]model.VersionGroup, 0, len(groups))
+		for name, g := range groups {
+			if inRange[name] {
+				all = append(all, *g)
+			}
+		}
+		out, total = q.Select(all)
+		return nil
+	})
+	return out, total, err
 }
 
 // --- Version files -----------------------------------------------------------
@@ -287,9 +353,8 @@ func (f versionFileStore) List(ctx context.Context, k model.VersionKey, w port.W
 func (f versionFileStore) Containing(
 	ctx context.Context, repository, sha256, sourceRepository, path string,
 ) ([]model.VersionKey, error) {
-	if sha256 == "" && (sourceRepository == "" || path == "") {
-		return nil, fmt.Errorf("versions containing a file need its sha256 or its source repository and path: %w",
-			kernel.ErrInvalid)
+	if sha256 == "" && path == "" {
+		return nil, fmt.Errorf("versions containing a file need its sha256 or its path: %w", kernel.ErrInvalid)
 	}
 	var out []model.VersionKey
 	err := f.s.Do(ctx, func() error {

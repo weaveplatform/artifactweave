@@ -38,13 +38,16 @@
 //   - Decision 0046: docs/research/decisions/0046-release-bundles-v2-and-lifecycle.md.
 //   - https://github.com/weaveplatform/artifactweave/issues/2840.
 //   - https://github.com/weaveplatform/artifactweave/issues/2841.
+//   - https://github.com/weaveplatform/artifactweave/issues/2842.
 //
 // # Status
 //
 // P24 RB-02 (#2840): the create from artifacts and from an AQL query, and
 // the status read. RB-03 (#2841): the create from builds, packages and
 // release bundles, from a list of sources, and with the files a registry
-// manifest links. RB-04 to RB-06 and PRO-01 add their suites here.
+// manifest links. RB-04 (#2842): the reads, lists and tags of versions and
+// the properties of a version's signed statement. RB-05, RB-06 and PRO-01
+// add their suites here.
 //
 // # Testing
 //
@@ -60,7 +63,12 @@
 // TestAccBundleV2FromBuildRefusals, TestAccBundleV2FromBundles,
 // TestAccBundleV2FromPackage, TestAccBundleV2SourcesMixed,
 // TestAccBundleV2ManifestResolution and TestAccBundleV2ClientBodies, the
-// last over the bodies in testdata as jf sends them. The wiring of the module in
+// last over the bodies in testdata as jf sends them. read_test.go:
+// TestAccBundleV2ReadVersion, TestAccBundleV2ListVersions,
+// TestAccBundleV2Latest and TestAccBundleV2NamesAndGroups. annotate_test.go:
+// TestAccBundleV2Existence, TestAccBundleV2SearchByArtifact,
+// TestAccBundleV2Tag, TestAccBundleV2Properties and
+// TestAccBundleV2ReadRights. The wiring of the module in
 // internal/app/modules.go is not covered here; internal/app's status and
 // permission tables send the same operations through the application's own
 // modules.

@@ -174,6 +174,21 @@ type DeletedVersion struct {
 	DeletedAt time.Time
 }
 
+// VersionGroup is one bundle name of a storing repository with a summary of
+// its versions, in any status. Its latest version is the one created last,
+// and among versions created in the same millisecond the one whose version
+// sorts last.
+type VersionGroup struct {
+	Name string
+	// LatestVersion, Created, Draft and ServiceID are the latest version's.
+	LatestVersion string
+	Created       time.Time
+	Draft         bool
+	ServiceID     string
+	// Versions is how many versions the name has.
+	Versions int
+}
+
 // Permissions are what a caller may do with a version beyond reading it.
 type Permissions struct{ Create, Promote, Distribute, Delete, Annotate bool }
 

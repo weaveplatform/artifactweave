@@ -202,3 +202,80 @@ Feature: Release bundle v2 versions
       """
     Then the response status is 404
     And the JSON field "errors.0.message" equals "Release Bundle source package not found: rb2-local:lib/1.0.0"
+
+  Scenario: jf release-bundle-search and jf release-bundle-annotate read, tag and annotate a version
+    Given a file "artifacts-spec.json" with content:
+      """
+      {"files": [{"pattern": "rb2-local/app/*.txt"}]}
+      """
+    When I run jf "release-bundle-create read 1.0.0 --spec {dir}/artifacts-spec.json --signing-key rb2-signer --sync=true --url {platform} --user admin --password {password}"
+    Then the command succeeds
+    When I run jf "release-bundle-search versions read --url {platform} --user admin --password {password}"
+    Then the command succeeds
+    And the server answered 200 to GET "/lifecycle/api/v2/release_bundle/records/read" since the last command
+    And the server answered no request with 500 since the last command
+    When I run jf "release-bundle-search names --url {platform} --user admin --password {password}"
+    Then the command succeeds
+    And the server answered 200 to GET "/lifecycle/api/v2/release_bundle/groups" since the last command
+    And the server answered no request with 500 since the last command
+    # The tag is a column of the version; the CLI sends it with a member
+    # "exist" that the server ignores.
+    When I run jf "release-bundle-annotate read 1.0.0 --tag=approved --url {platform} --user admin --password {password}"
+    Then the command succeeds
+    And the server answered 200 to PUT "/lifecycle/api/v2/release_bundle/records/read/1.0.0/tag" since the last command
+    When I GET "/lifecycle/api/v2/release_bundle/records/read?tag=approved" as admin
+    Then the response status is 200
+    And the JSON field "total" is the number 1
+    And the JSON field "release_bundles.0.release_bundle_version" equals "1.0.0"
+    And the JSON field "release_bundles.0.tag" equals "approved"
+    And the JSON field "release_bundles.0.status" equals "COMPLETED"
+    # Properties are set on the signed statement through the storage API,
+    # the one path of the storing repository open to a client's change.
+    When I run jf "release-bundle-annotate read 1.0.0 --properties team=core;env=prod --url {platform} --user admin --password {password}"
+    Then the command succeeds
+    And the server answered 204 to PUT "/artifactory/api/storage/release-bundles-v2/read/1.0.0/release-bundle.json.evd" since the last command
+    When I GET "/artifactory/api/storage/release-bundles-v2/read/1.0.0/release-bundle.json.evd?properties" as admin
+    Then the response status is 200
+    And the JSON field "properties.team.0" equals "core"
+    And the JSON field "properties.env.0" equals "prod"
+    When I run jf "release-bundle-annotate read 1.0.0 --del-prop env --url {platform} --user admin --password {password}"
+    Then the command succeeds
+    And the server answered 204 to DELETE "/artifactory/api/storage/release-bundles-v2/read/1.0.0/release-bundle.json.evd" since the last command
+    When I GET "/artifactory/api/storage/release-bundles-v2/read/1.0.0/release-bundle.json.evd?properties" as admin
+    Then the response status is 200
+    And the JSON field "properties.team.0" equals "core"
+    And the JSON field "properties.env" does not exist
+    # A file of the version stays closed to the same change.
+    When I PUT "/artifactory/api/storage/release-bundles-v2/read/1.0.0/artifacts/generic/app/a.txt?properties=team=core" as admin
+    Then the response status is 400
+    And the JSON field "errors.0.message" equals "Forbidden to create properties in Release Bundles repository"
+    # The record, the latest version, the existence check and the search by
+    # a file the version holds.
+    When I GET "/lifecycle/api/v2/release_bundle/records/read/1.0.0" as admin
+    Then the response status is 200
+    And the JSON field "total_artifacts_count" is the number 2
+    And the JSON field "artifacts" has 2 entries
+    And the response body contains "app/a.txt"
+    And the response body contains "app/b.txt"
+    And the response body contains "rb2-local"
+    When I GET "/lifecycle/api/v2/release_bundle/records/read/latest" as admin
+    Then the response status is 200
+    And the JSON field "total_artifacts_count" is the number 2
+    When I GET "/lifecycle/api/v2/release_bundle/existence/read/1.0.0" as admin
+    Then the response status is 200
+    And the JSON field "exists" is true
+    When I GET "/lifecycle/api/v2/release_bundle/existence/read/9.9.9" as admin
+    Then the response status is 200
+    And the JSON field "exists" equals "false"
+    When I GET "/lifecycle/api/v2/release_bundle/names" as admin
+    Then the response status is 200
+    And the JSON field "release_bundles" has 1 entries
+    And the JSON field "release_bundles.0.release_bundle_name" equals "read"
+    And the JSON field "release_bundles.0.project_key" equals "default"
+    When I GET "/lifecycle/api/v2/release_bundle/search-by-artifact?artifact_path=app/a.txt" as admin
+    Then the response status is 200
+    And the JSON field "release_bundles.0.release_bundle_name" equals "read"
+    And the JSON field "release_bundles.0.release_bundle_version" equals "1.0.0"
+    When I run jf "release-bundle-annotate read 9.9.9 --tag=approved --url {platform} --user admin --password {password}"
+    Then the command fails
+    And the server answered 404 to PUT "/lifecycle/api/v2/release_bundle/records/read/9.9.9/tag" since the last command

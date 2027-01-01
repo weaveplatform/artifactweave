@@ -129,8 +129,14 @@ type Service struct {
 	// writes Service.wants exempts. Like EdgeRole, only the services that
 	// serve client requests set it; those that make the server's own
 	// writes leave it nil.
-	Gate        artapi.Gate
-	readLayouts map[string]readLayout
+	Gate artapi.Gate
+	// ManifestAnnotations decides a client's property change on the signed
+	// statement of a release bundle v2 version; the format of a storing
+	// repository asks it through Env. Nil, which every service but the
+	// storage API's property routes keeps, refuses the change like any other
+	// in such a repository.
+	ManifestAnnotations artapi.ManifestAnnotations
+	readLayouts         map[string]readLayout
 }
 
 func (s *Service) now() time.Time {

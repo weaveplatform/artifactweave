@@ -1885,7 +1885,7 @@ paths:
       x-since: 7.63.2
   /api/v2/release_bundle/existence/{name}/{version}:
     get:
-      description: Says whether the storing repository holds the version. Needs Read on the release bundle. Not implemented; answers 501.
+      description: Says whether the storing repository holds the version; a version whose creation failed is not held. Needs Read on the release bundle.
       operationId: getBundleVersionExistence
       parameters:
         - description: Required path parameter. The release bundle's name.
@@ -1937,12 +1937,6 @@ paths:
           description: The caller lacks the permission this operation needs.
         '429':
           $ref: '#/components/responses/TooManyRequests'
-        "501":
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: Not implemented.
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
       summary: Check whether a release bundle version exists
@@ -1951,7 +1945,6 @@ paths:
       x-cost: ordinary
       x-idempotency: safe
       x-oracle-source: github.com/jfrog/jfrog-client-go lifecycle/services/is_exists.go (ReleaseBundleExists); the reference has no page for it
-      x-tier: stub
   /api/v2/release_bundle/export/{name}/{version}:
     delete:
       description: Deletes the archive of the version's air-gap export. Succeeds when there is none. Refused while the export runs. Needs Delete on the release bundle. Not implemented; answers 501.
@@ -2216,7 +2209,7 @@ paths:
       x-tier: stub
   /api/v2/release_bundle/groups:
     get:
-      description: Lists release bundle names, each with its latest version and its number of versions, leaving out those the caller may not read. Not implemented; answers 501.
+      description: Lists release bundle names, each with its latest version and its number of versions, leaving out those the caller may not read.
       operationId: getBundleGroups
       parameters:
         - description: Optional query parameter. The project that owns the release bundle. It selects the storing repository `<project>-release-bundles-v2`; absent or `default` selects `release-bundles-v2`.
@@ -2231,7 +2224,7 @@ paths:
           required: false
           schema:
             type: string
-        - description: Optional query parameter. Keeps only entries whose text members contain this value.
+        - description: Optional query parameter. Keeps only release bundles whose name starts with this value, with regard to case. A `*` at its end is accepted and adds nothing.
           in: query
           name: filter_by
           required: false
@@ -2249,7 +2242,7 @@ paths:
           required: false
           schema:
             type: string
-        - description: Optional query parameter. The kind of event `from` and `to` apply to.
+        - description: Optional query parameter. The kind of event `from` and `to` apply to; `CREATED` when they are sent without it. Alone, it keeps the release bundles that have such an event at any time.
           in: query
           name: event
           required: false
@@ -2302,14 +2295,26 @@ paths:
               schema:
                 $ref: '#/components/schemas/BundleGroupList'
           description: Success.
-        '429':
-          $ref: '#/components/responses/TooManyRequests'
-        "501":
+        "400":
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: Not implemented.
+          description: The request was malformed or failed validation; the message says which.
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Credentials were missing or rejected.
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The caller lacks the permission this operation needs.
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
       summary: List release bundles with their latest version
@@ -2324,7 +2329,6 @@ paths:
         position: offset
         size: limit
       x-since: 7.63.2
-      x-tier: stub
   /api/v2/release_bundle/import:
     post:
       description: Takes an archive an air-gap export built, verifies its signed envelope and stores the version as a received one, then places its files as the options say. Needs an administrator. Not implemented; answers 501.
@@ -2428,7 +2432,7 @@ paths:
       x-tier: stub
   /api/v2/release_bundle/names:
     get:
-      description: Lists the release bundle names in a storing repository, leaving out those the caller may not read. Not implemented; answers 501.
+      description: Lists the release bundle names in a storing repository, leaving out those the caller may not read and those that have only drafts or versions whose creation failed.
       operationId: getBundleNames
       parameters:
         - description: Optional query parameter. The project that owns the release bundle. It selects the storing repository `<project>-release-bundles-v2`; absent or `default` selects `release-bundles-v2`.
@@ -2464,12 +2468,6 @@ paths:
           description: The caller lacks the permission this operation needs.
         '429':
           $ref: '#/components/responses/TooManyRequests'
-        "501":
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: Not implemented.
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
       summary: List release bundle names
@@ -2481,7 +2479,6 @@ paths:
       x-pagination: complete
       x-pagination-next: none
       x-since: 7.63.2
-      x-tier: stub
   /api/v2/release_bundle/received:
     get:
       description: Lists the release bundle names this instance received from others, each with its latest version. Not implemented; answers 501.
@@ -2868,7 +2865,7 @@ paths:
       x-tier: stub
   /api/v2/release_bundle/records/{name}:
     get:
-      description: Lists the versions under one name, newest first. A name with no version answers an empty list. Needs Read on the release bundle. Not implemented; answers 501.
+      description: Lists the versions under one name, newest first. A name with no version answers an empty list. Needs Read on the release bundle.
       operationId: getBundleVersions
       parameters:
         - description: Required path parameter. The release bundle's name.
@@ -2897,7 +2894,7 @@ paths:
           required: false
           schema:
             type: string
-        - description: Optional query parameter. Keeps only entries whose text members contain this value.
+        - description: Optional query parameter. Keeps only versions whose version or creator starts with this value, with regard to case. A `*` at its end is accepted and adds nothing.
           in: query
           name: filter_by
           required: false
@@ -2932,22 +2929,23 @@ paths:
             default: 0
             minimum: 0
             type: integer
-        - description: Optional query parameter. The largest number of versions to return. Defaults to 1000.
+        - description: Optional query parameter. The largest number of versions to return. Defaults to 1000; a value below 1 or above 1000 is refused.
           in: query
           name: limit
           required: false
           schema:
             default: 1000
+            maximum: 1000
             minimum: 1
             type: integer
-        - description: Optional query parameter. Keeps only versions with this tag.
+        - description: Optional query parameter. Keeps only versions with one of these tags, comma separated. A value that ends in `*` matches every tag that starts with what precedes it.
           in: query
           name: tag
           required: false
           schema:
             pattern: ^[\w\-.*,]*$
             type: string
-        - description: Optional query parameter. Keeps only versions with this release status.
+        - description: Optional query parameter. Keeps only versions with one of these release statuses, comma separated, without regard to case. A value that is not a release status is refused.
           in: query
           name: release_status
           required: false
@@ -2961,6 +2959,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/GetBundlesResponse'
           description: Success.
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The request was malformed or failed validation; the message says which.
         "401":
           content:
             application/json:
@@ -2981,12 +2985,6 @@ paths:
           description: The release bundle, version or record does not exist.
         '429':
           $ref: '#/components/responses/TooManyRequests'
-        "501":
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: Not implemented.
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
       summary: List the versions of a release bundle
@@ -3001,10 +2999,9 @@ paths:
         position: offset
         size: limit
       x-since: 7.63.2
-      x-tier: stub
   /api/v2/release_bundle/records/{name}/latest:
     get:
-      description: Returns the first version the ordering and filters select, with its files; by default the one created last. Needs Read on the release bundle. Not implemented; answers 501.
+      description: Returns the first completed version the ordering and filters select, with its files; by default the one created last. Needs Read on the release bundle.
       operationId: getBundleVersionLatest
       parameters:
         - description: Required path parameter. The release bundle's name.
@@ -3027,13 +3024,13 @@ paths:
           required: false
           schema:
             type: string
-        - description: 'Optional query parameter. Extra members to return, comma separated: `messages` adds each entry''s messages and `permissions` what the caller may do.'
+        - description: 'Optional query parameter. Accepted and without effect: the answer has no member it would add.'
           in: query
           name: include
           required: false
           schema:
             type: string
-        - description: Optional query parameter. Keeps only entries whose text members contain this value.
+        - description: Optional query parameter. Keeps only versions whose version or creator starts with this value, with regard to case. A `*` at its end is accepted and adds nothing.
           in: query
           name: filter_by
           required: false
@@ -3074,14 +3071,14 @@ paths:
             maximum: 1000
             minimum: 1
             type: integer
-        - description: Optional query parameter. Keeps only versions with this tag.
+        - description: Optional query parameter. Keeps only versions with one of these tags, comma separated. A value that ends in `*` matches every tag that starts with what precedes it.
           in: query
           name: tag
           required: false
           schema:
             pattern: ^[\w\-.*,]*$
             type: string
-        - description: Optional query parameter. Keeps only versions with this release status.
+        - description: Optional query parameter. Keeps only versions with one of these release statuses, comma separated, without regard to case. A value that is not a release status is refused.
           in: query
           name: release_status
           required: false
@@ -3127,12 +3124,6 @@ paths:
         "500":
           content: {}
           description: Not returned.
-        "501":
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: Not implemented.
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
       summary: Get the latest version of a release bundle
@@ -3147,7 +3138,6 @@ paths:
         position: offset
         size: limit
       x-since: 7.63.2
-      x-tier: stub
   /api/v2/release_bundle/records/{name}/{version}:
     delete:
       description: Without a body, deletes the version, its files in the storing repository and the files its promotions placed; needs Delete on the release bundle. With a body that holds `distribution_rules`, removes the version from the matching edges and keeps it here; needs Distribute. Not implemented; answers 501.
@@ -3255,7 +3245,7 @@ paths:
       x-since: 7.63.2
       x-tier: stub
     get:
-      description: Returns a version with the files it holds. Needs Read on the release bundle. Not implemented; answers 501.
+      description: Returns a version with the files it holds. Needs Read on the release bundle.
       operationId: getBundleVersion
       parameters:
         - description: Required path parameter. The release bundle's name.
@@ -3334,12 +3324,6 @@ paths:
           description: The release bundle, version or record does not exist.
         '429':
           $ref: '#/components/responses/TooManyRequests'
-        "501":
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: Not implemented.
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
       summary: Get a release bundle version
@@ -3354,7 +3338,6 @@ paths:
         position: offset
         size: limit
       x-since: 7.63.2
-      x-tier: stub
   /api/v2/release_bundle/records/{name}/{version}/restore:
     post:
       description: Brings a deleted version back with its original creation time. Needs Create on the release bundle. Not implemented; answers 501.
@@ -3449,7 +3432,7 @@ paths:
       x-tier: stub
   /api/v2/release_bundle/records/{name}/{version}/tag:
     delete:
-      description: Removes the version's tag. Needs Annotate on the release bundle. Not implemented; answers 501.
+      description: Removes the version's tag. Needs Annotate on the release bundle.
       operationId: deleteBundleTag
       parameters:
         - description: Required path parameter. The release bundle's name.
@@ -3503,12 +3486,6 @@ paths:
           description: The release bundle, version or record does not exist.
         '429':
           $ref: '#/components/responses/TooManyRequests'
-        "501":
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: Not implemented.
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
       summary: Remove the tag of a version
@@ -3523,9 +3500,8 @@ paths:
         - query:repository_key
       x-oracle-source: https://docs.jfrog.com/governance/reference/deletebundletag.md
       x-since: 7.110.1
-      x-tier: stub
     put:
-      description: Sets or replaces the version's tag. Needs Annotate on the release bundle. Not implemented; answers 501.
+      description: Sets or replaces the version's tag. Needs Annotate on the release bundle.
       operationId: setBundleTag
       parameters:
         - description: Required path parameter. The release bundle's name.
@@ -3570,6 +3546,18 @@ paths:
               schema:
                 $ref: '#/components/schemas/BundleTag'
           description: Success.
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The request was malformed or failed validation; the message says which.
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Credentials were missing or rejected.
         "403":
           content:
             application/json:
@@ -3584,12 +3572,6 @@ paths:
           description: The release bundle, version or record does not exist.
         '429':
           $ref: '#/components/responses/TooManyRequests'
-        "501":
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: Not implemented.
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
       summary: Set the tag of a version
@@ -3604,10 +3586,9 @@ paths:
         - query:repository_key
       x-oracle-source: https://docs.jfrog.com/governance/reference/setbundletag.md
       x-since: 7.110.1
-      x-tier: stub
   /api/v2/release_bundle/search-by-artifact:
     get:
-      description: Lists the versions that hold a file, named by its path or its SHA-256. Needs Read on each release bundle; others are left out. Not implemented; answers 501.
+      description: Lists the versions that hold a file, named by its path or its SHA-256, drafts among them. Needs Read on each release bundle; others are left out.
       operationId: getBundlesByArtifact
       parameters:
         - description: Optional query parameter. Keeps only versions of this release bundle.
@@ -3616,7 +3597,7 @@ paths:
           required: false
           schema:
             type: string
-        - description: Optional query parameter. The file's path, starting with its repository key. One of `artifact_path` and `sha256` is needed.
+        - description: Optional query parameter. The file's path inside the repository a version took it from, without that repository's key, matched whole and with regard to case. One of `artifact_path` and `sha256` is needed.
           in: query
           name: artifact_path
           required: false
@@ -3715,12 +3696,6 @@ paths:
         "500":
           content: {}
           description: Not returned.
-        "501":
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: Not implemented.
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
       summary: Find the versions that hold a file
@@ -3735,7 +3710,6 @@ paths:
         position: offset
         size: limit
       x-since: 7.63.2
-      x-tier: stub
   /api/v2/release_bundle/signatures/{name}/{version}:
     get:
       description: 'Returns the DSSE envelope stored for the version: the statement that lists its files and the signature over it. Needs Read on the release bundle.'
@@ -4344,11 +4318,14 @@ components:
         current_stage:
           description: Optional within this object. The stage of the version's latest promotion; absent when it has none.
           type: string
+        draft:
+          description: Optional within this object. Whether the version is a draft, which can still be changed.
+          type: boolean
         origin:
           description: Optional within this object. `source` for a version created here, `target` for one received from another instance.
           type: string
         project_key:
-          description: Optional within this object. The key of the project that owns the release bundle; `default` when no project does.
+          description: Optional within this object. The key of the project that owns the release bundle, `default` when no project does. Present for a version created here.
           type: string
         release_bundle_name:
           description: Optional within this object. The release bundle's name.
@@ -4360,7 +4337,7 @@ components:
           description: Optional within this object. `RELEASED` while the version's current stage is the lifecycle's release stage, otherwise `PRE_RELEASE`.
           type: string
         source_project_key:
-          description: Optional within this object. The key of the project that owned the release bundle on the source; `default` when none did.
+          description: Optional within this object. The key of the project that owned the release bundle on the source. Present for a received version whose source told it.
           type: string
         status:
           description: 'Optional within this object. The version''s status: `DRAFT`, `STARTED`, `COMPLETED`, `FAILED` or `DELETING`.'
@@ -4447,6 +4424,9 @@ components:
         created:
           description: Optional within this object. When the latest version was created, as an ISO 8601 timestamp with milliseconds in UTC.
           type: string
+        draft:
+          description: Optional within this object. Whether the latest version is a draft, which can still be changed.
+          type: boolean
         project_key:
           description: Optional within this object. The key of the project that owns the release bundle; `default` when no project does.
           type: string
@@ -4491,7 +4471,7 @@ components:
       description: One release bundle name and where it is stored.
       properties:
         draft:
-          description: Optional within this object. Whether the version is a draft, which can still be changed.
+          description: Optional within this object. Always `false`; a name that has only drafts is not listed.
           type: boolean
         project_key:
           description: Optional within this object. The key of the project that owns the release bundle; `default` when no project does.
@@ -4726,6 +4706,9 @@ components:
         release_bundle_version:
           description: Optional within this object. The release bundle version.
           type: string
+        repository_key:
+          description: 'Optional within this object. The storing repository that holds the version: `release-bundles-v2`, or `<project>-release-bundles-v2` for a project.'
+          type: string
         tag:
           description: Optional within this object. The version's tag; absent when it has none.
           type: string
@@ -4828,7 +4811,7 @@ components:
           description: Optional within this object. The largest number of entries this answer could hold.
           type: integer
         offset:
-          description: Optional within this object. The number of entries skipped before the first one returned.
+          description: Optional within this object. The offset asked for plus the number of versions returned, which is the offset to ask the following ones with.
           type: integer
         release_bundles:
           description: Optional within this object. The versions on this page.
@@ -4836,7 +4819,7 @@ components:
             $ref: '#/components/schemas/BundleByArtifactSummary'
           type: array
         total:
-          description: Optional within this object. The number of entries that match, across all pages.
+          description: Optional within this object. Not returned.
           type: integer
       type: object
     BundlesByEnvironmentList:

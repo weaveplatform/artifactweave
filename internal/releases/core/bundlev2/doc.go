@@ -115,7 +115,11 @@
 // Snapshotter reads out of the stored statement
 // (TestUnitBundleV2ResolveBuilds, TestUnitBundleV2ResolveBundles,
 // TestUnitBundleV2ResolvePackages, TestUnitBundleV2ResolveManifests and
-// TestUnitBundleV2SnapshotDocuments). Drafts are RB-05's.
+// TestUnitBundleV2SnapshotDocuments). RB-04 (#2842): read.go, the reads
+// behind the record, the lists, the search by a file and the tag, each
+// narrowed to what the caller may read (TestUnitBundleV2Reads,
+// TestUnitBundleV2Project, TestUnitBundleV2SetTag and
+// TestUnitBundleV2ReadFaults). Drafts are RB-05's.
 //
 // # Testing
 //

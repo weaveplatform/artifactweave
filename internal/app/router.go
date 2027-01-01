@@ -758,6 +758,11 @@ func kitDeps(cfg RouterConfig) itemkit.Deps {
 	if cfg.Configuration.System != nil {
 		d.DownloadRedirectMinSize = cfg.Configuration.System.DownloadRedirectMinSize
 	}
+	// Set only with the module: a nil module must leave a nil interface,
+	// which is how the storing repository's format knows the path is shut.
+	if cfg.Releases != nil {
+		d.ManifestAnnotations = cfg.Releases.ManifestAnnotations()
+	}
 	return d
 }
 
