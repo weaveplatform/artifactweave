@@ -92,6 +92,16 @@ func (res *TransferResult) fail(t Transfer, st step, problem string) {
 	}
 }
 
+// withhold keeps note of the file src that does not go to dst, when the
+// copy or move came through the API. A promoted file at either end refuses
+// the whole request with 409, also when something else refuses that file
+// first (protectTransfer).
+func (res *TransferResult) withhold(t Transfer, src model.Item, dst string) {
+	if t.CanOverwritePath != nil && !src.Folder && dst != "" {
+		res.held = append(res.held, step{src: src, dst: dst})
+	}
+}
+
 // withoutHollow returns steps without the folders that only refused items
 // lie below: JFrog 7.184.0 creates no folder whose whole content it
 // refused, though it does create one that is empty at the source.

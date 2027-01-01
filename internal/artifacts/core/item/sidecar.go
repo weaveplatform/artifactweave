@@ -1,6 +1,7 @@
 package item
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -172,6 +173,15 @@ func (s *Service) planSidecars(
 		named[src.FullPath()] = true
 	}
 	hooks, env := s.format(t.To.Repo.PackageType), s.env()
+	for _, st := range slices.Clone(res.held) {
+		followers, err := s.besides(ctx, k, t, st, named)
+		if err != nil {
+			return nil, err
+		}
+		for _, sc := range followers {
+			res.withhold(t, sc.src, sc.dst)
+		}
+	}
 	out := make([]step, 0, len(steps))
 	for _, st := range steps {
 		out = append(out, st)
@@ -187,6 +197,9 @@ func (s *Service) planSidecars(
 			continue
 		}
 		out = out[:len(out)-1]
+		for _, sc := range append(followers, st) {
+			res.withhold(t, sc.src, sc.dst)
+		}
 		res.Failed += 2
 		res.Messages = append(res.Messages, Message{LevelError, problem}, Message{
 			LevelError, fmt.Sprintf("Cannot transfer %s:%s to %s:%s: its sidecar cannot go with it",
@@ -199,9 +212,8 @@ func (s *Service) planSidecars(
 	return out, nil
 }
 
-// planFollowers plans the stored sidecars of the file st transfers, or
-// says why one cannot land. A target the format would give no such sidecar,
-// as when a copy renames a chart to something that is none, takes none.
+// planFollowers plans the stored sidecars of the file st transfers, and
+// says why one cannot land, if one cannot.
 func (s *Service) planFollowers(
 	ctx context.Context,
 	k format.SidecarKeeper,
@@ -211,6 +223,35 @@ func (s *Service) planFollowers(
 	st step,
 	named map[string]bool,
 ) ([]step, string, error) {
+	out, err := s.besides(ctx, k, t, st, named)
+	if err != nil {
+		return nil, "", err
+	}
+	var problem string
+	for i, sc := range out {
+		planned, why, err := s.planStep(ctx, hooks, env, t, sc.src, sc.dst)
+		if err != nil {
+			return nil, "", err
+		}
+		out[i], problem = planned, cmp.Or(problem, why)
+	}
+	return out, problem, nil
+}
+
+// besides returns the stored sidecars of the file st transfers that named
+// does not hold, each with the path beside the file's target. A target the
+// format would give no such sidecar, as when a copy renames a chart to
+// something that is none, takes none.
+func (s *Service) besides(
+	ctx context.Context,
+	k format.SidecarKeeper,
+	t Transfer,
+	st step,
+	named map[string]bool,
+) ([]step, error) {
+	if st.src.Folder {
+		return nil, nil
+	}
 	owned := k.Sidecars(t.From.Repo, st.src.FullPath())
 	beside := k.Sidecars(t.From.Repo, st.dst)
 	var out []step
@@ -220,16 +261,11 @@ func (s *Service) planFollowers(
 		}
 		sc, ok, err := s.sidecar(ctx, t.From.Repo, t.From.Cached, p)
 		if err != nil {
-			return nil, "", err
+			return nil, err
 		}
-		if !ok {
-			continue
+		if ok {
+			out = append(out, step{src: sc, dst: beside[i]})
 		}
-		planned, problem, err := s.planStep(ctx, hooks, env, t, sc, beside[i])
-		if err != nil || problem != "" {
-			return nil, problem, err
-		}
-		out = append(out, planned)
 	}
-	return out, "", nil
+	return out, nil
 }

@@ -176,7 +176,7 @@ Here the following differ or are inferred:
 
 - `dry=1` answers as the real request would, with its status. JFrog answers 200 to a dry run of a folder whose files it would refuse, and a dry run exists to show that.
 - An item that fails for another reason, such as a format's own rule, a worker, or a file where a folder must go, is reported with 200 **[I]**, and so is a Helm chart whose `.prov` may not be replaced **[I]** ([decision 0039](decisions/0039-helm.md)).
-- A copy or move that would take or replace a promoted file is refused whole, with 409.
+- A copy or move that would take or replace a promoted file is refused whole, with 409 and nothing written. That holds also when the patterns or a missing Delete would refuse that file, or the folder above it, and for `dry=1`. Which of the two JFrog answers then is not captured **[I]**.
 - Build promotion, a registry's promotion and retention, and a format's own moves keep their reports.
 
 ### Artifactory 7.x check

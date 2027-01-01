@@ -1,6 +1,7 @@
 package item
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -98,6 +99,9 @@ type TransferResult struct {
 	// Refused is the last refusal of a transfer with CanOverwritePath. The
 	// report then has no closing summary, as JFrog 7.184.0's has none.
 	Refused TransferRefusal
+	// held are the files that do not go, each with the path it would have
+	// landed at (withhold).
+	held []step
 }
 
 // step is one planned item: the source and its target path, and the file a
@@ -138,13 +142,13 @@ func (s *Service) Transfer(ctx context.Context, t Transfer) (TransferResult, err
 			res.Files++
 		}
 	}
-	if t.Dry && len(steps) > 0 {
+	if t.Dry {
 		// A dry run reports what the transfer would answer.
-		if err := s.protectTransfer(ctx, t, steps); err != nil {
+		if err := s.protectTransfer(ctx, t, steps, res.held); err != nil {
 			return TransferResult{}, err
 		}
 	}
-	if !t.Dry && len(steps) > 0 {
+	if !t.Dry && len(steps)+len(res.held) > 0 {
 		if err := s.Store.Tx(ctx, func(ctx context.Context) error {
 			want := accessapi.ActionRead
 			if t.Move {
@@ -172,8 +176,11 @@ func (s *Service) Transfer(ctx context.Context, t Transfer) (TransferResult, err
 					}
 				}
 			}
-			if err := s.protectTransfer(ctx, t, steps); err != nil {
+			if err := s.protectTransfer(ctx, t, steps, res.held); err != nil {
 				return err
+			}
+			if len(steps) == 0 {
+				return nil
 			}
 			return s.withTransferWork(ctx, func(ctx context.Context) error {
 				return s.apply(ctx, t, steps, &res)
@@ -339,17 +346,14 @@ func (s *Service) planItems(
 	var refused []model.Item
 	for i, src := range sources {
 		full := src.FullPath()
-		if below(skipped, full) {
-			res.Failed++
+		if tr != nil && src.Folder {
 			continue
 		}
-		dst := join(dstRoot, strings.TrimPrefix(strings.TrimPrefix(full, srcFull), "/"))
-		var problem, warning string
-		if tr != nil {
-			if src.Folder {
-				continue
-			}
-			dst, problem, warning = tr.path(full)
+		dst, problem, warning := planned(tr, full, srcFull, dstRoot)
+		if below(skipped, full) {
+			res.Failed++
+			res.withhold(t, src, dst)
+			continue
 		}
 		var st step
 		if problem == "" {
@@ -370,6 +374,7 @@ func (s *Service) planItems(
 		}
 		if problem != "" {
 			res.fail(t, st, problem)
+			res.withhold(t, src, cmp.Or(st.dst, dst))
 			if src.Folder {
 				skipped[full] = true
 			}
@@ -382,6 +387,10 @@ func (s *Service) planItems(
 				refused = append(refused, src)
 			}
 			if t.FailFast {
+				for _, rest := range sources[i+1:] {
+					to, _, _ := planned(tr, rest.FullPath(), srcFull, dstRoot)
+					res.withhold(t, rest, to)
+				}
 				break
 			}
 			continue
@@ -397,6 +406,19 @@ func (s *Service) planItems(
 		steps = append(steps, st)
 	}
 	return withoutHollow(steps, refused), nil
+}
+
+// planned is where the item at full lands, as tr translates it or, without
+// one, at its place below dstRoot, before the target's format has its say.
+// It is "" when tr gives it no place.
+func planned(tr *translation, full, srcFull, dstRoot string) (dst, problem, warning string) {
+	if tr != nil {
+		if dst, problem, warning = tr.path(full); problem != "" {
+			dst = ""
+		}
+		return dst, problem, warning
+	}
+	return join(dstRoot, strings.TrimPrefix(strings.TrimPrefix(full, srcFull), "/")), "", ""
 }
 
 // below reports whether full lies below one of folders. It looks up the

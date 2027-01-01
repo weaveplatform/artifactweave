@@ -577,3 +577,139 @@ func TestUnitProtectedFileDeployWithoutDelete(t *testing.T) {
 	}
 	w.content("a/x.txt", "one")
 }
+
+// patterned admits what the target's patterns accept, as the generic format
+// does, and keeps sidecars as keeper does.
+type patterned struct{ keeper }
+
+func (patterned) Admit(_ context.Context, _ format.Env, c repo.Config, w format.Write) (format.Write, error) {
+	if repo.PatternsOf(c).Accepts(w.Path, false) {
+		return w, nil
+	}
+	return w, &format.RejectionError{Status: http.StatusConflict, Message: "rejected", Policy: true, Patterns: true}
+}
+
+// TestUnitProtectedFileRefusedOtherwise proves that a promoted file refuses
+// the whole request whatever else refuses that file, or the folder above
+// it, in the copy and move API: the target's patterns or a missing delete
+// right. Without the promotion the same request gives that other refusal.
+func TestUnitProtectedFileRefusedOtherwise(t *testing.T) {
+	type transferCase struct {
+		name      string
+		protected string
+		from, to  string
+		into      bool
+		move      []bool
+		exclude   string
+		keep      []string // no delete right here in the target
+		failFast  bool
+		text      string // what the refusal says before the sentence
+	}
+	both := []bool{false, true}
+	for _, c := range []transferCase{
+		{
+			name: "source file, rejected", protected: "libs/a/x.txt", move: []bool{true},
+			from: "a/x.txt", to: "new/x.txt", exclude: "**/x.txt",
+		},
+		{
+			name: "source file, not replaced", protected: "libs/a/x.txt", move: []bool{true},
+			from: "a/x.txt", to: "a/x.txt", keep: []string{"a/x.txt"},
+		},
+		{
+			name: "file in a source folder, rejected", protected: "libs/a/x.txt", move: []bool{true},
+			from: "a", to: "new", exclude: "**/x.txt", text: "Failed to VERB from src=libs/a to target=/other/new: ",
+		},
+		{
+			name: "source folder, rejected", protected: "libs/a/x.txt", move: []bool{true},
+			from: "a", to: "new", exclude: "new", text: "Failed to VERB from src=libs/a to target=/other/new: ",
+		},
+		{
+			name: "source folder, not replaced", protected: "libs/a/x.txt", move: []bool{true},
+			from: "a", to: "", into: true, keep: []string{"a"}, text: "Failed to VERB from src=libs/a to target=/other/: ",
+		},
+		{
+			name: "target file, not replaced", protected: "other/a/x.txt", move: both,
+			from: "a/x.txt", to: "a/x.txt", keep: []string{"a/x.txt"},
+			text: "Failed to VERB from src=libs/a/x.txt to target=/other/a/x.txt: ",
+		},
+		{
+			name: "target file, rejected", protected: "other/a/x.txt", move: both,
+			from: "a/x.txt", to: "a/x.txt", exclude: "**/x.txt",
+			text: "Failed to VERB from src=libs/a/x.txt to target=/other/a/x.txt: ",
+		},
+		{
+			name: "file in a target folder, not replaced", protected: "other/a/x.txt", move: both,
+			from: "a", to: "", into: true, keep: []string{"a/x.txt"},
+			text: "Failed to VERB from src=libs/a to target=/other/: ",
+		},
+		{
+			name: "target folder, not replaced", protected: "other/a/x.txt", move: both,
+			from: "a", to: "", into: true, keep: []string{"a"}, text: "Failed to VERB from src=libs/a to target=/other/: ",
+		},
+		{
+			name: "target folder, rejected", protected: "other/a/x.txt", move: both,
+			from: "a", to: "", into: true, exclude: "a", text: "Failed to VERB from src=libs/a to target=/other/: ",
+		},
+		{
+			name: "after the refusal that ends the plan", protected: "other/a/x.txt", move: both,
+			from: "a", to: "", into: true, keep: []string{"a/b.bin"}, failFast: true,
+			text: "Failed to VERB from src=libs/a to target=/other/: ",
+		},
+		{
+			name: "sidecar of a file that is not replaced", protected: "other/a/b.bin.sig", move: both,
+			from: "a/b.bin", to: "a/b.bin", keep: []string{"a/b.bin"},
+			text: "Failed to VERB from src=libs/a/b.bin to target=/other/a/b.bin: ",
+		},
+		{
+			name: "sidecar that is not replaced", protected: "other/a/b.bin.sig", move: both,
+			from: "a/b.bin", to: "a/b.bin", keep: []string{"a/b.bin.sig"},
+			text: "Failed to VERB from src=libs/a/b.bin to target=/other/a/b.bin: ",
+		},
+	} {
+		for _, move := range c.move {
+			for _, dry := range both {
+				verb := "copy"
+				if move {
+					verb = "move"
+				}
+				t.Run(strings.Join([]string{c.name, verb, map[bool]string{true: "dry", false: "real"}[dry]}, "/"), func(t *testing.T) {
+					w := newWorld(t)
+					w.svc.Formats = func(repo.PackageType) format.Handler { return patterned{} }
+					other := w.addRepo(repo.Config{Key: "other", Class: repo.Local})
+					for _, p := range []string{"a/b.bin", "a/b.bin.sig", "a/x.txt"} {
+						w.must(p, "new "+p)
+						if _, err := w.svc.Deploy(t.Context(), Deploy{
+							Target: Target{Repo: other, Path: p}, Body: strings.NewReader("old " + p),
+						}); err != nil {
+							t.Fatal(err)
+						}
+					}
+					source, target := w.tree(w.loc), w.tree(other)
+					other.ExcludesPattern = &c.exclude
+					tr := Transfer{
+						From: Target{Repo: w.loc, Path: c.from}, To: Target{Repo: other, Path: c.to},
+						IntoFolder: c.into, Move: move, Dry: dry, FailFast: c.failFast,
+						CanOverwritePath: func(p string) bool { return !slices.Contains(c.keep, p) },
+					}
+					w.svc.Protector = &fakeProtector{paths: []string{c.protected}}
+					_, err := w.svc.Transfer(t.Context(), tr)
+					wantProtected(t, c.name, err, strings.Replace(c.text, "VERB", verb, 1)+protectedText(c.protected))
+					if got := w.tree(w.loc); !slices.Equal(got, source) {
+						t.Errorf("source %v, want %v", got, source)
+					}
+					if got := w.tree(other); !slices.Equal(got, target) {
+						t.Errorf("target %v, want %v", got, target)
+					}
+					if it, _ := w.get(other, "a/x.txt"); it.Actual.SHA256 != sums("old a/x.txt").SHA256 {
+						t.Error("the target's file was replaced")
+					}
+
+					w.svc.Protector = nil
+					if res := w.transfer(tr); res.Failed == 0 {
+						t.Errorf("without the promotion nothing refuses it: %+v", res)
+					}
+				})
+			}
+		}
+	}
+}

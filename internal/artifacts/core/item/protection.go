@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 
 	artapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
@@ -122,7 +123,16 @@ func (s *Service) protectRemoval(ctx context.Context, t Target, full string, fol
 // an untouched protected file passes, and so does a copy from one. A move
 // that names the protected file is refused with the sentence alone; every
 // other refusal names the transfer first, as captured.
-func (s *Service) protectTransfer(ctx context.Context, t Transfer, steps []step) error {
+//
+// held are the files of an API request that are refused for another reason.
+// They are asked about as if they went, so the answer is the same 409
+// whatever else refuses the file; JFrog's order of the two is not captured
+// [I].
+func (s *Service) protectTransfer(ctx context.Context, t Transfer, steps, held []step) error {
+	if len(steps)+len(held) == 0 {
+		return nil
+	}
+	steps = slices.Concat(steps, held)
 	verb := "copy"
 	if t.Move {
 		verb = "move"
