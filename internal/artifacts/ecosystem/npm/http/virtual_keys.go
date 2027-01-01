@@ -53,6 +53,11 @@ func (h handler) virtualKeys(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	parts := []virtualKeysPart{}
+	// An upstream that refuses this server's credentials does not hide the
+	// other members' keys, as captured on JFrog 7.184.0. Where no member
+	// lists a key its 401 is the answer, not JFrog's 404, which npm reads as
+	// a registry that does not sign and passes the audit.
+	var unauthorized error
 	for _, mr := range members {
 		if !h.k.Can(mr, keysDocumentPath, api.ActionRead) {
 			continue
@@ -60,6 +65,11 @@ func (h handler) virtualKeys(w http.ResponseWriter, r *http.Request) {
 		part, e := h.virtualKeysPart(mr)
 		if e != nil {
 			if keysMemberMiss(e) {
+				continue
+			}
+			if keysUpstreamUnauthorized(e) {
+				unauthorized = e
+				h.k.WarnPassedOver(mr, e)
 				continue
 			}
 			h.k.Error(w, r, e)
@@ -105,6 +115,11 @@ func (h handler) virtualKeys(w http.ResponseWriter, r *http.Request) {
 					if keysMemberMiss(err) {
 						continue
 					}
+					if keysUpstreamUnauthorized(err) {
+						unauthorized = pkgroute.SourceError(err, false)
+						h.k.WarnPassedOver(mr, err)
+						continue
+					}
 					h.k.Error(w, r, pkgroute.SourceError(err, false))
 					return
 				}
@@ -126,6 +141,10 @@ func (h handler) virtualKeys(w http.ResponseWriter, r *http.Request) {
 	keys, err := (npmfmt.KeysMerger{}).Merge(r.Context(), retained)
 	if err != nil {
 		h.k.Error(w, r, err)
+		return
+	}
+	if len(keys) == 0 && unauthorized != nil {
+		h.k.Error(w, r, unauthorized)
 		return
 	}
 	if len(keys) == 0 {
@@ -173,9 +192,18 @@ func (h handler) virtualKeysPart(mr *http.Request) (virtualKeysPart, error) {
 	return part, nil
 }
 
+func keysUpstreamUnauthorized(err error) bool {
+	var upstream *source.HTTPError
+	if errors.As(err, &upstream) {
+		return upstream.Status == http.StatusUnauthorized
+	}
+	var answer *apierror.Error
+	return errors.As(err, &answer) && answer.NoChallenge && answer.Status == http.StatusUnauthorized
+}
+
 // Keys differ from package discovery: an unsigned upstream 404 contributes no
-// keys, but a genuine authentication, rate-limit, outage or transport failure
-// must retain its source answer. npm suppresses 400 too; do not rewrite it.
+// keys, but a genuine refusal, rate-limit, outage or transport failure must
+// retain its source answer. npm suppresses 400 too; do not rewrite it.
 func keysMemberMiss(err error) bool {
 	if err == nil || errors.Is(err, kernel.ErrStore) || errors.Is(err, format.ErrStorageFault) {
 		return false
