@@ -193,7 +193,7 @@ fixtures with `make capture-aql` whenever the pinned jf changes.
 |---|---|
 | `DELETE <repo>/<path>` | 204 |
 | `PUT <dest>/` (folder) | 201 |
-| `POST api/copy`, `api/move` | 200 |
+| `POST api/copy`, `api/move` | 200; any other status is a failure, such as the 403 of a file the target refuses |
 | `PUT`/`DELETE api/storage/...?properties` | 204 |
 | `PUT/POST/DELETE api/repositories/<key>` | 200 |
 | `POST api/build/retention/<name>` | 204 |

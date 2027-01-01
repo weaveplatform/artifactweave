@@ -67,6 +67,14 @@ type Transfer struct {
 	TranslateLayouts bool
 	// CanOverwrite is the caller's right to replace files at the target.
 	CanOverwrite bool
+	// CanOverwritePath is set only for a copy or move a client asked for
+	// through the copy and move API, and reports whether the caller may
+	// replace the item at a path of the target. It takes the place of
+	// CanOverwrite, and turns on what JFrog 7.184.0 does there alone: the
+	// right is asked for a folder that exists too, the target's patterns
+	// are asked for folders, and TransferResult.Refused tells what either
+	// refused (#2883).
+	CanOverwritePath func(path string) bool
 	// IfAbsent requires a new destination file, including when another
 	// writer creates it after planning. A collision rolls back the transfer.
 	IfAbsent bool
@@ -87,13 +95,18 @@ type TransferResult struct {
 	Files    int
 	Folders  int
 	Failed   int
+	// Refused is the last refusal of a transfer with CanOverwritePath. The
+	// report then has no closing summary, as JFrog 7.184.0's has none.
+	Refused TransferRefusal
 }
 
 // step is one planned item: the source and its target path, and the file a
 // copied file replaces. A file also carries the properties it lands with,
 // as the target's format admitted them, and what that format inspected.
 type step struct {
-	existed    bool
+	existed bool
+	// refused is set beside the problem planning a step returns.
+	refused    TransferRefusal
 	src        model.Item
 	dst        string
 	replace    model.Item
@@ -105,9 +118,10 @@ type step struct {
 // an item that cannot land (a file where a folder must go, or the reverse,
 // an overwrite the caller may not make, or a file the target's format
 // refuses) is reported and skipped with its subtree, or ends the plan when
-// t.FailFast. A file's sidecars that its format keeps with it go with it
-// (format.SidecarKeeper). The planned items are then written in one
-// transaction; a dry run stops after the plan.
+// t.FailFast, which keeps what was planned before it. A file's sidecars
+// that its format keeps with it go with it (format.SidecarKeeper). The
+// planned items are then written in one transaction; a dry run stops after
+// the plan.
 func (s *Service) Transfer(ctx context.Context, t Transfer) (TransferResult, error) {
 	var res TransferResult
 	if err := s.transferGates(ctx, t); err != nil {
@@ -150,6 +164,13 @@ func (s *Service) Transfer(ctx context.Context, t Transfer) (TransferResult, err
 				if err := t.To.checkCurrent(ctx, st.dst, st.src.Folder, want); err != nil {
 					return err
 				}
+				if st.existed && st.src.Folder && t.CanOverwritePath != nil {
+					// Asked as for a file: a folder passes with a right on
+					// any path below it, which replaces nothing here.
+					if err := t.To.checkCurrent(ctx, st.dst, false, accessapi.ActionDelete); err != nil {
+						return err
+					}
+				}
 			}
 			if err := s.protectTransfer(ctx, t, steps); err != nil {
 				return err
@@ -167,7 +188,9 @@ func (s *Service) Transfer(ctx context.Context, t Transfer) (TransferResult, err
 		// [I]. Counted here because apply counts the steps afresh.
 		res.Folders++
 	}
-	res.Messages = append(res.Messages, summary(t, res))
+	if res.Refused == NothingRefused {
+		res.Messages = append(res.Messages, summary(t, res))
+	}
 	return res, nil
 }
 
@@ -313,7 +336,8 @@ func (s *Service) planItems(
 	gate := s.transferGate(ctx, t)
 	var steps []step
 	var skipped []string
-	for _, src := range sources {
+	var refused []model.Item
+	for i, src := range sources {
 		full := src.FullPath()
 		if slices.ContainsFunc(skipped, func(p string) bool {
 			return strings.HasPrefix(full, p+"/")
@@ -347,10 +371,17 @@ func (s *Service) planItems(
 			}
 		}
 		if problem != "" {
-			res.Failed++
-			res.Messages = append(res.Messages, Message{LevelError, problem})
+			res.fail(t, st, problem)
 			if src.Folder {
 				skipped = append(skipped, full)
+			}
+			switch {
+			case st.refused == NothingRefused:
+			case t.FailFast:
+				// What was not reached does not go either.
+				refused = append(refused, sources[i:]...)
+			default:
+				refused = append(refused, src)
 			}
 			if t.FailFast {
 				break
@@ -367,7 +398,7 @@ func (s *Service) planItems(
 		}
 		steps = append(steps, st)
 	}
-	return steps, nil
+	return withoutHollow(steps, refused), nil
 }
 
 // planStep plans one item at dst: what the target's format admits there,
@@ -394,7 +425,8 @@ func (s *Service) planStep(
 }
 
 // admitStep plans where a file lands as the target's format inspects and
-// admits it, or says why the format refuses it. A folder lands as planned.
+// admits it, or says why the format refuses it. A folder lands as planned
+// unless the target's patterns reject it (rejectFolder).
 func (s *Service) admitStep(
 	ctx context.Context,
 	hooks format.Handler,
@@ -405,7 +437,8 @@ func (s *Service) admitStep(
 ) (step, string, error) {
 	st := step{src: src, dst: dst}
 	if src.Folder {
-		return st, "", nil
+		problem := t.rejectFolder(&st)
+		return st, problem, nil
 	}
 	if guard, ok := s.format(t.From.Repo.PackageType).(format.TransferSourceGuard); ok {
 		err := guard.GuardTransferSource(ctx, env, t.From.Repo, src)
@@ -439,8 +472,8 @@ func (s *Service) admitStep(
 	}
 	var refused *format.RejectionError
 	if errors.As(err, &refused) {
-		return st, fmt.Sprintf("Cannot transfer %s:%s to %s:%s: %s",
-			t.From.Repo.Key, src.FullPath(), t.To.Repo.Key, dst, refused.Message), nil
+		problem := t.rejectFile(&st, dst, refused)
+		return st, problem, nil
 	}
 	if err != nil {
 		return st, "", err
@@ -466,16 +499,12 @@ func (s *Service) check(ctx context.Context, t Transfer, st step) (step, string,
 		return st, "Cannot transfer the folder " + label + ": a file is in the way", nil
 	case !src.Folder && existing.Folder:
 		return st, "Cannot transfer the file " + label + ": a folder is in the way", nil
-	case !src.Folder && !t.CanOverwrite:
-		// A copy's or move's refusal is not a deploy's: Artifactory's mover
-		// words it so, naming no user (7.x's reports in RTFACT-27202 and
-		// RTFACT-29286; 6.20's BaseRepoPathMover.canMove).
-		return st, fmt.Sprintf("User doesn't have permissions to override '%s:%s'. "+
-			"Needs delete permissions.", t.To.Repo.Key, dst), nil
-	case !src.Folder:
+	}
+	problem := t.keepExisting(&st)
+	if problem == "" && !src.Folder {
 		st.replace = existing
 	}
-	return st, "", nil
+	return st, problem, nil
 }
 
 // checkAncestors refuses a target below an existing file.

@@ -188,7 +188,7 @@ projections of one record; the canonical form in decision
 | `lastDownloaded` (epoch ms), `downloadCount`, `lastDownloadedBy`, `remoteDownloadCount`, `remoteLastDownloaded` (epoch ms), `remoteLastDownloadedBy` | integer, integer, string, integer, integer, string | yes | FileStatistics | `?stats` mode; the counts and times are 0 for a folder, a root and a file never downloaded, and the names are left out until set (7.161.26 `ItemStatsInfo`) |
 | `properties{<key>: [values]}` | map of string array | | ItemProperties | `?properties`; values are always arrays |
 | `principals{users{<name>: [perms]}, groups{...}}` | map | yes | `?permissions` | effective permission letters per principal |
-| `messages[{level INFO\|WARNING\|ERROR, message}]` | array | yes | CopyOrMoveResult | copy and move report, 200 or 400 |
+| `messages[{level INFO\|WARNING\|ERROR, message}]` | array | yes | CopyOrMoveResult | copy and move report, 200, 400 or 403 |
 
 Writes: deploy (`PUT /{repo}/{path}` with `X-Checksum-Sha1`, `X-Checksum-Sha256`, or the
 checksum-deploy variant with `X-Checksum-Deploy` and `X-Checksum`), explode

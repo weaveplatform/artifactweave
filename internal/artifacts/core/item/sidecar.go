@@ -153,7 +153,9 @@ func (s *Service) deleteSidecars(
 // planned with the other sources instead, so it is carried once. A file
 // whose sidecar cannot land does not go either: a chart moved without its
 // provenance file, or copied beside another chart's, fails helm's
-// verification (decision 0039). Both are reported.
+// verification (decision 0039). Both are reported, without setting
+// res.Refused: what JFrog 7.184.0 answers for a sidecar is not captured, so
+// the answer stays 200 [I].
 func (s *Service) planSidecars(
 	ctx context.Context,
 	t Transfer,

@@ -4584,7 +4584,7 @@ paths:
       x-cost: expensive
   /api/copy/{srcRepoKey}/{srcFilePath}:
     post:
-      description: Copies a file or a folder subtree to another path, in the same or another repository. Works on local repositories, federated repositories and remote caches as the source; the target must be local. Properties are copied with the items. Returns 200 with per-item messages even when some items failed; `failFast=1` stops at the first failure. A file at the target is replaced only for a caller with delete permission there; for any other the item fails with the message `User doesn't have permissions to override '<repoKey>:<path>'. Needs delete permissions.`
+      description: Copies a file or a folder subtree to another path, in the same or another repository. Works on local repositories, federated repositories and remote caches as the source; the target must be local. Properties are copied with the items. Answers 403 when the target's include and exclude patterns reject a file, or when the caller may not delete a file, or a folder, that the copy lands on, and 400 when the patterns reject a folder's own path, which leaves the folder out with everything below it. The messages then name each refusal, the last of which gives the status, and every other item is still copied. Any other item that fails is reported with 200. `failFast=1` stops at the first failure and keeps what was copied before it, and `dry=1` answers as the copy would. A refused replacement has the message `User doesn't have permissions to override '<repoKey>:<path>'. Needs delete permissions.`
       operationId: copyItem
       parameters:
         - description: Required path parameter. Key of the repository holding the source item.
@@ -4648,13 +4648,13 @@ paths:
             application/vnd.org.jfrog.artifactory.storage.CopyOrMoveResult+json:
               schema:
                 $ref: '#/components/schemas/CopyOrMoveResult'
-          description: The copy finished; inspect the message levels for per-item failures.
+          description: The copy finished; inspect the message levels for items that failed for another reason than the target's patterns or a missing delete permission.
         '400':
           content:
             application/vnd.org.jfrog.artifactory.storage.CopyOrMoveResult+json:
               schema:
                 $ref: '#/components/schemas/CopyOrMoveResult'
-          description: The source or target path is invalid, or the source does not exist; the messages explain which.
+          description: The source or target path is invalid, the source does not exist, or the target's patterns reject a folder; the messages explain which. In the last case the other items were copied.
         '401':
           content:
             application/json:
@@ -4666,7 +4666,10 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: The caller lacks the permission the operation needs.
+            application/vnd.org.jfrog.artifactory.storage.CopyOrMoveResult+json:
+              schema:
+                $ref: '#/components/schemas/CopyOrMoveResult'
+          description: The caller lacks the permission the operation needs, in the error envelope; or the target's patterns reject a file, or the caller may not replace an item, in the messages. In the second case the other items were copied.
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '503':
@@ -9465,7 +9468,7 @@ paths:
       x-cost: expensive
   /api/move/{srcRepoKey}/{srcFilePath}:
     post:
-      description: Moves a file or a folder subtree to another path in the same or another local repository; remote caches and virtual repositories cannot be the source. Properties move with the items. Returns 200 with per-item messages even when some items failed; `failFast=1` stops at the first failure. A file at the target is replaced only for a caller with delete permission there; for any other the item fails with the message `User doesn't have permissions to override '<repoKey>:<path>'. Needs delete permissions.`
+      description: Moves a file or a folder subtree to another path in the same or another local repository; remote caches and virtual repositories cannot be the source. Properties move with the items. Answers 403 when the target's include and exclude patterns reject a file, or when the caller may not delete a file, or a folder, that the move lands on, and 400 when the patterns reject a folder's own path, which leaves the folder at the source with everything below it. The messages then name each refusal, the last of which gives the status, and every other item is still moved. Any other item that fails is reported with 200. `failFast=1` stops at the first failure and keeps what was moved before it, and `dry=1` answers as the move would. A refused replacement has the message `User doesn't have permissions to override '<repoKey>:<path>'. Needs delete permissions.`
       operationId: moveItem
       parameters:
         - description: Required path parameter. Key of the repository holding the source item.
@@ -9529,13 +9532,13 @@ paths:
             application/vnd.org.jfrog.artifactory.storage.CopyOrMoveResult+json:
               schema:
                 $ref: '#/components/schemas/CopyOrMoveResult'
-          description: The move finished; inspect the message levels for per-item failures.
+          description: The move finished; inspect the message levels for items that failed for another reason than the target's patterns or a missing delete permission.
         '400':
           content:
             application/vnd.org.jfrog.artifactory.storage.CopyOrMoveResult+json:
               schema:
                 $ref: '#/components/schemas/CopyOrMoveResult'
-          description: The source or target path is invalid, the source does not exist, or the source is not a local repository; the messages explain which.
+          description: The source or target path is invalid, the source does not exist, the source is not a local repository, or the target's patterns reject a folder; the messages explain which. In the last case the other items were moved.
         '401':
           content:
             application/json:
@@ -9547,7 +9550,10 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: The caller lacks the permission the operation needs.
+            application/vnd.org.jfrog.artifactory.storage.CopyOrMoveResult+json:
+              schema:
+                $ref: '#/components/schemas/CopyOrMoveResult'
+          description: The caller lacks the permission the operation needs, in the error envelope; or the target's patterns reject a file, or the caller may not replace an item, in the messages. In the second case the other items were moved.
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '503':

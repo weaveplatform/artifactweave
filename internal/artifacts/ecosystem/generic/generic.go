@@ -65,7 +65,9 @@ func CheckPatterns(c repo.Config, path string) error {
 	if repo.PatternsOf(c).Accepts(path, false) {
 		return nil
 	}
-	return format.PolicyRefusal(http.StatusConflict, rejectedByPatterns, c.Key, path)
+	refused := format.PolicyRefusal(http.StatusConflict, rejectedByPatterns, c.Key, path)
+	refused.Patterns = true
+	return refused
 }
 
 // rejectedByPatterns is IncludeExcludeException's message, a
