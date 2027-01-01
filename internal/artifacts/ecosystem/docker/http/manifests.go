@@ -19,6 +19,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/downloadadmission"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/item"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/model"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/core/port"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/registry"
 	layout "github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem/docker"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
@@ -345,9 +346,7 @@ func (g *Registry) putManifest(w http.ResponseWriter, r *http.Request, q Request
 // by the first manifest it lists [I]. The permission alone is asked, not a
 // registry token's grant: a client may ask for a token with push only.
 func (q Request) pushReads(d api.Decider, m layout.Manifest, folder string) error {
-	if d == nil || d.Allows(api.ResourceArtifact, api.Repo{
-		Key: q.Repo.Key, Class: string(q.Repo.Class),
-	}, q.Name+"/", api.ActionRead) {
+	if d == nil || d.Allows(api.ResourceArtifact, port.Target(q.Repo), q.Name+"/", api.ActionRead) {
 		return nil
 	}
 	digest := m.Digest
