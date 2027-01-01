@@ -13,6 +13,7 @@ import (
 
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
+	evidenceapi "github.com/weaveplatform/artifactweave/internal/evidence/api"
 	fedapi "github.com/weaveplatform/artifactweave/internal/federation/api"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/blob"
@@ -113,6 +114,13 @@ type Deps struct {
 	// deleted release bundle v2 version stays restorable. Without it
 	// deleted versions are never purged.
 	StoragePolicies artifactsapi.StoragePolicies
+	// Recorder stores the evidence of a promotion and removes it again, and
+	// a deleted version's with it. Without it, and until RegisterRecorder,
+	// promotions leave no evidence.
+	Recorder evidenceapi.Recorder
+	// BaseURL is the server's configured base URL, which the evidence of a
+	// promotion names; nil is none.
+	BaseURL func(context.Context) string
 	// Now is the clock a release bundle v2 deletion and its purge read;
 	// time.Now when nil, as in production. A test moves it past the
 	// retention.
@@ -373,8 +381,10 @@ func (m *Module) bundles() *bundlev1.Service {
 // before the application starts the queue. It also registers the handler
 // of a release bundle v2 delete (bundlev2.DeleteKind) and, with
 // Deps.StoragePolicies, the hourly purge of deleted versions
-// (bundlev2.PurgeKind), whose one item it queues. It leases no work and
-// starts no goroutine.
+// (bundlev2.PurgeKind), whose one item it queues, and the handler that
+// places a promotion's files (lifecycle.PromoteKind) when the module has
+// the stages and the repositories. It leases no work and starts no
+// goroutine.
 func (m *Module) RegisterWork(queue *work.Queue) error {
 	if queue == nil || m.deps.BundleItems == nil {
 		return fmt.Errorf("release bundle storing needs a work queue and BundleItems: %w", kernel.ErrStore)
@@ -387,6 +397,9 @@ func (m *Module) RegisterWork(queue *work.Queue) error {
 		return fmt.Errorf("register release bundle v2 snapshots: %w", err)
 	}
 	if err := m.registerDeleteWork(queue); err != nil {
+		return err
+	}
+	if err := m.registerPromotionWork(queue); err != nil {
 		return err
 	}
 	if r := m.receiver(); r != nil {

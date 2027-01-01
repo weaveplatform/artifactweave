@@ -225,6 +225,7 @@ func TestUnitSubjectRoutes(t *testing.T) {
 		"attachments":        []any{},
 		"signing_key":        map[string]any{"alias": "ci-key"},
 		"verified":           false,
+		"system_evidence":    false,
 	}
 	if got, wanted := fmt.Sprint(created), fmt.Sprint(want); got != wanted {
 		t.Errorf("created view\n%s, want\n%s", got, wanted)

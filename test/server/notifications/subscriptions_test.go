@@ -105,7 +105,11 @@ func subscriptionBody(key, project, domain, event, receiver string) string {
 	if project != "" {
 		projectField = `,"project_key":"` + project + `"`
 	}
-	return `{"key":"` + key + `","enabled":true` + projectField + `,"event_filter":{"domain":"` + domain + `","event_types":["` + event + `"],"criteria":{}},"handlers":[{"handler_type":"webhook","url":"` + receiver + `","secret":"` + privateValue + `"}]}`
+	criteria := `{}`
+	if domain == "release_bundle_v2" {
+		criteria = `{"anyReleaseBundle":true}`
+	}
+	return `{"key":"` + key + `","enabled":true` + projectField + `,"event_filter":{"domain":"` + domain + `","event_types":["` + event + `"],"criteria":` + criteria + `},"handlers":[{"handler_type":"webhook","url":"` + receiver + `","secret":"` + privateValue + `"}]}`
 }
 
 func subscriptionRouteContract(t *testing.T, store app.RouterStore) {
@@ -138,6 +142,17 @@ func subscriptionRouteContract(t *testing.T, store app.RouterStore) {
 	}
 	custom := `{"key":"custom","enabled":true,"project_key":"alpha","event_filter":{"domain":"release_bundle_v2","event_types":["release_bundle_v2_completed"],"criteria":{"selectedReleaseBundles":{"bundle":[]}}},"handlers":[{"handler_type":"custom-webhook","url":"` + receiver.URL + `/{{.secrets.token}}","method":"PATCH","payload":"{{json .data}}","secrets":[{"name":"token","value":"` + privateValue + `"}],"http_headers":[{"name":"X-Token","value":"{{.secrets.token}}"}]}]}`
 	w.request(http.MethodPost, subscriptions, "admin", custom, http.StatusCreated)
+	for filter, want := range map[string]string{
+		`"domain":"release_bundle_v2","event_types":["release_bundle_v2_started"],"criteria":{"anyReleaseBundle":false,"selectedReleaseBundles":{}}`: "invalid input: " +
+			"bundles criteria cannot be empty., Misleading criteria structure. Reason: bundles criteria cannot be empty.",
+		`"domain":"release_bundle_v2_promotion","event_types":["release_bundle_v2_promotion_started"],"criteria":{"selectedEnvironments":[null]}`: "invalid input: " +
+			"promotion criteria cannot be empty or contains null value., Misleading criteria structure. Reason: promotion criteria cannot be empty or contains null value.",
+	} {
+		body := `{"key":"empty","enabled":true,"event_filter":{` + filter + `},"handlers":[{"handler_type":"webhook","url":"https://receiver.example"}]}`
+		if r := w.request(http.MethodPost, subscriptions, "admin", body, http.StatusBadRequest); !strings.Contains(r.Body.String(), want) {
+			t.Fatalf("empty criteria answered %s, want %s", r.Body, want)
+		}
+	}
 	// Both lifecycle resources in jfrog/artifactory 12.11.14 omit criteria on
 	// create and update; other domains must retain their presence validation.
 	for _, handler := range []string{"webhook", "custom-webhook"} {

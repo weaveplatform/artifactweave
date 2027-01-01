@@ -87,6 +87,15 @@ func (f *fakeItems) Properties(context.Context, string, string) (map[string][]st
 	return nil, kernel.ErrNotFound
 }
 
+// SHA256 and SetProperties are the promotion's, not part of receiving.
+func (f *fakeItems) SHA256(context.Context, string, string) (string, error) {
+	return "", kernel.ErrNotFound
+}
+
+func (f *fakeItems) SetProperties(context.Context, string, string, map[string][]string) error {
+	return kernel.ErrNotFound
+}
+
 // Delete removes the placed file; a path in fail answers that error.
 func (f *fakeItems) Delete(ctx context.Context, repository, path string) error {
 	return f.db.Do(ctx, func() error {

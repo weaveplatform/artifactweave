@@ -481,16 +481,15 @@ func (w *fileWorld) publishRun(name, number string) {
 	}, `{"name":"`+name+`","number":"`+number+`","started":"2026-01-02T03:04:05.000+0000"}`), http.StatusNoContent)
 }
 
-// TestAccEntityRefusesLaterPhases: a release bundle version and an
-// application version are refused 400 by name by every operation, whoever
-// asks and whatever the scope, with nothing stored (P23 ruling R5).
+// TestAccEntityRefusesLaterPhases: an application version is refused 400
+// by name by every operation, whoever asks and whatever the scope, with
+// nothing stored (P23 ruling R5).
 func TestAccEntityRefusesLaterPhases(t *testing.T) {
 	overStores(t, func(t *testing.T, st harness.Store) {
 		w := entityWorld(t, st)
 		before := w.entityState()
 		for entityType, refusal := range map[string]string{
-			"release-bundle-version": "Release bundle subjects are not supported yet (planned for P24)",
-			"application-version":    "Application version subjects are not supported yet (planned for P25)",
+			"application-version": "Application version subjects are not supported yet (planned for P25)",
 		} {
 			for _, query := range []string{"", "?repo=libs-local", "?project=p1", "?application=shop"} {
 				at := address{entityType + "/rb/1.0", query}

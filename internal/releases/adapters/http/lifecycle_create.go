@@ -415,8 +415,9 @@ func (a LifecycleAPI) previewBundleVersion(
 // CreateBindingError wraps the handler the generated server gives a request
 // it could not bind, for the refusal of a create that happens there, before
 // any handler of this package runs: a body that is not the JSON the
-// operation takes, which gets the text research 47 captured. An update and
-// a tag set whose body is not that JSON get the same text. Every other
+// operation takes, which gets the text research 47 captured. An update, a
+// tag set, a promotion and a rollback whose body is not that JSON get the
+// same text. Every other
 // request, and a body that is too large or too slow, goes to next
 // unchanged. No boolean query parameter fails to bind: BundleQuery has
 // rewritten each before the binding.
@@ -427,6 +428,9 @@ func CreateBindingError(next func(http.ResponseWriter, *http.Request, error)) fu
 		case (r.Method == http.MethodPost || r.Method == http.MethodPatch) && strings.HasSuffix(path, "/api/v2/release_bundle"):
 			err = bodyBindingError(err)
 		case r.Method == http.MethodPut && strings.Contains(path, "/api/v2/release_bundle/records/") && strings.HasSuffix(path, "/tag"):
+			err = bodyBindingError(err)
+		case r.Method == http.MethodPost && (strings.Contains(path, "/api/v2/promotion/records/") ||
+			strings.Contains(path, "/api/v2/promotion/rollback/")):
 			err = bodyBindingError(err)
 		}
 		next(w, r, err)

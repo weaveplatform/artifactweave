@@ -11,13 +11,14 @@ import (
 // SubjectType is the kind of thing a piece of evidence is about.
 type SubjectType string
 
-// The subject types. JFrog also documents release_bundle and
-// application_version; P24 and P25 add them with the subjects themselves.
+// The subject types. JFrog also documents application_version; P25 adds it
+// with the subject itself.
 const (
-	SubjectArtifact SubjectType = "artifact"
-	SubjectPackage  SubjectType = "package"
-	SubjectBuild    SubjectType = "build"
-	SubjectEntity   SubjectType = "entity"
+	SubjectArtifact      SubjectType = "artifact"
+	SubjectPackage       SubjectType = "package"
+	SubjectBuild         SubjectType = "build"
+	SubjectReleaseBundle SubjectType = "release_bundle"
+	SubjectEntity        SubjectType = "entity"
 )
 
 // Subject is what a piece of evidence is about. Repository and Path name
@@ -51,6 +52,10 @@ type Evidence struct {
 	Verdict                                         Verdict
 	RevokedAt                                       time.Time // zero while not revoked
 	RevokedBy                                       string
+	// Generated marks evidence the server wrote itself. Only Recorder sets
+	// it: nothing a client sends does, and its verdict is never decided
+	// again (ruling R42).
+	Generated bool
 }
 
 // SignatureResult is what checking the document's signature gave.
@@ -78,6 +83,9 @@ const (
 	ReasonNoTrustRoot          Reason = "no_trust_root"
 	ReasonCertificateUntrusted Reason = "certificate_untrusted"
 	ReasonSignerNotTrusted     Reason = "signer_not_trusted"
+	// ReasonGenerated is evidence the server wrote, whose signature it does
+	// not judge.
+	ReasonGenerated Reason = "generated"
 )
 
 // Verdict is the server's decision about a document's signature, made once
@@ -219,8 +227,9 @@ const MaxDocuments = 100
 // is compared with the record's, as every field is.
 type Reader interface {
 	// ByID returns one record, with its subject's Name and Version filled
-	// where they are known: a build's from its document's path, another
-	// file's from the package index when it belongs to exactly one version.
+	// where they are known: a build's and a release bundle's from the path
+	// of its document, another file's from the package index when it belongs
+	// to exactly one version.
 	// An entity has neither.
 	// A record that does not exist, one the caller may not read, one whose
 	// subject's content was overwritten and, unless includeRevoked, a
@@ -245,5 +254,9 @@ type Reader interface {
 	Documents(ctx context.Context, ids []string) (map[string]Document, error)
 }
 
-// API is the evidence module's published surface.
-type API struct{ Reader Reader }
+// API is the evidence module's published surface. Recorder is nil in a
+// module without evidence files.
+type API struct {
+	Reader   Reader
+	Recorder Recorder
+}

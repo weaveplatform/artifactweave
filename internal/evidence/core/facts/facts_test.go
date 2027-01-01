@@ -34,6 +34,7 @@ func full() evidenceapi.Evidence {
 		Name: "sbom-1774941164937-01234567.json", Path: doc, SHA256: docSHA, Size: 321,
 		PredicateType: "https://cyclonedx.org/bom/v1.4", PredicateSlug: "bom", PredicateCategory: "Workflow",
 		ProviderID: "scanner", Stage: "PROD", CreatedAt: at, CreatedBy: "alice",
+		Generated: true,
 		Attachments: []evidenceapi.Attachment{{
 			Name: "report.pdf", SHA256: attSHA, Type: "application/pdf",
 			Path: register.AttachmentPath(folder, attSHA, "report.pdf"),
@@ -52,6 +53,7 @@ func TestUnitFactsRoundTrip(t *testing.T) {
 		Type: evidenceapi.SubjectArtifact, Repository: "libs-local", Path: "org/app.jar", SHA256: subjectSHA,
 	}
 	few.PredicateCategory, few.ProviderID, few.Stage, few.CreatedBy, few.Attachments = "", "", "", "", nil
+	few.Generated = false
 	// A verdict that was never decided keeps the zero time.
 	few.Verdict = evidenceapi.Verdict{Signature: evidenceapi.SignatureUnchecked, Reason: evidenceapi.ReasonNoKeyID}
 	for name, e := range map[string]evidenceapi.Evidence{"every field": full(), "few fields": few} {

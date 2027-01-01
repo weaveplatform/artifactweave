@@ -104,6 +104,35 @@ func projectRepositoryBindings(t *testing.T, db harness.Store) {
 	if len(a["shared_with_projects"].([]any)) != 0 || a["shared_with_all_projects"] != false {
 		t.Fatalf("recreated repository inherited obsolete sharing: %+v", a)
 	}
+	// A repository of no project holds global environments. The status
+	// shows them, an attach keeps them, and a detach keeps them and drops
+	// the project's own, which name nothing outside the project.
+	const staged = "staged-outside"
+	environments := func(step string, want ...any) {
+		t.Helper()
+		a := decodeObject(t, projectRequest(t, h, "GET", "/_/repositories/"+staged, "admin", "", 200).Body.String())
+		configuration := decodeObject(t, artifact("GET", "/"+staged, "", 200).Body.String())
+		if got, _ := a["environments"].([]any); !reflect.DeepEqual(got, want) && (len(got) != 0 || len(want) != 0) {
+			t.Fatalf("%s: the status has the environments %v, want %v", step, a["environments"], want)
+		}
+		if got, _ := configuration["environments"].([]any); !reflect.DeepEqual(got, want) && (len(got) != 0 || len(want) != 0) {
+			t.Fatalf("%s: the repository has the environments %v, want %v", step, configuration["environments"], want)
+		}
+	}
+	artifact("PUT", "/"+staged, `{"rclass":"local","packageType":"generic"}`, 200)
+	environments("created without any")
+	artifact("POST", "/"+staged, `{"environments":["PROD","DEV"]}`, 200)
+	environments("given two", "PROD", "DEV")
+	artifact("POST", "/"+staged, `{"environments":["alpha-own"]}`, 400)
+	environments("refused a name that is not global", "PROD", "DEV")
+	projectRequest(t, h, "PUT", "/_/attach/repositories/"+staged+"/alpha", "admin", "", 204)
+	environments("attached", "PROD", "DEV")
+	projectRequest(t, h, "POST", "/alpha/environments", "admin", `{"name":"alpha-own"}`, 201)
+	artifact("POST", "/"+staged, `{"environments":["alpha-own","PROD"]}`, 200)
+	environments("given the project's own", "alpha-own", "PROD")
+	projectRequest(t, h, "DELETE", "/_/attach/repositories/"+staged, "admin", "", 204)
+	environments("detached", "PROD")
+	artifact("DELETE", "/"+staged, "", 200)
 	projectRequest(t, h, "PUT", attach+"/missing", "admin", "", 404)
 	projectRequest(t, h, "GET", "/_/repositories/missing", "admin", "", 404)
 	artifact("PUT", "/wrong-prefix", `{"rclass":"local","packageType":"generic","projectKey":"alpha"}`, 400)

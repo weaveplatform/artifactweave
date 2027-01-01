@@ -55,7 +55,10 @@
 // # Status
 //
 // P19a OBS-02 (#1767) delivers every domain that has a producer; the
-// release_bundle_v2, artifact_lifecycle, xray, AppTrust and Curation
-// domains have none yet and deliver nothing. Identity moved here from the
-// module root (DRIFT-03g).
+// artifact_lifecycle, xray, AppTrust and Curation domains have none yet
+// and deliver nothing. PRO-04 (#2848) added release_bundle_v2 and
+// release_bundle_v2_promotion (TestUnitMatchesReleaseBundleV2 and
+// TestUnitMatchesReleaseBundleV2Promotion; internal/app's
+// TestAccWebhookReleaseBundleV2 suites deliver them from the real
+// producers). Identity moved here from the module root (DRIFT-03g).
 package delivery

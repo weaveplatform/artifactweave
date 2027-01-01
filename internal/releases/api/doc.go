@@ -34,10 +34,12 @@
 //     domains, <domain>.<event type>, and their payloads (BundleEvent,
 //     DistributionEvent, DestinationEvent, ArtifactoryBundleEvent with
 //     EventMetadata, EventBundle and EventSite), which P19a's delivery
-//     (#1767) consumes as module topics (DIST-08).
+//     (#1767) consumes as module topics (DIST-08); and those of the
+//     release_bundle_v2 and release_bundle_v2_promotion domains, with the
+//     payload BundleV2Event (PRO-04, #2848).
 //
 // Planned (target layout, "Full package tree"): releases.go with the Bundles,
-// Lifecycle and Distribution contracts, and P24's Lifecycle events.
+// Lifecycle and Distribution contracts.
 //
 // # References
 //

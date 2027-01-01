@@ -133,12 +133,20 @@ func (f VersionFile) StoredPath(k VersionKey) string { return k.Folder() + "/" +
 // PromotionStatus is where a promotion is in its life.
 type PromotionStatus string
 
-// The promotion statuses.
+// The promotion statuses. PromotionMoved is a completed promotion whose
+// files a later promotion of its version moved away: it lists no file and
+// is not the version's stage, until a rollback of that move puts the files
+// back and the status is PromotionCompleted again.
 const (
 	PromotionStarted   PromotionStatus = "STARTED"
 	PromotionCompleted PromotionStatus = "COMPLETED"
 	PromotionFailed    PromotionStatus = "FAILED"
+	PromotionMoved     PromotionStatus = "MOVED"
 )
+
+// Live reports whether a promotion in this status holds the files it lists:
+// one that completed, and one still placing them.
+func (s PromotionStatus) Live() bool { return s == PromotionCompleted || s == PromotionStarted }
 
 // The operations of a promotion: copy leaves the files of the version's
 // previous promotion where they are, move removes them.
@@ -146,6 +154,20 @@ const (
 	PromotionCopy = "copy"
 	PromotionMove = "move"
 )
+
+// The overwrite strategies of a promotion, for a target path that holds
+// other content: OverwriteDisabled and OverwriteLatest refuse, OverwriteAll
+// replaces it.
+const (
+	OverwriteDisabled = "disabled"
+	OverwriteLatest   = "latest"
+	OverwriteAll      = "all"
+)
+
+// OverwrittenByProperty is the property a file gets when a promotion with
+// OverwriteAll replaces other content at its path; its value names the
+// version promoted, "<project key or default>/<name>:<version>".
+const OverwrittenByProperty = "promotion.overwrittenBy"
 
 // Promotion is one promotion of a version to a stage. Key and Created
 // identify it; Created has millisecond precision.
@@ -165,6 +187,13 @@ type Promotion struct {
 	KeyName              string
 	ServiceID            string
 	CreatedBy            string
+	// OverwriteStrategy, IncludedPaths and ExcludedPaths are the request's,
+	// kept because the work that places the files plans them again.
+	OverwriteStrategy            string
+	IncludedPaths, ExcludedPaths []string
+	// FinalizedDraft says the request made a draft final: the work then
+	// copies the version's files before it places any.
+	FinalizedDraft bool
 }
 
 // PromotedFile is one file at a promotion's target.
@@ -177,6 +206,25 @@ type PromotedFile struct {
 	// deleting the promotion leaves such a file, and the promotion protects
 	// it all the same while it stands.
 	Placed bool
+	// MovedBy is the creation time of the promotion whose move took the
+	// file from this one, zero when none did. A file that was moved is not
+	// listed and not protected; a rollback of that move puts it back.
+	MovedBy time.Time
+	// Overwritten says a later promotion replaced the content at the path.
+	// The file stays listed with the SHA-256 this promotion placed, and no
+	// longer belongs to it: it is not protected for this promotion, and
+	// deleting the promotion leaves it.
+	Overwritten bool
+}
+
+// Holds reports whether the promotion that lists f still holds the file:
+// no move took it and no later promotion replaced it.
+func (f PromotedFile) Holds() bool { return f.MovedBy.IsZero() && !f.Overwritten }
+
+// PromotionFile is one promotion with the file it lists at a path.
+type PromotionFile struct {
+	Promotion Promotion
+	File      PromotedFile
 }
 
 // DeletedVersion is a deleted version as it was, kept so that it can be

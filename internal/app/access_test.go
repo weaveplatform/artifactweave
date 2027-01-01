@@ -56,6 +56,12 @@ func TestAccRuntimeAccessModule(t *testing.T) {
 	if !reflect.DeepEqual(snapshot.Access, api) {
 		t.Error("the Debian snapshot work was given another access API than the router")
 	}
+	// The snapshot writes outside any request, so nothing else would give
+	// its item services the protection of promoted files.
+	if snapshot.Protector == nil || router.Protector == nil {
+		t.Errorf("the protector of promoted files is %v for the Debian snapshot work and %v for the router",
+			snapshot.Protector, router.Protector)
+	}
 	// A virtual repository's snapshot walks its members through the
 	// package handlers' kit, which reads this store (#1552).
 	if snapshot.PackageOptions.Store == nil {

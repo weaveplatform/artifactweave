@@ -53,7 +53,8 @@
 //
 // P23 EVD-01 (#2767): the rules for evidence about a file. LIFE-01
 // (#2780): the entity rule. EVD-06 (#2774): the names of entities and what
-// a statement about one holds.
+// a statement about one holds. P24 PRO-03 (#2847): a release bundle's
+// subject is its signed statement, and ReleaseBundleVersion.
 //
 // # Testing
 //

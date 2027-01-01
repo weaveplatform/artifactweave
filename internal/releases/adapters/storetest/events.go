@@ -19,7 +19,10 @@ import (
 )
 
 // domains are the topic prefixes of the releases module's events.
-var domains = []string{"release_bundle.", "distribution.", "artifactory_release_bundle.", "destination."}
+var domains = []string{
+	"release_bundle.", "distribution.", "artifactory_release_bundle.", "destination.",
+	"release_bundle_v2.", "release_bundle_v2_promotion.",
+}
 
 // errRolledBack is the business failure that rolls the Events case's
 // second write back.
@@ -30,7 +33,7 @@ var errRolledBack = errors.New("rolled back")
 const eventsConsumer = "releases-storetest"
 
 // ModuleEvents returns, in stream order, the releases module's events that
-// s's module event stream holds: those of its four webhook domains.
+// s's module event stream holds: those of its webhook domains.
 func ModuleEvents(t *testing.T, s port.Store) []outbox.Event {
 	t.Helper()
 	ctx := context.Background()

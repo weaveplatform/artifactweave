@@ -11,7 +11,10 @@ import (
 // TestAccLifecycleRoutes holds the edges of the Lifecycle mount: what no
 // operation takes answers as 7.x does, in plain text and not in the JSON
 // envelope of the catch-all, and the one path that spans segments reaches
-// its operation however many it has (research 47, "Reads").
+// its operation however many it has (research 47, "Reads"). This router
+// has no releases module, so that operation answers the 501 the generated
+// ones answer without one; lifecyclePromotionStatusPart has its answers
+// over a store.
 func TestAccLifecycleRoutes(t *testing.T) {
 	h := testHandler()
 	router, ok := h.(chi.Routes)
@@ -19,7 +22,7 @@ func TestAccLifecycleRoutes(t *testing.T) {
 		t.Fatalf("the router is a %T", h)
 	}
 	const (
-		byArtifact = `{"errors":[{"status":501,"message":"GET /lifecycle/api/v2/promotion/{repositoryPath} is specified but not implemented yet"}]}`
+		byArtifact = `{"errors":[{"status":501,"message":"not implemented by artifactweave yet"}]}`
 		notFound   = "404 page not found\n"
 	)
 	for _, tc := range []struct {

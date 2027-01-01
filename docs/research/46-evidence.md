@@ -54,7 +54,8 @@ All **Captured**, from one release bundle promotion, which creates one record.
   signed it. A key pair the server holds is therefore not treated as a trusted key.
 - It has `provider_id: "jfrog"`, `stage` set to the target environment,
   `predicate_category: "Workflow"`, `predicate_slug: "promotion"` and
-  `system_evidence: false`, a field the REST reference does not list.
+  `system_evidence: false`, a field the REST reference does not list. artifactweave answers
+  it as `false` on every record: [I] for evidence a client uploaded.
 - `id` is 64 hexadecimal characters, and is not the file's `sha256`.
 - `subject.name` and `subject.version` are empty strings in lists, and filled when read by id.
 - 30 seconds after the bundle version was deleted, the record was gone from the by-id
@@ -133,13 +134,14 @@ register below.
 `pre_authentication_encoding`, and `build_timestamp` as "numeric only" with a ten-digit
 example ([prepareEvidence](https://docs.jfrog.com/governance/reference/prepareevidence.md)).
 
-It serves the preparation for an artifact, a package version and a build (EVD-03). A
-package version stands for its lead file ("Package lead files") and a build run for its
+It serves the preparation for an artifact, a package version, a build (EVD-03) and a
+release bundle version (PRO-03). A package version stands for its lead file ("Package lead files") and a build run for its
 stored build-info document, so every statement names one file's `sha256` and `post_url`
 is that file's create route. The caller needs Read on the file. The wrong
 `subject_sha256` answers 400 with the captured message, not the captured 500
-([DV-224](../implementation/deviations.md)). Release bundles and application versions
-are refused by name until their phases (R5). A free entity (EVD-06) has a placeholder
+([DV-224](../implementation/deviations.md)). Application versions are refused by
+name until P25 (R5). Release bundle versions are in
+[47-release-lifecycle.md](47-release-lifecycle.md#evidence-about-a-version). A free entity (EVD-06) has a placeholder
 in place of a file: its statement names `{"<type>":"<id>"}` and `post_url` is the
 entity's route with its scope. The rows "Prepare: …" and "Entity: …" of the register
 hold what no source settles.
@@ -535,7 +537,7 @@ source does settle, with its link. Later P23 tickets take these rules from here.
 | Reactivation | The record keeps its id, file, `created_at`, `created_by`, provider and attachment; only the revocation is cleared and the verdict replaced by this upload's (R6). The caller needs what a create needs. The request's attachment is not read when the subject already holds the document, active or revoked: a client deletes the source after its first upload, so an active duplicate answers 409 and a revoked one 201 without it | Reactivation: [deleteEvidence](https://docs.jfrog.com/governance/reference/deleteevidence.md). What is kept and the attachment: [I] |
 | Reactivation: the document changed under it | The revoked or active copy that the create found is looked for again under the subject's lock. Gone by then, the create answers 409 `The subject changed during the request; send it again` | [I] |
 | Prepare: validator lines | One line for each missing member, joined by a line feed, in the order `Predicate`, `PredicateType`, then the subject's members as the reference lists them. Tags: `required`, `oneof` for an unknown `subject_type`, `required_if` for a member the subject type needs. A `predicate` of `null` is a missing one. Only the `oneof` line was captured | Line and `oneof`: captured. The rest: [I] |
-| Prepare: later subjects | `release_bundle` 400 `Release bundle subjects are not supported yet (planned for P24)`, `application_version` 400 `Application version subjects are not supported yet (planned for P25)`; the entity types `release-bundle-version` and `application-version` answer the same. Decided after the missing members, before any lookup or permission | R5; the texts: [I] |
+| Prepare: later subjects | `application_version` 400 `Application version subjects are not supported yet (planned for P25)`; the entity type `application-version` answers the same. Decided after the missing members, before any lookup or permission | R5; the texts: [I] |
 | Prepare: entity | A reserved type is prepared as its file: the statement names the `sha256` and `post_url` is the file's route. A free entity's placeholder need not exist. Its repository must, and a caller without Read on the placeholder's path is answered as if it did not: 404 `Repository <key> not found`. A placeholder that holds anything but the id is 409, since the create would be. An `artifact` whose `repo_path` is a placeholder gets the entity's statement | Text of the 404: captured. The rest: [I] |
 | Prepare: artifact not found | One 404 `File not found: <repo>/<path>`, with the path as sent, for a file that does not exist, an unknown repository, a folder, a path below `.evidence`, a file a remote repository has not cached and a file the caller may not read. Through a virtual repository the first member that holds the file is the subject, a remote member by its cache | Text: captured. The cases it covers: [I] |
 | Prepare: package and build not found | One 404 `subject not found` for a build, a number, a start time or a project that names no run, and for a package version without a lead file: unknown repository, package or version, a type without lead files. The same answer when the caller may not read the file. A lead a remote repository's cache holds is a subject as any other | Text for a build: captured. For a package, and the cases: [I] |

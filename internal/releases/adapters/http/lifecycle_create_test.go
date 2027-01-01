@@ -632,6 +632,17 @@ func TestUnitLifecycleCreateBindingError(t *testing.T) {
 	if !errors.Is(seen, errMalformedJSON) {
 		t.Errorf("the create route with a trailing slash: %v", seen)
 	}
+	// A promotion is bound as a create is, with or without the slash.
+	for _, path := range []string{"/lifecycle/api/v2/promotion/records/app/1", "/lifecycle/api/v2/promotion/records/app/1/"} {
+		handler(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, path, nil), decode)
+		if !errors.Is(seen, errMalformedJSON) {
+			t.Errorf("a promotion at %s that is not JSON: %v", path, seen)
+		}
+		handler(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, path, nil), tooLarge)
+		if !errors.Is(seen, tooLarge) || errors.Is(seen, errMalformedJSON) {
+			t.Errorf("a promotion at %s that is too large: %v", path, seen)
+		}
+	}
 	// An update is bound as a create is. A finalize and a delete of a
 	// version read no body here, so nothing of theirs is rewritten.
 	update := httptest.NewRequest(http.MethodPatch, "/lifecycle/api/v2/release_bundle", nil)

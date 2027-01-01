@@ -77,6 +77,11 @@ type Deps struct {
 	// (RegisterGate): every download of an item's content asks it first
 	// (beforeDownload). Nil lets every download proceed.
 	Gate artifactsapi.Gate
+	// Protector says which files a live promotion of a release bundle v2
+	// version holds (the releases module's binding). Items copies it into
+	// the item service, which refuses a delete, a write over and a move of
+	// such a file. Nil protects nothing.
+	Protector artifactsapi.ItemProtector
 	// ManifestAnnotations decides a client's property change on the signed
 	// statement of a release bundle v2 version (the releases module's
 	// binding). Items does not copy it: only the storage API's property
