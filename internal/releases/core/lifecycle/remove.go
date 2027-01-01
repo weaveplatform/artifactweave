@@ -103,11 +103,11 @@ func (s Service) promotionsOf(ctx context.Context, k model.VersionKey) ([]model.
 }
 
 // removePromotion removes the promotion rec inside the transaction in ctx,
-// whose caller holds the version's lock: the record with its rows first,
-// then files, the files the promotion placed and that go with it
-// (Promoter.removable, read before anything changed), then the folders
-// that empties. A file that was at its target before the promotion stays,
-// and so does one another live promotion holds.
+// whose caller holds the version's lock: the record with its rows and its
+// evidence first, then files, the files the promotion placed and that go
+// with it (Promoter.removable, read before anything changed), then the
+// folders that empties. A file that was at its target before the promotion
+// stays, and so does one another live promotion holds.
 //
 // The rows the promotion's move marked on earlier promotions go as well:
 // deleting a move does not put back what it took, so those promotions hold
@@ -120,6 +120,9 @@ func (s Service) removePromotion(ctx context.Context, rec model.Promotion, files
 	}
 	if err := s.Store.Promotions().DropMoved(ctx, k, rec.Created); err != nil {
 		return fmt.Errorf("drop what the promotion of release bundle %s moved: %w", k, err)
+	}
+	if err := s.Evidence.Remove(ctx, k, evidenceName(rec.Created)); err != nil {
+		return err //nolint:wrapcheck // the writer names the evidence and the version
 	}
 	return s.discard(ctx, files)
 }

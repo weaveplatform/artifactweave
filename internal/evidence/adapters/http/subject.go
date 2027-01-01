@@ -265,5 +265,7 @@ func view(e evidenceapi.Evidence) evidencegen.EvidenceView {
 		Attachments: &attachments,
 		SigningKey:  &evidencegen.SigningKeyView{Alias: &e.Verdict.KeyAlias},
 		Verified:    &verified,
+		// Captured as false on the server's own promotion evidence too.
+		SystemEvidence: httpkit.PtrTo(false),
 	}
 }

@@ -87,7 +87,9 @@
 //
 // P23 LIFE-01 (#2780): evidence about a file of a local or federated
 // repository, written by this server. LIFE-02 (#2784): evidence a
-// federated member sent, judged here.
+// federated member sent, judged here. P24 PRO-03 (#2847): evidence a server
+// wrote itself is never judged again, and another member's claim to it is
+// not indexed.
 //
 // # Testing
 //
@@ -99,7 +101,8 @@
 // reuse of a held verdict, the test against the held record, the request
 // and every fault; TestUnitJudgeJobOutcomes, a judged envelope, bundle and
 // entity and each way the job ends without a verdict; TestUnitJudgeSettles,
-// a file changed while it was judged; TestUnitJudgeReactivation. Three
+// a file changed while it was judged; TestUnitJudgeReactivation.
+// generated_test.go: TestUnitGeneratedEvidence. Three
 // members together: test/peers, TestAccFederatedEvidence*. The stores, the bus and the artifacts module
 // together: test/server/evidence, TestAccEvidenceFileEvents and
 // TestAccEvidenceLifecycle*.

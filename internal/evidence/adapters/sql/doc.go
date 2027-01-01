@@ -73,7 +73,8 @@
 //
 // Implemented P23: Store, New, Module and the record store (FND-02, #2762);
 // the search's further filters and orders, and migration 0002 (EVD-04,
-// #2772); Reactivate (EVD-05, #2773).
+// #2772); Reactivate (EVD-05, #2773); migration 0003, the column generated
+// (P24 PRO-03, #2847).
 //
 // # Testing
 //

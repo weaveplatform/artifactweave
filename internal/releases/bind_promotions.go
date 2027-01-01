@@ -1,6 +1,7 @@
 package releases
 
 import (
+	"context"
 	"fmt"
 
 	"github.com/weaveplatform/artifactweave/internal/platform/work"
@@ -18,7 +19,7 @@ func (m *Module) promoter() lifecycle.Promoter {
 	d := m.deps
 	return lifecycle.Promoter{
 		Store: d.Store, Items: d.BundleItems, Stages: d.Access.Stages, Repositories: d.Repositories,
-		Snapshot: m.snapshotter(), Log: d.Log,
+		Snapshot: m.snapshotter(), Evidence: m.evidence(), BaseURL: d.BaseURL, Log: d.Log,
 	}
 }
 
@@ -33,7 +34,7 @@ func (m *Module) promotions() *lifecycle.Service {
 	return &lifecycle.Service{
 		Store: d.Store, Items: d.BundleItems, Authority: m.authority(), Stages: d.Access.Stages,
 		Repositories: d.Repositories, Signer: m.signer(), Finalizer: bundles, Work: d.Work,
-		Promoter: m.promoter(), InstanceID: d.InstanceID, Now: d.Now,
+		Promoter: m.promoter(), Evidence: m.evidence(), InstanceID: d.InstanceID, Now: d.Now,
 	}
 }
 
@@ -52,7 +53,10 @@ func (m *Module) registerPromotionWork(queue *work.Queue) error {
 	if !m.canPromote() {
 		return nil
 	}
-	if err := queue.Handle(lifecycle.PromoteKind, m.promoter().Handle); err != nil {
+	// Built at each item: the recorder may be registered after the work is.
+	if err := queue.Handle(lifecycle.PromoteKind, func(ctx context.Context, item work.WorkItem) error {
+		return m.promoter().Handle(ctx, item)
+	}); err != nil {
 		return fmt.Errorf("register release bundle v2 promotions: %w", err)
 	}
 	return nil

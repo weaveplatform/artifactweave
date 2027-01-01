@@ -216,6 +216,9 @@ func (s Service) reverse(
 	if err := s.Store.Promotions().DropMoved(ctx, k, latest.Created); err != nil {
 		return fmt.Errorf("drop what the promotion of release bundle %s moved: %w", k, err)
 	}
+	if err := s.Evidence.Remove(ctx, k, evidenceName(latest.Created)); err != nil {
+		return err //nolint:wrapcheck // the writer names the evidence and the version
+	}
 	for _, t := range earlier {
 		if err := s.putBack(ctx, v, t); err != nil {
 			return err

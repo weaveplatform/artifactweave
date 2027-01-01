@@ -2,6 +2,7 @@ package releases_test
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -41,6 +42,9 @@ const (
 	storing = "release-bundles-v2"
 	// instanceID is the statement's serviceId in this world.
 	instanceID = "jfrt@test-world"
+	// platformURL is the configured base URL, which a promotion's evidence
+	// names.
+	platformURL = "https://platform.example.com"
 )
 
 // world is the production router over one store and a blob store, with a
@@ -83,7 +87,8 @@ func worldDeps(w *world) releases.Deps {
 		Repositories:       w.artifacts.Repositories,
 		StoragePolicies:    w.artifacts.StoragePolicies,
 		Work:               w.queue, InstanceID: instanceID,
-		Now: w.now,
+		BaseURL: func(context.Context) string { return platformURL },
+		Now:     w.now,
 	}
 }
 

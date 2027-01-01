@@ -176,7 +176,11 @@
 // finalize, filters, and Preview. RB-06 (#2844): Deleter, Service.Restore,
 // Service.Deleted, Purger and ForgetRepository. PromotionRemover is the
 // hook PRO-02 (#2846) binds to remove what a version's promotions placed;
-// until then Deleter.Promotions is nil.
+// until then Deleter.Promotions is nil. PRO-03 (#2847): EvidenceWriter,
+// which signs and records evidence about a version, and its removal with
+// the version (evidence_test.go: TestUnitReleaseBundleEvidence,
+// TestUnitReleaseBundleEvidenceWithoutRecorder and
+// TestUnitBundleV2DeleteTakesEvidence).
 //
 // # Testing
 //

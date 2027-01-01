@@ -54,6 +54,8 @@
 //   - https://github.com/weaveplatform/artifactweave/issues/2843.
 //   - https://github.com/weaveplatform/artifactweave/issues/2844.
 //   - https://github.com/weaveplatform/artifactweave/issues/2845.
+//   - https://github.com/weaveplatform/artifactweave/issues/2846.
+//   - https://github.com/weaveplatform/artifactweave/issues/2847.
 //
 // # Status
 //
@@ -69,7 +71,9 @@
 // the promotion of a draft, and the six promotion reads. What protects a
 // promoted file from deletes, deploys, copies, moves and package routes,
 // and what removes the protection: the delete of a promotion, a rollback
-// and the delete of the version.
+// and the delete of the version. PRO-03 (#2847): evidence about a version,
+// by its path, its entity and a prepare, and the evidence a promotion
+// leaves and its removal.
 //
 // # Testing
 //
@@ -124,6 +128,15 @@
 // TestAccProtectedFileDeploy, TestAccProtectedFileTransfer,
 // TestAccSourceFileNotProtected, TestAccProtectedPackageFile, and the
 // TestAccPromotionDelete and TestAccPromotionRollback suites.
+// evidence_test.go: TestAccEvidencePrepareReleaseBundle,
+// TestAccEvidenceOnReleaseBundle, TestAccEvidenceReleaseBundleRefusals,
+// TestAccEvidenceReleaseBundlePermissions and
+// TestAccAQLFindsReleaseBundleManifest. promotion_evidence_test.go: the
+// TestAccPromotionEvidence suites, TestAccPromotionWithoutEvidence,
+// TestAccPromotionLifecycleAgrees,
+// TestAccReleaseBundleEvidenceRemovedWithVersion,
+// TestAccGeneratedEvidenceIsNotRejudged and
+// TestAccGeneratedFlagIsNotClientSettable.
 // TestAccPromoteFailureAndResume and TestAccPromoteDraftSnapshotFailure
 // replace the module's BundleItems by one whose Put a test can fail. The
 // wiring of the module in

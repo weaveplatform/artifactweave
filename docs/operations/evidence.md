@@ -15,8 +15,9 @@ decides once whether the signature is one you trust, and answers that as `verifi
 - Evidence is always on. It has no enable switch and no licence tier.
 - It has two settings, `evidence.trusted_root_file` and `evidence.trusted_signers`, both
   for Sigstore bundles.
-- A subject is a file. A package version stands for its lead file, and a build for its
-  build-info document. An entity that is no file, such as a Git commit, gets a small
+- A subject is a file. A package version stands for its lead file, a build for its
+  build-info document, and a release bundle v2 version for its signed statement,
+  `release-bundle.json.evd`. An entity that is no file, such as a Git commit, gets a small
   placeholder file.
 - Evidence files live in the folder `.evidence/` at the root of the subject's repository.
   That folder is the server's: a client's write there answers 403.
@@ -116,6 +117,7 @@ Replace `--subject-repo-path` to name another kind of subject:
 |---|---|
 | Package version | `--package-name <name> --package-version <version> --package-repo-name <repo>` |
 | Build | `--build-name <name> --build-number <number>` |
+| Release bundle version | `--release-bundle <name> --release-bundle-version <version>` |
 | Entity | `--entity-type gitCommit --entity-id <id>` |
 
 - Add `--attach-artifactory-path <repo>/<path>` to attach one stored file. It is copied,
@@ -145,8 +147,9 @@ curl -X POST "<base>$(jq -r .post_url prepared.json)" \
 ```
 
 `subject_type` is `artifact`, `package` (with `package_repo`, `package_name` and
-`package_version`), `build` (with `build_name` and `build_number`) or `entity` (with
-`entity_type` and `entity_id`). `post_url` is the route to post to. The create answers
+`package_version`), `build` (with `build_name` and `build_number`), `release_bundle` (with
+`release_bundle_name` and `release_bundle_version`) or `entity` (with `entity_type` and
+`entity_id`). `post_url` is the route to post to. The create answers
 201. These are some of its members:
 
 ```json
@@ -201,9 +204,11 @@ entity/gitCommit/<id>
 - `include=predicates,signatures` adds the predicate and the signatures.
 - A search returns 100 records unless `limit` says otherwise, and at most 1000. The next
   page is in a `Link` header. No answer carries a total.
-- A package version and a build are also read as entities:
-  `entity/package-version/<name>/versions/<version>?repo=<repo>` and
-  `entity/build-version/<name>/<number>`.
+- A package version, a build and a release bundle version are also read as entities:
+  `entity/package-version/<name>/versions/<version>?repo=<repo>`,
+  `entity/build-version/<name>/<number>` and
+  `entity/release-bundle-version/<name>/<version>`, each of the last two with
+  `?project=<key>` in a project.
 
 ## Revoking
 
@@ -296,7 +301,9 @@ Evidence has no permissions of its own. It uses the subject's.
 | Read, search and prepare | Read |
 | Revoke | Read and Delete |
 
-- A build's evidence is judged in the build section of a permission.
+- A build's evidence is judged in the build section of a permission, and a release
+  bundle's in its release bundle section, on the storing repository. Permissions on
+  artifacts give no right to it.
 - A caller sees only evidence whose subject it may read. A search passes over the rest
   without counting it. A read by id answers the same 404 for evidence that does not
   exist and evidence the caller may not read.
@@ -357,6 +364,20 @@ Push and pull replication carry none.
   deletion of the old path first, which puts the old evidence in the trash can with its
   file, so no verdict is left to reuse. Check `verified` on that member afterwards.
 
+## Evidence of a promotion
+
+Each completed promotion of a release bundle v2 version leaves one evidence on the version,
+`promotion-<milliseconds>.json`. artifactweave writes and signs it itself, with the key pair
+the promotion named or `default-lifecycle-key`.
+
+- It answers `verified: false`, and adding the pair's public key to the trusted keys does
+  not change that: the server does not vouch for itself. To check it, verify the envelope
+  with the public key of the pair in `signing_key.alias`.
+- Deleting or rolling back the promotion removes its evidence. A promotion that fails
+  leaves none.
+- Deleting the version removes all evidence about it, attached evidence included. A
+  restored version has none.
+
 ## Native signatures
 
 Package formats have signature data of their own. It is not evidence and is not judged
@@ -371,7 +392,8 @@ by the rules above: [npm attestations](npm-remote.md), the
 - An OCI evidence bundle (`"type":"oci.bundle"`) answers 400. Its format is not
   published.
 - A Sigstore bundle holds one signature over a statement.
-- Release bundle v2 subjects are refused until P24, and application versions until P25.
+- A draft of a release bundle takes no evidence, and no other file of a storing
+  repository does. Application versions are refused until P25.
 - An edge node refuses creates and revocations with 403.
 
 ## How this is tested

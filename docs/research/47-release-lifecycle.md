@@ -677,6 +677,51 @@ promotions and seven creations the folder held nine files, all promotion records
 version wrote no evidence file, although **Documented** pages say each create does. The record's fields
 are in [46-evidence.md](46-evidence.md#storage-and-generated-evidence).
 
+**Captured on JFrog 7.184.0.** The statement's `predicateType` is
+`https://jfrog.com/evidence/promotion/v1`, and beside its subject and predicate it carries
+`createdAt`, `createdBy` and `stage`. The envelope's `keyid` is the pair's name. The predicate:
+
+```json
+{
+  "timestamp": "2027-01-01T10:00:00.000Z",
+  "createdBy": "user",
+  "serviceId": "jfrt@<id>",
+  "baseUrl": "https://platform.example.com",
+  "operationType": "COPY",
+  "target": {
+    "environment": "DEV",
+    "includedRepositoryKeys": ["example-dev-local"],
+    "excludedRepositoryKeys": [],
+    "pathMappings": []
+  },
+  "mutable": false
+}
+```
+
+`timestamp` is the promotion's `created`. Deleting a promotion removes its evidence file, and a
+restored version has no promotions and no evidence.
+
+### Evidence about a version
+
+**Captured on JFrog 7.184.0.** Attaching evidence could not be observed: the licence of the
+instance refused it.
+
+- `POST /evidence/api/v1/evidence/prepare` with the subject type `release_bundle`,
+  `release_bundle_name` and `release_bundle_version`: 200, `post_url` is the subject route of
+  `<repository>/<name>/<version>/release-bundle.json.evd`, and the statement carries the
+  version's current `stage`.
+- Without the name or the version: 400
+  `release_bundle_name and release_bundle_version are required for release_bundle subject type`.
+- An unknown version and a draft: 404
+  `File not found: <repository>/<name>/<version>/release-bundle.json.evd`.
+- `GET /evidence/api/v1/entity/release-bundle-version/<name>/<version>` answers 200, also with
+  the slash escaped and with `project=default`. An unknown version and a draft answer 200 with
+  an empty list.
+- An id that is not two segments: 400
+  `release-bundle-version entity id must be {name}/{version}`.
+- `repo` or `application`: 400 `use project= (or omit for default); repo and application are
+  not allowed for entity type "release-bundle-version"`.
+
 ## Stages and lifecycle
 
 **Captured.**
@@ -1170,3 +1215,10 @@ come with the DST tickets that build them, and distribution evidence with DST-02
 | Protection: other paths to a file | A restore from the trash can over a promoted file is refused with the deploy text. An archive policy cannot take one out of its path: the whole unit stays. A package manager's delete or publish answers the same 409 in the envelope of its route, also where the format itself never replaces a published file. | [I] | [PRO-02](https://github.com/weaveplatform/artifactweave/issues/2846) |
 | Promotion delete: refusals and effect | Delete on each path that is removed is asked as well: 403 `No permission to delete an artifact in path: <repository>/<path>`. The delete is one transaction, so a refusal changes nothing and the status `DELETION_FAILED` does not occur. A promotion that is `STARTED` answers 409 `Promotion of Release Bundle <repository>/<name>/<version> is in progress`. The rows of earlier promotions that the deleted promotion's move marked go with it, and folders it emptied are removed. | [I] | [PRO-02](https://github.com/weaveplatform/artifactweave/issues/2846) |
 | Rollback: refusals and effect | The latest promotion is the newest `COMPLETED` one. When a newer promotion to the requested stage is still `STARTED`, 409 as on a delete; one to another stage is no reason to refuse. Write is asked on each path a file is put back at, and write and delete where it replaces other content, with the captured 403. Only what the reversed move itself took is put back. A repository that was deleted since gets nothing back, and the earlier promotion no longer lists its paths. Like a delete it is one transaction, finished before the answer. | [I] | [PRO-02](https://github.com/weaveplatform/artifactweave/issues/2846) |
+| Evidence about a version: where it may go | Only a version's signed statement takes evidence. Any other path of a storing repository answers 400 `Evidence can be attached only to the release-bundle.json.evd of a Release Bundle version`, and so does a free entity scoped to a storing repository. Reads of such a path are an empty list. | [I] | [PRO-03](https://github.com/weaveplatform/artifactweave/issues/2847) |
+| Evidence about a version: drafts and unknown versions | A create about a draft answers 400 `Evidence cannot be added to a draft Release Bundle` (that a draft takes none is **Documented**). A create about a version that does not exist answers the 404 of the route: `File not found: <repository>/<path>` by subject, `subject not found` by entity. | [I] | [PRO-03](https://github.com/weaveplatform/artifactweave/issues/2847) |
+| Evidence about a version: permissions | The release bundle permissions on the statement's path: Read to read and to prepare, Read and Annotate to create, Read and Delete to revoke, as for every other subject. A caller without them is refused with 403 before the version is looked up, so the answer is the same for a version that does not exist (ruling R41). | [I] | [PRO-03](https://github.com/weaveplatform/artifactweave/issues/2847) |
+| Promotion evidence: predicate | `operationType` is `MOVE` for a move. `baseUrl` is the configured base URL, and an empty string without one. | [I] | [PRO-03](https://github.com/weaveplatform/artifactweave/issues/2847) |
+| Promotion evidence: signing | The pair the promotion's record names signs. When it has been deleted since, `default-lifecycle-key` does. A promotion whose evidence cannot be signed or stored fails. | [I] | [PRO-03](https://github.com/weaveplatform/artifactweave/issues/2847) |
+| Promotion evidence: judgement | The record carries a stored flag that only the server sets. It stays `verified: false` when the pair's key becomes a trusted key, and a revocation that is undone keeps it so (ruling R42). `provider_id: jfrog` from a client gives no such standing. Evidence that another federation member generated gets no record here, since a member's word may not exempt a document from judgement. | [I] | [PRO-03](https://github.com/weaveplatform/artifactweave/issues/2847) |
+| Promotion evidence: removal | A rollback and a delete of the promotion remove it in their own transaction. The delete of a version removes all evidence about it, attached and generated, at once. A promotion that a move superseded keeps its evidence with its record. | [I] | [PRO-03](https://github.com/weaveplatform/artifactweave/issues/2847) |

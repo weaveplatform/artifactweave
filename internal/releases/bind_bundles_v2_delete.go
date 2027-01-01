@@ -12,7 +12,9 @@ import (
 
 // deleter removes release bundle v2 versions.
 func (m *Module) deleter() bundlev2.Deleter {
-	d := bundlev2.Deleter{Store: m.deps.Store, Items: m.deps.BundleItems, Now: m.deps.Now, Log: m.deps.Log}
+	d := bundlev2.Deleter{
+		Store: m.deps.Store, Items: m.deps.BundleItems, Evidence: m.deps.Recorder, Now: m.deps.Now, Log: m.deps.Log,
+	}
 	// Set only when present: a nil *work.Queue in the interface field would
 	// fail on first use instead of reading as absent.
 	if m.deps.Work != nil {
@@ -48,11 +50,14 @@ const purgeKey = "purge"
 // registerDeleteWork registers the handler of a delete that was not waited
 // for and, when the module can purge, the periodic purge with its one item.
 func (m *Module) registerDeleteWork(queue *work.Queue) error {
-	d := m.deleter()
-	// The handler runs on the queue it is registered on, which is where a
-	// module built without Deps.Work still finishes what was queued.
-	d.Work = queue
-	if err := queue.Handle(bundlev2.DeleteKind, d.Run); err != nil {
+	// Built at each item: the recorder may be registered after the work is.
+	if err := queue.Handle(bundlev2.DeleteKind, func(ctx context.Context, item work.WorkItem) error {
+		d := m.deleter()
+		// The handler runs on the queue it is registered on, which is where
+		// a module built without Deps.Work still finishes what was queued.
+		d.Work = queue
+		return d.Run(ctx, item) //nolint:wrapcheck // the deleter names what failed
+	}); err != nil {
 		return fmt.Errorf("register release bundle v2 deletes: %w", err)
 	}
 	if m.deps.StoragePolicies == nil {

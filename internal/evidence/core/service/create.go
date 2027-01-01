@@ -56,6 +56,9 @@ type resolved struct {
 	// name and version are the package version the request named, if it
 	// named one.
 	name, version string
+	// stage is the current stage of the release bundle version the file is
+	// the statement of, which a prepared statement carries.
+	stage string
 }
 
 // denied refuses a caller without the permission: anonymous is told to
@@ -92,6 +95,9 @@ func subjectError(err error, key, p string) error {
 // virtual repository is never asked itself: no permission target can name
 // one. Its member that holds the file is, and a file the caller may not
 // read there answers as a file no member holds.
+//
+// In a storing repository only the statement of a release bundle version
+// that is no draft takes evidence (attachable).
 func (s *Service) createSubject(ctx context.Context, p kernel.Principal, key, subjectPath string) (resolved, error) {
 	c, err := s.repository(ctx, key)
 	if err != nil {
@@ -113,11 +119,21 @@ func (s *Service) createSubject(ctx context.Context, p kernel.Principal, key, su
 		if !s.allow(ctx, t, subject.Path, authority.Create) {
 			return resolved{}, denied(p)
 		}
+		if member.StoresBundlesV2() {
+			if _, err := s.attachable(ctx, member.Key, subject.Path); err != nil {
+				return resolved{}, err
+			}
+		}
 		return resolved{subject: subject, target: t}, nil
 	}
 	t := targetOf(c, subjectPath)
 	if !s.allow(ctx, t, subjectPath, authority.Create) {
 		return resolved{}, denied(p)
+	}
+	if c.StoresBundlesV2() {
+		if _, err := s.attachable(ctx, c.Key, subjectPath); err != nil {
+			return resolved{}, err
+		}
 	}
 	subject, err := s.Files.Subject(ctx, c.Key, subjectPath)
 	if err != nil {
@@ -404,6 +420,10 @@ func (s *Service) write(
 	case active:
 		return e, errDuplicate
 	case revoked != nil:
+		if revoked.Generated {
+			// The server's own evidence keeps the verdict it was stored with.
+			e.Verdict = revoked.Verdict
+		}
 		return s.reactivate(ctx, *revoked, e.Verdict)
 	case !checked:
 		// The copy Create found is gone, and the attachment of a new record
@@ -466,7 +486,11 @@ func (s *Service) write(
 // stored reports whether an evidence file is at p of repository. It reads,
 // so it fails no statement of the transaction it runs in.
 func (s *Service) stored(ctx context.Context, repository, p string) (bool, error) {
-	rc, err := s.Files.Open(ctx, repository, p)
+	return storedFile(ctx, s.Files, repository, p)
+}
+
+func storedFile(ctx context.Context, files artifactsapi.EvidenceFiles, repository, p string) (bool, error) {
+	rc, err := files.Open(ctx, repository, p)
 	if errors.Is(err, kernel.ErrNotFound) {
 		return false, nil
 	}

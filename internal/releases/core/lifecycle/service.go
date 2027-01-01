@@ -56,6 +56,9 @@ type Service struct {
 	Work         Enqueuer
 	// Promoter runs a promotion the request waits for.
 	Promoter Promoter
+	// Evidence removes the evidence of a promotion that is deleted or
+	// rolled back.
+	Evidence bundlev2.EvidenceWriter
 	// InstanceID is a record's service id.
 	InstanceID string
 	// Now is the clock a promotion's creation time is read from; nil means

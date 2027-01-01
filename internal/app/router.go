@@ -2138,6 +2138,10 @@ func withEvidence(cfg RouterConfig) RouterConfig {
 	// performs no I/O.
 	if m, err := evidence.New(d); err == nil {
 		cfg.Evidence = m
+		if cfg.Releases != nil {
+			m.RegisterBundleVersions(cfg.Releases.BundleVersions())
+			cfg.Releases.RegisterRecorder(m.API().Recorder)
+		}
 	}
 	return cfg
 }

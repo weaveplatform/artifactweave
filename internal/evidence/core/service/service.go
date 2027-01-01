@@ -43,6 +43,9 @@ type Service struct {
 	// stand for. Nil answers 501 for that kind of subject.
 	Leads  artifactsapi.LeadFiles
 	Builds artifactsapi.BuildSubjects
+	// Bundles finds the release bundle v2 versions evidence can be about.
+	// Nil refuses a release bundle subject with 400.
+	Bundles evidenceapi.BundleVersions
 	// Packages names the package versions a file belongs to, for the type a
 	// create records. Nil records every file as an artifact.
 	Packages  Versions
@@ -103,7 +106,11 @@ type target struct {
 // repository's files are builds: a user with rights on a build and on no
 // artifact reaches its document. An entity's placeholder is no build
 // wherever it is kept, and the Reader judges its records as an artifact's.
+// A storing repository's files are release bundles.
 func targetOf(c repo.Config, p string) target {
+	if c.StoresBundlesV2() {
+		return bundleTarget(c.Key)
+	}
 	t := target{resource: accessapi.ResourceArtifact, repo: accessapi.Repo{
 		Key: c.Key, Class: string(c.Class), Withheld: c.Withheld,
 	}}
@@ -119,8 +126,11 @@ func (s *Service) allow(ctx context.Context, t target, path string, op authority
 
 // subjectType is the type recorded for a subject reached by its path.
 func subjectType(t target) evidenceapi.SubjectType {
-	if t.resource == accessapi.ResourceBuild {
+	switch t.resource {
+	case accessapi.ResourceBuild:
 		return evidenceapi.SubjectBuild
+	case accessapi.ResourceReleaseBundle:
+		return evidenceapi.SubjectReleaseBundle
 	}
 	return evidenceapi.SubjectArtifact
 }

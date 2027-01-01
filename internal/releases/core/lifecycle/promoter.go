@@ -14,6 +14,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/apierror"
 	"github.com/weaveplatform/artifactweave/internal/platform/work"
+	"github.com/weaveplatform/artifactweave/internal/releases/core/bundlev2"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/model"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/port"
 )
@@ -50,6 +51,11 @@ type Promoter struct {
 	Repositories Repositories
 	// Snapshot finishes the copy of a draft the promotion made final.
 	Snapshot Snapshot
+	// Evidence records a promotion that completes.
+	Evidence bundlev2.EvidenceWriter
+	// BaseURL is the server's configured base URL, which the evidence
+	// names; nil is none.
+	BaseURL func(context.Context) string
 	// Batch bounds a transaction; DefaultBatch when zero or less.
 	Batch int
 	Log   *slog.Logger
@@ -134,6 +140,15 @@ func (p Promoter) run(ctx context.Context, k model.VersionKey, created time.Time
 	if err != nil {
 		return err
 	}
+	// Both before the transactions: the key pair cannot be created inside
+	// one, and the base URL is read from another module's settings.
+	if err := p.Evidence.Prepare(ctx, rec.KeyName); err != nil {
+		return err //nolint:wrapcheck // the signer names the pair
+	}
+	baseURL := ""
+	if p.BaseURL != nil {
+		baseURL = p.BaseURL(ctx)
+	}
 	batch := p.Batch
 	if batch <= 0 {
 		batch = DefaultBatch
@@ -178,7 +193,7 @@ func (p Promoter) run(ctx context.Context, k model.VersionKey, created time.Time
 				return nil
 			}
 			done = true
-			return p.finish(ctx, cur, rec)
+			return p.finish(ctx, cur, rec, baseURL)
 		})
 		if err != nil {
 			return err //nolint:wrapcheck // the callback names its failures
@@ -452,14 +467,14 @@ func (p Promoter) previous(ctx context.Context, rec model.Promotion) (model.Prom
 
 // finish ends the promotion rec in the transaction that recorded its last
 // file: it is COMPLETED, a move takes the files of the version's previous
-// promotion, and the version gets the stage of its newest COMPLETED
-// promotion.
+// promotion, the evidence of the promotion is stored, and the version gets
+// the stage of its newest COMPLETED promotion.
 //
 // A move marks every row of the previous promotion, and that promotion
 // MOVED, before it removes a file: rows before files. All its files are
 // taken, also when this promotion placed fewer, as captured; one that this
 // promotion, or another live one, holds at the same path stays.
-func (p Promoter) finish(ctx context.Context, v model.Version, rec model.Promotion) error {
+func (p Promoter) finish(ctx context.Context, v model.Version, rec model.Promotion, baseURL string) error {
 	k := rec.Key
 	if rec.Operation == model.PromotionMove {
 		prev, found, err := p.previous(ctx, rec)
@@ -486,6 +501,9 @@ func (p Promoter) finish(ctx context.Context, v model.Version, rec model.Promoti
 	rec.Status = model.PromotionCompleted
 	if err := p.Store.Promotions().Update(ctx, rec); err != nil {
 		return fmt.Errorf("complete the promotion of release bundle %s: %w", k, err)
+	}
+	if err := p.Evidence.Write(ctx, k, evidenceOf(rec, baseURL)); err != nil {
+		return err //nolint:wrapcheck // the writer names the evidence and the version
 	}
 	return stage(ctx, p.Store, p.Stages, v)
 }

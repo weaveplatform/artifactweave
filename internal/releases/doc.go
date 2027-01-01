@@ -130,7 +130,9 @@
 // (bind_protector.go), the answer to the artifacts module's
 // ItemProtector, which internal/app registers with that module and which
 // needs only the stores, so a module built without the work queue still
-// protects what was promoted before.
+// protects what was promoted before. PRO-03 (#2847): bind_evidence.go,
+// which takes the evidence module's Recorder and gives that module the
+// versions as subjects (TestUnitEvidenceBinding and TestUnitBundleVersions).
 //
 // P37 CLONE-01 (#2395): PrepareClone fails every source job that was not final
 // with GeneralCloned, "Instance was cloned" [I], through Distributor.Received

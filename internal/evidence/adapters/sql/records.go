@@ -25,7 +25,7 @@ var (
 		"id", "subject_type", "subject_repo", "subject_path", "subject_sha256", "subject_name",
 		"subject_version", "entity_type", "entity_id", "subject_project", "subject_application",
 		"name", "path", "sha256", "size", "predicate_type", "predicate_slug", "predicate_category",
-		"provider_id", "stage", "created_at", "created_by", "revoked_at", "revoked_by",
+		"provider_id", "stage", "created_at", "created_by", "revoked_at", "revoked_by", "generated",
 	}
 	verdictCols = []string{
 		"evidence_id", "signature", "key_alias", "key_fingerprint", "signer_rule",
@@ -88,7 +88,7 @@ func scanRecord(r *sql.Rows) (evidenceapi.Evidence, error) {
 		&e.Subject.Name, &e.Subject.Version, &e.Subject.EntityType, &e.Subject.EntityID,
 		&e.Subject.Project, &e.Subject.Application, &e.Name, &e.Path, &e.SHA256, &e.Size,
 		&e.PredicateType, &e.PredicateSlug, &e.PredicateCategory, &e.ProviderID, &e.Stage,
-		&created, &e.CreatedBy, &revoked, &e.RevokedBy,
+		&created, &e.CreatedBy, &revoked, &e.RevokedBy, &e.Generated,
 		&result, &e.Verdict.KeyAlias, &e.Verdict.KeyFingerprint, &e.Verdict.SignerRule,
 		&e.Verdict.CertificateIssuer, &e.Verdict.CertificateSubject, &e.Verdict.TrustRootDigest,
 		&reason, &decided)
@@ -114,7 +114,7 @@ func (e evidenceStore) Create(ctx context.Context, ev evidenceapi.Evidence) erro
 			ev.ID, string(s.Type), s.Repository, s.Path, s.SHA256, s.Name, s.Version, s.EntityType,
 			s.EntityID, s.Project, s.Application, ev.Name, ev.Path, ev.SHA256, ev.Size,
 			ev.PredicateType, ev.PredicateSlug, ev.PredicateCategory, ev.ProviderID, ev.Stage,
-			micros(ev.CreatedAt), ev.CreatedBy, dialect.Micros(ev.RevokedAt), ev.RevokedBy,
+			micros(ev.CreatedAt), ev.CreatedBy, dialect.Micros(ev.RevokedAt), ev.RevokedBy, ev.Generated,
 			port.SubjectFolder(s.Path), port.SubjectFile(s.Path),
 		); err != nil {
 			return err

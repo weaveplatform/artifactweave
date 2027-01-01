@@ -117,5 +117,8 @@
 //
 // Promotion and its reads are implemented (PRO-01), as are the protection
 // of promoted files, deleting a promotion and rollback (PRO-02, #2846).
-// Promotion evidence and webhook events are planned (plan P24, task 2).
+// PRO-03 (#2847): evidence.go, the signed record of a completed promotion,
+// written with its last transaction and removed with it
+// (TestUnitPromotionEvidence and TestUnitPromotionEvidenceFaults).
+// Webhook events are planned (plan P24, task 2).
 package lifecycle

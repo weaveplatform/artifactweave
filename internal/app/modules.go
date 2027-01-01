@@ -288,6 +288,17 @@ func buildModules(ctx context.Context, cfg config.Config, d moduleDeps) (modules
 	if err != nil {
 		return modules{}, fmt.Errorf("retention: %w", err)
 	}
+	evd, err := evidence.New(evidence.Deps{
+		Store: d.store, Access: accessAPI,
+		Repositories: evidenceRepositories(d.store, accessAPI),
+		Files:        artifactsAPI.EvidenceFiles, Packages: artifactsAPI.PackageIndex, EdgeRole: cfg.Distribution.EdgeRole,
+		Leads: artifactsAPI.LeadFiles, Builds: artifactsAPI.BuildSubjects,
+		TrustRoots: d.evidenceTrust.roots, TrustedSigners: d.evidenceTrust.signers,
+		Log: d.logging.Logger("artifactweave.evidence"), Work: d.work,
+	})
+	if err != nil {
+		return modules{}, fmt.Errorf("evidence: %w", err)
+	}
 	relDeps := releases.Deps{
 		Meters: d.meters, Telemetry: d.telemetry,
 		Store: d.store, Access: accessAPI, BundleQueries: artifactsAPI.BundleQueries,
@@ -299,7 +310,8 @@ func buildModules(ctx context.Context, cfg config.Config, d moduleDeps) (modules
 		Repositories: artifactsAPI.Repositories, Work: d.work, StuckAfter: d.stuckAfter,
 		UpdateWait:      d.bundleUpdateWait,
 		StoragePolicies: artifactsAPI.StoragePolicies,
-		Blobs:           d.blobs, ExportDir: cfg.DistributionExportDir(), ImportDir: cfg.DistributionImportDir(),
+		Recorder:        evd.API().Recorder, BaseURL: conf.API().WebServer.BaseURL,
+		Blobs: d.blobs, ExportDir: cfg.DistributionExportDir(), ImportDir: cfg.DistributionImportDir(),
 		Log: d.logging.Logger("artifactweave.releases"),
 	}
 	if d.transport != nil {
@@ -312,6 +324,9 @@ func buildModules(ctx context.Context, cfg config.Config, d moduleDeps) (modules
 		return modules{}, fmt.Errorf("releases: %w", err)
 	}
 	releasesLifecycle.to = rel.RepositoryLifecycle()
+	// Evidence is the releases module's dependency above, and it finds the
+	// versions evidence can be about through this.
+	evd.RegisterBundleVersions(rel.BundleVersions())
 	limits := cfg.WorkerLimits()
 	workersLog := d.logging.Logger("artifactweave.workers")
 	// NewPool does no I/O and starts no helper, so building it here keeps
@@ -328,17 +343,6 @@ func buildModules(ctx context.Context, cfg config.Config, d moduleDeps) (modules
 	})
 	if err != nil {
 		return modules{}, fmt.Errorf("workers: %w", err)
-	}
-	evd, err := evidence.New(evidence.Deps{
-		Store: d.store, Access: accessAPI,
-		Repositories: evidenceRepositories(d.store, accessAPI),
-		Files:        artifactsAPI.EvidenceFiles, Packages: artifactsAPI.PackageIndex, EdgeRole: cfg.Distribution.EdgeRole,
-		Leads: artifactsAPI.LeadFiles, Builds: artifactsAPI.BuildSubjects,
-		TrustRoots: d.evidenceTrust.roots, TrustedSigners: d.evidenceTrust.signers,
-		Log: d.logging.Logger("artifactweave.evidence"), Work: d.work,
-	})
-	if err != nil {
-		return modules{}, fmt.Errorf("evidence: %w", err)
 	}
 	// Before OpenRuntime's events.RegisterWork, which freezes the
 	// subscriptions: a later Subscribe is refused.

@@ -398,6 +398,7 @@ func TestAccEvidenceCreateAndReadBySubject(t *testing.T) {
 			"created_by":         "alice",
 			"attachments":        []any{},
 			"signing_key":        map[string]any{"alias": "signer"},
+			"system_evidence":    false,
 			"verified":           true,
 		}
 		if !reflect.DeepEqual(got, want) {
