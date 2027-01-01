@@ -9,6 +9,7 @@ import (
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/format"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/core/port"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/work"
 )
@@ -55,7 +56,7 @@ func New(
 		}
 		if !d.Allows(
 			accessapi.ResourceArtifact,
-			accessapi.Repo{Key: c.Key, Class: string(c.Class)},
+			port.Target(c),
 			"",
 			accessapi.ActionManage,
 		) {

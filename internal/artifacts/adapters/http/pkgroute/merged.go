@@ -10,6 +10,8 @@ import (
 
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/core/port"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/core/projectsource"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/virtual"
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/baseurl"
 )
@@ -27,8 +29,9 @@ import (
 // of its merge besides the members, the caller and the base URL, such as
 // an Accept variant.
 //
-// An entry is the virtual repository's for one member list, one set of
-// members the caller's walk reads, and one base URL. A caller who may read
+// An entry is the virtual repository's for one member list, one source of
+// each project-scoped member, one set of members the caller's walk reads, and
+// one base URL. A caller who may read
 // only part of a member the walk keeps, or only part of the virtual
 // repository itself, gets a merge of its own on every request, which is
 // never kept: such a merge drops rows the caller may not read, so no other
@@ -65,11 +68,16 @@ func (k *Kit) Merged(
 	if !ok {
 		return build(r)
 	}
+	all, told := spell(r.Context(), steps)
+	read, _ := spell(r.Context(), kept)
+	if !told {
+		return build(r)
+	}
 	key := virtual.CacheKey{
 		Virtual:    v.Key,
 		Document:   document,
-		Members:    digest(spell(steps)...),
-		Visibility: digest(append(spell(kept), whole)...),
+		Members:    digest(all...),
+		Visibility: digest(append(read, whole)...),
 		Base:       baseurl.From(r.Context()),
 	}
 	ctx := r.Context()
@@ -115,9 +123,12 @@ func (k *Kit) MergedPart(
 	if !ok || !readsAll(mr.Context(), q.Repo) {
 		return build(mr)
 	}
-	step := spell([]virtual.Member{{
+	step, told := spell(mr.Context(), []virtual.Member{{
 		Repo: q.Repo, Upstream: q.Repo.Class == repo.Remote && !q.CacheOnly,
 	}})
+	if !told {
+		return build(mr)
+	}
 	key := virtual.CacheKey{
 		Virtual:    q.virtual.Key,
 		Document:   virtual.PartOf(document, q.Repo.Key),
@@ -150,9 +161,7 @@ func (k *Kit) EvictMerged(r *http.Request, document string) {
 // readsAll reports whether the caller of ctx may read every path of c.
 func readsAll(ctx context.Context, c repo.Config) bool {
 	d, ok := accessapi.DeciderFrom(ctx)
-	return ok && d.AllowsAll(accessapi.ResourceArtifact, accessapi.Repo{
-		Key: c.Key, Class: string(c.Class),
-	}, "", accessapi.ActionRead)
+	return ok && d.AllowsAll(accessapi.ResourceArtifact, port.Target(c), "", accessapi.ActionRead)
 }
 
 // virtualReach is what the caller of ctx may read of the virtual
@@ -165,23 +174,32 @@ func virtualReach(ctx context.Context, v repo.Config) (string, bool) {
 		return "all", true
 	}
 	d, ok := accessapi.DeciderFrom(ctx)
-	some := ok && d.AllowsFolder(accessapi.ResourceArtifact, accessapi.Repo{
-		Key: v.Key, Class: string(v.Class),
-	}, "", accessapi.ActionRead)
+	some := ok && d.AllowsFolder(accessapi.ResourceArtifact, port.Target(v), "", accessapi.ActionRead)
 	return "none", !some
 }
 
 // spell names a walk's steps: each member's key, with "^" for an upstream
-// step.
-func spell(steps []virtual.Member) []string {
-	out := make([]string, len(steps))
+// step and, for a project-scoped remote, the source its cache is of
+// (projectsource.CacheOf), so that a document merged before the repository it
+// reads was replaced by another under the same key is found by no request
+// after that, as a stale fallback neither. ok is false when a member's is not
+// known, and then nothing may be kept.
+func spell(ctx context.Context, steps []virtual.Member) (names []string, ok bool) {
+	names = make([]string, len(steps))
 	for i, m := range steps {
-		out[i] = m.Repo.Key
+		names[i] = m.Repo.Key
 		if m.Upstream {
-			out[i] += "^"
+			names[i] += "^"
+		}
+		of, ok := projectsource.CacheOf(ctx, m.Repo)
+		if !ok {
+			return nil, false
+		}
+		if of != "" {
+			names[i] += "@" + of
 		}
 	}
-	return out
+	return names, true
 }
 
 // digest hashes parts for a cache key, so a long member list keeps the key
@@ -202,7 +220,10 @@ func (k *Kit) MergedRawPart(mr *http.Request, document, visibility string, build
 	if q.virtual == nil || q.Repo.Class != repo.Remote || k.o.Cache == nil || visibility == "" {
 		return build(mr)
 	}
-	step := spell([]virtual.Member{{Repo: q.Repo, Upstream: !q.CacheOnly}})
+	step, told := spell(mr.Context(), []virtual.Member{{Repo: q.Repo, Upstream: !q.CacheOnly}})
+	if !told {
+		return build(mr)
+	}
 	key := virtual.CacheKey{
 		Virtual:    q.virtual.Key,
 		Document:   virtual.PartOf(document, q.Repo.Key),

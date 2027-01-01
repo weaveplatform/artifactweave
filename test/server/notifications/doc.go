@@ -25,7 +25,7 @@
 //
 // # Status
 //
-// P11 WEB-02 subscription administration; P21 OBS-03 (#1768) serves the
+// P11 WEB-02 subscription administration; P19a OBS-03 (#1768) serves the
 // test and troubleshooting routes. CRUD performs no receiver requests, and
 // the harness's loopback receiver is refused as a private target, so no
 // route here reaches it. Delivery itself is qualified with a running

@@ -93,6 +93,16 @@ type RemoteSourceState struct {
 	ConnectionFailures int              `json:"connection_failures"`
 	OfflineUntil       time.Time        `json:"offline_until"`
 	RetryAfterUntil    time.Time        `json:"retry_after_until"`
+	// CacheOrigin names what the files a project-scoped remote holds were
+	// read from: a digest of the incarnations of the shared repository and of
+	// both projects, and of every further one a chain reads through (#1771).
+	// It is the one answer for the whole cache, bound when an empty cache
+	// takes its first file, so a cache never holds files of two origins.
+	// Empty for a cache nothing has bound, and for every other repository.
+	// Losing it withholds a project-scoped remote's cache. A remote that was
+	// given a URL is not told by it alone, for an empty one would then open
+	// what a share filled (item.KindCacheLeaving).
+	CacheOrigin string `json:"cache_origin,omitempty"`
 }
 
 // RemoteSmartPeer retains only sanitized discovery evidence, never the remote

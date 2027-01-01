@@ -77,6 +77,11 @@ func (e evidenceFiles) CurrentDigests(ctx context.Context, repository string, pa
 	if err != nil {
 		return nil, err
 	}
+	if c.Withheld {
+		// The reader shows a record only while its path holds the content it is
+		// about, and asks by key and class, which cannot say that.
+		return map[string]string{}, nil
+	}
 	return e.items.CurrentEvidenceDigests(ctx, c, paths) //nolint:wrapcheck // the item service names the item
 }
 

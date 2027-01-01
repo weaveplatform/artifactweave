@@ -13,6 +13,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/format"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/model"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/core/port"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/remote/source"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/virtual"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem/generic"
@@ -445,7 +446,7 @@ func (h handler) virtualClaimFence(r *http.Request, c claims) error {
 		if generic.CheckDownload(m.Repo, c.Path, false) != nil {
 			return forbidden
 		}
-		if !d.Allows(accessapi.ResourceArtifact, accessapi.Repo{Key: m.Repo.Key, Class: string(m.Repo.Class)}, c.Path, accessapi.ActionRead) {
+		if !d.Allows(accessapi.ResourceArtifact, port.Target(m.Repo), c.Path, accessapi.ActionRead) {
 			return forbidden
 		}
 		return nil

@@ -7,6 +7,7 @@ import (
 
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/core/port"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 )
 
@@ -131,7 +132,7 @@ type projectDecider struct {
 }
 
 func (d projectDecider) consumer() accessapi.Repo {
-	return accessapi.Repo{Key: d.read.Consumer.Key, Class: string(d.read.Consumer.Class)}
+	return port.Target(d.read.Consumer)
 }
 
 func (d projectDecider) producer(r accessapi.Repo) bool {
@@ -140,6 +141,11 @@ func (d projectDecider) producer(r accessapi.Repo) bool {
 }
 
 func (d projectDecider) admits(rt accessapi.ResourceType, r accessapi.Repo, want accessapi.Actions) bool {
+	if r.Withheld && want&accessapi.ActionRead != 0 {
+		// The shared repository is itself a project-scoped remote whose own
+		// share is gone; outer is asked about the consumer and cannot know.
+		return false
+	}
 	return d.outer != nil && rt == accessapi.ResourceArtifact && want != 0 && want&^d.ceiling == 0 && d.producer(r)
 }
 

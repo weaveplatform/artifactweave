@@ -2,7 +2,7 @@
 
 Status: Proposed
 
-Implementation status (2026-12-15): **implemented in P11 (Done 2026-11-23)** ([build status](../../implementation/plan.md#build-status)). Project roles, membership, sharing and storage accounting are available. P19a owns project-scoped remotes.
+Implementation status (2026-12-15): **implemented in P11 (Done 2026-11-23)** ([build status](../../implementation/plan.md#build-status)). Project roles, membership, sharing and storage accounting are available. Project-scoped remotes are implemented in P19a ([record](../../implementation/p19a-qualification.md)).
 
 Checked against: Artifactory 7.161.32
 
@@ -208,8 +208,8 @@ delivery choices, not captured vendor notification text or SMTP observations.
 **Implemented (P19a, [#487](https://github.com/weaveplatform/artifactweave/issues/487), 2026-12-17).** The runtime edges no source settles keep an **[I]** mark in the [design](../../implementation/project-remote-sources.md#answers-no-source-settles); they need no #216 entry.
 **Phase allocation (2026-11-19):** P11 owns documented project lifecycle, current
 role authorization, environments, attachment, standard sharing and quotas. The
-observation-dependent project-aware connection feature #487 belongs to P19a after
-P19, with its full native/revocation matrix. Merged private authority and role services
+project-aware connection feature #487 belongs to P19a, with its full native/revocation
+matrix. Merged private authority and role services
 remain credited P11 foundations; standard readOnly sharing is not the missing mode.
 
 The [project remote source design](../../implementation/project-remote-sources.md)

@@ -147,12 +147,12 @@ Local data sources are [usage summary](../../internal/artifacts/core/usage/usage
 | `jfbh_rbv2_release_bundles_total` | counter | unknown | [Guide][guide] | **[D]** | unknown | none | Release Bundle v2 lifecycle outside P18 | not served |
 | `jfbh_rbv2_version_created_seconds` | counter | unknown | [Guide][guide] | **[D]** | unknown | none | Release Bundle v2 lifecycle outside P18 | not served |
 | `jfbh_rbv2_version_deleted_seconds` | counter | unknown | [Guide][guide] | **[D]** | unknown | none | Release Bundle v2 lifecycle outside P18 | not served |
-| `jfrt_federation_member_lag_total` | counter | unknown | [Guide][guide] · `ConstantValues.java` | **[D]** | no | none | P19a/P37 federation | not served |
-| `jfrt_federation_max_lag_ms_total` | counter | unknown | [Guide][guide] · `ConstantValues.java` | **[D]** | no | none | P19a/P37 federation | not served |
-| `jfrt_federation_num_mirrors_exceeding_lag_threshold_total` | counter | unknown | [Guide][guide] · `ConstantValues.java` | **[D]** | no | none | P19a/P37 federation | not served |
-| `jfrt_federation_num_repos_exceeding_lag_threshold_total` | counter | unknown | [Guide][guide] · `ConstantValues.java` | **[D]** | no | none | P19a/P37 federation | not served |
-| `jfrt_federation_num_members_disabled_total` | counter | unknown | [Guide][guide] · `ConstantValues.java` | **[D]** | no | none | P19a/P37 federation | not served |
-| `jfrt_federation_num_repos_status_total` | unknown | unknown | [Guide][guide] · `ConstantValues.java` | **[D]** | no | none | P19a/P37 federation | not served |
+| `jfrt_federation_member_lag_total` | counter | unknown | [Guide][guide] · `ConstantValues.java` | **[D]** | no | none | P37 federation | not served |
+| `jfrt_federation_max_lag_ms_total` | counter | unknown | [Guide][guide] · `ConstantValues.java` | **[D]** | no | none | P37 federation | not served |
+| `jfrt_federation_num_mirrors_exceeding_lag_threshold_total` | counter | unknown | [Guide][guide] · `ConstantValues.java` | **[D]** | no | none | P37 federation | not served |
+| `jfrt_federation_num_repos_exceeding_lag_threshold_total` | counter | unknown | [Guide][guide] · `ConstantValues.java` | **[D]** | no | none | P37 federation | not served |
+| `jfrt_federation_num_members_disabled_total` | counter | unknown | [Guide][guide] · `ConstantValues.java` | **[D]** | no | none | P37 federation | not served |
+| `jfrt_federation_num_repos_status_total` | unknown | unknown | [Guide][guide] · `ConstantValues.java` | **[D]** | no | none | P37 federation | not served |
 | `jfrt_stg_summary_checkpoint_binaries_total` | gauge | none | `StorageSummaryMetricProvider.java` · `StorageSummaryMetricProviderTest.java` | **[S]** | unknown | `usage.Summarize` / BinariesCount | Matching snapshot quantity | OBS-04 |
 | `jfrt_stg_summary_checkpoint_binaries_size_bytes` | gauge | none | `StorageSummaryMetricProvider.java` · `StorageSummaryMetricProviderTest.java` | **[S]** | unknown | `usage.Summarize` / BinariesSize | Matching snapshot quantity | OBS-04 |
 | `jfrt_stg_summary_checkpoint_time_total` | gauge | none | `StorageSummaryMetricProvider.java` · `StorageSummaryMetricProviderTest.java` | **[S]** | unknown | `usage.Summarize` / successful sample completion time in Unix milliseconds | Matching snapshot quantity | OBS-04 |

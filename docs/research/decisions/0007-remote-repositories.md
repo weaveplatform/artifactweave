@@ -4,7 +4,7 @@ Status: Accepted (2026-12-10)
 
 Implementation status (2026-12-10): **implemented in P9 (Done 2026-10-22)** ([P9 sign-off](../../testing/phase9-signoff.md)).
 P9 delivers upstream retrieval, cache maintenance, browsing and Smart Remote search and synchronization.
-P19a owns project-scoped remotes, P27 owns Curation, P28 and P29–P33 own the remaining adapter and format work, P35 owns multi-process coordination, and P37 owns advanced replication and external-peer interoperability.
+P19a delivered project-scoped remotes, P27 owns Curation, P28 and P29–P33 own the remaining adapter and format work, P35 owns multi-process coordination, and P37 owns advanced replication and external-peer interoperability.
 P19 owns the Artifactory comparisons on [#216](https://github.com/weaveplatform/artifactweave/issues/216).
 
 Checked against: **Artifactory 7.161.32** on 2026-10-17 ([research 03](../03-repository-configuration-model.md#artifactory-7x-check), [#341](https://github.com/weaveplatform/artifactweave/issues/341)).

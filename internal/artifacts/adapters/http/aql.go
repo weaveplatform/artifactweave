@@ -220,7 +220,8 @@ func (s ArtifactoryAPI) findFailure(
 }
 
 // nesting is how the rows of related domains render for p: everything for
-// an administrator, and for anyone else the items they may read that their
+// an administrator but the items of a Withheld repository, which the decider
+// lets no one read, and for anyone else the items they may read that their
 // repository's patterns accept and the runs they may read, as the found
 // rows are filtered.
 func nesting(
@@ -232,6 +233,15 @@ func nesting(
 ) (aql.Nesting, error) {
 	n := aql.Nesting{Now: now}
 	if p.Admin {
+		withheld := map[string]bool{}
+		for key, c := range configs {
+			if c.Withheld {
+				withheld[key] = true
+			}
+		}
+		if len(withheld) > 0 {
+			n.ItemVisible = func(it model.Item) bool { return !withheld[it.RepoKey] }
+		}
 		return n, nil
 	}
 	d, _ := accessapi.DeciderFrom(ctx)

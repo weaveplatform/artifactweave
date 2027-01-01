@@ -49,7 +49,7 @@ Updated as phases land. "Done" means the exit criteria hold, the gate (95% merge
 | P17 Workers | Qualified on merged main | **M4**. [P17 qualification record](p17-qualification.md) · [Workers guide](../operations/workers.md) · backlog [#2239](https://github.com/weaveplatform/artifactweave/issues/2239). Epic closure and M4 signoff are the maintainer's |
 | P18 Hardening and release | Qualified on merged main | [Gate evidence](p18-qualification.md) · [v0.6.0](https://github.com/weaveplatform/artifactweave/releases/tag/v0.6.0) published and [verified](p18-qualification.md#release). Maintainer closeout in [QUA-02](https://github.com/weaveplatform/artifactweave/issues/2379). Epic closure remains with the maintainer |
 | P19 Live Artifactory comparison and tidy-up | Not started | After P18. Observes Artifactory 7.x on a closed list of questions that affect security, stored data or a client, and changes artifactweave where it differs (#216) |
-| P19a Observation-dependent compatibility | Implemented; qualification #1771 pending | Project-scoped remotes #487, webhook delivery, test and troubleshooting #1766-#1769, cleanup path criteria and default ages #1770, the bundle v1 archive flag #2146 and Smart Archive search and restore #2230/#2231, built from the 7.161.26 source and docs with the remaining live items [I] on #216; #1771 qualifies them on merged main |
+| P19a Observation-dependent compatibility | Implemented; qualification recorded, merged-main gate pending | [Qualification record](p19a-qualification.md). Project-scoped remotes #487, webhook delivery, test and troubleshooting #1766-#1769, cleanup path criteria and default ages #1770, the bundle v1 archive flag #2146 and Smart Archive search and restore #2230/#2231, built from the 7.161.26 source and docs with the remaining live items [I] on #216 |
 | P20 Contract coverage | Skipped (2026-12-21) | No further work is planned. Merged before the skip: OpenAPI 3.1.0 specs with oapi-codegen v2.9.0 clients, every flat operation driven through its generated client, and five product fixes; the capability inventory was built and then removed (#2607) |
 | P21 Browser and enterprise authentication | Qualified on merged main | Every ID, SAML, OAUTH, CRWD, HSSO and QUA task is merged. [Qualification record](p21-qualification.md) · [run 51380579662](https://github.com/weaveplatform/artifactweave/actions/runs/51380579662) on `main` at `06899ba6f`, accepted by the maintainer in place of the local `make gate` |
 | P22 SCIM and identity lifecycle | Implemented | Every task but QUA-03 is merged: the sixteen SCIM operations, group reconciliation, deactivation and revocation, and the scripted Okta and Entra clients and the Terraform resources that prove them. The maintainer dropped QUA-03, so there is no qualification record or dispatched full run. [Operator guide](../operations/scim.md) · baseline [#2679](https://github.com/weaveplatform/artifactweave/issues/2679) |
@@ -82,7 +82,7 @@ of 2026-10-21, separate from the dated exit evidence above.
 | Issue | Current state and next dependency |
 |---|---|
 | [#213: upstream version searches](https://github.com/weaveplatform/artifactweave/issues/213) | P9 task 5 implemented: authoritative Maven metadata and bounded layout listings, cache-only aliases, current visibility and failure policy; [behavior and live-capture obligations](../operations/upstream-search.md) |
-| [#487: project-scoped remotes](https://github.com/weaveplatform/artifactweave/issues/487) | P9 source design and merged P11 authority/role foundations are delivered; P11 owns documented project administration and standard sharing, while P19a owns observed project-aware connection/discovery/retrieval completion |
+| [#487: project-scoped remotes](https://github.com/weaveplatform/artifactweave/issues/487) | P9 source design and merged P11 authority/role foundations are delivered; P11 owns documented project administration and standard sharing, while P19a delivered project-aware connection, discovery and retrieval ([record](p19a-qualification.md)) |
 | [#362: npm package signatures](https://github.com/weaveplatform/artifactweave/issues/362) | P28 owns local ECDSA signing, key discovery and native `npm audit signatures` acceptance; it can be pulled forward independently of P9 |
 | [#262: browser approval login](https://github.com/weaveplatform/artifactweave/issues/262) | P21 owns shared npm web login and Terraform `login.v1` with PKCE. P7 legacy npm login and P8 Terraform pasted-token login are implemented |
 | [#303: anonymous registry acceptance](https://github.com/weaveplatform/artifactweave/issues/303) | The `security.anonAccessEnabled` prerequisite is implemented. Native Docker/crane acceptance uses fresh credentials and explicit anonymous Read, including push refusal and grant revocation; required Linux CI qualifies the scenarios. Shared request cancellation #1816 is a separate actionable fix, not a dependency on completing the P18 wave |
@@ -1153,8 +1153,8 @@ implemented on the #1730/#1731 authority foundations. Typed service events and
 recoverable consumers, all 24 planned webhook subscription resources, package cleanup
 execution/reports and single push and pull are merged. Scheduled/manual execute/status
 (#1763) and two-instance native/provider qualification (#1764) are also merged.
-#1765 demonstrated the exact combined-main full gate on 2026-11-23 (below). Observed
-project-aware source sharing remains P19a #487.
+#1765 demonstrated the exact combined-main full gate on 2026-11-23 (below). Project-aware
+source sharing followed in P19a (#487).
 
 **Qualification status (2026-11-22).** On merged main
 `4bacb69d5fa4651fe314c25f7cffc54ecdb51b23`, which includes the #1840 repair (#1844),
@@ -1929,6 +1929,12 @@ and are compared in P41.
   the phase open.
 
 ## P19a: Observation-dependent compatibility
+
+**Status.** Every task is merged ([#2521](https://github.com/weaveplatform/artifactweave/pull/2521)). The
+[qualification record](p19a-qualification.md) names the proof of each criterion; the full
+gate on merged main is still to be recorded there.
+No live Artifactory was observed: the contracts come from JFrog's documentation and the 7.161.26
+source, and what neither settles stays **[I]** on [#216](https://github.com/weaveplatform/artifactweave/issues/216).
 
 **Depends on:** P19 and the specific delivered P11 services used by each implementation.
 Each ticket first observes the Artifactory behaviour it needs. P11 has already completed its own exit. Existing P21–P41

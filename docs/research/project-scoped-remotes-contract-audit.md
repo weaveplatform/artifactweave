@@ -13,7 +13,8 @@ The maintainer moved #487 completion to the separate P19a phase after P19 observ
 P11 retains documented project administration and the private authority/role services
 merged in #1730/#1731. This audit's dated source snapshot remains provenance; it does
 not erase those later foundations or claim effective source retrieval. The remaining
-sharing-mode and native/revocation contract is qualified in P19a.
+sharing-mode and native/revocation contract is qualified in P19a
+([record](../implementation/p19a-qualification.md)).
 
 ## Evidence and scope
 
@@ -210,7 +211,7 @@ project requirements/inferences, rather than independently captured vendor resul
 | [SQL repository create](../../internal/artifacts/adapters/sql/content.go), [in-memory create](../../internal/artifacts/adapters/inmem/content.go) | Both allocate `NewRemoteSource` on creation for every repository class, including local producers. Existing repository incarnation records are available foundations; there is no equivalent project lifetime in the project model. **[S]** |
 | [Source request/permit](../../internal/artifacts/core/remote/source/source.go), [authorization](../../internal/artifacts/core/remote/source/authority.go) | Request carries subject, access decider, original project and visited incarnations. Permit separates intent and network capability. Production authorization still accepts only `ExternalHTTP`; a project source fails unsupported before cache/network work. **[S]** |
 | [Package source request construction](../../internal/artifacts/adapters/http/pkgroute/source.go) | `Request.Project` already comes from the configured repository's `ProjectKey`, not a client-selected project header. **[S]** |
-| [Source seam](../implementation/source-boundary.md) | Existing source/credential/publication/admission fences are usable foundations, not project-sharing enforcement. Native metadata adapters and Docker have different route seams that P19a must compose. **[S]** |
+| [Source seam](../implementation/source-boundary.md) | Existing source/credential/publication/admission fences are usable foundations, not project-sharing enforcement. Native metadata adapters and Docker have different route seams that P19a composes. **[S]** |
 
 The old design's “P8 baseline” source observations must not be copied as the current P9/P10
 state. Conversely, the existence of P9 identity types must not be reported as effective

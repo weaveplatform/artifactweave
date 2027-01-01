@@ -12,6 +12,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/item"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/layout"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/core/port"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/remote/source"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 )
@@ -177,7 +178,7 @@ func deleteAuthority(ctx context.Context, state selectionState, selection api.Pu
 	for _, path := range paths {
 		if !state.selects(path, selection) || state.request.Access == nil ||
 			!state.request.Access.Allows(accessapi.ResourceArtifact,
-				accessapi.Repo{Key: state.request.Repo.Key, Class: string(repo.Remote)}, path, accessapi.ActionDelete) {
+				port.Target(state.request.Repo), path, accessapi.ActionDelete) {
 			return kernel.ErrForbidden
 		}
 		if err := state.peer.CheckRead(ctx, path); err != nil {

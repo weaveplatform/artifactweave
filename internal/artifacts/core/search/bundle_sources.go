@@ -10,6 +10,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/aql"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/model"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/core/port"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 )
 
@@ -81,7 +82,7 @@ func (b BundleQuery) File(ctx context.Context, repository, path string) (SourceF
 	if err != nil {
 		return SourceFile{}, fmt.Errorf("repository %s of a release bundle source: %w", repository, err)
 	}
-	target := accessapi.Repo{Key: c.Key, Class: string(c.Class)}
+	target := port.Target(c)
 	if !CanBeSource(c) {
 		if !d.AllowsFolder(accessapi.ResourceArtifact, target, "", accessapi.ActionRead) {
 			return SourceFile{}, missing

@@ -162,7 +162,7 @@ func (s DiscoveryScope) Allows(q source.Request) bool {
 		allows = q.Access.Allows
 	}
 	return repo.PatternsOf(q.Repo).Accepts(s.Path, true) && allows(accessapi.ResourceArtifact,
-		accessapi.Repo{Key: q.Repo.Key, Class: string(q.Repo.Class)}, s.Path, accessapi.ActionRead)
+		port.Target(q.Repo), s.Path, accessapi.ActionRead)
 }
 
 func (s DiscoveryScope) valid() bool {

@@ -9,6 +9,7 @@ import (
 
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/core/port"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/remote/source"
 )
 
@@ -137,7 +138,7 @@ func mappedFileAllowed(q source.Request, canonical string) bool {
 	return repo.PatternsOf(q.Repo).Accepts(canonical, false) &&
 		q.Access.Allows(
 			accessapi.ResourceArtifact,
-			accessapi.Repo{Key: q.Repo.Key, Class: string(q.Repo.Class)},
+			port.Target(q.Repo),
 			canonical,
 			accessapi.ActionRead,
 		)
