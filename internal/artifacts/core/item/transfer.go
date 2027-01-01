@@ -164,26 +164,19 @@ func (s *Service) Transfer(ctx context.Context, t Transfer) (TransferResult, err
 				if err := t.From.checkCurrent(ctx, st.src.FullPath(), st.src.Folder, want); err != nil {
 					return err
 				}
-				want := accessapi.ActionWrite
-				if st.replace.ID != 0 && !st.replace.Folder {
-					want |= accessapi.ActionDelete
-				}
-				if err := t.To.checkCurrent(ctx, st.dst, st.src.Folder, want); err != nil {
-					return err
-				}
-				if st.existed && st.src.Folder && t.CanOverwritePath != nil {
-					// Asked as for a file: a folder passes with a right on
-					// any path below it, which replaces nothing here.
-					if err := t.To.checkCurrent(ctx, st.dst, false, accessapi.ActionDelete); err != nil {
-						return err
-					}
-				}
 			}
+			// Before the rights on the target: a promoted file refuses
+			// the request whatever right is missing too.
 			if err := s.protectTransfer(ctx, t, steps, res.held); err != nil {
 				return err
 			}
 			if len(steps) == 0 {
 				return nil
+			}
+			for i := range steps {
+				if err := s.admitCurrent(ctx, t, &steps[i]); err != nil {
+					return err
+				}
 			}
 			return s.withTransferWork(ctx, func(ctx context.Context) error {
 				return s.apply(ctx, t, steps, &res)
@@ -202,6 +195,52 @@ func (s *Service) Transfer(ctx context.Context, t Transfer) (TransferResult, err
 		res.Messages = append(res.Messages, summary(t, res))
 	}
 	return res, nil
+}
+
+// admitCurrent reads again, inside the transaction, what is where st lands,
+// and asks the caller's rights on that. The plan was made before it: an item
+// may have been put there since, which only a caller with the right may
+// replace and whose content is then released, or taken away, whose content
+// must not be released twice.
+func (s *Service) admitCurrent(ctx context.Context, t Transfer, st *step) error {
+	st.existed, st.replace = false, model.Item{}
+	existing, err := s.Store.Items().Get(ctx, t.To.Repo.Key, false, st.dst)
+	switch {
+	case errors.Is(err, kernel.ErrNotFound):
+	case err != nil:
+		return fmt.Errorf("item: target %s: %w", st.dst, err)
+	case t.IfAbsent && !st.src.Folder:
+		// The write itself refuses an item that is there (Transfer.IfAbsent).
+		st.existed = true
+	case existing.Folder != st.src.Folder:
+		return fmt.Errorf("%w: %s:%s was created meanwhile", ErrConflict, t.To.Repo.Key, st.dst)
+	default:
+		st.existed = true
+		if !existing.Folder {
+			st.replace = existing
+		}
+	}
+	want := accessapi.ActionWrite
+	if st.replace.ID != 0 {
+		want |= accessapi.ActionDelete
+	}
+	if err := t.To.checkCurrent(ctx, st.dst, st.src.Folder, want); err != nil {
+		return err
+	}
+	if !st.existed || t.IfAbsent {
+		return nil
+	}
+	if st.src.Folder && t.CanOverwritePath != nil {
+		// Asked as for a file: a folder passes with a right on any path
+		// below it, which replaces nothing here.
+		if err := t.To.checkCurrent(ctx, st.dst, false, accessapi.ActionDelete); err != nil {
+			return err
+		}
+	}
+	if t.keepExisting(st) != "" {
+		return &OverwriteDeniedError{Repo: t.To.Repo.Key, Path: st.dst, User: t.By}
+	}
+	return nil
 }
 
 // transferGates refuses a transfer that no item of either repository could
@@ -1051,6 +1090,10 @@ func (s *Service) moveFile(
 	var protected *artapi.ProtectedError
 	if errors.As(err, &protected) {
 		return protected.Error(), nil
+	}
+	// An item put at to since the check above.
+	if errors.Is(err, ErrOverwriteDenied) {
+		return fmt.Sprintf("%s:%s is taken", c.Key, to), nil
 	}
 	if err != nil {
 		return "", err
