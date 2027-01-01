@@ -1206,6 +1206,34 @@ func (s *Service) Purge(ctx context.Context, t Target) (port.DeleteResult, error
 	return s.remove(ctx, t, "", false)
 }
 
+// PurgeReplaced is Purge of the folder t for content that takes its place,
+// except that lead, the file of the folder that names the rest, such as a
+// tag's manifest, goes to the trash can when a delete would put it there, as
+// deleted by by. BEFORE_DELETE does not run: the write that replaces the
+// folder ran its own gates, before its transaction.
+func (s *Service) PurgeReplaced(ctx context.Context, t Target, lead model.Item, by string) error {
+	trash := !t.Cached
+	if trash {
+		on, err := TrashEnabled(ctx, s.Store)
+		if err != nil {
+			return err
+		}
+		trash = on
+	}
+	//nolint:wrapcheck // the transaction returns ours
+	return s.Store.Tx(ctx, func(ctx context.Context) error {
+		if trash {
+			of := t
+			of.Path = lead.FullPath()
+			if _, err := s.remove(ctx, of, by, true); err != nil {
+				return err
+			}
+		}
+		_, err := s.Purge(ctx, t)
+		return err
+	})
+}
+
 // aroundEvidence returns removed, the items a delete of full affects,
 // without those of the evidence folder when full is the repository's root:
 // a delete of everything in a repository leaves the folder. keep reports

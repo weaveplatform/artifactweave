@@ -335,6 +335,9 @@ profile; registry errors and format policy refusals keep their codes and envelop
     tracked with the remote index filename in the operations guide and #216.
   - Pushing a different manifest over an existing tag needs Delete, as Artifactory's
     Strict Tag Overwrite does, and replaces the folder's contents in one transaction.
+    Unless Tag Retention keeps it, the manifest the tag had goes to the trash can when it is
+    on, at its path in the tag folder and without the image's layers, as captured on
+    JFrog 7.184.0.
     Pushing the identical manifest again changes nothing and needs only Deploy, so a
     repeated `docker push` by a deployer succeeds and the build properties `jf` set on
     the layers stay.

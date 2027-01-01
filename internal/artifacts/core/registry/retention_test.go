@@ -16,6 +16,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem"
 	layout "github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem/docker"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
+	"github.com/weaveplatform/artifactweave/internal/platform/settings"
 )
 
 func ptr(n int) *int { return &n }
@@ -221,6 +222,54 @@ func listOf(hexes ...string) string {
 	}
 	return `{"schemaVersion":2,"mediaType":"` + layout.MediaTypeOCIIndex + `","manifests":[` +
 		strings.Join(ms, ",") + `]}`
+}
+
+// The manifest a push replaces in a tag goes to the trash can with the
+// user who pushed, as captured on JFrog 7.184.0; the image's blobs do not.
+// Nothing goes there while the trash can is off.
+func TestAccOverwrittenTagManifestGoesToTheTrashCan(t *testing.T) {
+	each(t, func(t *testing.T, w *world, _ func() registry.Store) {
+		ctx := context.Background()
+		trashed := func() []string {
+			t.Helper()
+			entries, _, err := w.db.Trash().List(ctx, w.docker.Key, "", kernel.Page{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			var out []string
+			for _, e := range entries {
+				out = append(out, e.Record.Item.FullPath()+" "+e.Record.Item.Actual.SHA256+" "+e.DeletedBy)
+			}
+			return sorted(out)
+		}
+		first, firstDigest := w.image(w.docker, "app", layerA)
+		w.pushTo(w.docker, "app", first, firstDigest, "v1")
+		w.pushTo(w.docker, "app", first, firstDigest, "v1")
+		if got := trashed(); len(got) != 0 {
+			t.Fatalf("pushing the same manifest again trashed %v", got)
+		}
+		second, secondDigest := w.image(w.docker, "app", layerB)
+		w.pushTo(w.docker, "app", second, secondDigest, "v1")
+		want := []string{"app/v1/manifest.json " + firstDigest + " alice"}
+		if diff := cmp.Diff(want, trashed()); diff != "" {
+			t.Fatalf("trash after the overwrite:\n%s", diff)
+		}
+		if got := w.treeOf(w.docker, "app/v1"); got["manifest.json"] != secondDigest {
+			t.Fatalf("the tag holds %v", got)
+		}
+		if b, err := w.db.Blobs().Get(ctx, firstDigest); err != nil || b.Refs != 1 {
+			t.Fatalf("the trashed manifest's content: %+v %v", b, err)
+		}
+
+		if err := w.db.Settings().Put(ctx, settings.SettingTrashcan, model.TrashcanSettings{}); err != nil {
+			t.Fatal(err)
+		}
+		third, thirdDigest := w.image(w.docker, "app", layerC)
+		w.pushTo(w.docker, "app", third, thirdDigest, "v1")
+		if diff := cmp.Diff(want, trashed()); diff != "" {
+			t.Fatalf("trash while it is off:\n%s", diff)
+		}
+	})
 }
 
 // RemoveTag removes a tag folder to the trash can and drops its version;
