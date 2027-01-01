@@ -1112,7 +1112,7 @@ paths:
       x-since: 7.63.2
   /api/v2/promotion/records/{name}/{version}/{created}:
     delete:
-      description: Deletes one promotion record, removes the files it placed and lifts their protection. A file that was at the target with the same content before the promotion stays. Files a `move` removed from an earlier stage are not put back. Needs Read and Create on the release bundle and deploy permission on every target path. Not implemented; answers 501.
+      description: Deletes one promotion record, removes the files it placed and lifts their protection. A file that was at the target with the same content before the promotion stays, and so does one another promotion holds. Files a `move` removed from an earlier stage are not put back. The version's stage then follows its newest remaining completed promotion. Needs Delete on the release bundle, asked before the promotion is looked up, and delete on every path that is removed. The work is done before the answer.
       operationId: deletePromotion
       parameters:
         - description: Required path parameter. The release bundle's name.
@@ -1131,13 +1131,12 @@ paths:
             minLength: 1
             pattern: ^\w[\w\-.+]*$
             type: string
-        - description: Required path parameter. The promotion's creation time in milliseconds since the Unix epoch, as its record gives it in `created_millis`.
+        - description: Required path parameter. The promotion's creation time in milliseconds since the Unix epoch, as its record gives it in `created_millis`. A value that is not a number names no promotion and answers 404.
           in: path
           name: created
           required: true
           schema:
-            format: int64
-            type: integer
+            type: string
         - description: Optional query parameter. The project that owns the release bundle. It selects the storing repository `<project>-release-bundles-v2`; absent or `default` selects `release-bundles-v2`.
           in: query
           name: project
@@ -1150,7 +1149,7 @@ paths:
           required: false
           schema:
             type: string
-        - description: Optional query parameter. Accepted for compatibility; the promotion is deleted before the answer either way.
+        - description: Optional query parameter. The promotion is deleted before the answer either way; `false` answers 204 where the default answers 200.
           in: query
           name: async
           required: false
@@ -1158,7 +1157,9 @@ paths:
             type: boolean
       responses:
         "200":
-          description: The promotion was deleted; no body.
+          description: The promotion was deleted; no body. Sent when `async` is absent or `true`.
+        "204":
+          description: The promotion was deleted. Sent when `async` is `false`.
         "401":
           content:
             application/json:
@@ -1176,15 +1177,15 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: The version has no promotion created at this time.
-        '429':
-          $ref: '#/components/responses/TooManyRequests'
-        "501":
+          description: The version has no promotion created at this time, or does not exist.
+        "409":
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: Not implemented.
+          description: The promotion is still placing its files.
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
       summary: Delete a promotion
@@ -1199,7 +1200,6 @@ paths:
         - query:project
         - query:repository_key
       x-oracle-source: github.com/jfrog/jfrog-client-go lifecycle/services/delete.go (DeleteReleaseBundleVersionPromotion); the reference has no page for it; captured in docs/research/47-release-lifecycle.md, "Delete promotion and rollback"
-      x-tier: stub
     get:
       description: Returns one promotion and the target path of each file it lists. It takes no window. Needs Read on the release bundle.
       operationId: getPromotionDetails
@@ -1370,7 +1370,7 @@ paths:
       x-since: 7.63.2
   /api/v2/promotion/rollback/{name}/{version}:
     post:
-      description: 'Reverses the version''s latest promotion: removes its record and the files it placed, and puts back the files a `move` took from the earlier stage. Needs Read and Create on the release bundle and deploy permission on every target path. Not implemented; answers 501.'
+      description: 'Reverses the version''s latest promotion, the newest completed one: removes its record and the files it placed, and puts back the files a `move` took from the earlier stage, whose promotion is completed again. Needs Read, distribute and Delete on the release bundle, delete on every path that is removed and write on every path a file is put back at. The work is done before the answer.'
       operationId: rollbackPromotion
       parameters:
         - description: Required path parameter. The release bundle's name.
@@ -1389,13 +1389,19 @@ paths:
             minLength: 1
             pattern: ^\w[\w\-.+]*$
             type: string
-        - description: Required query parameter. The stage to roll back from. It must be the stage of the version's latest promotion.
+        - description: Optional query parameter. The stage to roll back from, under its earlier name. It must be the stage of the version's latest promotion, compared with regard to case. One of `from_stage` and `from_environment` must be sent; `from_stage` wins when both are.
           in: query
           name: from_environment
-          required: true
+          required: false
           schema:
             type: string
-        - description: Optional query parameter. When `true`, the default, the request is answered once accepted and the work continues; when `false` it is answered when the work is done.
+        - description: Optional query parameter. The stage to roll back from. See `from_environment`.
+          in: query
+          name: from_stage
+          required: false
+          schema:
+            type: string
+        - description: Optional query parameter. The rollback is done before the answer either way; `false` answers 201 where the default answers 200.
           in: query
           name: async
           required: false
@@ -1427,7 +1433,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PromotionRollback'
-          description: Accepted. Sent when `async` is absent or `true`.
+          description: The promotion was rolled back. Sent when `async` is absent or `true`.
         "201":
           content:
             application/json:
@@ -1439,7 +1445,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: The version's latest promotion is at another stage than `from_environment`.
+          description: No stage was named, the version is unknown or has no completed promotion, its latest promotion is at another stage, or the overwrite strategy is none of the three.
         "401":
           content:
             application/json:
@@ -1457,15 +1463,15 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: The release bundle, version or record does not exist.
-        '429':
-          $ref: '#/components/responses/TooManyRequests'
-        "501":
+          description: Not returned. An unknown version answers 400, as a version without a promotion does.
+        "409":
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: Not implemented.
+          description: A promotion to the stage is still placing its files.
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
       summary: Roll back the latest promotion of a version
@@ -1475,7 +1481,6 @@ paths:
       x-idempotency: key
       x-oracle-source: https://docs.jfrog.com/governance/reference/rollbackpromotion.md
       x-since: 7.63.2
-      x-tier: stub
   /api/v2/promotion/statuses/{name}/{version}/{created}:
     get:
       description: Returns the promotion's status, and what it reported when it failed. Needs Read on the release bundle.
@@ -4974,7 +4979,7 @@ components:
       properties:
         overwrite_strategy:
           default: skip
-          description: 'Optional within this object. What to do when a file the rollback puts back finds other content at its path: `skip` leaves it, `all` and `latest` replace it.'
+          description: 'Optional within this object. What to do when a file the rollback puts back finds other content at its path: `skip`, the default, and `latest` leave it, and the earlier promotion then no longer lists the path; `all` replaces it. Another value is refused once the stage has been checked.'
           enum:
             - all
             - latest

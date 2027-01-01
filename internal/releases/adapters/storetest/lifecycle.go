@@ -32,6 +32,8 @@ func runLifecycle(t *testing.T, newStore Factory) {
 			"PromotedFiles":               testV2PromotedFiles,
 			"Protecting":                  testV2Protecting,
 			"PromotionMarks":              testV2PromotionMarks,
+			"ProtectingBelow":             testV2ProtectingBelow,
+			"DropMoved":                   testV2DropMoved,
 			"ByStage":                     testV2ByStage,
 			"DeleteVersionCascades":       testV2DeleteVersionCascades,
 			"DeletePromotionKeepsVersion": testV2DeletePromotionKeepsVersion,
@@ -754,6 +756,123 @@ func testV2Protecting(t *testing.T, s port.Store) {
 	placed.Status = model.PromotionFailed
 	storekit.Must(t, ps.Update(ctx, placed))
 	sameV2(t, "Protecting after a status change", []model.Promotion{started, placed}, protecting("generic-qa", "a.bin"))
+}
+
+// testV2ProtectingBelow proves the read a folder delete asks: the first
+// held file of a live promotion at or below a folder, path by path.
+func testV2ProtectingBelow(t *testing.T, s port.Store) {
+	ctx := context.Background()
+	ps := s.Promotions()
+	const repo = "release-bundles-v2"
+	app1, app2 := v2Key(repo, "app", "1.0"), v2Key(repo, "app", "2.0")
+	for _, k := range []model.VersionKey{app1, app2} {
+		storekit.Must(t, s.Versions().Create(ctx, fxVersion(k, 0)))
+	}
+	put := func(k model.VersionKey, i int, st model.PromotionStatus, files ...model.PromotedFile) model.Promotion {
+		t.Helper()
+		p := fxPromotion(k, "QA", i)
+		p.Status = st
+		storekit.Must(t, ps.Create(ctx, p))
+		storekit.Must(t, ps.AddFiles(ctx, k, p.Created, files))
+		return p.Normal()
+	}
+	file := func(repository, path string) model.PromotedFile {
+		return model.PromotedFile{Repository: repository, Path: path, SHA256: "aa", PackageType: "generic", Placed: true}
+	}
+	moved, overwritten := file("generic-qa", "dir/a.bin"), file("generic-qa", "dir/b.bin")
+	moved.MovedBy, overwritten.Overwritten = storekit.At(9), true
+	// The paths in one folder, by the kind of row: a move took the first,
+	// a later promotion replaced the second, a failed and a moved
+	// promotion list the third and fourth, and live promotions hold the
+	// rest. "dirx/a.bin" and "dir.bin" share the folder's name as a prefix
+	// and are not below it.
+	put(app1, 1, model.PromotionCompleted, moved, overwritten, file("generic-qa", "dir/e.bin"), file("generic-qa", "dir/sub/f.bin"))
+	put(app1, 2, model.PromotionFailed, file("generic-qa", "dir/c.bin"))
+	put(app1, 3, model.PromotionMoved, file("generic-qa", "dir/d.bin"))
+	put(app2, 4, model.PromotionStarted, file("generic-qa", "dir/e.bin"), file("generic-qa", "dirx/a.bin"), file("generic-qa", "dir.bin"))
+	put(app2, 5, model.PromotionCompleted, file("generic-prod", "dir/a.bin"), file("generic-qa", "top.bin"))
+
+	below := func(repository, folder, after string) string {
+		t.Helper()
+		pr, f, found, err := ps.ProtectingBelow(ctx, repository, folder, after)
+		storekit.Must(t, err)
+		if !found {
+			return ""
+		}
+		return f.Repository + "/" + f.Path + " " + promotionIDs([]model.Promotion{pr})[0]
+	}
+	for _, c := range []struct{ name, repository, folder, after, want string }{
+		{"the first held file of a live promotion, the newest that lists it", "generic-qa", "dir", "", "generic-qa/dir/e.bin app/2.0@4m0s"},
+		{"after that path, the next", "generic-qa", "dir", "dir/e.bin", "generic-qa/dir/sub/f.bin app/1.0@1m0s"},
+		{"after the last, none", "generic-qa", "dir", "dir/sub/f.bin", ""},
+		{"a folder below", "generic-qa", "dir/sub", "", "generic-qa/dir/sub/f.bin app/1.0@1m0s"},
+		{"the file itself", "generic-qa", "dir/e.bin", "", "generic-qa/dir/e.bin app/2.0@4m0s"},
+		{"a name that only starts like the folder", "generic-qa", "dirx", "", "generic-qa/dirx/a.bin app/2.0@4m0s"},
+		{"the root, in path order", "generic-qa", "", "", "generic-qa/dir.bin app/2.0@4m0s"},
+		{"the root after a path", "generic-qa", "", "dirx/a.bin", "generic-qa/top.bin app/2.0@5m0s"},
+		{"another repository", "generic-prod", "", "", "generic-prod/dir/a.bin app/2.0@5m0s"},
+		{"a folder with only rows that hold nothing", "generic-qa", "dir/c.bin", "", ""},
+		{"a folder no promotion lists", "generic-qa", "none", "", ""},
+		{"a repository no promotion lists", "generic-dev", "", "", ""},
+	} {
+		if got := below(c.repository, c.folder, c.after); got != c.want {
+			t.Fatalf("ProtectingBelow, %s = %q, want %q", c.name, got, c.want)
+		}
+	}
+}
+
+// testV2DropMoved proves that the rows one move marked go, of every
+// promotion of the version, and no other row.
+func testV2DropMoved(t *testing.T, s port.Store) {
+	ctx := context.Background()
+	ps := s.Promotions()
+	const repo = "release-bundles-v2"
+	app1, app2 := v2Key(repo, "app", "1.0"), v2Key(repo, "app", "2.0")
+	for _, k := range []model.VersionKey{app1, app2} {
+		storekit.Must(t, s.Versions().Create(ctx, fxVersion(k, 0)))
+	}
+	file := func(path string, movedBy time.Time) model.PromotedFile {
+		f := model.PromotedFile{Repository: "generic-qa", Path: path, SHA256: "aa", PackageType: "generic", Placed: true}
+		if !movedBy.IsZero() {
+			f.MovedBy = model.Millis(movedBy)
+		}
+		return f
+	}
+	put := func(k model.VersionKey, i int, files ...model.PromotedFile) model.Promotion {
+		t.Helper()
+		p := fxPromotion(k, "QA", i)
+		storekit.Must(t, ps.Create(ctx, p))
+		storekit.Must(t, ps.AddFiles(ctx, k, p.Created, files))
+		return p.Normal()
+	}
+	files := func(p model.Promotion) []model.PromotedFile {
+		t.Helper()
+		got, _, err := ps.Files(ctx, p.Key, p.Created, everything)
+		storekit.Must(t, err)
+		return got
+	}
+	by, otherMove := storekit.At(7), storekit.At(8)
+	first := put(app1, 1, file("a.bin", by), file("b.bin", time.Time{}), file("c.bin", otherMove))
+	second := put(app1, 2, file("d.bin", by))
+	// Another version's row with the same mark is another move's.
+	other := put(app2, 3, file("e.bin", by))
+
+	storekit.Must(t, ps.DropMoved(ctx, app1, by))
+	sameV2(t, "the rows another move took and the unmarked stay",
+		[]model.PromotedFile{file("b.bin", time.Time{}), file("c.bin", otherMove)}, files(first))
+	if got := files(second); len(got) != 0 {
+		t.Fatalf("a promotion whose every row the move took keeps %v", got)
+	}
+	sameV2(t, "another version's rows stay", []model.PromotedFile{file("e.bin", by)}, files(other))
+	// The records stay, and a second drop and a mark nobody carries change
+	// nothing.
+	storekit.Must(t, ps.DropMoved(ctx, app1, by))
+	storekit.Must(t, ps.DropMoved(ctx, app1, storekit.At(99)))
+	sameV2(t, "the rows after drops that find nothing",
+		[]model.PromotedFile{file("b.bin", time.Time{}), file("c.bin", otherMove)}, files(first))
+	if _, err := ps.Get(ctx, app1, second.Created); err != nil {
+		t.Fatalf("the promotion whose rows went: %v", err)
+	}
 }
 
 // testV2PromotionMarks proves the two marks a promoted file can carry, and

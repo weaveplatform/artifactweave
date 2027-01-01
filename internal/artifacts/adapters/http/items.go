@@ -62,6 +62,7 @@ func (s ArtifactoryAPI) builds(st Store) *build.Service {
 		Store: st, Blobs: s.cfg.Blobs, Formats: s.Format,
 		AllowDuplicateEntries: s.cfg.AllowDuplicateBuildEntries,
 		Gate:                  s.Gate,
+		Protector:             s.Protector,
 	}
 	if s.cfg.Work != nil {
 		svc.Work = s.cfg.Work

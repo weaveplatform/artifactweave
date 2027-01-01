@@ -210,6 +210,29 @@ func (p faultyPromotions) At(ctx context.Context, repository, path string) ([]mo
 	return p.PromotionStore.At(ctx, repository, path)
 }
 
+func (p faultyPromotions) Delete(ctx context.Context, k model.VersionKey, created time.Time) error {
+	if err := p.s.f.hit("Promotions.Delete"); err != nil {
+		return err
+	}
+	return p.PromotionStore.Delete(ctx, k, created)
+}
+
+func (p faultyPromotions) DropMoved(ctx context.Context, k model.VersionKey, by time.Time) error {
+	if err := p.s.f.hit("Promotions.DropMoved"); err != nil {
+		return err
+	}
+	return p.PromotionStore.DropMoved(ctx, k, by)
+}
+
+func (p faultyPromotions) ProtectingBelow(
+	ctx context.Context, repository, folder, after string,
+) (model.Promotion, model.PromotedFile, bool, error) {
+	if err := p.s.f.hit("Promotions.ProtectingBelow"); err != nil {
+		return model.Promotion{}, model.PromotedFile{}, false, err
+	}
+	return p.PromotionStore.ProtectingBelow(ctx, repository, folder, after)
+}
+
 func (p faultyPromotions) DropFiles(ctx context.Context, k model.VersionKey, created time.Time) error {
 	if err := p.s.f.hit("Promotions.DropFiles"); err != nil {
 		return err
@@ -239,16 +262,16 @@ type held struct {
 	props map[string][]string
 }
 
-// fakeItems is the four calls of artifactsapi.BundleItems a promotion
-// makes, over a map of "<repository>/<path>". A call of another method is
+// fakeItems is the five calls of artifactsapi.BundleItems a promotion and
+// its removal make, over a map of "<repository>/<path>". A call of another method is
 // a nil dereference, which is what a test of this package should get.
 type fakeItems struct {
 	artifactsapi.BundleItems
 	f     *faults
 	files map[string]held
-	// puts and deleted are the paths put and removed, in order, of the
-	// transactions that were not undone.
-	puts, deleted []string
+	// puts, deleted and pruned are the paths put and removed and the
+	// folders pruned, in order, of the transactions that were not undone.
+	puts, deleted, pruned []string
 	// gone are the SHA-256 of content the blob store no longer holds.
 	gone map[string]bool
 	// refuse, when set, is what every Put answers.
@@ -259,8 +282,18 @@ type fakeItems struct {
 }
 
 func (f *fakeItems) snapshot() func() {
-	files, puts, deleted := maps.Clone(f.files), slices.Clone(f.puts), slices.Clone(f.deleted)
-	return func() { f.files, f.puts, f.deleted = files, puts, deleted }
+	files, puts, deleted, pruned := maps.Clone(f.files), slices.Clone(f.puts), slices.Clone(f.deleted), slices.Clone(f.pruned)
+	return func() { f.files, f.puts, f.deleted, f.pruned = files, puts, deleted, pruned }
+}
+
+// PruneFolder records the folder. The fake keeps files alone, so there is
+// no folder to remove.
+func (f *fakeItems) PruneFolder(_ context.Context, repository, path string) error {
+	if err := f.f.hit("Items.PruneFolder"); err != nil {
+		return err
+	}
+	f.pruned = append(f.pruned, repository+"/"+path)
+	return nil
 }
 
 func (f *fakeItems) Put(ctx context.Context, p artifactsapi.BundlePut) error {

@@ -2934,17 +2934,37 @@
     "route": "DELETE /lifecycle/api/v2/promotion/records/{name}/{version}/{created}",
     "spec": "lifecycle.openapi.yaml",
     "operation_id": "deletePromotion",
-    "state": "stub: 501",
-    "contract": "Deletes one promotion record, removes the files it placed and lifts their protection. A file that was at the target with the same content before the promotion stays. Files a `move` removed from an earlier stage are not put back. Needs Read and Create on the release bundle and deploy permission on every target path. Not implemented; answers 501.",
-    "handler": "internal/platform/gen/lifecycle/unimplemented.gen.go",
+    "state": "implemented",
+    "contract": "Deletes one promotion record, removes the files it placed and lifts their protection. A file that was at the target with the same content before the promotion stays, and so does one another promotion holds. Files a `move` removed from an earlier stage are not put back. The version's stage then follows its newest remaining completed promotion. Needs Delete on the release bundle, asked before the promotion is looked up, and delete on every path that is removed. The work is done before the answer.",
+    "handler": "internal/releases/adapters/http/lifecycle_rollback.go: LifecycleAPI.DeletePromotion",
+    "direct_calls": [
+      "a.Promotions.DeletePromotion",
+      "a.Promotions.MayDeletePromotion",
+      "a.refused",
+      "a.scope",
+      "strconv.ParseInt",
+      "time.UnixMilli",
+      "time.UnixMilli().UTC"
+    ],
     "review_family": "release-bundle-v2-promotions",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended natural on path:name, path:version, path:created, query:project, query:repository_key",
+    "effects": "resource-addressed write/delete; additional index, retention, audit or lifecycle effects are possible",
+    "retry": "natural on path:name, path:version, path:created, query:project, query:repository_key: repeating the identical request converges on one state, though the answer may differ; reconcile the target after ambiguous completion; do not send Idempotency-Key",
     "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
-    "pagination_execution": "schema-only; no collection query executes",
+    "pagination_execution": "not a collection",
     "evidence": [
-      "internal/platform/gen/lifecycle/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/releases/adapters/http/lifecycle_promotion.go",
+      "internal/releases/core/lifecycle/service.go",
+      "internal/releases/core/lifecycle/promoter.go",
+      "internal/releases/core/lifecycle/reads.go",
+      "internal/releases/adapters/http/lifecycle_rollback.go",
+      "internal/releases/core/lifecycle/remove.go",
+      "internal/releases/core/lifecycle/rollback.go",
+      "internal/releases/adapters/sql/lifecycle.go",
+      "internal/releases/adapters/storetest/lifecycle.go",
+      "test/server/releases/promote_test.go",
+      "test/server/releases/promotion_remove_test.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
@@ -14863,15 +14883,19 @@
     "effects": "read; downloads may update cache, usage statistics or remote-fetch state",
     "retry": "bounded read retry with deadline/backoff and Retry-After; do not send Idempotency-Key",
     "admission": "shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
-    "pagination_execution": "promote: one transaction that rechecks the caller, locks the version, checks every target path and records the promotion with its work item, then the files placed in transactions of 100, each under the version's lock, the last one completing the promotion and writing the version's stage; lists of a name or a version: filter and order in SQL with OFFSET and LIMIT plus a COUNT; record: one promotion and its placed files; status: one promotion; by stage: the version list's own filter, order and window, the caller's permissions deciding the window; by artifact: the promotions that list one path, read through its index, then permission and window in Go",
+    "pagination_execution": "delete and rollback: one transaction each that rechecks the caller, locks the version, reads what it will remove or put back, asks the caller's rights on those paths, and then drops the promotion's rows before it removes a file, so the protection of promoted files, which is answered from the rows in that transaction, passes it; promote: one transaction that rechecks the caller, locks the version, checks every target path and records the promotion with its work item, then the files placed in transactions of 100, each under the version's lock, the last one completing the promotion and writing the version's stage; lists of a name or a version: filter and order in SQL with OFFSET and LIMIT plus a COUNT; record: one promotion and its placed files; status: one promotion; by stage: the version list's own filter, order and window, the caller's permissions deciding the window; by artifact: the promotions that list one path, read through its index, then permission and window in Go",
     "evidence": [
       "internal/releases/adapters/http/lifecycle_promotion.go",
       "internal/releases/core/lifecycle/service.go",
       "internal/releases/core/lifecycle/promoter.go",
       "internal/releases/core/lifecycle/reads.go",
+      "internal/releases/adapters/http/lifecycle_rollback.go",
+      "internal/releases/core/lifecycle/remove.go",
+      "internal/releases/core/lifecycle/rollback.go",
       "internal/releases/adapters/sql/lifecycle.go",
       "internal/releases/adapters/storetest/lifecycle.go",
       "test/server/releases/promote_test.go",
+      "test/server/releases/promotion_remove_test.go",
       "docs/research/decisions/0043-api-reliability.md",
       "internal/app/limits.go"
     ]
@@ -14899,15 +14923,19 @@
     "response_collections": [
       "200 application/json.promotions[]"
     ],
-    "pagination_execution": "offset (position offset, size limit, next link); release-bundle-v2-promotions: promote: one transaction that rechecks the caller, locks the version, checks every target path and records the promotion with its work item, then the files placed in transactions of 100, each under the version's lock, the last one completing the promotion and writing the version's stage; lists of a name or a version: filter and order in SQL with OFFSET and LIMIT plus a COUNT; record: one promotion and its placed files; status: one promotion; by stage: the version list's own filter, order and window, the caller's permissions deciding the window; by artifact: the promotions that list one path, read through its index, then permission and window in Go",
+    "pagination_execution": "offset (position offset, size limit, next link); release-bundle-v2-promotions: delete and rollback: one transaction each that rechecks the caller, locks the version, reads what it will remove or put back, asks the caller's rights on those paths, and then drops the promotion's rows before it removes a file, so the protection of promoted files, which is answered from the rows in that transaction, passes it; promote: one transaction that rechecks the caller, locks the version, checks every target path and records the promotion with its work item, then the files placed in transactions of 100, each under the version's lock, the last one completing the promotion and writing the version's stage; lists of a name or a version: filter and order in SQL with OFFSET and LIMIT plus a COUNT; record: one promotion and its placed files; status: one promotion; by stage: the version list's own filter, order and window, the caller's permissions deciding the window; by artifact: the promotions that list one path, read through its index, then permission and window in Go",
     "evidence": [
       "internal/releases/adapters/http/lifecycle_promotion.go",
       "internal/releases/core/lifecycle/service.go",
       "internal/releases/core/lifecycle/promoter.go",
       "internal/releases/core/lifecycle/reads.go",
+      "internal/releases/adapters/http/lifecycle_rollback.go",
+      "internal/releases/core/lifecycle/remove.go",
+      "internal/releases/core/lifecycle/rollback.go",
       "internal/releases/adapters/sql/lifecycle.go",
       "internal/releases/adapters/storetest/lifecycle.go",
       "test/server/releases/promote_test.go",
+      "test/server/releases/promotion_remove_test.go",
       "docs/research/decisions/0043-api-reliability.md",
       "internal/app/limits.go"
     ]
@@ -14935,15 +14963,19 @@
     "response_collections": [
       "200 application/json.promotions[]"
     ],
-    "pagination_execution": "offset (position offset, size limit, next link); release-bundle-v2-promotions: promote: one transaction that rechecks the caller, locks the version, checks every target path and records the promotion with its work item, then the files placed in transactions of 100, each under the version's lock, the last one completing the promotion and writing the version's stage; lists of a name or a version: filter and order in SQL with OFFSET and LIMIT plus a COUNT; record: one promotion and its placed files; status: one promotion; by stage: the version list's own filter, order and window, the caller's permissions deciding the window; by artifact: the promotions that list one path, read through its index, then permission and window in Go",
+    "pagination_execution": "offset (position offset, size limit, next link); release-bundle-v2-promotions: delete and rollback: one transaction each that rechecks the caller, locks the version, reads what it will remove or put back, asks the caller's rights on those paths, and then drops the promotion's rows before it removes a file, so the protection of promoted files, which is answered from the rows in that transaction, passes it; promote: one transaction that rechecks the caller, locks the version, checks every target path and records the promotion with its work item, then the files placed in transactions of 100, each under the version's lock, the last one completing the promotion and writing the version's stage; lists of a name or a version: filter and order in SQL with OFFSET and LIMIT plus a COUNT; record: one promotion and its placed files; status: one promotion; by stage: the version list's own filter, order and window, the caller's permissions deciding the window; by artifact: the promotions that list one path, read through its index, then permission and window in Go",
     "evidence": [
       "internal/releases/adapters/http/lifecycle_promotion.go",
       "internal/releases/core/lifecycle/service.go",
       "internal/releases/core/lifecycle/promoter.go",
       "internal/releases/core/lifecycle/reads.go",
+      "internal/releases/adapters/http/lifecycle_rollback.go",
+      "internal/releases/core/lifecycle/remove.go",
+      "internal/releases/core/lifecycle/rollback.go",
       "internal/releases/adapters/sql/lifecycle.go",
       "internal/releases/adapters/storetest/lifecycle.go",
       "test/server/releases/promote_test.go",
+      "test/server/releases/promotion_remove_test.go",
       "docs/research/decisions/0043-api-reliability.md",
       "internal/app/limits.go"
     ]
@@ -14977,9 +15009,13 @@
       "internal/releases/core/lifecycle/service.go",
       "internal/releases/core/lifecycle/promoter.go",
       "internal/releases/core/lifecycle/reads.go",
+      "internal/releases/adapters/http/lifecycle_rollback.go",
+      "internal/releases/core/lifecycle/remove.go",
+      "internal/releases/core/lifecycle/rollback.go",
       "internal/releases/adapters/sql/lifecycle.go",
       "internal/releases/adapters/storetest/lifecycle.go",
       "test/server/releases/promote_test.go",
+      "test/server/releases/promotion_remove_test.go",
       "docs/research/decisions/0043-api-reliability.md",
       "internal/app/limits.go"
     ]
@@ -15012,15 +15048,19 @@
     "response_collections": [
       "200 application/json.promotions[]"
     ],
-    "pagination_execution": "offset (position offset, size limit, next link); release-bundle-v2-promotions: promote: one transaction that rechecks the caller, locks the version, checks every target path and records the promotion with its work item, then the files placed in transactions of 100, each under the version's lock, the last one completing the promotion and writing the version's stage; lists of a name or a version: filter and order in SQL with OFFSET and LIMIT plus a COUNT; record: one promotion and its placed files; status: one promotion; by stage: the version list's own filter, order and window, the caller's permissions deciding the window; by artifact: the promotions that list one path, read through its index, then permission and window in Go",
+    "pagination_execution": "offset (position offset, size limit, next link); release-bundle-v2-promotions: delete and rollback: one transaction each that rechecks the caller, locks the version, reads what it will remove or put back, asks the caller's rights on those paths, and then drops the promotion's rows before it removes a file, so the protection of promoted files, which is answered from the rows in that transaction, passes it; promote: one transaction that rechecks the caller, locks the version, checks every target path and records the promotion with its work item, then the files placed in transactions of 100, each under the version's lock, the last one completing the promotion and writing the version's stage; lists of a name or a version: filter and order in SQL with OFFSET and LIMIT plus a COUNT; record: one promotion and its placed files; status: one promotion; by stage: the version list's own filter, order and window, the caller's permissions deciding the window; by artifact: the promotions that list one path, read through its index, then permission and window in Go",
     "evidence": [
       "internal/releases/adapters/http/lifecycle_promotion.go",
       "internal/releases/core/lifecycle/service.go",
       "internal/releases/core/lifecycle/promoter.go",
       "internal/releases/core/lifecycle/reads.go",
+      "internal/releases/adapters/http/lifecycle_rollback.go",
+      "internal/releases/core/lifecycle/remove.go",
+      "internal/releases/core/lifecycle/rollback.go",
       "internal/releases/adapters/sql/lifecycle.go",
       "internal/releases/adapters/storetest/lifecycle.go",
       "test/server/releases/promote_test.go",
+      "test/server/releases/promotion_remove_test.go",
       "docs/research/decisions/0043-api-reliability.md",
       "internal/app/limits.go"
     ]
@@ -15050,9 +15090,13 @@
       "internal/releases/core/lifecycle/service.go",
       "internal/releases/core/lifecycle/promoter.go",
       "internal/releases/core/lifecycle/reads.go",
+      "internal/releases/adapters/http/lifecycle_rollback.go",
+      "internal/releases/core/lifecycle/remove.go",
+      "internal/releases/core/lifecycle/rollback.go",
       "internal/releases/adapters/sql/lifecycle.go",
       "internal/releases/adapters/storetest/lifecycle.go",
       "test/server/releases/promote_test.go",
+      "test/server/releases/promotion_remove_test.go",
       "docs/research/decisions/0043-api-reliability.md",
       "internal/app/limits.go"
     ]
@@ -15075,15 +15119,19 @@
     "response_collections": [
       "200 application/json.promotions[]"
     ],
-    "pagination_execution": "offset (position offset, size limit, next link); release-bundle-v2-promotions: promote: one transaction that rechecks the caller, locks the version, checks every target path and records the promotion with its work item, then the files placed in transactions of 100, each under the version's lock, the last one completing the promotion and writing the version's stage; lists of a name or a version: filter and order in SQL with OFFSET and LIMIT plus a COUNT; record: one promotion and its placed files; status: one promotion; by stage: the version list's own filter, order and window, the caller's permissions deciding the window; by artifact: the promotions that list one path, read through its index, then permission and window in Go",
+    "pagination_execution": "offset (position offset, size limit, next link); release-bundle-v2-promotions: delete and rollback: one transaction each that rechecks the caller, locks the version, reads what it will remove or put back, asks the caller's rights on those paths, and then drops the promotion's rows before it removes a file, so the protection of promoted files, which is answered from the rows in that transaction, passes it; promote: one transaction that rechecks the caller, locks the version, checks every target path and records the promotion with its work item, then the files placed in transactions of 100, each under the version's lock, the last one completing the promotion and writing the version's stage; lists of a name or a version: filter and order in SQL with OFFSET and LIMIT plus a COUNT; record: one promotion and its placed files; status: one promotion; by stage: the version list's own filter, order and window, the caller's permissions deciding the window; by artifact: the promotions that list one path, read through its index, then permission and window in Go",
     "evidence": [
       "internal/releases/adapters/http/lifecycle_promotion.go",
       "internal/releases/core/lifecycle/service.go",
       "internal/releases/core/lifecycle/promoter.go",
       "internal/releases/core/lifecycle/reads.go",
+      "internal/releases/adapters/http/lifecycle_rollback.go",
+      "internal/releases/core/lifecycle/remove.go",
+      "internal/releases/core/lifecycle/rollback.go",
       "internal/releases/adapters/sql/lifecycle.go",
       "internal/releases/adapters/storetest/lifecycle.go",
       "test/server/releases/promote_test.go",
+      "test/server/releases/promotion_remove_test.go",
       "docs/research/decisions/0043-api-reliability.md",
       "internal/app/limits.go"
     ]
@@ -26545,9 +26593,13 @@
       "internal/releases/core/lifecycle/service.go",
       "internal/releases/core/lifecycle/promoter.go",
       "internal/releases/core/lifecycle/reads.go",
+      "internal/releases/adapters/http/lifecycle_rollback.go",
+      "internal/releases/core/lifecycle/remove.go",
+      "internal/releases/core/lifecycle/rollback.go",
       "internal/releases/adapters/sql/lifecycle.go",
       "internal/releases/adapters/storetest/lifecycle.go",
       "test/server/releases/promote_test.go",
+      "test/server/releases/promotion_remove_test.go",
       "docs/research/decisions/0043-api-reliability.md",
       "internal/app/limits.go"
     ]
@@ -26556,17 +26608,36 @@
     "route": "POST /lifecycle/api/v2/promotion/rollback/{name}/{version}",
     "spec": "lifecycle.openapi.yaml",
     "operation_id": "rollbackPromotion",
-    "state": "stub: 501",
-    "contract": "Reverses the version's latest promotion: removes its record and the files it placed, and puts back the files a `move` took from the earlier stage. Needs Read and Create on the release bundle and deploy permission on every target path. Not implemented; answers 501.",
-    "handler": "internal/platform/gen/lifecycle/unimplemented.gen.go",
+    "state": "implemented",
+    "contract": "Reverses the version's latest promotion, the newest completed one: removes its record and the files it placed, and puts back the files a `move` took from the earlier stage, whose promotion is completed again. Needs Read, distribute and Delete on the release bundle, delete on every path that is removed and write on every path a file is put back at. The work is done before the answer.",
+    "handler": "internal/releases/adapters/http/lifecycle_rollback.go: LifecycleAPI.RollbackPromotion",
+    "direct_calls": [
+      "a.Promotions.RollbackPromotion",
+      "a.refused",
+      "a.scope",
+      "httpkit.Deref",
+      "lifecyclegen.RollbackPromotion200JSONResponse",
+      "lifecyclegen.RollbackPromotion201JSONResponse"
+    ],
     "review_family": "release-bundle-v2-promotions",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended key",
+    "effects": "resource mutation/action; see served contract and handler calls",
+    "retry": "key: Idempotency-Key not accepted yet and answers 400; reconcile ambiguous completion before retrying",
     "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
-    "pagination_execution": "schema-only; no collection query executes",
+    "pagination_execution": "not a collection",
     "evidence": [
-      "internal/platform/gen/lifecycle/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/releases/adapters/http/lifecycle_promotion.go",
+      "internal/releases/core/lifecycle/service.go",
+      "internal/releases/core/lifecycle/promoter.go",
+      "internal/releases/core/lifecycle/reads.go",
+      "internal/releases/adapters/http/lifecycle_rollback.go",
+      "internal/releases/core/lifecycle/remove.go",
+      "internal/releases/core/lifecycle/rollback.go",
+      "internal/releases/adapters/sql/lifecycle.go",
+      "internal/releases/adapters/storetest/lifecycle.go",
+      "test/server/releases/promote_test.go",
+      "test/server/releases/promotion_remove_test.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {

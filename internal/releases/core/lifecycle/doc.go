@@ -1,7 +1,8 @@
 // Package lifecycle promotes release bundle v2 versions to the stages of a
 // lifecycle: it chooses the repositories and the files of a promotion,
-// records it, places the files as one work item, and reads the promotions
-// back.
+// records it, places the files as one work item, reads the promotions
+// back, deletes a promotion, rolls a version back to its earlier stage,
+// and answers which files a promotion protects.
 //
 // # Role
 //
@@ -53,6 +54,17 @@
 //     promotion MOVED and removes the files it placed. A promotion that
 //     fails ends FAILED with its rows dropped and the files it placed
 //     removed.
+//   - DeletePromotion, RemoveAll (remove.go) and RollbackPromotion
+//     (rollback.go): each one transaction that changes the rows, then the
+//     files, then the version's stage. DeletePromotion removes one
+//     promotion, RemoveAll every promotion of a version that is deleted,
+//     and RollbackPromotion the newest COMPLETED one, putting back at the
+//     earlier stage what its move took. A rollback's strategy "all"
+//     replaces other content there; "skip" and "latest" leave it.
+//   - Protector (protect.go): the answer the artifacts module asks for in
+//     the transaction of a write or a removal: the newest live promotion
+//     that holds the file with its present content, or for a folder the
+//     first such file below it.
 //   - The reads (reads.go): Promotions, Promotion, Status and
 //     PromotedFiles for a bundle the caller may read; ByStage and
 //     ByArtifact, which refuse no caller and leave out what the caller may
@@ -64,6 +76,11 @@
 //     version is looked up and again in the transaction that records the
 //     promotion; write and annotate on every target path; and delete on a
 //     path whose other content is replaced (decision 79 as replaced).
+//     Deleting a promotion needs Delete on the bundle and delete on each
+//     path it removes; a rollback needs Read, distribute and Delete on the
+//     bundle and, on the paths it changes, what placing and removing need.
+//   - A promotion that is STARTED is neither deleted nor rolled back: its
+//     work could place files after the rows that protect them are gone.
 //   - Rows before files: wherever a file a promotion lists is removed or
 //     replaced (a move, a failure, an "all" replacement), the row is
 //     dropped or marked first and the file changed after, in one
@@ -98,7 +115,7 @@
 //
 // # Status
 //
-// Promotion and its reads are implemented (PRO-01). Protection of promoted
-// files, deleting a promotion and rollback, promotion evidence and webhook
-// events are planned (plan P24, task 2).
+// Promotion and its reads are implemented (PRO-01), as are the protection
+// of promoted files, deleting a promotion and rollback (PRO-02, #2846).
+// Promotion evidence and webhook events are planned (plan P24, task 2).
 package lifecycle

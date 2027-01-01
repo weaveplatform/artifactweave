@@ -154,6 +154,12 @@ func (s *Service) Transfer(ctx context.Context, t Transfer) (TransferResult, err
 			res.Files++
 		}
 	}
+	if t.Dry && len(steps) > 0 {
+		// A dry run reports what the transfer would answer.
+		if err := s.protectTransfer(ctx, t, steps); err != nil {
+			return TransferResult{}, err
+		}
+	}
 	if !t.Dry && len(steps) > 0 {
 		if err := s.Store.Tx(ctx, func(ctx context.Context) error {
 			want := accessapi.ActionRead
@@ -174,6 +180,9 @@ func (s *Service) Transfer(ctx context.Context, t Transfer) (TransferResult, err
 				if err := t.To.checkCurrent(ctx, st.dst, st.src.Folder, want); err != nil {
 					return err
 				}
+			}
+			if err := s.protectTransfer(ctx, t, steps); err != nil {
+				return err
 			}
 			return s.withTransferWork(ctx, func(ctx context.Context) error {
 				return s.apply(ctx, t, steps, &res)
@@ -939,12 +948,27 @@ func (s *Service) moveFile(
 	case !errors.Is(err, kernel.ErrNotFound):
 		return "", fmt.Errorf("item: get %s: %w", to, err)
 	}
+	// A promoted file stays where it is, and the format's work goes on:
+	// the refusal is the reason the file did not move. Asked before the
+	// transfer, so that no transaction of it fails inside the format's.
+	refusal, err := s.protectedFile(ctx, c.Key, false, strings.Trim(from, "/"))
+	if err != nil {
+		return "", err
+	}
+	if refusal != nil {
+		return refusal.Error(), nil
+	}
 	// A format moves its own files (npm's work, a Terraform state's
 	// history): the server's move, which no BEFORE_MOVE worker guards, and
 	// often inside the format's transaction (HOOK-04).
 	res, err := s.Transfer(artifactevents.WithServerWrite(ctx), Transfer{
 		From: Target{Repo: c, Path: from}, To: Target{Repo: c, Path: to}, Move: true, By: by,
 	})
+	// A file that became protected since the check above.
+	var protected *artapi.ProtectedError
+	if errors.As(err, &protected) {
+		return protected.Error(), nil
+	}
 	if err != nil {
 		return "", err
 	}

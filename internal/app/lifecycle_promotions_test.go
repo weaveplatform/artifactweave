@@ -7,6 +7,7 @@ const (
 	promotionStatuses = "/lifecycle/api/v2/promotion/statuses"
 	promotionByStage  = "/lifecycle/api/v2/promotion/release-bundles-by-environment"
 	promotionByFile   = "/lifecycle/api/v2/promotion/libs-local/rb2/app.txt"
+	promotionRollback = "/lifecycle/api/v2/promotion/rollback"
 
 	promotionCreate      = "POST " + promotionRecords + "/{name}/{version}"
 	promotionsOfVersion  = "GET " + promotionRecords + "/{name}/{version}"
@@ -15,9 +16,12 @@ const (
 	promotionStatus      = "GET " + promotionStatuses + "/{name}/{version}/{created}"
 	promotionsAtStage    = "GET " + promotionByStage + "/{environment}"
 	promotionsByArtifact = "GET /lifecycle/api/v2/promotion/{repositoryPath}"
+	promotionDelete      = "DELETE " + promotionRecords + "/{name}/{version}/{created}"
+	promotionRollBack    = "POST " + promotionRollback + "/{name}/{version}"
 )
 
-// lifecyclePromotionStatusPart: the promotion and its six reads (PRO-01).
+// lifecyclePromotionStatusPart: the promotion and its six reads (PRO-01),
+// the delete of a promotion and the rollback (PRO-02).
 // The fixture stores no release bundle v2 version. An operation that names
 // a bundle asks its permission before it looks anything up, so the user is
 // refused and the administrator gets the answer of a version that is
@@ -28,6 +32,7 @@ var lifecyclePromotionStatusPart = statusPart{
 	generated: map[string]bool{
 		promotionCreate: true, promotionsOfVersion: true, promotionsOfName: true,
 		promotionDetails: true, promotionStatus: true, promotionsAtStage: true,
+		promotionDelete: true, promotionRollBack: true,
 	},
 	handwritten: map[string]bool{promotionsByArtifact: true},
 	rows: func() []statusCase {
@@ -38,6 +43,7 @@ var lifecyclePromotionStatusPart = statusPart{
 			status  = promotionStatuses + "/st-app/1.0.0/1798658758255"
 			atStage = promotionByStage + "/DEV"
 			toDev   = `{"stage":"DEV"}`
+			back    = promotionRollback + "/st-app/1.0.0"
 		)
 		return []statusCase{
 			{promotionCreate, version, "admin", toDev, 404},
@@ -76,6 +82,26 @@ var lifecyclePromotionStatusPart = statusPart{
 			{promotionDetails, details, "", "", 401},
 			{promotionDetails, details, "anonymous", "", 401},
 
+			// A version that is absent answers as a promotion that is.
+			{promotionDelete, details, "admin", "", 404},
+			{promotionDelete, details + "?async=false", "admin", "", 404},
+			{promotionDelete, version + "/soon", "admin", "", 404},
+			{promotionDelete, details, "user", "", 403},
+			{promotionDelete, version + "/soon", "user", "", 403},
+			{promotionDelete, details, "", "", 401},
+			{promotionDelete, details, "anonymous", "", 401},
+
+			// A version that is absent answers as one that was never
+			// promoted, and the permission is asked before the stage.
+			{promotionRollBack, back + "?from_stage=DEV", "admin", "", 400},
+			{promotionRollBack, back + "?from_environment=DEV&async=false", "admin", `{"overwrite_strategy":"all"}`, 400},
+			{promotionRollBack, back, "admin", "", 400},
+			{promotionRollBack, back + "?from_stage=DEV", "admin", `{`, 400},
+			{promotionRollBack, back + "?from_stage=DEV", "user", "", 403},
+			{promotionRollBack, back, "user", "", 403},
+			{promotionRollBack, back + "?from_stage=DEV", "", "", 401},
+			{promotionRollBack, back + "?from_stage=DEV", "anonymous", "", 401},
+
 			{promotionStatus, status, "admin", "", 404},
 			{promotionStatus, promotionStatuses + "/st-app/1.0.0/soon", "admin", "", 404},
 			{promotionStatus, status, "user", "", 403},
@@ -106,8 +132,11 @@ var lifecyclePromotionStatusPart = statusPart{
 // section of the permissions, where no principal of the matrix holds
 // anything, so the rule is the administrators' (lifecycleMatrixRows). The
 // two reads that name no bundle answer every signed-in caller with the
-// entries that caller may read. TestAccPromotePermissions has the holders
-// of each right.
+// entries that caller may read. Deleting a promotion needs Delete on the
+// bundle and a rollback Read, distribute and Delete, which the same
+// principals hold. TestAccPromotePermissions and
+// TestAccPromotionDeleteAndRollbackPermissions have the holders of each
+// right.
 func lifecyclePromotionMatrixRows() []matrixRow {
 	return []matrixRow{
 		row(promotionCreate, promotionRecords+"/m-{p}/1", `{"stage":"DEV"}`, administrators, http.StatusNotFound),
@@ -115,6 +144,8 @@ func lifecyclePromotionMatrixRows() []matrixRow {
 		row(promotionsOfName, promotionRecords+"/m-{p}", "", administrators, http.StatusOK),
 		row(promotionDetails, promotionRecords+"/m-{p}/1/1798658758255", "", administrators, http.StatusNotFound),
 		row(promotionStatus, promotionStatuses+"/m-{p}/1/1798658758255", "", administrators, http.StatusNotFound),
+		row(promotionDelete, promotionRecords+"/m-{p}/1/1798658758255", "", administrators, http.StatusNotFound),
+		row(promotionRollBack, promotionRollback+"/m-{p}/1?from_stage=DEV", "", administrators, http.StatusBadRequest),
 		row(promotionsAtStage, promotionByStage+"/DEV", "", signedIn, http.StatusOK),
 		row(promotionsByArtifact, promotionByFile, "", signedIn, http.StatusOK),
 	}

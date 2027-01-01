@@ -846,6 +846,52 @@ func promotedFileHolders(file *model.PromotedFile) ([]any, func()) {
 	}
 }
 
+func (p promotionStore) ProtectingBelow(
+	ctx context.Context, repository, folder, after string,
+) (model.Promotion, model.PromotedFile, bool, error) {
+	cols := make([]string, len(promotionCols))
+	for i, c := range promotionCols {
+		cols[i] = "p." + c
+	}
+	where := "f.target_repository = ? AND f.target_path > ? AND f.moved_by_ms IS NULL AND f.overwritten = FALSE" +
+		" AND p.status IN (?, ?)"
+	args := []any{repository, after, string(model.PromotionStarted), string(model.PromotionCompleted)}
+	if folder != "" {
+		where += " AND (f.target_path = ? OR " + p.s.startsWith("f.target_path") + ")"
+		args = append(args, folder, folder+"/")
+	}
+	var (
+		pr    model.Promotion
+		file  model.PromotedFile
+		found bool
+	)
+	err := p.s.Rows(ctx, "find the first protected file below a folder",
+		"SELECT "+promotedFileCols+", "+strings.Join(cols, ", ")+" FROM release_bundle_v2_promotions p"+
+			" JOIN release_bundle_v2_promoted_files f ON f.repository = p.repository AND f.name = p.name"+
+			" AND f.version = p.version AND f.created_ms = p.created_ms"+
+			" WHERE "+where+
+			" ORDER BY f.target_path, p.created_ms DESC, p.repository, p.name, p.version LIMIT 1",
+		args,
+		func(r *sql.Rows) error {
+			holders, fill := promotedFileHolders(&file)
+			row, err := scanPromotion(prefixed{r, holders})
+			if err != nil {
+				return err
+			}
+			fill()
+			pr, found = row, true
+			return nil
+		})
+	return pr, file, found, err
+}
+
+func (p promotionStore) DropMoved(ctx context.Context, k model.VersionKey, by time.Time) error {
+	_, err := p.s.Exec(ctx, "drop the promoted files of "+k.String()+" a move took",
+		"DELETE FROM release_bundle_v2_promoted_files WHERE repository = ? AND name = ? AND version = ?"+
+			" AND moved_by_ms = ?", k.Repository, k.Name, k.Version, millis(by))
+	return err
+}
+
 func (p promotionStore) DropFiles(ctx context.Context, k model.VersionKey, created time.Time) error {
 	return p.s.Tx(ctx, func(ctx context.Context) error {
 		if err := p.requirePromotion(ctx, k, created); err != nil {

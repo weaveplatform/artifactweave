@@ -61,7 +61,10 @@ type world struct {
 	queue     *work.Queue
 	access    accessapi.API
 	artifacts artifactsapi.API
-	module    *releases.Module
+	// art is the artifacts module behind artifacts, for a test that runs
+	// the derived work of a format.
+	art    *artifacts.Module
+	module *releases.Module
 	// clock is the time the module deletes and purges at. It stands still
 	// unless a test moves it, so a deletion's time is the test's.
 	clock time.Time
@@ -137,7 +140,7 @@ func newWorld(t *testing.T, st harness.Store, tune ...func(*releases.Deps)) *wor
 		t.Fatal(err)
 	}
 	t.Cleanup(art.Close)
-	w.artifacts = art.API()
+	w.art, w.artifacts = art, art.API()
 	deps := worldDeps(w)
 	for _, f := range tune {
 		f(&deps)
@@ -150,6 +153,12 @@ func newWorld(t *testing.T, st harness.Store, tune ...func(*releases.Deps)) *wor
 		t.Fatal(err)
 	}
 	w.module = module
+	// As the server does once both modules exist: the artifacts module's
+	// own item services ask which files a promotion holds, and the
+	// router's ask through Releases.
+	if p := module.Protector(); p != nil {
+		art.RegisterProtector(p)
+	}
 	w.h = harness.Router(harness.Config{Store: st, Blobs: blobs, Auth: auth, Releases: module})
 
 	const all = "**"

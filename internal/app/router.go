@@ -187,6 +187,12 @@ type RouterConfig struct {
 	// (artifacts.Module.Gate): the workers module's, which the download
 	// routes consult (HOOK-01). Nil lets every download proceed.
 	Gate artifactsapi.Gate
+	// Protector says which files a promotion of a release bundle v2
+	// version holds (artifacts.Module.Protector): the item services built
+	// for each request refuse a delete, a write over and a move of such a
+	// file. Nil asks Releases for its own when that is set, and protects
+	// nothing otherwise.
+	Protector artifactsapi.ItemProtector
 	// AfterHook is the after-action hook the artifacts module holds
 	// (artifacts.Module.AfterHook): the workers module's, which the
 	// download routes hand their outcomes to (HOOK-09). Nil stages nothing.
@@ -459,9 +465,11 @@ func newRegistry(cfg RouterConfig, kit *itemkit.Kit) *dockerhttp.Registry {
 			return kit.GateDownload(w, r, itemkit.DownloadTarget{Repo: c, Path: p})
 		},
 		// A push asks the item gates (HOOK-03); their refusal is DENIED.
-		Gate:     cfg.Gate,
-		Tokens:   cfg.Access.Tokens,
-		Identity: cfg.Access.Identity,
+		Gate: cfg.Gate,
+		// A push can replace a tag's manifest, which a promotion may hold.
+		Protector: protectorOf(cfg),
+		Tokens:    cfg.Access.Tokens,
+		Identity:  cfg.Access.Identity,
 		CurrentAccess: func(ctx context.Context) (kernel.Principal, accessapi.Decider, error) {
 			p, a, err := kit.CurrentAccess(ctx)
 			if err != nil {
@@ -777,6 +785,7 @@ func kitDeps(cfg RouterConfig) itemkit.Deps {
 		EnforceIdenticalChecksumDeploy: cfg.EnforceIdenticalChecksumDeploy,
 		EdgeRole:                       cfg.EdgeRole,
 		Gate:                           cfg.Gate,
+		Protector:                      protectorOf(cfg),
 		After:                          cfg.AfterHook,
 		Remote:                         cfg.RemoteHooks,
 		Logger:                         cfg.Logger,
@@ -792,6 +801,16 @@ func kitDeps(cfg RouterConfig) itemkit.Deps {
 		d.ManifestAnnotations = cfg.Releases.ManifestAnnotations()
 	}
 	return d
+}
+
+// protectorOf returns the protector of promoted files the router's item
+// services ask: cfg's own, or else the releases module's. A router without
+// either gets a nil interface, which protects nothing.
+func protectorOf(cfg RouterConfig) artifactsapi.ItemProtector {
+	if cfg.Protector != nil || cfg.Releases == nil {
+		return cfg.Protector
+	}
+	return cfg.Releases.Protector()
 }
 
 // newKit returns the item kit over cfg (kitDeps), for the root's handlers

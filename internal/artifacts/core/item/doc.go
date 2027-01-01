@@ -114,6 +114,15 @@
 //
 // # Status
 //
+// P24 PRO-02 (#2846): protection of promoted files (protection.go). With
+// Service.Protector set, a deploy, a checksum deploy, an exploded entry, a
+// trash or archive restore, a delete and a copy or move ask in their own
+// transaction, after the permission, whether a promotion holds the file
+// they would replace or remove, and are refused with a 409
+// format.RejectionError that wraps *artifactsapi.ProtectedError. Files a
+// format derives, remote caches and changes from a federation member are
+// not asked about. protection_test.go: one test per kind of operation.
+//
 // P23 LIFE-02 (#2784): evidence in a federated repository (federated.go).
 // The feed and ListFederated leave evidence.verdict out, and a change to it
 // alone is not fed. ApplyFederated and DeleteFederated on an evidence path

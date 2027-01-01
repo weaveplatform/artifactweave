@@ -66,7 +66,10 @@
 // deleted list, the restore, the purge and a deleted storing repository.
 // PRO-01 (#2845): the promotion of a version to a stage, its refusals,
 // targets, overwrite strategies, move, permissions, failure and resumption,
-// the promotion of a draft, and the six promotion reads.
+// the promotion of a draft, and the six promotion reads. What protects a
+// promoted file from deletes, deploys, copies, moves and package routes,
+// and what removes the protection: the delete of a promotion, a rollback
+// and the delete of the version.
 //
 // # Testing
 //
@@ -117,6 +120,10 @@
 // TestAccPromotionReads, TestAccPromotePermissions,
 // TestAccPromoteFailureAndResume, TestAccPromoteAfterSourceDeleted,
 // TestAccPromoteFinalizesDraft and TestAccPromoteDraftSnapshotFailure.
+// promotion_remove_test.go: TestAccProtectedFileDelete,
+// TestAccProtectedFileDeploy, TestAccProtectedFileTransfer,
+// TestAccSourceFileNotProtected, TestAccProtectedPackageFile, and the
+// TestAccPromotionDelete and TestAccPromotionRollback suites.
 // TestAccPromoteFailureAndResume and TestAccPromoteDraftSnapshotFailure
 // replace the module's BundleItems by one whose Put a test can fail. The
 // wiring of the module in

@@ -116,7 +116,9 @@
 //     any, its messages, after Read on the bundle.
 //     lifecycle_promotion.go serves the promotion of a version,
 //     CreatePromotion, whose form it checks before core/lifecycle's
-//     Service is asked, and the six promotion reads. The read of the
+//     Service is asked, and the six promotion reads. lifecycle_rollback.go
+//     serves DeletePromotion and RollbackPromotion, whose status depends on
+//     async alone: both have finished their work when they answer. The read of the
 //     promotions that list a file takes a repository path of any depth,
 //     which the generated server cannot route, so RegisterRoutes mounts it
 //     by hand. Its
@@ -207,5 +209,7 @@
 // TestUnitLifecyclePromotionLists, TestUnitLifecyclePromotionRecord,
 // TestUnitLifecyclePromotionsByStage, TestUnitLifecyclePromotionsByArtifact,
 // TestUnitLifecyclePromotionOrder and
-// TestUnitLifecyclePromotionsWithoutService).
+// TestUnitLifecyclePromotionsWithoutService). PRO-02 (#2846) serves the
+// delete of a promotion and the rollback (lifecycle_rollback.go and its
+// tests; promotion_remove_test.go in test/server/releases).
 package releaseshttp

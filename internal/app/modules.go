@@ -355,6 +355,12 @@ func buildModules(ctx context.Context, cfg config.Config, d moduleDeps) (modules
 	// The gate is artifacts' contract and workers' implementation, so it is
 	// registered here, where both modules exist (decision 0044).
 	art.RegisterGate(wrk.Gates())
+	// Likewise the protection of promoted files: artifacts' contract, the
+	// releases module's answer. Set only when there is one, so that the
+	// item services keep a nil interface otherwise.
+	if p := rel.Protector(); p != nil {
+		art.RegisterProtector(p)
+	}
 	// And the after-download hook (HOOK-09): artifacts' contract, workers'
 	// implementation.
 	art.RegisterAfterHook(wrk.AfterHook())

@@ -226,6 +226,18 @@ type PromotionStore interface {
 	// repository with the file it lists there, marked or not: what decides
 	// whether a file at the path is one promotion's to remove or replace.
 	At(ctx context.Context, repository, path string) ([]model.PromotionFile, error)
+	// ProtectingBelow returns the first file at or below folder of
+	// repository, "" for its root, whose path sorts after after, that a
+	// STARTED or COMPLETED promotion lists and that no move took and no
+	// later promotion replaced, with that promotion: the newest when
+	// several list the path. Files come in the order of their paths, so a
+	// caller that finds the file is not the one the row names asks again
+	// with the row's path as after.
+	ProtectingBelow(ctx context.Context, repository, folder, after string) (model.Promotion, model.PromotedFile, bool, error)
+	// DropMoved forgets every file of the version's promotions that the
+	// move of the promotion created at by took: what the deletion of that
+	// promotion leaves of the files it removed.
+	DropMoved(ctx context.Context, k model.VersionKey, by time.Time) error
 	// DropFiles forgets every file of the promotion and keeps its record:
 	// what a promotion that failed lists. kernel.ErrNotFound when the
 	// promotion does not exist.

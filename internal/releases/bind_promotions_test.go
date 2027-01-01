@@ -58,6 +58,18 @@ func TestUnitPromotionsBinding(t *testing.T) {
 	if _, _, l := m.HTTP(); l.Promotions == nil {
 		t.Fatalf("the Lifecycle partial is %+v", l)
 	}
+	// The delete of a version takes its promotions with it, and the
+	// artifacts module is told which files they hold.
+	if d := m.deleter(); d.Promotions == nil {
+		t.Fatalf("the deleter of a module that promotes is %+v", d)
+	}
+	if p, ok := m.Protector().(lifecycle.Protector); !ok || p.Store == nil || p.Items == nil {
+		t.Fatalf("the protector is %+v", m.Protector())
+	}
+	var none *Module
+	if none.Protector() != nil {
+		t.Fatal("no module has a protector")
+	}
 
 	for name, strip := range map[string]func(*Deps){
 		"the stages":               func(d *Deps) { d.Access.Stages = nil },
@@ -75,6 +87,15 @@ func TestUnitPromotionsBinding(t *testing.T) {
 		}
 		if _, _, l := m.HTTP(); l.Promotions != nil {
 			t.Errorf("the Lifecycle partial has a promotion service without %s", name)
+		}
+		// Only the content writes decide what removes a deleted version's
+		// promotions, and the protector: what was promoted before is still
+		// there in a module that can promote no more.
+		if got := m.deleter().Promotions != nil; got != (d.BundleItems != nil) {
+			t.Errorf("without %s the deleter removes promotions: %v", name, got)
+		}
+		if got := m.Protector() != nil; got != (d.BundleItems != nil) {
+			t.Errorf("without %s the module has a protector: %v", name, got)
 		}
 	}
 

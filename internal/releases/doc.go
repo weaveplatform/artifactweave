@@ -126,7 +126,11 @@
 // (TestUnitBundlesV2DeleteBinding). PRO-01 (#2845): the promotion of a
 // version to a stage and the promotion reads, with the work kind
 // releases.promote-bundle that bind_promotions.go registers
-// (TestUnitPromotionsBinding).
+// (TestUnitPromotionsBinding). PRO-02 (#2846): Protector
+// (bind_protector.go), the answer to the artifacts module's
+// ItemProtector, which internal/app registers with that module and which
+// needs only the stores, so a module built without the work queue still
+// protects what was promoted before.
 //
 // P37 CLONE-01 (#2395): PrepareClone fails every source job that was not final
 // with GeneralCloned, "Instance was cloned" [I], through Distributor.Received

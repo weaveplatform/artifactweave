@@ -37,6 +37,15 @@ func (m *Module) promotions() *lifecycle.Service {
 	}
 }
 
+// promotionRemover removes the promotions of a version that is deleted. It
+// is not promotions(): that holds the release bundle v2 service, which
+// holds the deleter, which holds this. Like the protector it needs no more
+// than the content writes, so a module that cannot promote still removes
+// what was promoted before.
+func (m *Module) promotionRemover() lifecycle.Service {
+	return lifecycle.Service{Store: m.deps.Store, Items: m.deps.BundleItems, Promoter: m.promoter()}
+}
+
 // registerPromotionWork registers the handler that places a promotion's
 // files, when the module can promote.
 func (m *Module) registerPromotionWork(queue *work.Queue) error {

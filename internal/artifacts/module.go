@@ -156,6 +156,8 @@ type Module struct {
 	api                   artifactsapi.API
 	// gate is the before-action gate RegisterGate stores; nil proceeds.
 	gate artifactsapi.Gate
+	// protector is what RegisterProtector stores; nil protects nothing.
+	protector artifactsapi.ItemProtector
 	// after is the after-action hook RegisterAfterHook stores; nil stages
 	// nothing.
 	after artifactsapi.AfterHook
@@ -357,6 +359,26 @@ func (m *Module) RegisterGate(g artifactsapi.Gate) {
 // Gate returns the registered gate, nil without one. app passes it to the
 // item kit (itemkit.Deps.Gate).
 func (m *Module) Gate() artifactsapi.Gate { return m.gate }
+
+// RegisterProtector stores what says which files a live promotion of a
+// release bundle v2 version holds, and sets it on the module's own item
+// services: the one behind its ports (cleanup's removals, archive
+// policies, the trash can) and the one of archive restores.
+// internal/app registers the releases module's once both modules exist.
+// Nil, or no call, protects nothing. The item services built for each
+// request get it through the item kit (itemkit.Deps.Protector).
+func (m *Module) RegisterProtector(p artifactsapi.ItemProtector) {
+	m.protector = p
+	if m.items != nil {
+		m.items.Protector = p
+	}
+	if m.restores != nil {
+		m.restores.Protector = p
+	}
+}
+
+// Protector returns the registered protector, nil without one.
+func (m *Module) Protector() artifactsapi.ItemProtector { return m.protector }
 
 // RegisterAfterHook stores the after-action hook (HOOK-09) the download
 // routes hand their outcomes to; internal/app registers the workers

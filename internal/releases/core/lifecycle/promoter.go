@@ -372,12 +372,15 @@ func (p Promoter) files(ctx context.Context, k model.VersionKey, created time.Ti
 	}
 }
 
-// remove deletes the files among rows that the promotion k created at
-// created placed and still held, unless another live promotion holds the
-// same content at the path. The caller has dropped or marked the rows
-// first: rows before files. A path that holds other content by now is not
-// the promotion's file, and stays.
-func (p Promoter) remove(ctx context.Context, k model.VersionKey, created time.Time, rows []model.PromotedFile) error {
+// removable returns the files among rows that go with the promotion k
+// created at created: those it placed and still held, unless another live
+// promotion holds the same content at the path. A path that holds other
+// content by now is not the promotion's file, and stays. It changes
+// nothing, so a caller can ask a permission on each file before any goes.
+func (p Promoter) removable(
+	ctx context.Context, k model.VersionKey, created time.Time, rows []model.PromotedFile,
+) ([]model.PromotedFile, error) {
+	var out []model.PromotedFile
 	for _, f := range rows {
 		if !f.Placed || !f.Holds() {
 			continue
@@ -385,7 +388,7 @@ func (p Promoter) remove(ctx context.Context, k model.VersionKey, created time.T
 		at := f.Repository + "/" + f.Path
 		others, err := p.Store.Promotions().At(ctx, f.Repository, f.Path)
 		if err != nil {
-			return fmt.Errorf("promotions at %s: %w", at, err)
+			return nil, fmt.Errorf("promotions at %s: %w", at, err)
 		}
 		held := false
 		for _, o := range others {
@@ -401,10 +404,23 @@ func (p Promoter) remove(ctx context.Context, k model.VersionKey, created time.T
 		case errors.Is(err, kernel.ErrNotFound), err == nil && sha != f.SHA256:
 			continue
 		case err != nil:
-			return fmt.Errorf("read %s: %w", at, err)
+			return nil, fmt.Errorf("read %s: %w", at, err)
 		}
+		out = append(out, f)
+	}
+	return out, nil
+}
+
+// remove deletes the removable files among rows. The caller has dropped or
+// marked the rows first: rows before files.
+func (p Promoter) remove(ctx context.Context, k model.VersionKey, created time.Time, rows []model.PromotedFile) error {
+	files, err := p.removable(ctx, k, created, rows)
+	if err != nil {
+		return err
+	}
+	for _, f := range files {
 		if err := p.Items.Delete(ctx, f.Repository, f.Path); err != nil {
-			return fmt.Errorf("remove %s: %w", at, err)
+			return fmt.Errorf("remove %s/%s: %w", f.Repository, f.Path, err)
 		}
 	}
 	return nil

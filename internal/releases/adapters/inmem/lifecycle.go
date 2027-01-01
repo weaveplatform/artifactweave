@@ -599,6 +599,59 @@ func (p promotionStore) At(ctx context.Context, repository, path string) ([]mode
 	return out, err
 }
 
+func (p promotionStore) ProtectingBelow(
+	ctx context.Context, repository, folder, after string,
+) (model.Promotion, model.PromotedFile, bool, error) {
+	var (
+		pr    model.Promotion
+		file  model.PromotedFile
+		found bool
+	)
+	err := p.s.Do(ctx, func() error {
+		files := p.s.v2PromotedFiles().Rows
+		live := p.s.v2Promotions().All(func(_ promotionKey, pr model.Promotion) bool {
+			return pr.Status.Live()
+		}, newestPromotionFirst)
+		// The promotions come newest first, so a path keeps the first
+		// promotion met with it and only a smaller path replaces it.
+		for _, candidate := range live {
+			for _, f := range files[promotionAt(candidate.Key, candidate.Created)] {
+				below := folder == "" || f.Path == folder || strings.HasPrefix(f.Path, folder+"/")
+				if f.Repository != repository || !below || f.Path <= after || !f.Holds() {
+					continue
+				}
+				if !found || f.Path < file.Path {
+					pr, file, found = candidate, f, true
+				}
+			}
+		}
+		return nil
+	})
+	return pr, file, found, err
+}
+
+func (p promotionStore) DropMoved(ctx context.Context, k model.VersionKey, by time.Time) error {
+	return p.s.Do(ctx, func() error {
+		mark := model.Millis(by)
+		for pk, rows := range p.s.v2PromotedFiles().Rows {
+			if pk.Version != k || !slices.ContainsFunc(rows, func(f model.PromotedFile) bool { return f.MovedBy.Equal(mark) }) {
+				continue
+			}
+			// A new slice: the rows of the table are never changed in
+			// place, so that a transaction that fails finds them as they
+			// were.
+			kept := make([]model.PromotedFile, 0, len(rows))
+			for _, f := range rows {
+				if !f.MovedBy.Equal(mark) {
+					kept = append(kept, f)
+				}
+			}
+			p.s.v2PromotedFiles().Put(pk, kept)
+		}
+		return nil
+	})
+}
+
 func (p promotionStore) DropFiles(ctx context.Context, k model.VersionKey, created time.Time) error {
 	return p.s.Do(ctx, func() error {
 		pk := promotionAt(k, created)

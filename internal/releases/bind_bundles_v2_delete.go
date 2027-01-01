@@ -18,6 +18,9 @@ func (m *Module) deleter() bundlev2.Deleter {
 	if m.deps.Work != nil {
 		d.Work = m.deps.Work
 	}
+	if m.deps.BundleItems != nil {
+		d.Promotions = m.promotionRemover()
+	}
 	return d
 }
 

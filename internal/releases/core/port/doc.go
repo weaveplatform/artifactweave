@@ -44,7 +44,8 @@
 //     VersionStore (LockName, Create, Get, GetForUpdate, Update, Delete,
 //     List and Names), VersionFileStore (Add, Replace, List and Containing),
 //     PromotionStore (Create, Get, Update, Delete, List, Latest, AddFiles,
-//     Files, Protecting, At, DropFiles, MarkMoved, MarkOverwritten and
+//     Files, Protecting, At, ProtectingBelow, DropFiles, DropMoved,
+//     MarkMoved, MarkOverwritten and
 //     ByStage) and DeletedVersionStore (Put, Get, List
 //     and Remove); Window, VersionQuery and PromotionQuery with their
 //     Normalize, DeletedOrder and the Order names. A list returns one

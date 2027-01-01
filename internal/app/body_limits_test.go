@@ -39,6 +39,7 @@ func TestAccManagementBodyLimitIsConfigured(t *testing.T) {
 		{"lifecycle_update", http.MethodPatch, "/lifecycle/api/v2/release_bundle"},
 		{"lifecycle_delete", http.MethodDelete, "/lifecycle/api/v2/release_bundle/records/app/1"},
 		{"lifecycle_promote", http.MethodPost, "/lifecycle/api/v2/promotion/records/app/1"},
+		{"lifecycle_rollback", http.MethodPost, "/lifecycle/api/v2/promotion/rollback/app/1"},
 		{"descriptor", http.MethodPatch, "/artifactory/api/system/configuration"},
 		{"service_trust", http.MethodPost, "/artifactory/api/v1/service_trust/exchange"},
 		{"access", http.MethodPost, "/artifactory/api/security/token"},

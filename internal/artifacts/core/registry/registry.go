@@ -68,6 +68,10 @@ type Service struct {
 	// each manifest file, and BEFORE_UPLOAD for a manifest PUT, whose path
 	// is known before its body. Nil means no workers.
 	Gate artapi.Gate
+	// Protector is item.Service.Protector, for a push that replaces a
+	// tag's manifest, a promotion that copies or moves and a retention
+	// that deletes. Nil protects nothing.
+	Protector artapi.ItemProtector
 
 	// locks serialise one session's requests in this process, striped by
 	// session id so the set stays bounded however many uploads run. Two
@@ -117,7 +121,7 @@ func (s *Service) now() time.Time {
 func (s *Service) items() *item.Service {
 	return &item.Service{
 		Store: s.Store, Blobs: s.Blobs, Now: s.Now, Formats: s.Formats, Work: s.Work, EdgeRole: s.EdgeRole,
-		Gate: s.Gate,
+		Gate: s.Gate, Protector: s.Protector,
 	}
 }
 

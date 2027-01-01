@@ -452,3 +452,69 @@ Feature: Release bundle v2 versions
     When I GET "/lifecycle/api/v2/promotion/records/app/1.0.0" as admin
     Then the response status is 200
     And the JSON field "promotions" has 2 entries
+
+  Scenario: A promoted file is protected until its promotion is rolled back or deleted
+    Given I PUT "/artifactory/api/repositories/rb2-dev" as admin with body:
+      """
+      {"rclass": "local", "packageType": "generic", "environments": ["DEV"]}
+      """
+    And I PUT "/artifactory/api/repositories/rb2-prod" as admin with body:
+      """
+      {"rclass": "local", "packageType": "generic", "environments": ["PROD"]}
+      """
+    When I POST "/lifecycle/api/v2/release_bundle?async=false" as admin with body:
+      """
+      {"release_bundle_name": "held", "release_bundle_version": "1.0.0", "source_type": "artifacts",
+       "source": {"artifacts": [{"path": "rb2-local/app/a.txt"}]}}
+      """
+    Then the response status is 201
+    When I POST "/lifecycle/api/v2/promotion/records/held/1.0.0?async=false" as admin with body:
+      """
+      {"stage": "DEV"}
+      """
+    Then the response status is 201
+    When I DELETE "/artifactory/rb2-dev/app/a.txt" as admin
+    Then the response status is 409
+    And the JSON field "errors.0.message" equals "The artifact rb2-dev/app/a.txt is protected by Release Bundle v2 held:1.0.0 and cannot be deleted directly. Delete that promotion."
+    When I PUT "/artifactory/rb2-dev/app/a.txt" as admin with body:
+      """
+      other
+      """
+    Then the response status is 409
+    When I GET "/artifactory/rb2-dev/app/a.txt" as admin
+    Then the response status is 200
+    And the response body is "a"
+    # A move takes the file to the next stage, and its rollback puts it back.
+    When I POST "/lifecycle/api/v2/promotion/records/held/1.0.0?async=false&operation=move" as admin with body:
+      """
+      {"stage": "PROD"}
+      """
+    Then the response status is 201
+    When I GET "/artifactory/rb2-dev/app/a.txt" as admin
+    Then the response status is 404
+    When I POST "/lifecycle/api/v2/promotion/rollback/held/1.0.0?from_stage=PROD&async=false" as admin with body:
+      """
+      {}
+      """
+    Then the response status is 201
+    And the JSON field "rollback_from_stage" equals "PROD"
+    And the JSON field "rollback_to_stage" equals "DEV"
+    When I GET "/artifactory/rb2-prod/app/a.txt" as admin
+    Then the response status is 404
+    When I GET "/artifactory/rb2-dev/app/a.txt" as admin
+    Then the response status is 200
+    And the response body is "a"
+    When I DELETE "/artifactory/rb2-dev/app/a.txt" as admin
+    Then the response status is 409
+    When I GET "/lifecycle/api/v2/promotion/records/held/1.0.0" as admin
+    Then the response status is 200
+    And the JSON field "promotions" has 1 entries
+    # With a stage the CLI deletes the version's promotions to it, one
+    # request each, and the version stays.
+    When I run jf "release-bundle-delete-local held 1.0.0 DEV --quiet --sync=true --url {platform} --user admin --password {password}"
+    Then the command succeeds
+    When I GET "/artifactory/rb2-dev/app/a.txt" as admin
+    Then the response status is 404
+    When I GET "/lifecycle/api/v2/promotion/records/held/1.0.0" as admin
+    Then the response status is 200
+    And the JSON field "promotions" has 0 entries

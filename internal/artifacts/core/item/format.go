@@ -131,7 +131,7 @@ func (s *Service) derive(ctx context.Context, d format.Derived) (model.Item, err
 	err = s.Store.Tx(ctx, func(ctx context.Context) error {
 		now := s.now()
 		written, err := s.writeFile(ctx, dep, fileWrite{
-			actual: digestsOf(info), size: info.Size, shouldReplace: len(d.Properties) > 0,
+			actual: digestsOf(info), size: info.Size, shouldReplace: len(d.Properties) > 0, derived: true,
 		}, now)
 		if err != nil {
 			return err

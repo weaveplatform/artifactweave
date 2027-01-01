@@ -1249,11 +1249,11 @@ type CreatePromotionRequestPromotionAuthorizationType string
 
 // CreateRollbackPromotionRequest Options of a rollback.
 type CreateRollbackPromotionRequest struct {
-	// OverwriteStrategy Optional within this object. What to do when a file the rollback puts back finds other content at its path: `skip` leaves it, `all` and `latest` replace it.
+	// OverwriteStrategy Optional within this object. What to do when a file the rollback puts back finds other content at its path: `skip`, the default, and `latest` leave it, and the earlier promotion then no longer lists the path; `all` replaces it. Another value is refused once the stage has been checked.
 	OverwriteStrategy *CreateRollbackPromotionRequestOverwriteStrategy `json:"overwrite_strategy,omitempty"`
 }
 
-// CreateRollbackPromotionRequestOverwriteStrategy Optional within this object. What to do when a file the rollback puts back finds other content at its path: `skip` leaves it, `all` and `latest` replace it.
+// CreateRollbackPromotionRequestOverwriteStrategy Optional within this object. What to do when a file the rollback puts back finds other content at its path: `skip`, the default, and `latest` leave it, and the earlier promotion then no longer lists the path; `all` replaces it. Another value is refused once the stage has been checked.
 type CreateRollbackPromotionRequestOverwriteStrategy string
 
 // DeleteBundleVersionRequest Sent with a delete to remove the version from edges in place of deleting it here.
@@ -2086,7 +2086,7 @@ type DeletePromotionParams struct {
 	// RepositoryKey Optional query parameter. The storing repository, in place of `project`. It wins when both are sent.
 	RepositoryKey *string `form:"repository_key,omitempty" json:"repository_key,omitempty"`
 
-	// Async Optional query parameter. Accepted for compatibility; the promotion is deleted before the answer either way.
+	// Async Optional query parameter. The promotion is deleted before the answer either way; `false` answers 204 where the default answers 200.
 	Async *bool `form:"async,omitempty" json:"async,omitempty"`
 }
 
@@ -2119,10 +2119,13 @@ type GetBundlesByEnvironmentParams struct {
 
 // RollbackPromotionParams defines parameters for RollbackPromotion.
 type RollbackPromotionParams struct {
-	// FromEnvironment Required query parameter. The stage to roll back from. It must be the stage of the version's latest promotion.
-	FromEnvironment string `form:"from_environment" json:"from_environment"`
+	// FromEnvironment Optional query parameter. The stage to roll back from, under its earlier name. It must be the stage of the version's latest promotion, compared with regard to case. One of `from_stage` and `from_environment` must be sent; `from_stage` wins when both are.
+	FromEnvironment *string `form:"from_environment,omitempty" json:"from_environment,omitempty"`
 
-	// Async Optional query parameter. When `true`, the default, the request is answered once accepted and the work continues; when `false` it is answered when the work is done.
+	// FromStage Optional query parameter. The stage to roll back from. See `from_environment`.
+	FromStage *string `form:"from_stage,omitempty" json:"from_stage,omitempty"`
+
+	// Async Optional query parameter. The rollback is done before the answer either way; `false` answers 201 where the default answers 200.
 	Async *bool `form:"async,omitempty" json:"async,omitempty"`
 
 	// Project Optional query parameter. The project that owns the release bundle. It selects the storing repository `<project>-release-bundles-v2`; absent or `default` selects `release-bundles-v2`.
@@ -2923,10 +2926,10 @@ type ClientInterface interface {
 
 	// DeletePromotion Delete a promotion
 	//
-	// Deletes one promotion record, removes the files it placed and lifts their protection. A file that was at the target with the same content before the promotion stays. Files a `move` removed from an earlier stage are not put back. Needs Read and Create on the release bundle and deploy permission on every target path. Not implemented; answers 501.
+	// Deletes one promotion record, removes the files it placed and lifts their protection. A file that was at the target with the same content before the promotion stays, and so does one another promotion holds. Files a `move` removed from an earlier stage are not put back. The version's stage then follows its newest remaining completed promotion. Needs Delete on the release bundle, asked before the promotion is looked up, and delete on every path that is removed. The work is done before the answer.
 	//
 	// Corresponds with DELETE /api/v2/promotion/records/{name}/{version}/{created} (the `DeletePromotion` operationId).
-	DeletePromotion(ctx context.Context, name string, version string, created int64, params *DeletePromotionParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+	DeletePromotion(ctx context.Context, name string, version string, created string, params *DeletePromotionParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetPromotionDetails Get a promotion with the files it placed
 	//
@@ -2944,7 +2947,7 @@ type ClientInterface interface {
 
 	// RollbackPromotionWithBody Roll back the latest promotion of a version
 	//
-	// Reverses the version's latest promotion: removes its record and the files it placed, and puts back the files a `move` took from the earlier stage. Needs Read and Create on the release bundle and deploy permission on every target path. Not implemented; answers 501.
+	// Reverses the version's latest promotion, the newest completed one: removes its record and the files it placed, and puts back the files a `move` took from the earlier stage, whose promotion is completed again. Needs Read, distribute and Delete on the release bundle, delete on every path that is removed and write on every path a file is put back at. The work is done before the answer.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -2953,7 +2956,7 @@ type ClientInterface interface {
 
 	// RollbackPromotion Roll back the latest promotion of a version
 	//
-	// Reverses the version's latest promotion: removes its record and the files it placed, and puts back the files a `move` took from the earlier stage. Needs Read and Create on the release bundle and deploy permission on every target path. Not implemented; answers 501.
+	// Reverses the version's latest promotion, the newest completed one: removes its record and the files it placed, and puts back the files a `move` took from the earlier stage, whose promotion is completed again. Needs Read, distribute and Delete on the release bundle, delete on every path that is removed and write on every path a file is put back at. The work is done before the answer.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -3477,10 +3480,10 @@ func (c *Client) CreatePromotion(ctx context.Context, name string, version strin
 
 // DeletePromotion Delete a promotion
 //
-// Deletes one promotion record, removes the files it placed and lifts their protection. A file that was at the target with the same content before the promotion stays. Files a `move` removed from an earlier stage are not put back. Needs Read and Create on the release bundle and deploy permission on every target path. Not implemented; answers 501.
+// Deletes one promotion record, removes the files it placed and lifts their protection. A file that was at the target with the same content before the promotion stays, and so does one another promotion holds. Files a `move` removed from an earlier stage are not put back. The version's stage then follows its newest remaining completed promotion. Needs Delete on the release bundle, asked before the promotion is looked up, and delete on every path that is removed. The work is done before the answer.
 //
 // Corresponds with DELETE /api/v2/promotion/records/{name}/{version}/{created} (the `DeletePromotion` operationId).
-func (c *Client) DeletePromotion(ctx context.Context, name string, version string, created int64, params *DeletePromotionParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+func (c *Client) DeletePromotion(ctx context.Context, name string, version string, created string, params *DeletePromotionParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewDeletePromotionRequest(c.Server, name, version, created, params)
 	if err != nil {
 		return nil, err
@@ -3528,7 +3531,7 @@ func (c *Client) GetBundlesByEnvironment(ctx context.Context, environment string
 
 // RollbackPromotionWithBody Roll back the latest promotion of a version
 //
-// Reverses the version's latest promotion: removes its record and the files it placed, and puts back the files a `move` took from the earlier stage. Needs Read and Create on the release bundle and deploy permission on every target path. Not implemented; answers 501.
+// Reverses the version's latest promotion, the newest completed one: removes its record and the files it placed, and puts back the files a `move` took from the earlier stage, whose promotion is completed again. Needs Read, distribute and Delete on the release bundle, delete on every path that is removed and write on every path a file is put back at. The work is done before the answer.
 //
 // Takes any type of body and a specified content type.
 //
@@ -3547,7 +3550,7 @@ func (c *Client) RollbackPromotionWithBody(ctx context.Context, name string, ver
 
 // RollbackPromotion Roll back the latest promotion of a version
 //
-// Reverses the version's latest promotion: removes its record and the files it placed, and puts back the files a `move` took from the earlier stage. Needs Read and Create on the release bundle and deploy permission on every target path. Not implemented; answers 501.
+// Reverses the version's latest promotion, the newest completed one: removes its record and the files it placed, and puts back the files a `move` took from the earlier stage, whose promotion is completed again. Needs Read, distribute and Delete on the release bundle, delete on every path that is removed and write on every path a file is put back at. The work is done before the answer.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -5240,7 +5243,7 @@ func NewCreatePromotionRequestWithBody(server string, name string, version strin
 }
 
 // NewDeletePromotionRequest constructs an http.Request for the DeletePromotion method
-func NewDeletePromotionRequest(server string, name string, version string, created int64, params *DeletePromotionParams) (*http.Request, error) {
+func NewDeletePromotionRequest(server string, name string, version string, created string, params *DeletePromotionParams) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -5259,7 +5262,7 @@ func NewDeletePromotionRequest(server string, name string, version string, creat
 
 	var pathParam2 string
 
-	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "created", created, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: "int64"})
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "created", created, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
 	if err != nil {
 		return nil, err
 	}
@@ -5587,12 +5590,28 @@ func NewRollbackPromotionRequestWithBody(server string, name string, version str
 		// per the OpenAPI spec (e.g. "color=blue,black,brown").
 		var rawQueryFragments []string
 
-		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "from_environment", params.FromEnvironment, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
-			return nil, err
-		} else {
-			for _, qp := range strings.Split(queryFrag, "&") {
-				rawQueryFragments = append(rawQueryFragments, qp)
+		if params.FromEnvironment != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "from_environment", *params.FromEnvironment, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
 			}
+
+		}
+
+		if params.FromStage != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "from_stage", *params.FromStage, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
 		}
 
 		if params.Async != nil {
@@ -8622,12 +8641,12 @@ type ClientWithResponsesInterface interface {
 
 	// DeletePromotionWithResponse Delete a promotion
 	//
-	// Deletes one promotion record, removes the files it placed and lifts their protection. A file that was at the target with the same content before the promotion stays. Files a `move` removed from an earlier stage are not put back. Needs Read and Create on the release bundle and deploy permission on every target path. Not implemented; answers 501.
+	// Deletes one promotion record, removes the files it placed and lifts their protection. A file that was at the target with the same content before the promotion stays, and so does one another promotion holds. Files a `move` removed from an earlier stage are not put back. The version's stage then follows its newest remaining completed promotion. Needs Delete on the release bundle, asked before the promotion is looked up, and delete on every path that is removed. The work is done before the answer.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with DELETE /api/v2/promotion/records/{name}/{version}/{created} (the `DeletePromotion` operationId).
-	DeletePromotionWithResponse(ctx context.Context, name string, version string, created int64, params *DeletePromotionParams, reqEditors ...RequestEditorFn) (*DeletePromotionResponse, error)
+	DeletePromotionWithResponse(ctx context.Context, name string, version string, created string, params *DeletePromotionParams, reqEditors ...RequestEditorFn) (*DeletePromotionResponse, error)
 
 	// GetPromotionDetailsWithResponse Get a promotion with the files it placed
 	//
@@ -8649,7 +8668,7 @@ type ClientWithResponsesInterface interface {
 
 	// RollbackPromotionWithBodyWithResponse Roll back the latest promotion of a version
 	//
-	// Reverses the version's latest promotion: removes its record and the files it placed, and puts back the files a `move` took from the earlier stage. Needs Read and Create on the release bundle and deploy permission on every target path. Not implemented; answers 501.
+	// Reverses the version's latest promotion, the newest completed one: removes its record and the files it placed, and puts back the files a `move` took from the earlier stage, whose promotion is completed again. Needs Read, distribute and Delete on the release bundle, delete on every path that is removed and write on every path a file is put back at. The work is done before the answer.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -8658,7 +8677,7 @@ type ClientWithResponsesInterface interface {
 
 	// RollbackPromotionWithResponse Roll back the latest promotion of a version
 	//
-	// Reverses the version's latest promotion: removes its record and the files it placed, and puts back the files a `move` took from the earlier stage. Needs Read and Create on the release bundle and deploy permission on every target path. Not implemented; answers 501.
+	// Reverses the version's latest promotion, the newest completed one: removes its record and the files it placed, and puts back the files a `move` took from the earlier stage, whose promotion is completed again. Needs Read, distribute and Delete on the release bundle, delete on every path that is removed and write on every path a file is put back at. The work is done before the answer.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -10206,10 +10225,10 @@ type DeletePromotionResponse struct {
 	JSON403 *ErrorResponse
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *ErrorResponse
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *ErrorResponse
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
-	// JSON501 the response for an HTTP 501 `application/json` response
-	JSON501 *ErrorResponse
 	// JSON503 the response for an HTTP 503 `application/json` response
 	JSON503 *ServiceUnavailable
 	// Headers429 the parsed response headers for an HTTP 429 response
@@ -10233,14 +10252,14 @@ func (r DeletePromotionResponse) GetJSON404() *ErrorResponse {
 	return r.JSON404
 }
 
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r DeletePromotionResponse) GetJSON409() *ErrorResponse {
+	return r.JSON409
+}
+
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
 func (r DeletePromotionResponse) GetJSON429() *TooManyRequests {
 	return r.JSON429
-}
-
-// GetJSON501 returns the response for an HTTP 501 `application/json` response
-func (r DeletePromotionResponse) GetJSON501() *ErrorResponse {
-	return r.JSON501
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
@@ -10501,10 +10520,10 @@ type RollbackPromotionResponse struct {
 	JSON403 *ErrorResponse
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *ErrorResponse
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *ErrorResponse
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
-	// JSON501 the response for an HTTP 501 `application/json` response
-	JSON501 *ErrorResponse
 	// JSON503 the response for an HTTP 503 `application/json` response
 	JSON503 *ServiceUnavailable
 	// Headers429 the parsed response headers for an HTTP 429 response
@@ -10543,14 +10562,14 @@ func (r RollbackPromotionResponse) GetJSON404() *ErrorResponse {
 	return r.JSON404
 }
 
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r RollbackPromotionResponse) GetJSON409() *ErrorResponse {
+	return r.JSON409
+}
+
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
 func (r RollbackPromotionResponse) GetJSON429() *TooManyRequests {
 	return r.JSON429
-}
-
-// GetJSON501 returns the response for an HTTP 501 `application/json` response
-func (r RollbackPromotionResponse) GetJSON501() *ErrorResponse {
-	return r.JSON501
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
@@ -13455,12 +13474,12 @@ func (c *ClientWithResponses) CreatePromotionWithResponse(ctx context.Context, n
 
 // DeletePromotionWithResponse Delete a promotion
 //
-// Deletes one promotion record, removes the files it placed and lifts their protection. A file that was at the target with the same content before the promotion stays. Files a `move` removed from an earlier stage are not put back. Needs Read and Create on the release bundle and deploy permission on every target path. Not implemented; answers 501.
+// Deletes one promotion record, removes the files it placed and lifts their protection. A file that was at the target with the same content before the promotion stays, and so does one another promotion holds. Files a `move` removed from an earlier stage are not put back. The version's stage then follows its newest remaining completed promotion. Needs Delete on the release bundle, asked before the promotion is looked up, and delete on every path that is removed. The work is done before the answer.
 //
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with DELETE /api/v2/promotion/records/{name}/{version}/{created} (the `DeletePromotion` operationId).
-func (c *ClientWithResponses) DeletePromotionWithResponse(ctx context.Context, name string, version string, created int64, params *DeletePromotionParams, reqEditors ...RequestEditorFn) (*DeletePromotionResponse, error) {
+func (c *ClientWithResponses) DeletePromotionWithResponse(ctx context.Context, name string, version string, created string, params *DeletePromotionParams, reqEditors ...RequestEditorFn) (*DeletePromotionResponse, error) {
 	rsp, err := c.DeletePromotion(ctx, name, version, created, params, reqEditors...)
 	if err != nil {
 		return nil, err
@@ -13500,7 +13519,7 @@ func (c *ClientWithResponses) GetBundlesByEnvironmentWithResponse(ctx context.Co
 
 // RollbackPromotionWithBodyWithResponse Roll back the latest promotion of a version
 //
-// Reverses the version's latest promotion: removes its record and the files it placed, and puts back the files a `move` took from the earlier stage. Needs Read and Create on the release bundle and deploy permission on every target path. Not implemented; answers 501.
+// Reverses the version's latest promotion, the newest completed one: removes its record and the files it placed, and puts back the files a `move` took from the earlier stage, whose promotion is completed again. Needs Read, distribute and Delete on the release bundle, delete on every path that is removed and write on every path a file is put back at. The work is done before the answer.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -13515,7 +13534,7 @@ func (c *ClientWithResponses) RollbackPromotionWithBodyWithResponse(ctx context.
 
 // RollbackPromotionWithResponse Roll back the latest promotion of a version
 //
-// Reverses the version's latest promotion: removes its record and the files it placed, and puts back the files a `move` took from the earlier stage. Needs Read and Create on the release bundle and deploy permission on every target path. Not implemented; answers 501.
+// Reverses the version's latest promotion, the newest completed one: removes its record and the files it placed, and puts back the files a `move` took from the earlier stage, whose promotion is completed again. Needs Read, distribute and Delete on the release bundle, delete on every path that is removed and write on every path a file is put back at. The work is done before the answer.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -15467,6 +15486,9 @@ func ParseDeletePromotionResponse(rsp *http.Response) (*DeletePromotionResponse,
 	case rsp.StatusCode == 200:
 		break // No content-type
 
+	case rsp.StatusCode == 204:
+		break // No content-type
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
 		var dest ErrorResponse
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
@@ -15488,19 +15510,19 @@ func ParseDeletePromotionResponse(rsp *http.Response) (*DeletePromotionResponse,
 		}
 		response.JSON404 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest ErrorResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
 		var dest TooManyRequests
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON429 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
-		var dest ErrorResponse
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON501 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest ServiceUnavailable
@@ -15852,19 +15874,19 @@ func ParseRollbackPromotionResponse(rsp *http.Response) (*RollbackPromotionRespo
 		}
 		response.JSON404 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest ErrorResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
 		var dest TooManyRequests
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON429 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
-		var dest ErrorResponse
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON501 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest ServiceUnavailable

@@ -101,6 +101,9 @@ type Options struct {
 	// HOOK-03); its refusal answers 409 DENIED with the worker's message.
 	// Nil accepts every push.
 	Gate artifactsapi.Gate
+	// Protector is registry.Service.Protector: a push can replace a tag's
+	// manifest. Nil protects nothing.
+	Protector artifactsapi.ItemProtector
 	// Now supplies the time to upload sessions; nil means time.Now.
 	Now func() time.Time
 	// Tokens signs registry tokens; nil leaves the token endpoint
@@ -168,12 +171,13 @@ func New(o Options) *Registry {
 	if o.Store != nil && o.Blobs != nil {
 		g.blobs = o.Blobs
 		g.uploads = &registry.Service{
-			Store:    o.Store,
-			Blobs:    o.Blobs,
-			Now:      o.Now,
-			Formats:  o.Formats,
-			EdgeRole: o.EdgeRole,
-			Gate:     o.Gate,
+			Store:     o.Store,
+			Blobs:     o.Blobs,
+			Now:       o.Now,
+			Formats:   o.Formats,
+			EdgeRole:  o.EdgeRole,
+			Gate:      o.Gate,
+			Protector: o.Protector,
 		}
 		g.serveBlob = o.ServeBlob
 		if g.serveBlob == nil {

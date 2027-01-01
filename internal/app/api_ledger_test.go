@@ -1470,17 +1470,20 @@ func apiReviewPersistence(path string) (string, string, []string) {
 			"internal/app/release_bundle_signing_test.go: TestAccReleaseBundleSigningOverStores",
 		}
 	}
-	// The promotion and its reads. The delete and the rollback under the
-	// same prefix are stubs, which keep only their 501 account.
+	// The promotion, its reads, the delete of a promotion and the rollback.
 	if strings.HasPrefix(path, "/lifecycle/api/v2/promotion/") {
-		return "release-bundle-v2-promotions", "promote: one transaction that rechecks the caller, locks the version, checks every target path and records the promotion with its work item, then the files placed in transactions of 100, each under the version's lock, the last one completing the promotion and writing the version's stage; lists of a name or a version: filter and order in SQL with OFFSET and LIMIT plus a COUNT; record: one promotion and its placed files; status: one promotion; by stage: the version list's own filter, order and window, the caller's permissions deciding the window; by artifact: the promotions that list one path, read through its index, then permission and window in Go", []string{
+		return "release-bundle-v2-promotions", "delete and rollback: one transaction each that rechecks the caller, locks the version, reads what it will remove or put back, asks the caller's rights on those paths, and then drops the promotion's rows before it removes a file, so the protection of promoted files, which is answered from the rows in that transaction, passes it; promote: one transaction that rechecks the caller, locks the version, checks every target path and records the promotion with its work item, then the files placed in transactions of 100, each under the version's lock, the last one completing the promotion and writing the version's stage; lists of a name or a version: filter and order in SQL with OFFSET and LIMIT plus a COUNT; record: one promotion and its placed files; status: one promotion; by stage: the version list's own filter, order and window, the caller's permissions deciding the window; by artifact: the promotions that list one path, read through its index, then permission and window in Go", []string{
 			"internal/releases/adapters/http/lifecycle_promotion.go",
 			"internal/releases/core/lifecycle/service.go",
 			"internal/releases/core/lifecycle/promoter.go",
 			"internal/releases/core/lifecycle/reads.go",
+			"internal/releases/adapters/http/lifecycle_rollback.go",
+			"internal/releases/core/lifecycle/remove.go",
+			"internal/releases/core/lifecycle/rollback.go",
 			"internal/releases/adapters/sql/lifecycle.go",
 			"internal/releases/adapters/storetest/lifecycle.go",
 			"test/server/releases/promote_test.go",
+			"test/server/releases/promotion_remove_test.go",
 		}
 	}
 	// The deleted list and the restore. The list is named apart from the

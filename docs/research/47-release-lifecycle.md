@@ -602,6 +602,21 @@ A deploy over it answers 409 with the same text prefixed
 `org.artifactory.exception.CancelException: `. A source file that no promotion placed is not
 protected.
 
+**Captured**, on JFrog 7.184.0:
+
+- A deploy of identical content is refused as other content is. When several promotions list
+  the path, the text names the newest.
+- A delete of a folder that holds such a file, or of a repository's whole content, answers 409
+  `Undeploy of path: '<repository>/<path>' was canceled: ` followed by the delete text, and
+  nothing is removed.
+- Move and copy answer 409 in their own shape,
+  `{"messages":[{"level":"ERROR","message":"…"}]}`. A move of the file carries the delete
+  text. A move of a folder that holds one, and a copy or move onto one, identical content
+  included, carry `Failed to <move or copy> from src=<repository>/<path> to target=/<repository>/<path>: `
+  before the delete text.
+- A copy from a promoted file, a copy into its folder beside it, and setting or deleting a
+  property are allowed.
+
 ### Delete promotion and rollback
 
 **Captured.**
@@ -622,6 +637,37 @@ protected.
   Rollback reverses the latest promotion only: its record is gone from
   `promotion/records`, the files it placed are removed, and the files a `move` took from the
   earlier stage are put back. Files an earlier promotion to the same stage placed stay.
+
+**Captured**, on JFrog 7.184.0, of a delete:
+
+- It answers 204 with `async=false`. An unknown version answers as an unknown promotion, and
+  a creation time that is not a number 404 `Not Found`. A `FAILED` record can be deleted.
+- After `overwrite_strategy: all` two promotions list one path with different content.
+  Deleting the older leaves the file; deleting the one that placed the present content
+  removes it.
+- Deleting a promotion made with `operation=move` leaves the earlier record `MOVED`, so the
+  version has no current stage when no `COMPLETED` promotion is left.
+- It needs Delete on the bundle, asked before the promotion is looked up: 403
+  `No permission to delete a Release Bundle in path: <repository>/<name>`. When a file cannot
+  be deleted JFrog leaves the record with the status `DELETION_FAILED`.
+
+And of a rollback:
+
+- `from_stage` and `from_environment` are both accepted; with neither, 400
+  `Parameter from_stage must be provided`. Stage names are compared with regard to case.
+- An unknown version, and a version without a promotion, answer 400
+  `No promotions found to rollback Release Bundle: <repository>/<name>/<version>`; an
+  `overwrite_strategy` outside `skip`, `all` and `latest` 400
+  `Failed to rollback from <stage> Release Bundle: <repository>/<name>/<version>`.
+- The body may be absent, which is `skip`. Without `async=false` the answer is 200 with the
+  same body. A rollback to no stage answers empty strings in the two `rollback_to_` members.
+- `latest` acts as `skip`: other content at a path the move took the file from stays, and the
+  earlier promotion no longer lists the path. `all` replaces it, also when another version's
+  promotion holds it, and the file gets `promotion.overwrittenBy`.
+- The earlier record returns from `MOVED` to `COMPLETED`.
+- It needs Read, Distribute and Delete on the bundle, refused in that order. When a file
+  cannot be changed: 403
+  `Failed to rollback from <stage> Release Bundle: <repository>/<name>/<version>`.
 
 ### Promotion evidence
 
@@ -1118,3 +1164,9 @@ come with the DST tickets that build them, and distribution evidence with DST-02
 | Promotion: creation time | Two promotions of one version in the same millisecond get creation times one millisecond apart, since the time names the record. | [I] | [PRO-01](https://github.com/weaveplatform/artifactweave/issues/2845) |
 | Promotion lists: what was not captured | An unknown version answers 200 with an empty list, as an unknown name does. `include` takes a comma separated list, of which `messages` adds the messages of a promotion that has any. | [I] | [PRO-01](https://github.com/weaveplatform/artifactweave/issues/2845) |
 | Reads that name no bundle | `promotion/release-bundles-by-environment/{stage}` and `promotion/{repository path}` take a `limit` of 1000 when none is sent and refuse none as too large. Their `offset` counts only entries the caller may read, where JFrog's also counts hidden ones and so tells how many there are. On the read by stage `order_by` is accepted and not read, and `order_asc` orders by the promotion's time. A path whose first segment is `records`, `statuses`, `rollback` or `release-bundles-by-environment` and that is none of those operations answers the router's 404, since no repository can be told from the word. | [I] | [PRO-01](https://github.com/weaveplatform/artifactweave/issues/2845) |
+| Protection: which row holds a file | A row protects its path while its promotion is `COMPLETED` or `STARTED`, no move took the file, no later promotion replaced it, and the file still has the SHA-256 the row names. A `STARTED` promotion protects what it has placed so far. A caller who may not replace or delete the file is refused for the missing permission first. | [I] | [PRO-02](https://github.com/weaveplatform/artifactweave/issues/2846) |
+| Protection: what the server writes itself | An index or metadata file that a format derives is rewritten and removed without asking, as the consequence of a write that was admitted; a client's own deploy over it is refused. A format's cleanup, such as Maven's of old unique snapshots, leaves a promoted file and removes the others. A format's move of one reports it as not moved. | [I] | [PRO-02](https://github.com/weaveplatform/artifactweave/issues/2846) |
+| Protection: federation | A change that arrives from a federation member is applied to a promoted file, so that the members cannot diverge (ruling R22). | [I] | [PRO-02](https://github.com/weaveplatform/artifactweave/issues/2846) |
+| Protection: other paths to a file | A restore from the trash can over a promoted file is refused with the deploy text. An archive policy cannot take one out of its path: the whole unit stays. A package manager's delete or publish answers the same 409 in the envelope of its route, also where the format itself never replaces a published file. | [I] | [PRO-02](https://github.com/weaveplatform/artifactweave/issues/2846) |
+| Promotion delete: refusals and effect | Delete on each path that is removed is asked as well: 403 `No permission to delete an artifact in path: <repository>/<path>`. The delete is one transaction, so a refusal changes nothing and the status `DELETION_FAILED` does not occur. A promotion that is `STARTED` answers 409 `Promotion of Release Bundle <repository>/<name>/<version> is in progress`. The rows of earlier promotions that the deleted promotion's move marked go with it, and folders it emptied are removed. | [I] | [PRO-02](https://github.com/weaveplatform/artifactweave/issues/2846) |
+| Rollback: refusals and effect | The latest promotion is the newest `COMPLETED` one. When a newer promotion to the requested stage is still `STARTED`, 409 as on a delete; one to another stage is no reason to refuse. Write is asked on each path a file is put back at, and write and delete where it replaces other content, with the captured 403. Only what the reversed move itself took is put back. A repository that was deleted since gets nothing back, and the earlier promotion no longer lists its paths. Like a delete it is one transaction, finished before the answer. | [I] | [PRO-02](https://github.com/weaveplatform/artifactweave/issues/2846) |

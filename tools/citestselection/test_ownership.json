@@ -236,6 +236,7 @@
       "revocation_container_test.go",
       "revocation_test.go",
       "revocation_wiring_test.go",
+      "router_protector_test.go",
       "run_test.go",
       "runtime_schedules_test.go",
       "runtime_test.go",
@@ -444,6 +445,7 @@
       "lifecycle_promotion_test.go",
       "lifecycle_query_test.go",
       "lifecycle_read_test.go",
+      "lifecycle_rollback_test.go",
       "lifecycle_signature_test.go",
       "lifecycle_test.go",
       "maintenance_test.go",
@@ -722,6 +724,7 @@
       "draft_test.go",
       "foundation_test.go",
       "promote_test.go",
+      "promotion_remove_test.go",
       "read_test.go",
       "releases_test.go",
       "sources_test.go"

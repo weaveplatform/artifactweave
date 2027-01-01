@@ -513,7 +513,7 @@ func openRuntime(
 	if err := registerDebianSnapshotWork(queue, itemkit.New(itemkit.Deps{
 		Store: st, Blobs: hot.store, Access: mods.access.API(), Work: queue,
 		RemoteSources: art.RemoteSources(), FormatSettings: art.FormatSettings(),
-		PackageOptions: pkgroute.Options{Store: st},
+		PackageOptions: pkgroute.Options{Store: st}, Protector: art.Protector(),
 	})); err != nil {
 		stop()
 		mods.federation.Close()

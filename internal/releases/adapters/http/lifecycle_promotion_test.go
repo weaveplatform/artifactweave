@@ -31,7 +31,8 @@ import (
 // path holds, by "<repository>/<path>".
 type promotionItems struct {
 	artifactsapi.BundleItems
-	files map[string]string
+	files  map[string]string
+	pruned []string
 }
 
 func (p *promotionItems) Put(_ context.Context, in artifactsapi.BundlePut) error {
@@ -53,6 +54,11 @@ func (p *promotionItems) SetProperties(context.Context, string, string, map[stri
 
 func (p *promotionItems) Delete(_ context.Context, repository, path string) error {
 	delete(p.files, repository+"/"+path)
+	return nil
+}
+
+func (p *promotionItems) PruneFolder(_ context.Context, repository, path string) error {
+	p.pruned = append(p.pruned, repository+"/"+path)
 	return nil
 }
 
