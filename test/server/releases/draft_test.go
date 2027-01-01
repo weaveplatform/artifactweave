@@ -12,6 +12,7 @@ import (
 	"net/http/httptest"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -36,6 +37,7 @@ const (
 	notFinalizable = "Only draft Release Bundles can be finalized"
 	nothingLeft    = "Source artifacts not found"
 	notParsed      = "An error has occurred while attempting to parse the sent JSON"
+	noAddSources   = "Bad request: ['Missing or empty 'add_sources' field']"
 )
 
 // member returns the JSON object body with one more member, whose value is
@@ -361,6 +363,26 @@ func TestAccBundleV2DraftCreate(t *testing.T) {
 		}; !slices.Equal(got, want) {
 			t.Fatalf("versions %q, want %q", got, want)
 		}
+
+		// A file at the root of its repository has the path "", as captured.
+		w.put("libs-local/root.txt", "root")
+		rooted := global("app", "6.0.0")
+		w.draftCreated("a draft of a root file", w.create("releaser", "async=false",
+			drafted(fromArtifacts("app", "6.0.0", named("libs-local/root.txt")...))), http.StatusCreated, rooted)
+		var top struct {
+			Artifacts []map[string]any `json:"artifacts"`
+		}
+		if err := json.Unmarshal([]byte(w.document(rooted)), &top); err != nil {
+			t.Fatal(err)
+		}
+		if len(top.Artifacts) != 1 || !reflect.DeepEqual(top.Artifacts[0], map[string]any{
+			"path": "", "name": "root.txt", "packageType": "generic", "packageArtifactRole": "STANDALONE", "sourceRepoKey": "libs-local",
+			"sha256": sum("root"), "size": float64(4), "properties": []any{}, "sourceIds": []any{float64(1)},
+			"sourceRepoPath": "libs-local/root.txt", "pathAndName": "root.txt",
+		}) {
+			t.Fatalf("the document of a root file lists %v", top.Artifacts)
+		}
+		w.draftHolds("a draft of a root file", rooted, map[string]string{"root.txt": "root"})
 	})
 }
 
@@ -712,6 +734,12 @@ func TestAccBundleV2DraftRefusals(t *testing.T) {
 
 		unknown := "Record not found, repository: " + storing + ", name: app, version: 9"
 		w.refused("an update of an unknown version", w.update("releaser", "", add("app", "9")), http.StatusNotFound, unknown)
+		// The version is looked up before a source is read: a source that
+		// is not there is not what the answer tells.
+		for _, query := range []string{"", "fail_fast=false", "dry_run=true"} {
+			w.refused("an update of an unknown version from a missing file, with "+query,
+				w.update("releaser", query, adding("app", "9", artifactsOf("libs-local/app/none.txt"))), http.StatusNotFound, unknown)
+		}
 		w.refused("a finalize of an unknown version", w.finalize("releaser", global("app", "9"), "", ""), http.StatusNotFound, unknown)
 		for _, c := range []struct {
 			name, query, body string
@@ -720,6 +748,15 @@ func TestAccBundleV2DraftRefusals(t *testing.T) {
 			{"malformed JSON", "", `{"release_bundle_name":`, notParsed},
 			{"no name", "", `{"release_bundle_version":"2.0.0","add_sources":[{"source_type":"aql","aql":"items.find()"}]}`, "Bad request: [`The 'release_bundle_name' must be non-null`]"},
 			{"no version", "", `{"release_bundle_name":"app","add_sources":[{"source_type":"aql","aql":"items.find()"}]}`, "Bad request: [`The 'release_bundle_version' must be non-null`]"},
+			{
+				"neither a name nor a version", "", `{"add_sources":[{"source_type":"aql","aql":"items.find()"}]}`,
+				"Bad request: [`The 'release_bundle_version' must be non-null`, `The 'release_bundle_name' must be non-null`]",
+			},
+			// add_sources is asked for before the version is looked up.
+			{"no add_sources, of a draft", "", `{"release_bundle_name":"app","release_bundle_version":"2.0.0"}`, noAddSources},
+			{"no add_sources, of an unknown version", "", `{"release_bundle_name":"app","release_bundle_version":"9"}`, noAddSources},
+			{"empty add_sources, of an unknown version", "", `{"release_bundle_name":"app","release_bundle_version":"9","add_sources":[]}`, noAddSources},
+			{"no add_sources, of a final version", "", `{"release_bundle_name":"app","release_bundle_version":"1.0.0"}`, noAddSources},
 			{
 				"an unknown conflict resolution", "conflict_resolution=zz", add("app", "2.0.0"),
 				"Bad request: [`Supported values for the 'conflict_resolution' parameter include {automatic, manual}`]",
@@ -1152,5 +1189,138 @@ func TestAccBundleV2CreateDryRun(t *testing.T) {
 		w.refused("a dry run of a version that exists", w.create("releaser", "dry_run=true", body), http.StatusConflict,
 			"Release Bundle version already exists: "+storing+"/app/1.0.0")
 		w.wantState("after the dry run", k, "COMPLETED")
+	})
+}
+
+// TestAccBundleV2FilterPaths: the slashes of a filter's path, as captured
+// over a root file, a file in a folder and one below it. A pattern that
+// starts with "/" matches nothing, an empty segment is dropped, and a
+// pattern that ends in "/" matches only when what comes before the slash
+// ends in "**". A pattern of many "**" is answered like any other.
+func TestAccBundleV2FilterPaths(t *testing.T) {
+	overStores(t, func(t *testing.T, st harness.Store) {
+		w := newWorld(t, st)
+		w.put("libs-local/root.txt", "r")
+		w.put("libs-local/x/f.txt", "ff")
+		w.put("libs-local/x/y/g.txt", "ggg")
+		body := fromArtifacts("app", "1.0.0", named("libs-local/root.txt", "libs-local/x/f.txt", "libs-local/x/y/g.txt")...)
+		root, f, g := []string{"libs-local/root.txt", "r"}, []string{"libs-local/x/f.txt", "ff"}, []string{"libs-local/x/y/g.txt", "ggg"}
+		every := slices.Concat(root, f, g)
+		k := global("app", "1.0.0")
+		for _, c := range []struct {
+			pattern string
+			files   []string
+		}{
+			{"libs-local/x/", nil},
+			{"libs-local/x", nil},
+			{"libs-local/", nil},
+			{"/libs-local/x/f.txt", nil},
+			{"/libs-local/x/**", nil},
+			{"**/", every},
+			{"libs-local/**/", every},
+			{"libs-local//x/f.txt", f},
+			{"**/**/f.txt", f},
+			{"libs-local/x/**/f.txt", f},
+			{"libs-local/X/**", nil},
+			{"libs-local/x/**", slices.Concat(f, g)},
+			{"libs-local/*", root},
+			{strings.Repeat("**/x/", 40) + "none.txt", nil},
+			{strings.Repeat("**/", 40) + "g.txt", g},
+		} {
+			step := "the path " + c.pattern
+			filters, err := json.Marshal(map[string]any{"included": []map[string]string{{"path": c.pattern}}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			rec := w.create("releaser", "dry_run=true", member(body, "filters", string(filters)))
+			if c.files == nil {
+				w.refused(step, rec, http.StatusNotFound, nothingLeft)
+				continue
+			}
+			w.previewed(step, rec, k, "", c.files...)
+		}
+	})
+}
+
+// TestAccBundleV2FiltersBeforeCollisions: the filters are applied before
+// two files of one path are compared. A create whose sources name one path
+// in two repositories, one of them filtered out, is no collision, with
+// automatic and with manual resolution; and a file an update adds at a
+// path the draft holds with other content is no clash when the filters
+// leave it out. Without the filters each is refused. Two clashes of an
+// update with held files are answered one entry each with fail_fast=false
+// and the first alone with fail_fast=true, and leave the draft as it was.
+func TestAccBundleV2FiltersBeforeCollisions(t *testing.T) {
+	overStores(t, func(t *testing.T, st harness.Store) {
+		w := newWorld(t, st)
+		w.put("libs-local/x/f.txt", "one")
+		w.put("libs-local/y/g.txt", "uno")
+		// Later by more than any store's clock rounds to, so that the
+		// collision names other-local first.
+		time.Sleep(50 * time.Millisecond)
+		w.put("other-local/x/f.txt", "two")
+		w.put("other-local/y/g.txt", "due")
+		w.put("other-local/x/n1.txt", "new one")
+		w.put("other-local/x/n2.txt", "new two")
+		const (
+			withoutOther = `{"excluded":[{"path":"other-local/x/f.txt"}]}`
+			collision    = "Conflicting source artifacts: multiple source repositories for the same package type and path: " +
+				"other-local/x/f.txt vs libs-local/x/f.txt"
+			clashF = "Conflicting source artifact: x/f.txt; multiple binaries for the same package type and path"
+			clashG = "Conflicting source artifact: y/g.txt; multiple binaries for the same package type and path"
+		)
+
+		// A create.
+		both := func(version string) string {
+			return fromArtifacts("made", version, named("libs-local/x/f.txt", "other-local/x/f.txt")...)
+		}
+		w.refused("a manual create without filters", w.create("releaser", "conflict_resolution=manual&dry_run=true", both("dry")),
+			http.StatusBadRequest, collision)
+		for i, query := range []string{"", "conflict_resolution=manual"} {
+			k := global("made", strconv.Itoa(i))
+			w.created("a create with "+query, w.create("releaser", strings.Trim("async=false&"+query, "&"), member(both(k.Version), "filters", withoutOther)),
+				http.StatusCreated, k)
+			if got, want := listed(w.rows(k)), []string{"libs-local/x/f.txt [1]"}; !slices.Equal(got, want) {
+				t.Fatalf("a create with %q holds %q, want %q", query, got, want)
+			}
+			w.holds("a create with "+query, k, map[string]string{"x/f.txt": "one"})
+		}
+
+		// An update.
+		k := global("app", "1.0.0")
+		w.draftCreated("the draft", w.create("releaser", "async=false",
+			drafted(fromArtifacts("app", "1.0.0", named("libs-local/x/f.txt", "libs-local/y/g.txt")...))), http.StatusCreated, k)
+		held := []string{"libs-local/x/f.txt [1]", "libs-local/y/g.txt [1]"}
+		stored := map[string]string{"x/f.txt": "one", "y/g.txt": "uno"}
+		unchanged := func(step string) {
+			t.Helper()
+			if got := listed(w.rows(k)); !slices.Equal(got, held) {
+				t.Fatalf("%s: the draft holds %q, want %q", step, got, held)
+			}
+			w.wantState(step, k, "DRAFT")
+			w.draftHolds(step, k, stored)
+		}
+		clashing := adding("app", "1.0.0", artifactsOf("other-local/x/f.txt", "other-local/y/g.txt"))
+		w.refusedEach("two clashes with fail_fast=false", w.update("releaser", "fail_fast=false", clashing), answer{400, clashF}, answer{400, clashG})
+		unchanged("two clashes with fail_fast=false")
+		for _, query := range []string{"fail_fast=true", "", "fail_fast=true&conflict_resolution=manual"} {
+			w.refusedEach("two clashes with "+query, w.update("releaser", query, clashing), answer{400, clashF})
+			unchanged("two clashes with " + query)
+		}
+		w.refusedEach("two clashes on a dry run", w.update("releaser", "fail_fast=false&dry_run=true", clashing), answer{400, clashF}, answer{400, clashG})
+
+		for i, query := range []string{"", "conflict_resolution=manual"} {
+			added := "other-local/x/n" + strconv.Itoa(i+1) + ".txt"
+			body := adding("app", "1.0.0", artifactsOf("other-local/x/f.txt", added))
+			w.refused("an update without filters, with "+query, w.update("releaser", query, body), http.StatusBadRequest, clashF)
+			unchanged("an update without filters, with " + query)
+			w.updated("an update with filters, with "+query, w.update("releaser", strings.Trim("async=false&"+query, "&"),
+				member(body, "filters", withoutOther)), k, 1)
+			held = append(held, added+" ["+strconv.Itoa(i+2)+"]")
+			stored["x/n"+strconv.Itoa(i+1)+".txt"] = []string{"new one", "new two"}[i]
+			if got := listed(w.rows(k)); !slices.Equal(got, held) {
+				t.Fatalf("an update with filters, with %q: the draft holds %q, want %q", query, got, held)
+			}
+		}
 	})
 }

@@ -274,6 +274,7 @@ ignored).
   `createdMillis`, `draft` `true`, `origin` `RLM`, `createdBy` and `serviceId`. An entry of
   `artifacts` is
   `{"path":"x","name":"f.txt","packageType":"generic","packageArtifactRole":"STANDALONE","sourceRepoKey":"<repo>","sha256":"…","size":3,"properties":[],"sourceIds":[1],"sourceRepoPath":"<repo>/x/f.txt","pathAndName":"x/f.txt"}`.
+  A file at the root of its repository has `"path":""`.
   Each update rewrites the file. The signature read of a draft answers 404
   `Path not found: <repository>/<name>/<version>/release-bundle.json.evd`; the record read
   answers 200 with the files. The file is protected like the rest of the repository: a
@@ -285,7 +286,8 @@ ignored).
   names an unknown pair still answers 200. Two updates of one draft at once both succeeded.
 - A file an update adds at a package type and path the draft holds: other content answers
   400 `Conflicting source artifact: x/f.txt; multiple binaries for the same package type and path`
-  in both modes, and the held file is never replaced. The same repository, path and content
+  in both modes, and the held file is never replaced. Two such clashes in one update answer
+  one entry each with `fail_fast=false` and the first alone with `fail_fast=true`. The same repository, path and content
   changes nothing and counts 0. The same content from another repository answers, with
   `conflict_resolution=manual`, 400
   `Conflicting source artifacts: multiple source repositories for the same package type and path: release-bundles-v2/<name>/<version>/artifacts/generic/x/g.txt vs <new repo>/x/g.txt`,
@@ -298,16 +300,28 @@ ignored).
   object must all match and the objects of a list are alternatives; `{}` and `{"path":""}`
   match every file, as any member sent empty does. `path` is an Ant pattern, matched with
   regard to case over `<source repository>/<path>`: `**/*.log` and `<repo>/x/*` match,
-  `x/*` and `*.log` do not. `package_type` is lower case. A generic file has no package
+  `x/*` and `*.log` do not. A pattern that starts with `/` matches nothing (`/<repo>/x/f.txt`,
+  `/<repo>/x/**`); an empty segment is dropped, so `<repo>//x/f.txt` matches `x/f.txt`; and a
+  pattern that ends in `/` matches only when what comes before the slash ends in `**`: `**/`
+  and `<repo>/**/` match every file, `<repo>/x/`, `<repo>/` and, being no file, `<repo>/x`
+  match none. `**/**/f.txt` and `<repo>/x/**/f.txt` match `x/f.txt`, and `<repo>/X/**`
+  matches nothing. `package_type` is lower case. A generic file has no package
   name, so any `package_name` fails it. With a non-empty `included` only matching files are
-  kept, and `excluded` wins. The filters apply only to the files the request adds. The
+  kept, and `excluded` wins. The filters apply only to the files the request adds, and
+  before collisions: on a create, with automatic and with manual resolution, and on an
+  update, where a new file that clashes with a held one and is filtered out is no clash. The
   statement's filters accumulate across updates, each object with the members it was sent
   with, and a source is listed as sent, before filtering. An update that adds no file
   records neither its source nor its filters.
 - Refusals of an update: filters that leave no file, 404 `Source artifacts not found`;
   `add_sources` missing or empty, also with `filters`, 400
-  `Bad request: ['Missing or empty 'add_sources' field']`; no name, 400
-  ``Bad request: [`The 'release_bundle_name' must be non-null`]``; a list of strings as
+  `Bad request: ['Missing or empty 'add_sources' field']`, answered before the version is
+  looked up, so also for a version that is not recorded and for one that is no draft; no
+  name, 400 ``Bad request: [`The 'release_bundle_name' must be non-null`]``; no version, 400
+  ``Bad request: [`The 'release_bundle_version' must be non-null`]``; neither, both in one
+  answer, the version first:
+  ``Bad request: [`The 'release_bundle_version' must be non-null`, `The 'release_bundle_name' must be non-null`]``;
+  a version that is not recorded, 404 before its sources are resolved; a list of strings as
   filters, the 400 of malformed JSON; a `conflict_resolution` other than the two, 400
   ``Bad request: [`Supported values for the 'conflict_resolution' parameter include {automatic, manual}`]``.
   A refused update leaves the draft as it was: `DRAFT`, with no message.
@@ -1005,15 +1019,14 @@ come with the DST tickets that build them, and distribution evidence with DST-02
 | Lifecycles of a stage without a project | Without `project_key`, `used_in_lifecycles` holds every project whose lifecycle names the stage, the default ones included, in ascending order. The global lifecycle has no key and adds none. | [I] | [STG-02](https://github.com/weaveplatform/artifactweave/issues/2837) |
 | Who manages a lifecycle | A platform administrator the global one, and an administrator of the project its own, reads included. | [I] | [STG-02](https://github.com/weaveplatform/artifactweave/issues/2837) |
 | Lifecycles and Access Federation | A lifecycle is each member's own. An environment that a federated change deletes leaves the lifecycles that name it. | [I] | [STG-02](https://github.com/weaveplatform/artifactweave/issues/2837) |
-| Filters and collisions | Filters are applied to the files of a request's sources before collisions among them are settled, on a create and on an update: a file the filters drop collides with nothing. | [I] | [RB-05](https://github.com/weaveplatform/artifactweave/issues/2843) |
-| Filter matching that was not captured | `package_name`, `package_version` and `sha256` are compared whole and with regard to case; the name and version are those of the package the file belongs to in its source. In a `path`, `?` is one character of a segment. A member the schema does not know is ignored, so an object with such members alone matches every file, as `{}` does. | [I] | [RB-05](https://github.com/weaveplatform/artifactweave/issues/2843) |
-| Unsigned document of a draft | `release-bundle.json.draft` is compact JSON with the captured members in the captured order. A file at the root of its repository has `path` `.`. `sourceIds` is always filled. | [I] | [RB-05](https://github.com/weaveplatform/artifactweave/issues/2843) |
+| Filter matching that was not captured | `package_name`, `package_version` and `sha256` are compared whole and with regard to case; the name and version are those of the package the file belongs to in its source. In a `path`, `?` is one character of a segment, and a pattern of slashes alone matches nothing. A member the schema does not know is ignored, so an object with such members alone matches every file, as `{}` does. | [I] | [RB-05](https://github.com/weaveplatform/artifactweave/issues/2843) |
+| Unsigned document of a draft | `release-bundle.json.draft` is compact JSON with the captured members in the captured order. `sourceIds` is always filled. | [I] | [RB-05](https://github.com/weaveplatform/artifactweave/issues/2843) |
 | Key pair of a draft | A create of a draft checks the pair its header names and creates none. An update reads no header, as captured. A finalize signs with the pair its header names, or else the pair the draft's create named, or else the default pair, which it creates when it is not there. | [I] | [RB-05](https://github.com/weaveplatform/artifactweave/issues/2843) |
 | Finalize that does not wait | A finalize answers once the statement is signed and stored; the version is `STARTED` until the queue has copied every file, then `COMPLETED`, where JFrog's first status read already said `COMPLETED`. With `async=false` it is `COMPLETED` when the request is answered. | [I] | [RB-05](https://github.com/weaveplatform/artifactweave/issues/2843) |
 | Copy of a draft's files | The files of a draft are copied when they are added, by the queue or before the answer with `async=false`, so a source deleted while the draft is open is held. A draft whose copy cannot finish becomes FAILED as a version does ("Copy of a version's files that cannot finish"). | [I] | [RB-05](https://github.com/weaveplatform/artifactweave/issues/2843) |
 | Update and finalize at once | An update or a finalize waits up to 30 seconds for a draft another request holds, and then answers 409 `Release Bundle <repository>/<name>/<version> is being updated` and changes nothing. The limit is on taking the draft alone: a request that holds it is not cut off. Sources are resolved before the draft is taken. | [I] | [RB-05](https://github.com/weaveplatform/artifactweave/issues/2843) |
-| Answer and effect of an update | `added_artifacts_count` is in the answer of an update with `async=false`, as captured, and of a dry run. `dry_run=true` resolves the sources, meets the held files and writes nothing, where JFrog added the files. With `fail_fast=false` every collision with a held file is told, joined as a create's. `updated` is the time of the draft's last change, so an update that adds nothing answers the earlier one. | [I] | [RB-05](https://github.com/weaveplatform/artifactweave/issues/2843) |
-| Refusals of an update's and a finalize's form that were not captured | No version answers 400 ``Bad request: [`The 'release_bundle_version' must be non-null`]``; an `async`, `fail_fast` or `dry_run` that is no boolean the create's text; an entry of `add_sources` is checked as an entry of a create's `sources`. The order is: the body, the name, the version, `add_sources`, its entries, `filters`, `conflict_resolution`. A create's `conflict_resolution` other than the two answers the text captured on the update. All come before the permission is asked. | [I] | [RB-05](https://github.com/weaveplatform/artifactweave/issues/2843) |
+| Answer and effect of an update | `added_artifacts_count` is in the answer of an update with `async=false`, as captured, and of a dry run. `dry_run=true` resolves the sources, meets the held files and writes nothing, where JFrog added the files. With `fail_fast=false` every collision with a held file is an entry of the answer, as captured, also on a dry run and for a collision with `conflict_resolution=manual`. `updated` is the time of the draft's last change, so an update that adds nothing answers the earlier one. | [I] | [RB-05](https://github.com/weaveplatform/artifactweave/issues/2843) |
+| Refusals of an update's and a finalize's form that were not captured | An entry of `add_sources` is checked as an entry of a create's `sources`. The order is: the body, the name, the version, `add_sources`, its entries, `filters`, `conflict_resolution`. A create's `conflict_resolution` other than the two answers the text captured on the update. All come before the permission is asked. | [I] | [RB-05](https://github.com/weaveplatform/artifactweave/issues/2843) |
 | Caller of an update or a finalize | Both need Read and Write on the bundle, as a create does, asked before anything is looked up, so the refusal is the same for a draft and for a version that does not exist. An update's sources are read as the caller: one the caller may not read answers as one that is not there. | [I] | [RB-05](https://github.com/weaveplatform/artifactweave/issues/2843) |
 | Held file against a new one with no order | When a held file and a new one of the same content were created at the same instant, the new one is kept, as among a create's own sources. A held file that came from a release bundle source has no creation time and loses to a repository's file. | [I] | [RB-05](https://github.com/weaveplatform/artifactweave/issues/2843) |
 | Draft in a dry run of a create | A dry run whose source is a draft answers the captured 400 and records nothing, as every refused dry run. | [I] | [RB-05](https://github.com/weaveplatform/artifactweave/issues/2843) |

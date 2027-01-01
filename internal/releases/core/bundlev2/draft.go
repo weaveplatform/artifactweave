@@ -77,12 +77,10 @@ type draftArtifact struct {
 func draftContent(v model.Version, files []model.VersionFile, sources []Source, filters Filters) ([]byte, error) {
 	artifacts := make([]draftArtifact, 0, len(files))
 	for _, f := range files {
+		// A file at the repository's root has the folder "", as captured,
+		// and not the "." the item queries name it by.
 		folder, name := path.Split(f.Path)
-		// A file at the repository's root has the folder ".", as the item
-		// queries name it.
-		if folder = strings.TrimSuffix(folder, "/"); folder == "" {
-			folder = "."
-		}
+		folder = strings.TrimSuffix(folder, "/")
 		role := f.Role
 		if role == "" {
 			role = RoleStandalone

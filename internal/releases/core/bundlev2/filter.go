@@ -53,28 +53,53 @@ func (f Filters) keeps(c candidate) bool {
 // them, and a segment that is "**" any number of segments, none included.
 // So "**/*.log" and "libs-local/x/*" match "libs-local/x/a.log", and
 // "x/*" and "*.log" do not, as captured.
+//
+// The slashes follow the capture too, which is why internal/kernel/antpath
+// is not used: a pattern that starts with "/" matches nothing, an empty
+// segment is dropped, so "r//x/f.txt" is "r/x/f.txt", and a pattern that
+// ends in "/" matches only when what comes before the slash ends in "**",
+// so "r/**/" is "r/**" and "r/x/" matches nothing.
 func matchPath(pattern, path string) bool {
-	return matchSegments(strings.Split(pattern, "/"), strings.Split(path, "/"))
+	if strings.HasPrefix(pattern, "/") {
+		return false
+	}
+	segments := make([]string, 0, strings.Count(pattern, "/")+1)
+	for s := range strings.SplitSeq(pattern, "/") {
+		if s != "" {
+			segments = append(segments, s)
+		}
+	}
+	if len(segments) == 0 || strings.HasSuffix(pattern, "/") && segments[len(segments)-1] != "**" {
+		return false
+	}
+	return matchSegments(segments, strings.Split(path, "/"))
 }
 
+// matchSegments fills a table, one row for each pattern segment from the
+// last to the first: after the row of segment i, rest[j] says whether
+// pattern[i:] matches path[j:]. A "**" would otherwise be tried against
+// every number of segments for each "**" before it, which is exponential
+// in a pattern a request sends; the table costs the two lengths multiplied.
 func matchSegments(pattern, path []string) bool {
-	for len(pattern) > 0 {
-		if pattern[0] == "**" {
-			// Try every number of segments the "**" may take, the fewest
-			// first.
-			for skip := 0; skip <= len(path); skip++ {
-				if matchSegments(pattern[1:], path[skip:]) {
-					return true
-				}
+	rest := make([]bool, len(path)+1)
+	row := make([]bool, len(path)+1)
+	rest[len(path)] = true
+	for i := len(pattern) - 1; i >= 0; i-- {
+		if pattern[i] == "**" {
+			// It takes no segment, or one more than it takes from j+1.
+			row[len(path)] = rest[len(path)]
+			for j := len(path) - 1; j >= 0; j-- {
+				row[j] = rest[j] || row[j+1]
 			}
-			return false
+		} else {
+			row[len(path)] = false
+			for j := range path {
+				row[j] = rest[j+1] && matchSegment(pattern[i], path[j])
+			}
 		}
-		if len(path) == 0 || !matchSegment(pattern[0], path[0]) {
-			return false
-		}
-		pattern, path = pattern[1:], path[1:]
+		rest, row = row, rest
 	}
-	return len(path) == 0
+	return rest[0]
 }
 
 // matchSegment matches one segment against a pattern of "?", "*" and

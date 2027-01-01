@@ -230,6 +230,8 @@ func TestUnitLifecycleDraftForm(t *testing.T) {
 	}{
 		"no name":                   {`{"release_bundle_version":"1","add_sources":[{"source_type":"aql","aql":"q"}]}`, params{}, 400, "Bad request: [`The 'release_bundle_name' must be non-null`]"},
 		"no version":                {`{"release_bundle_name":"app","add_sources":[{"source_type":"aql","aql":"q"}]}`, params{}, 400, "Bad request: [`The 'release_bundle_version' must be non-null`]"},
+		"no name and no version":    {`{"add_sources":[{"source_type":"aql","aql":"q"}]}`, params{}, 400, "Bad request: [`The 'release_bundle_version' must be non-null`, `The 'release_bundle_name' must be non-null`]"},
+		"nothing at all":            {`{}`, params{}, 400, "Bad request: [`The 'release_bundle_version' must be non-null`, `The 'release_bundle_name' must be non-null`]"},
 		"no sources":                {`{"release_bundle_name":"app","release_bundle_version":"1"}`, params{}, 400, noSources},
 		"an empty list of sources":  {`{"release_bundle_name":"app","release_bundle_version":"1","add_sources":[]}`, params{}, 400, noSources},
 		"filters without sources":   {`{"release_bundle_name":"app","release_bundle_version":"1","filters":{"included":[{"path":"**"}]}}`, params{}, 400, noSources},

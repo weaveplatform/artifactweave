@@ -17,7 +17,11 @@ import (
 // "Drafts"). The one for add_sources is not in the form of the others: it
 // is written as captured, single quotes and all.
 var (
-	errNoAddSources   = apierror.New(http.StatusBadRequest, "Bad request: ['Missing or empty 'add_sources' field']")
+	errNoAddSources = apierror.New(http.StatusBadRequest, "Bad request: ['Missing or empty 'add_sources' field']")
+	// An update without a name and without a version is told both in one
+	// answer, the version first, as captured.
+	errNoVersionNorName = apierror.New(http.StatusBadRequest,
+		"Bad request: [`The 'release_bundle_version' must be non-null`, `The 'release_bundle_name' must be non-null`]")
 	errNotUpdatable   = apierror.New(http.StatusForbidden, "Only draft Release Bundles can be updated")
 	errNotFinalizable = apierror.New(http.StatusForbidden, "Only draft Release Bundles can be finalized")
 )
@@ -39,6 +43,8 @@ func (a LifecycleAPI) updateRequest(req lifecyclegen.UpdateBundleVersionRequestO
 	switch {
 	case body == nil:
 		return bundlev2.UpdateRequest{}, errMalformedJSON
+	case body.ReleaseBundleName == "" && body.ReleaseBundleVersion == "":
+		return bundlev2.UpdateRequest{}, errNoVersionNorName
 	case body.ReleaseBundleName == "":
 		return bundlev2.UpdateRequest{}, errNoName
 	case body.ReleaseBundleVersion == "":

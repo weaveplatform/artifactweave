@@ -73,7 +73,8 @@
 // TestAccBundleV2DraftRefusals, TestAccBundleV2DraftHoldsDeletedSource,
 // TestAccBundleV2UpdateConcurrent, TestAccBundleV2UpdateWaitTimesOut,
 // TestAccBundleV2FinalizeConcurrent, TestAccBundleV2DraftRights,
-// TestAccBundleV2CreateFilters and TestAccBundleV2CreateDryRun.
+// TestAccBundleV2CreateFilters, TestAccBundleV2CreateDryRun,
+// TestAccBundleV2FilterPaths and TestAccBundleV2FiltersBeforeCollisions.
 // delete_test.go: TestAccBundleV2Delete, TestAccBundleV2DeletedList,
 // TestAccBundleV2Restore, TestAccBundleV2RestoreRefusals,
 // TestAccBundleV2DeleteKeepsDerivedBundle, TestAccBundleV2PurgeDeleted,

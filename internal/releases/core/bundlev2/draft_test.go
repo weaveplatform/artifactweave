@@ -116,10 +116,53 @@ func TestUnitBundleV2Filters(t *testing.T) {
 		{"r/a*c", "r/a*b", false},
 		{"r/?.txt", "r/é.txt", true},
 		{"r/*.txt*", "r/a.txt", true},
+		// The captured slashes, over P/root.txt, P/x/f.txt and P/x/y/g.txt.
+		{"P/x/", "P/x/f.txt", false},
+		{"P/x", "P/x/f.txt", false},
+		{"P/", "P/root.txt", false},
+		{"P/", "P/x/f.txt", false},
+		{"/P/x/f.txt", "P/x/f.txt", false},
+		{"/P/x/**", "P/x/f.txt", false},
+		{"/**", "P/x/f.txt", false},
+		{"/", "P/root.txt", false},
+		{"//", "P/root.txt", false},
+		{"**/", "P/root.txt", true},
+		{"**/", "P/x/f.txt", true},
+		{"**/", "P/x/y/g.txt", true},
+		{"P/**/", "P/root.txt", true},
+		{"P/**/", "P/x/f.txt", true},
+		{"P/**/", "P/x/y/g.txt", true},
+		{"P/**//", "P/x/y/g.txt", true},
+		{"Q/**/", "P/x/f.txt", false},
+		{"P//x/f.txt", "P/x/f.txt", true},
+		{"P//x/f.txt", "P/root.txt", false},
+		{"P///x//f.txt", "P/x/f.txt", true},
+		{"**/**/f.txt", "P/x/f.txt", true},
+		{"**/**/f.txt", "P/x/y/g.txt", false},
+		{"P/x/**/f.txt", "P/x/f.txt", true},
+		{"P/x/**/f.txt", "P/root.txt", false},
+		{"P/X/**", "P/x/f.txt", false},
+		{"P/x/**", "P/x/f.txt", true},
+		{"P/x/**", "P/x/y/g.txt", true},
+		{"P/x/**", "P/root.txt", false},
+		{"P/x/*/", "P/x/y/g.txt", false},
+		{"**/**", "P", true},
+		{"**/**/**", "P/x", true},
+		{"**/x/**/g.txt", "P/x/y/g.txt", true},
+		{"**/y/**/f.txt", "P/x/y/g.txt", false},
 	} {
 		if got := matchPath(c.pattern, c.path); got != c.want {
 			t.Errorf("matchPath(%q, %q) = %v", c.pattern, c.path, got)
 		}
+	}
+	// Many "**" that almost match: tried one by one they would take more
+	// steps than could ever run, the table a few thousand.
+	deep := strings.Repeat("a/", 40) + "b"
+	if matchPath(strings.Repeat("**/a/", 30)+"c", deep) {
+		t.Error("a pattern of many ** matched a path it does not")
+	}
+	if !matchPath(strings.Repeat("**/a/", 30)+"**/b", deep) || !matchPath(strings.Repeat("**/", 60)+"b", deep) {
+		t.Error("a pattern of many ** did not match its path")
 	}
 
 	plain := candidate{file: source("libs-local", "x/a.log", "sha-1", 1)}
