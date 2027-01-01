@@ -708,9 +708,7 @@ func can(r *http.Request, c repo.Config, path string, want accessapi.Actions) bo
 	if !ok {
 		return false
 	}
-	return d.Allows(accessapi.ResourceArtifact, accessapi.Repo{
-		Key: c.Key, Class: string(c.Class),
-	}, path, want)
+	return d.Allows(accessapi.ResourceArtifact, port.Target(c), path, want)
 }
 
 // readable reports whether the caller of ctx may read path in c, or, for a
@@ -720,7 +718,7 @@ func readable(ctx context.Context, c repo.Config, path string, folder bool) bool
 	if !ok {
 		return false
 	}
-	at := accessapi.Repo{Key: c.Key, Class: string(c.Class)}
+	at := port.Target(c)
 	if folder {
 		return d.AllowsFolder(accessapi.ResourceArtifact, at, path, accessapi.ActionRead)
 	}
@@ -804,9 +802,7 @@ func (k *Kit) CanFolder(r *http.Request, path string, want accessapi.Actions) bo
 		return false
 	}
 	c := RequestFrom(r).Repo
-	return d.AllowsFolder(accessapi.ResourceArtifact, accessapi.Repo{
-		Key: c.Key, Class: string(c.Class),
-	}, path, want)
+	return d.AllowsFolder(accessapi.ResourceArtifact, port.Target(c), path, want)
 }
 
 // CanAll reports whether the caller holds every action in want on every
@@ -821,9 +817,7 @@ func (k *Kit) CanAll(r *http.Request, folder string, want accessapi.Actions) boo
 		return false
 	}
 	c := RequestFrom(r).Repo
-	return d.AllowsAll(accessapi.ResourceArtifact, accessapi.Repo{
-		Key: c.Key, Class: string(c.Class),
-	}, folder, want)
+	return d.AllowsAll(accessapi.ResourceArtifact, port.Target(c), folder, want)
 }
 
 // Annotate changes the properties of it, a file of the request's

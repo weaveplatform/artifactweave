@@ -68,6 +68,10 @@
 //     accepts a request.
 //   - Request contexts survive the stop signal and any shutdown delay.
 //     Once the listener closes, only expiry of the drain cancels active requests.
+//   - The handlers that answer a caller from stored items read repositories
+//     through contentStore (share_gate.go), whose configurations say which
+//     project-scoped remotes have lost their share; decideSharesOnce, among
+//     the first middleware, makes that one decision per request.
 //   - NewRouter installs its middleware in one order: the error profiles,
 //     the request ID, panic recovery, the access log, the base URL, the
 //     Smart Remote trace, the Docker API version header and registry

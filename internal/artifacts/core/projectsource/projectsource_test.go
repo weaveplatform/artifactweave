@@ -388,6 +388,10 @@ func (shareFailCache) Source(context.Context, string) (model.SourceIdentity, err
 	return model.SourceIdentity{}, errShareStore
 }
 
+func (shareFailCache) PeekState(context.Context, string) (model.RemoteSourceState, error) {
+	return model.RemoteSourceState{}, errShareStore
+}
+
 // TestUnitProjectSourceFailures: a store or projects failure while a
 // project-scoped read is admitted or its revision is built is the server's
 // error, not a refusal, and the revision folds both projects'

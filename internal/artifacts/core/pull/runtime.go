@@ -131,6 +131,9 @@ func (r Runtime) Open(ctx context.Context, key, root string) (*source.Service, s
 		if err != nil {
 			return fmt.Errorf("current pull configuration: %w", err)
 		}
+		if config.Withheld {
+			return kernel.ErrForbidden
+		}
 		request = source.Request{Repo: config, Subject: accessapi.SubjectOf(principal), Access: decider, Project: config.ProjectKey}
 		return nil
 	})

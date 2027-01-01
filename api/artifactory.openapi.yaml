@@ -519,7 +519,7 @@ paths:
       x-oracle-source: https://docs.jfrog.com/administration/reference/stopallrunningsmartarchivingpolicies.md
   /api/archive/v2/packages/policies/runs/summaryReports:
     get:
-      description: Returns the summary of one smart archiving run. Access uses the original run scope and current administration. Project administrators can read runs from the project lifetime they currently manage. Restore summaries and restore runSummaryId correlation are deferred to P19a.
+      description: Returns the summary of one smart archiving run. Access uses the original run scope and current administration. Project administrators can read runs from the project lifetime they currently manage. The summary of a package restore is read with the runSummaryId that the restore request returned.
       operationId: viewSmartArchivingPolicyRunSummaryReport
       parameters:
         - description: Required query parameter. Identifier of the run.

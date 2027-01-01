@@ -51,7 +51,7 @@
 //
 // # Status
 //
-// P11 EVT-02 producer support. Vendor envelopes/signatures remain in P19a.
+// P11 EVT-02 producer support. Vendor envelopes and signatures are internal/notifications/core/delivery's.
 // P15 RB-04 adds the bundle-write marker (bundle.go). P17 HOOK-03 (#2258)
 // adds the server-write marker (server.go). P23 LIFE-01 (#2780) adds the
 // evidence file topic (evidence.go).

@@ -15,6 +15,7 @@ import (
 
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/core/port"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/terraformstate"
 	tfbe "github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem/terraformbackend"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
@@ -196,7 +197,7 @@ func (h handler) authorizeUpload(r *http.Request, c repo.Config, name string, cl
 	}
 	if !access.Allows(
 		accessapi.ResourceArtifact,
-		accessapi.Repo{Key: c.Key, Class: string(c.Class)},
+		port.Target(c),
 		tfbe.LatestPath(name),
 		terraformstate.ChangeActions,
 	) {

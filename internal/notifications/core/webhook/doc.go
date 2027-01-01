@@ -54,7 +54,7 @@
 //
 // P11 WEB-01 supplies secret handling for WEB-02 subscription administration.
 // WEB-02 adds transactional authorization and criteria/template validation.
-// P21 adds the yaml template function, the AppTrust event names, the secret
+// P19a adds the yaml template function, the AppTrust event names, the secret
 // update and the test and troubleshooting reads (#1767, #1768).
 // Authority, its policy and ErrAuthorityUnavailable moved here from the
 // module root (DRIFT-03g).

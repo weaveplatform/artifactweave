@@ -47,8 +47,8 @@
 // # Status
 //
 // P15: DIST-08 (#2102) publishes the release_bundle, distribution,
-// artifactory_release_bundle and destination events. Delivering them to
-// receivers is P19a's (#1767).
+// artifactory_release_bundle and destination events. P19a (#1767)
+// delivers them to receivers.
 //
 // # Testing
 //

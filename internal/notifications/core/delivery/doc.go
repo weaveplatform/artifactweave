@@ -54,7 +54,7 @@
 //
 // # Status
 //
-// P21 OBS-02 (#1767) delivers every domain that has a producer; the
+// P19a OBS-02 (#1767) delivers every domain that has a producer; the
 // release_bundle_v2, artifact_lifecycle, xray, AppTrust and Curation
 // domains have none yet and deliver nothing. Identity moved here from the
 // module root (DRIFT-03g).

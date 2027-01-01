@@ -15,7 +15,11 @@ import (
 // the packument with the latest dist-tag, the dist shasum (SHA-1) and sha512
 // integrity of NPMTarballOf, and that tarball as a base64 attachment.
 func NPMPublishBody(name, version string) string {
-	tgz := NPMTarballOf(name, version)
+	return NPMPublishBodyOf(name, version, NPMTarballOf(name, version))
+}
+
+// NPMPublishBodyOf is NPMPublishBody with tgz as the tarball.
+func NPMPublishBodyOf(name, version string, tgz []byte) string {
 	s1 := sha1.Sum(tgz) //nolint:gosec // npm's dist.shasum is SHA-1
 	s5 := sha512.Sum512(tgz)
 	b, _ := json.Marshal(map[string]any{
@@ -37,11 +41,18 @@ func NPMPublishBody(name, version string) string {
 
 // NPMTarballOf returns a gzipped package tarball whose only file is
 // package/package.json, naming name and version.
-func NPMTarballOf(name, version string) []byte {
+func NPMTarballOf(name, version string) []byte { return NPMTarballNoted(name, version, "") }
+
+// NPMTarballNoted is NPMTarballOf with note as the description, when it has
+// one, so that one version can have other bytes.
+func NPMTarballNoted(name, version, note string) []byte {
 	var buf bytes.Buffer
 	gz := gzip.NewWriter(&buf)
 	tw := tar.NewWriter(gz)
 	manifest := `{"name":"` + name + `","version":"` + version + `"}`
+	if note != "" {
+		manifest = `{"name":"` + name + `","version":"` + version + `","description":"` + note + `"}`
+	}
 	_ = tw.WriteHeader(&tar.Header{
 		Name: "package/package.json", Mode: 0o644, Size: int64(len(manifest)),
 		Typeflag: tar.TypeReg,

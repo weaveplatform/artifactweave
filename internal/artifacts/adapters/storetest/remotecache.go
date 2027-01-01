@@ -286,6 +286,7 @@ func testRemoteFences(t *testing.T, s port.Store) {
 	state := storekit.Get[model.RemoteSourceState](t)(cache.State(ctx, c.Key))
 	state.ConnectionFailures = 9
 	state.OfflineUntil = storekit.At(20)
+	state.CacheOrigin = "origin"
 	state.RetryAfterUntil = storekit.At(21)
 	storekit.Must(t, cache.PutState(ctx, c.Key, state))
 	storekit.WantErr(t, cache.PutState(ctx, c.Key, state), kernel.ErrConflict)
@@ -296,6 +297,9 @@ func testRemoteFences(t *testing.T, s port.Store) {
 		state,
 		storekit.Get[model.RemoteSourceState](t)(cache.State(ctx, c.Key)),
 	)
+	storekit.Same(t, "state without the lock", state, storekit.Get[model.RemoteSourceState](t)(cache.PeekState(ctx, c.Key)))
+	_, missing := cache.PeekState(ctx, "missing")
+	storekit.WantErr(t, missing, kernel.ErrNotFound)
 	state.ConnectionFailures = -1
 	storekit.WantErr(t, cache.PutState(ctx, c.Key, state), kernel.ErrInvalid)
 	token = storekit.Get[model.RemoteCacheToken](t)(cache.Begin(ctx, k))

@@ -798,3 +798,26 @@ func TestUnitRestrictions(t *testing.T) {
 
 // second returns the error of a call that returns a value and an error.
 func second[T any](_ T, err error) error { return err }
+
+// TestUnitDeciderRefusesAWithheldRepository: no function field grants Read
+// on an artifact of a withheld repository, as no evaluator does; other
+// actions and resources are asked as usual.
+func TestUnitDeciderRefusesAWithheldRepository(t *testing.T) {
+	yes := func(accessapi.ResourceType, accessapi.Repo, string, accessapi.Actions) bool { return true }
+	gone := accessapi.Repo{Key: "beta-npm", Class: "remote", Withheld: true}
+	for name, d := range map[string]*accessapitest.Decider{
+		"admin":     {Admin: true},
+		"functions": {AllowsFunc: yes, AllowsFolderFunc: yes, AllowsAllFunc: yes},
+	} {
+		for question, ask := range map[string]func(accessapi.ResourceType, accessapi.Repo, string, accessapi.Actions) bool{
+			"Allows": d.Allows, "AllowsFolder": d.AllowsFolder, "AllowsAll": d.AllowsAll,
+		} {
+			if ask(accessapi.ResourceArtifact, gone, "a", accessapi.ActionRead|accessapi.ActionDelete) {
+				t.Errorf("%s: %s grants Read", name, question)
+			}
+			if !ask(accessapi.ResourceArtifact, gone, "a", accessapi.ActionDelete) || !ask(accessapi.ResourceBuild, gone, "a", accessapi.ActionRead) {
+				t.Errorf("%s: %s refuses more than Read on an artifact", name, question)
+			}
+		}
+	}
+}

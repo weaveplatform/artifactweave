@@ -113,6 +113,11 @@ type Service struct {
 	// GuardAuthority takes the current project/credential fence at transaction
 	// entry, before source or item locks. Nil is a service without access policy.
 	GuardAuthority func(context.Context) error
+	// CacheOrigin names what c, a project-scoped remote, reads through now
+	// (projectsource.Shares.Origin), empty while it reads nothing. Nil leaves
+	// a cache this service fills unbound, which the readers withhold, so a
+	// service that fills caches must set it.
+	CacheOrigin func(ctx context.Context, c repo.Config) (string, error)
 	// ProjectIncarnation reads the original repository's project lifetime
 	// while archive publication holds GuardAuthority.
 	ProjectIncarnation func(context.Context, string) (string, error)

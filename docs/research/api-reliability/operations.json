@@ -5460,7 +5460,7 @@
     "spec": "artifactory.openapi.yaml",
     "operation_id": "viewSmartArchivingPolicyRunSummaryReport",
     "state": "implemented",
-    "contract": "Returns the summary of one smart archiving run. Access uses the original run scope and current administration. Project administrators can read runs from the project lifetime they currently manage. Restore summaries and restore runSummaryId correlation are deferred to P19a.",
+    "contract": "Returns the summary of one smart archiving run. Access uses the original run scope and current administration. Project administrators can read runs from the project lifetime they currently manage. The summary of a package restore is read with the runSummaryId that the restore request returned.",
     "handler": "internal/retention/adapters/http/smart_archive_reports.go: SmartArchiveRunsAPI.ViewSmartArchivingPolicyRunSummaryReport",
     "direct_calls": [
       "artgen.ViewSmartArchivingPolicyRunSummaryReport200JSONResponse",

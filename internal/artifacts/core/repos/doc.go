@@ -115,6 +115,8 @@
 //   - remove_test.go: deletes with the trash can on and off, restores,
 //     remote caches, a large repository and content changing during the
 //     delete.
+//   - project_source_test.go: the configuration rules of project-scoped
+//     remotes, and the work one owes its cache once it has a URL.
 //   - api_test.go: one TestUnitRepositories* test per Repositories method,
 //     each checking the binding answers as the direct call does.
 //   - edge_test.go: the edge's refusals, OnEdge, and the start's uploads

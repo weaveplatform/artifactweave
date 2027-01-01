@@ -29,9 +29,18 @@ type Subject struct {
 // remote, virtual, federated, distribution), or the fixed build-info or
 // release-bundle repository of those resources. "<remote>-cache" is
 // accepted for a remote's cache and resolves to the remote.
+//
+// Withheld says that what the repository stores may be read by no one now:
+// the artifacts module sets it for a project-scoped remote whose share is
+// gone, whose cached files came through that share (owner decision 5, #487).
+// A Decider then holds no ActionRead on any of its artifacts for anyone, an
+// administrator included, as the remote's own route refuses one; every other
+// action, and the repository's visibility in listings, are as without it, so
+// that the cached files can be deleted and the repository repaired.
 type Repo struct {
-	Key   string
-	Class string
+	Key      string
+	Class    string
+	Withheld bool
 }
 
 // Decider answers the permission questions other modules ask about one
@@ -51,7 +60,8 @@ type Decider interface {
 	// or those a token scope names. The slice is the caller's to change.
 	Groups() []string
 	// IsRepoVisible reports whether the subject may see repo in a listing
-	// and read its configuration.
+	// and read its configuration, which a Withheld repo's files do not
+	// change.
 	IsRepoVisible(repo Repo) bool
 	// VisibleRepos describes the repositories IsRepoVisible admits, for a
 	// store to apply as a filter: for every stored repository r (a key
@@ -61,6 +71,8 @@ type Decider interface {
 	// Allows reports whether the subject holds every action in want on the
 	// file at path in repo, in the rt section of the permissions. Asking for
 	// no action is refused.
+	// ActionRead on an artifact of a Withheld repo is never held, by this
+	// method, AllowsFolder or AllowsAll.
 	Allows(rt ResourceType, repo Repo, path string, want Actions) bool
 	// AllowsFolder is Allows for the folder at path, which also counts as
 	// permitted when a permitted path lies below it.

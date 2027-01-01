@@ -32,6 +32,18 @@ func (s faultyBindings) Projects() port.ProjectStore {
 	return faultyBindingProjects{ProjectStore: s.BindingStore.Projects(), f: s.f}
 }
 
+// joinedBindings keeps the error that would fail an enclosing SQL
+// transaction, which the in-memory store does not fail.
+type joinedBindings struct {
+	project.BindingStore
+	failed error
+}
+
+func (s *joinedBindings) Tx(ctx context.Context, fn func(context.Context) error) error {
+	s.failed = s.BindingStore.Tx(ctx, fn)
+	return s.failed
+}
+
 type faultyBindingProjects struct {
 	port.ProjectStore
 	f bindingFaults
@@ -259,6 +271,13 @@ func TestUnitRepositoryShare(t *testing.T) {
 	}
 	if _, err = project.RepositoryShare(ctx, st, "absent", "beta"); !errors.Is(err, kernel.ErrNotFound) {
 		t.Fatalf("a missing repository: %v", err)
+	}
+	// Neither fails the transaction of a caller that goes on without a share.
+	for _, key := range []string{"alpha-own", "absent"} {
+		joined := &joinedBindings{BindingStore: st}
+		if _, err := project.RepositoryShare(ctx, joined, key, "beta"); !errors.Is(err, kernel.ErrNotFound) || joined.failed != nil {
+			t.Errorf("%s: RepositoryShare = %v, and failed the transaction it joined with %v", key, err, joined.failed)
+		}
 	}
 	for name, f := range map[string]bindingFaults{"read": {read: true}, "authority": {authority: true}} {
 		got, err := project.RepositoryShare(ctx, faultyBindings{BindingStore: st, f: f}, "alpha-npm", "beta")

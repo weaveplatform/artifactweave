@@ -6,6 +6,7 @@ import (
 
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/core/port"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/virtual"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 )
@@ -17,7 +18,7 @@ type Access struct{ Decider accessapi.Decider }
 
 // Target is the permission target a repository's configuration names.
 func Target(c repo.Config) accessapi.Repo {
-	return accessapi.Repo{Key: c.Key, Class: string(c.Class)}
+	return port.Target(c)
 }
 
 // File reports whether the caller holds every action in want on a file.

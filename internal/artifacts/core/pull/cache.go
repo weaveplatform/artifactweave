@@ -11,6 +11,7 @@ import (
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/model"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/core/port"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/remote/source"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	platformtx "github.com/weaveplatform/artifactweave/internal/platform/tx"
@@ -40,7 +41,7 @@ func (s Source) selectedState(ctx context.Context, selected api.PullItem) (selec
 		return selectionState{}, fmt.Errorf("current pull file authority: %w", err)
 	}
 	if selected.Selection.Properties && (state.request.Access == nil || !state.request.Access.Allows(accessapi.ResourceArtifact,
-		accessapi.Repo{Key: state.request.Repo.Key, Class: string(state.request.Repo.Class)}, selected.Path, accessapi.ActionAnnotate)) {
+		port.Target(state.request.Repo), selected.Path, accessapi.ActionAnnotate)) {
 		return selectionState{}, kernel.ErrForbidden
 	}
 	return state, nil

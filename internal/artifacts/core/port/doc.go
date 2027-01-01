@@ -136,7 +136,10 @@
 //
 // # Testing
 //
-// The package has no tests of its own. The module's adapters declare at
+// target_test.go holds what a permission target carries of a configuration
+// (TestUnitTargetCarriesWithheld) and that a lost share is no change of a
+// remote's settings (TestUnitWithheldIsNoSettingsChange). The stores have no
+// tests here. The module's adapters declare at
 // compile time that their stores satisfy Store (adapters/inmem/store.go and
 // adapters/sql/store.go), and the metadata store's in-memory and SQL stores
 // are checked against it beside the other modules' ports
