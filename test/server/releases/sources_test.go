@@ -608,7 +608,7 @@ func TestAccBundleV2FromPackage(t *testing.T) {
 // types makes one version whose sources are numbered 1 to 5 in the list's
 // order, and a file two sources supply is one file of both. A path two
 // sources supply from two repositories follows decision 78: automatic
-// keeps the file deployed later, where it was named, and manual refuses
+// keeps the file created later, where it was named, and manual refuses
 // with both named.
 func TestAccBundleV2SourcesMixed(t *testing.T) {
 	overStores(t, func(t *testing.T, st harness.Store) {
@@ -620,7 +620,7 @@ func TestAccBundleV2SourcesMixed(t *testing.T) {
 		w.publish("", "app", "1", runAt(0), []entry{{"a.bin", "artifact"}}, nil)
 		w.created("the source bundle", w.create("admin", "async=false", fromArtifacts("base", "1.0.0", named("libs-local/base/c.txt", "libs-local/app/a.txt")...)),
 			http.StatusCreated, global("base", "1.0.0"))
-		// Deployed after other-local's file of the same path, so that the
+		// Created after other-local's file of the same path, so that the
 		// order does not rest on two writes in one millisecond.
 		time.Sleep(50 * time.Millisecond)
 		w.put("libs-local/app/b.txt", "newer")

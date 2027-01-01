@@ -263,7 +263,7 @@ func (f *fakeSources) Query(_ context.Context, aql string) ([]artifactsapi.Bundl
 	return f.queries[aql], nil
 }
 
-// source is a file of a generic local repository, deployed at the minute
+// source is a file of a generic local repository, created at the minute
 // given.
 func source(repository, path, sha string, minute int) artifactsapi.BundleSource {
 	return artifactsapi.BundleSource{
@@ -272,7 +272,7 @@ func source(repository, path, sha string, minute int) artifactsapi.BundleSource 
 			Checksums: kernel.Checksums{SHA256: sha},
 		},
 		PackageType: repo.Generic, Class: repo.Local,
-		Modified: time.Date(2026, 12, 30, 12, minute, 0, 0, time.UTC),
+		Created: time.Date(2026, 12, 30, 12, minute, 0, 0, time.UTC),
 	}
 }
 
@@ -864,8 +864,8 @@ func TestUnitBundleV2Resolve(t *testing.T) {
 }
 
 // TestUnitBundleV2ResolveCollisions: of two files of one package type and
-// path from two repositories the one deployed later is kept, where it was
-// itself named; of two deployed at the same instant, the one named later.
+// path from two repositories the one created later is kept, where it was
+// itself named; of two created at the same instant, the one named later.
 // Equal content changes nothing. With manual the collision is a
 // failure naming the kept repository first, once for each pair under
 // fail_fast=false and once in all under fail_fast. Files of another

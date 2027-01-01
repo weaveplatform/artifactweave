@@ -1667,7 +1667,7 @@ paths:
           schema:
             default: false
             type: boolean
-        - description: 'Optional query parameter. What to do when two sources supply the same path: `automatic` keeps the file deployed later, `manual` refuses with 400.'
+        - description: 'Optional query parameter. What to do when two sources supply the same path: `automatic` keeps the file created later, `manual` refuses with 400.'
           in: query
           name: conflict_resolution
           required: false
@@ -1775,7 +1775,7 @@ paths:
           schema:
             default: true
             type: boolean
-        - description: 'Optional query parameter. What to do when two sources supply the same path: `automatic` keeps the file deployed later, `manual` refuses with 400.'
+        - description: 'Optional query parameter. What to do when two sources supply the same path: `automatic` keeps the file created later, `manual` refuses with 400.'
           in: query
           name: conflict_resolution
           required: false

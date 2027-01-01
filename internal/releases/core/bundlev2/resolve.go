@@ -37,7 +37,7 @@ type SourceRequest struct {
 	// every source is checked and every failure reported.
 	FailFast bool
 	// Manual is conflict_resolution=manual: a path two repositories supply
-	// is refused, where the default keeps the file deployed later.
+	// is refused, where the default keeps the file created later.
 	Manual bool
 	// FirstID is the first sourceId to give: 1 on create.
 	FirstID int
@@ -520,11 +520,13 @@ func sourceRepository(f artifactsapi.BundleSource) bool {
 // the same: a release bundle source holds what the file was when that version
 // was made, so one path of one repository can be supplied with two contents,
 // and taking those for one file would drop one without a word. They collide,
-// as two files of one package type and path from two repositories do: the one deployed
+// as two files of one package type and path from two repositories do: the one created
 // later is kept where it was named and the other left out, and of two
-// deployed at the same instant the one named later is kept. With manual the
-// collision is a failure that names the kept repository first, whether or
-// not the two files have the same content.
+// created at the same instant the one named later is kept. The time is the
+// file's creation at its path, which a redeploy does not move, as captured;
+// a file of a release bundle source has none and loses to a repository's.
+// With manual the collision is a failure that names the kept repository
+// first, whether or not the two files have the same content.
 func settle(found []candidate, manual, failFast bool, failed *failures) []candidate {
 	type place struct{ packageType, path string }
 	// at is where the file now kept for a place stands in found.
@@ -548,7 +550,7 @@ func settle(found []candidate, manual, failFast bool, failed *failures) []candid
 			left[i] = true
 		case manual:
 			winner, loser := c, held
-			if held.file.Modified.After(c.file.Modified) {
+			if held.file.Created.After(c.file.Created) {
 				winner, loser = held, c
 			}
 			if !failFast || len(failed.texts) == 0 {
@@ -557,7 +559,7 @@ func settle(found []candidate, manual, failFast bool, failed *failures) []candid
 						winner.file.Repository+"/"+p.path+" vs "+loser.file.Repository+"/"+p.path)
 			}
 			left[i] = true
-		case held.file.Modified.After(c.file.Modified):
+		case held.file.Created.After(c.file.Created):
 			left[i] = true
 		default:
 			left[h] = true

@@ -455,18 +455,19 @@ func TestAccBundleV2CreateConflict(t *testing.T) {
 }
 
 // TestAccBundleV2CreateCollision: when two repositories supply one path,
-// the version holds the file deployed later and the create answers 201:
+// the version holds the file created later and the create answers 201:
 // with different content, with equal content, with fail_fast=false and
 // from an AQL query alike, in whichever order the files are named. With
 // conflict_resolution=manual the create answers 400 naming both
 // repositories, the kept one first, and leaves a FAILED version, with
 // different content and with equal. A file that an AQL query selects from
-// a remote repository's cache is refused by its name.
+// a remote repository's cache is refused by its name. A file that is
+// deployed again keeps the time it was created, and so its place.
 func TestAccBundleV2CreateCollision(t *testing.T) {
 	overStores(t, func(t *testing.T, st harness.Store) {
 		w := newWorld(t, st)
 		// Later by more than any store's clock rounds to, so that the
-		// order of deployment decides and not the order of the names.
+		// order of creation decides and not the order of the names.
 		w.put("libs-local/x/f.txt", "one")
 		w.put("libs-local/y/g.txt", "same")
 		time.Sleep(50 * time.Millisecond)
@@ -522,6 +523,28 @@ func TestAccBundleV2CreateCollision(t *testing.T) {
 		w.created("manual without a collision", w.create("admin", "async=false&conflict_resolution=manual",
 			fromArtifacts("m", "single", named("libs-local/x/f.txt", "other-local/y/g.txt")...)), http.StatusCreated, single)
 		w.holds("manual without a collision", single, map[string]string{"x/f.txt": "one", "y/g.txt": "same"})
+
+		// A redeploy moves the time a file was last deployed and not the
+		// time it was created: libs-local's files, created first and now
+		// deployed last, with other content and with the same, still lose.
+		time.Sleep(50 * time.Millisecond)
+		w.put("libs-local/x/f.txt", "three")
+		w.put("libs-local/y/g.txt", "same")
+		for i, c := range []struct{ name, path, content string }{
+			{"the file created first, redeployed with other content", "x/f.txt", "two"},
+			{"the file created first, redeployed with the same content", "y/g.txt", "same"},
+		} {
+			k := global("r", string(rune('0'+i)))
+			w.created(c.name, w.create("admin", "async=false",
+				fromArtifacts("r", k.Version, named("other-local/"+c.path, "libs-local/"+c.path)...)), http.StatusCreated, k)
+			w.holds(c.name, k, map[string]string{c.path: c.content})
+			if got, want := subjects(w.statement(k)), []string{"artifacts/generic/" + c.path + " other-local " + sum(c.content)}; !slices.Equal(got, want) {
+				t.Fatalf("%s: subjects %q, want %q", c.name, got, want)
+			}
+		}
+		w.refused("manual, after the redeploy", w.create("admin", "conflict_resolution=manual&dry_run=true",
+			fromArtifacts("r", "manual", named("libs-local/x/f.txt", "other-local/x/f.txt")...)), http.StatusBadRequest,
+			conflict+"other-local/x/f.txt vs libs-local/x/f.txt")
 
 		// Nothing deploys into a cache, so the cached file is stored directly.
 		if _, err := st.Items().Put(t.Context(), support.Item{

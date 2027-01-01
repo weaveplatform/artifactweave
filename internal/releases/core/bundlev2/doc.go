@@ -58,7 +58,7 @@
 //     "Release Bundle source artifact not found: <repo>:<path>", a wrong
 //     SHA-256 400 "Invalid source artifact: <repo>/<path>; mismatched
 //     checksums", and no file at all 404 "Source artifacts not found". Two
-//     files with one package type and path collide: the one deployed later
+//     files with one package type and path collide: the one created later
 //     is kept, or with manual resolution the request is refused with 400.
 //     With fail_fast false every refusal is collected and joined.
 //   - Service.Create (create.go): the version, STARTED with its files, its

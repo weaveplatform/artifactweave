@@ -163,8 +163,15 @@ the refusal in `messages[].text`; it appears in `release_bundle/groups` and has 
 
 **Same path from two sources.** Two repositories each held `x/f.txt`, and a bundle named
 both. By default (`conflict_resolution=automatic`) creation answers 201 and the version holds
-one file, from the repository where it was deployed later; the same happens when both files
-have the same checksum, with `fail_fast=false`, and with an AQL source. With
+one file, from the repository where it was created later: the time is the storage info's
+`created`, which a redeploy of the file, with the same or other content, does not move, so
+a file created first and deployed last still loses (captured 2027-01-01). The same happens
+when both files have the same checksum, with `fail_fast=false`, and with an AQL source. With
+two files of different content the answer was not steady: the same pair answered 201 with
+the later-created file in some runs and 400
+`Conflicting source artifact: <path>; multiple binaries for the same package type and path`
+in others, five of ten each, on create and on a draft update alike. Artifactweave takes the
+400 there for a fault and always answers 201 ("Artifactweave choices"). With
 `conflict_resolution=manual` creation answers 400
 `Conflicting source artifacts: multiple source repositories for the same package type and path: <repo b>/<path> vs <repo a>/<path>`,
 whether or not the checksums match.
@@ -776,7 +783,7 @@ come with the DST tickets that build them, and distribution evidence with DST-02
 | Repository that cannot be a source | A named file of a repository that is not local or federated, or that stores release bundles, answers 400 `Invalid source artifact: <repository>/<path>; only local and federated repositories can be a source` to a caller who may read in that repository, and as a missing file to one who may not. A file an AQL source selects from such a repository is refused with the same text as one failing source; a remote's cached file is named `<remote>-cache/<path>`. The rule is documented; the text and its use for AQL are the choice. | [I] | [RB-02](https://github.com/weaveplatform/artifactweave/issues/2840) |
 | Empty `artifacts` list | 404 `Source artifacts not found`, the captured answer of an AQL source that matches nothing. | [I] | [RB-02](https://github.com/weaveplatform/artifactweave/issues/2840) |
 | Answer with `fail_fast=false` | Every source is checked. The answer carries the status of the first failure and the texts of all of them joined by `; `; the FAILED version holds one message for each. | [I] | [RB-02](https://github.com/weaveplatform/artifactweave/issues/2840) |
-| Collision of two source files | Two files collide when their package type and path are equal. A file named twice from one repository with the same content is one file. Automatic resolution keeps the file deployed later and, when the times are equal, the one named later. Manual resolution names first the repository automatic resolution would keep (ruling R32). | [I] | [RB-02](https://github.com/weaveplatform/artifactweave/issues/2840) |
+| Collision of two source files | Two files collide when their package type and path are equal. A file named twice from one repository with the same content is one file. When the creation times are equal, automatic resolution keeps the one named later. Two new files of different content always resolve so, where JFrog answered 400 in half of the runs. A file of a release bundle source has no creation time and loses to a repository's file. Manual resolution names first the repository automatic resolution would keep (ruling R32). | [I] | [RB-02](https://github.com/weaveplatform/artifactweave/issues/2840) |
 | Sources of a create that does not wait | Sources are resolved, as the caller, before the 200 of a create without `async=false`: a refusal of the sources is the request's answer, and only the copy of the files is left to the queue. | [I] | [RB-02](https://github.com/weaveplatform/artifactweave/issues/2840) |
 | `dry_run=true` on a create | It checks the form, the permission, the key pair and the sources and answers 200 with the body of a create, writing nothing: no version, FAILED or other, no storing repository and no key pair. It does not report an unknown project. | [I] | [RB-02](https://github.com/weaveplatform/artifactweave/issues/2840) |
 | Create in a project that does not exist | 404 `Project '<key>' does not exist`, the text the repositories API gives an unknown project. Nothing is recorded. | [I] | [RB-02](https://github.com/weaveplatform/artifactweave/issues/2840) |
