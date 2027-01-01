@@ -9,7 +9,7 @@ import (
 	"time"
 
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
-	"github.com/weaveplatform/artifactweave/internal/access/core/model"
+	"github.com/weaveplatform/artifactweave/internal/access/accesstest"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/sql/sqltest"
@@ -134,8 +134,8 @@ func TestAccStartUnassignsRepositoriesOfMissingProjects(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			project := func(key string) model.Project {
-				return model.Project{Key: key, DisplayName: key, StorageQuotaBytes: -1}
+			project := func(key string) accesstest.Project {
+				return accesstest.Project{Key: key, DisplayName: key, StorageQuotaBytes: -1}
 			}
 			rt := open()
 			repositories := rt.modules.artifacts.API().Repositories
@@ -151,15 +151,20 @@ func TestAccStartUnassignsRepositoriesOfMissingProjects(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			// The store's delete alone leaves the repository's configuration.
+			// The store's delete alone leaves the repository's configuration
+			// naming the project. It takes the binding, and the store binds
+			// nothing to a missing project, so the share that must survive is
+			// on a binding without one.
 			if err := rt.Store.Projects().Delete(ctx, "web"); err != nil {
 				t.Fatal(err)
 			}
-			if err := rt.Store.Projects().PutAssignment(ctx, model.RepositoryAssignment{
-				RepoKey: "web-local", ProjectKey: "web", Environments: []string{"DEV"},
-				SharedWith: []string{"other"}, Updated: time.Now().UTC(),
+			if err := rt.Store.Projects().PutAssignment(ctx, accesstest.RepositoryAssignment{
+				RepoKey: "web-local", SharedWith: []string{"other"}, Updated: time.Now().UTC(),
 			}); err != nil {
 				t.Fatal(err)
+			}
+			if c, err := repositories.Get(ctx, "web-local"); err != nil || c.ProjectKey != "web" {
+				t.Fatalf("before the restart the repository belongs to %q: %v", c.ProjectKey, err)
 			}
 			shut(rt)
 			for range 2 {
