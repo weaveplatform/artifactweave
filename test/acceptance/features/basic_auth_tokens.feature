@@ -19,6 +19,11 @@ Feature: Creating tokens with a password
       """
     Then the response status is 200
     And I keep the JSON field "access_token" of the response as "admin-token"
+    When I PUT "/artifactory/api/security/users/svc" as admin with body:
+      """
+      {"name": "svc", "email": "svc@example.com", "password": "Svc-password1"}
+      """
+    Then the response status is 201
     Given the next request has header "Authorization" "Bearer {admin-token}"
     When I POST "/access/api/v1/tokens" with body:
       """
