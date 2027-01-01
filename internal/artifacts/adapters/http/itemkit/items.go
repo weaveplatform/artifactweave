@@ -644,23 +644,7 @@ func lookupMembers(
 			(m.Repo.SynchronizeProperties == nil || !*m.Repo.SynchronizeProperties) {
 			continue
 		}
-		// Before the upstream step asks for a file c's excludes name.
-		if m.Upstream {
-			cold := source.Resource{ExcludePaths: coldPaths(m.Repo, dl.path)}
-			if err := cold.CheckExcludes(c); err != nil {
-				dl.stepf("Download denied (%s) - returning un-found resource", err)
-				continue
-			}
-		}
-		f, served, err := lookupMember(ctx, st, m, p, acc, dl, &res)
-		if err == nil && served != passedOver && f.remote == nil {
-			err = checkCached(ctx, st, f.Repo, f.Item, c)
-			if policyRefusal(err) != nil {
-				dl.stepf("Download denied (%s) - returning un-found resource", err)
-				res.Found = false
-				continue
-			}
-		}
+		f, served, err := lookupUnder(ctx, st, c, m, p, acc, dl, &res)
 		switch {
 		case err != nil:
 			return f, err
@@ -678,6 +662,40 @@ func lookupMembers(
 		return *closest, nil
 	}
 	return Found{}, &memberMiss{res: res}
+}
+
+// lookupUnder is lookupMember under the excludes of the virtual repository c,
+// which refuse a cached package file at each path it is known by. They are
+// asked before the upstream step too, so that nothing is fetched for a file
+// they name.
+func lookupUnder(
+	ctx context.Context,
+	st Store,
+	c repo.Config,
+	m virtual.Member,
+	p string,
+	acc Access,
+	dl *Download,
+	res *virtual.Resolution,
+) (Found, memberAnswer, error) {
+	if m.Upstream {
+		cold := source.Resource{ExcludePaths: coldPaths(m.Repo, dl.path)}
+		if err := cold.CheckExcludes(c); err != nil {
+			dl.stepf("Download denied (%s) - returning un-found resource", err)
+			return Found{}, passedOver, nil
+		}
+	}
+	f, served, err := lookupMember(ctx, st, m, p, acc, dl, res)
+	if err != nil || served == passedOver || f.remote != nil {
+		return f, served, err
+	}
+	err = checkCached(ctx, st, f.Repo, f.Item, c)
+	if policyRefusal(err) != nil {
+		dl.stepf("Download denied (%s) - returning un-found resource", err)
+		res.Found = false
+		return Found{}, passedOver, nil
+	}
+	return f, served, err
 }
 
 // memberAnswer is how a member answers one step of a download's walk.
