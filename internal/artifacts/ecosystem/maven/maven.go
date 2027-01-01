@@ -39,7 +39,8 @@ type Handler struct {
 // the tree, so its date and files are what a reindex would read. It queues
 // the package's metadata, whose run rebuilds the group's plugin metadata
 // too, and a plugin POM queues its group's plugin metadata of its own, which
-// a read of that file waits for. A snapshot build in a repository with
+// a read of that file waits for. Under deployer the package's run leaves
+// the plugin metadata alone, so every POM queues it. A snapshot build in a repository with
 // maxUniqueSnapshots marks the package for its cleanup.
 func (Handler) Deployed(ctx context.Context, env format.Env, c repo.Config, it model.Item) error {
 	if it.Folder {
@@ -60,6 +61,10 @@ func (Handler) Deployed(ctx context.Context, env format.Env, c repo.Config, it m
 	}
 	if err := queueCleanup(ctx, env, c, r, it, co, ok); err != nil {
 		return err
+	}
+	if derived(c, it.Cached) && c.SnapshotVersionBehavior == repo.Deployer {
+		// Marked or not: a redeploy may have made a plugin's POM another's.
+		return queuePlugin(ctx, env, c, it.FullPath())
 	}
 	return queueMarked(ctx, env, c, it, queued(c, it.Cached))
 }
@@ -205,7 +210,7 @@ func (Handler) Reindex(ctx context.Context, env format.Env, c repo.Config) error
 
 // Classify reports maven-metadata.xml as derived, since #279 writes it
 // from the index and a replica recomputes it, except under deployer, where
-// the client writes every level and only a delete has it rewritten; a
+// a client's own file stands until a version next changes; a
 // non-unique snapshot and a Nexus index file as metadata, since a later
 // deploy changes them under the same path; and every other file as unique.
 func (Handler) Classify(c repo.Config, p string) format.Class {

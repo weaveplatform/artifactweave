@@ -13,11 +13,10 @@ import (
 	"github.com/weaveplatform/artifactweave/test/server/support/harness"
 )
 
-// A GET of maven-metadata.xml, or of its checksum, straight after a deploy
-// returns the metadata that deploy changed: the read runs the queued work,
-// since no worker runs here.
-func TestAccMavenMetadataRebuiltOnRead(t *testing.T) {
-	w := newItemWorld(t, false, func(cfg *harness.Config) {
+// derivedWork gives the server a work queue whose items a read runs, since
+// no worker runs in these tests.
+func derivedWork(t *testing.T) harness.Tune {
+	return func(cfg *harness.Config) {
 		q, err := work.New(cfg.Store, work.Options{})
 		if err != nil {
 			t.Fatal(err)
@@ -32,7 +31,14 @@ func TestAccMavenMetadataRebuiltOnRead(t *testing.T) {
 			t.Fatal(err)
 		}
 		cfg.Work = q
-	})
+	}
+}
+
+// A GET of maven-metadata.xml, or of its checksum, straight after a deploy
+// returns the metadata that deploy changed: the read runs the queued work,
+// since no worker runs here.
+func TestAccMavenMetadataRebuiltOnRead(t *testing.T) {
+	w := newItemWorld(t, false, derivedWork(t))
 	c := repo.Config{Key: "maven-local", Class: repo.Local, PackageType: repo.Maven}
 	if err := w.db.Repos().Create(context.Background(), *repo.Defaults(&c)); err != nil {
 		t.Fatal(err)

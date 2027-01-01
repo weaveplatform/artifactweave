@@ -173,8 +173,28 @@ func (h handler) push(w http.ResponseWriter, r *http.Request) {
 const maxYankBody = 4096
 
 func (h handler) yank(w http.ResponseWriter, r *http.Request) {
-	if pkgroute.RequestFrom(r).Repo.Class != repo.Local &&
-		pkgroute.RequestFrom(r).Repo.Class != repo.Federated {
+	switch pkgroute.RequestFrom(r).Repo.Class {
+	case repo.Local, repo.Federated:
+	case repo.Virtual:
+		// 7.184.0 yanks from the default deployment repository alone, and
+		// without one says 400, not the 405 of a push.
+		v := pkgroute.RequestFrom(r).Repo
+		target, err := virtual.DeployTarget(r.Context(), h.k.DB().Repos(), v)
+		switch {
+		case errors.Is(err, virtual.ErrNoDeployTarget):
+			h.fail(w, r, bad("Bad Request"))
+			return
+		case err != nil:
+			h.fail(w, r, fmt.Errorf("gems yank target: %w", err))
+			return
+		}
+		mr, err := h.k.MemberRequest(r, target)
+		if err != nil {
+			h.fail(w, r, err)
+			return
+		}
+		r = mr
+	default:
 		h.fail(
 			w,
 			r,

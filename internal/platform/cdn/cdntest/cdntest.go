@@ -127,19 +127,23 @@ func (e *Edge) Requests() []Request {
 }
 
 func (e *Edge) serve(w http.ResponseWriter, r *http.Request) {
-	sw := &statusWriter{ResponseWriter: w, status: http.StatusOK}
-	hit := false
+	// The request is recorded before its answer starts: a client has the
+	// whole body before the handler returns, and a test that then reads
+	// Requests would miss a request recorded afterwards.
+	sw := &statusWriter{ResponseWriter: w}
+	sw.record = func(status int) {
+		e.mu.Lock()
+		defer e.mu.Unlock()
+		e.reqs = append(e.reqs, Request{
+			Method: r.Method, Path: r.URL.Path, Range: r.Header.Get("Range"),
+			Authorization: r.Header.Get("Authorization") != "", Status: status, Cached: sw.cached,
+		})
+	}
 	if e.frontDoor != nil {
-		hit = e.frontDoor.answer(sw, r)
+		e.frontDoor.answer(sw, r)
 	} else {
 		e.answer(sw, r)
 	}
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	e.reqs = append(e.reqs, Request{
-		Method: r.Method, Path: r.URL.Path, Range: r.Header.Get("Range"),
-		Authorization: r.Header.Get("Authorization") != "", Status: sw.status, Cached: hit,
-	})
 }
 
 func (e *Edge) answer(w http.ResponseWriter, r *http.Request) {
@@ -176,13 +180,17 @@ func (e *Edge) answer(w http.ResponseWriter, r *http.Request) {
 
 type statusWriter struct {
 	http.ResponseWriter
-	status           int
+	// record is told the status once, before the header is sent.
+	record func(status int)
+	// cached is set before the header by an answer from the cache.
+	cached           bool
 	hasWrittenHeader bool
 }
 
 func (s *statusWriter) WriteHeader(code int) {
 	if !s.hasWrittenHeader {
-		s.status, s.hasWrittenHeader = code, true
+		s.hasWrittenHeader = true
+		s.record(code)
 	}
 	s.ResponseWriter.WriteHeader(code)
 }

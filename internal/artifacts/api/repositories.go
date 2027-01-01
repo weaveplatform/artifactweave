@@ -103,9 +103,8 @@ type Repositories interface {
 	// configuration fails; ErrChanged, wrapped, refuses a delete whose
 	// content changed under it.
 	Remove(ctx context.Context, key, by string) (int64, bool, error)
-	// RequestReindex queues a reindex of the repository key on the
-	// persistent work queue (format.KindReindex in artifacts/core/format),
-	// due at at, with by recorded as who asked for it: the payload is
+	// RequestReindex queues the reindex OwedReindex named as kind, of the
+	// repository key, on the persistent work queue, due at at, with by recorded as who asked for it: the payload is
 	// {"by":"<by>"}, or {} when by is empty, byte for byte what the
 	// configuration descriptor has always queued. Inside a transaction that
 	// ctx carries, the request commits or rolls back with it. Requests made
@@ -113,7 +112,7 @@ type Repositories interface {
 	// queue's workers poll the store, so the reindex runs whichever process
 	// asked for it. Errors are the queue's: kernel.ErrInvalid for an empty or
 	// overlong key.
-	RequestReindex(ctx context.Context, key, by string, at time.Time) error
+	RequestReindex(ctx context.Context, kind, key, by string, at time.Time) error
 	// Protected reports whether key names a repository that cannot be
 	// deleted, compared without regard to case: a blank key, Artifactory's
 	// trash can (auto-trashcan) and support bundle (jfrog-support-bundle)
@@ -177,9 +176,11 @@ type Repositories interface {
 	// consumes patch, so a caller that needs it afterwards passes a copy. A
 	// refusal is a 400 apierror with Artifactory's message.
 	Merge(stored repo.Config, patch map[string]json.RawMessage) (repo.Config, error)
-	// OwesReindex reports whether an update of stored to updated owes the
-	// repository a reindex (RequestReindex): one that gives a Terraform
-	// repository the terraformType it lacked, so the files stored before
-	// are indexed as that type says (decision 0040).
-	OwesReindex(stored, updated repo.Config) bool
+	// OwedReindex is the kind of reindex an update of stored to updated owes
+	// the repository (RequestReindex), "" for none: one that gives a
+	// Terraform repository the terraformType it lacked, so the files stored
+	// before are indexed as that type says (decision 0040), or one whose
+	// stored index depends on the setting changed: an npm primary key pair,
+	// or an Alpine repository's patterns, which owe its index alone.
+	OwedReindex(stored, updated repo.Config) string
 }

@@ -229,8 +229,8 @@ func TestUnitMaxUniqueSnapshotsFailure(t *testing.T) {
 	}
 }
 
-// A deploy whose mark fails fails with it, under deployer too, which queues
-// no metadata; a run that cannot read the index fails.
+// A deploy whose mark fails fails with it, under deployer too; a run that
+// cannot read the index fails.
 func TestUnitMaxUniqueSnapshotsStoreFailures(t *testing.T) {
 	w := newMetaWorld(t, func(c *repo.Config) {
 		limited(2)(c)
@@ -238,7 +238,13 @@ func TestUnitMaxUniqueSnapshotsStoreFailures(t *testing.T) {
 	})
 	const jar = snap + "app-1.0-20261017.093000-1.jar"
 	w.deploy(jar, nil)
-	env := format.Env{Store: w.db, Layouts: layouts{}, Blobs: w.blobs, Enqueue: refuse}
+	refuseMark := func(_ context.Context, kind, _ string, _ []byte) error {
+		if kind == maven.KindSnapshots {
+			return errWork
+		}
+		return nil
+	}
+	env := format.Env{Store: w.db, Layouts: layouts{}, Blobs: w.blobs, Enqueue: refuseMark}
 	if err := (maven.Handler{}).Deployed(w.ctx, env, w.c, w.item(jar)); !errors.Is(err, errWork) {
 		t.Fatalf("a failed mark: %v", err)
 	}

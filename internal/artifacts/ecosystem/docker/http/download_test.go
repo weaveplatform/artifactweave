@@ -16,17 +16,34 @@ func TestUnitPullRequest(t *testing.T) {
 	for _, k := range kept {
 		plain.Header.Set(k, k)
 	}
-	if got := pullRequest(plain); got != plain {
+	if got := pullRequest(plain, true); got != plain {
 		t.Fatal("a request without an ignored header was copied")
 	}
-	for _, name := range ignoredOnPull {
+	for _, tc := range []struct {
+		method string
+		ranged bool
+		want   string
+	}{
+		{http.MethodGet, true, "bytes=0-4"},
+		{http.MethodGet, false, ""},
+		{http.MethodHead, true, ""},
+	} {
+		r := httptest.NewRequest(tc.method, "/v2/docker-local/app/manifests/v1", nil)
+		r.Header.Set("Range", "bytes=0-4")
+		r.Header.Set("If-Range", "a")
+		got := pullRequest(r, tc.ranged).Header
+		if got.Get("Range") != tc.want || (got.Get("If-Range") == "") != (tc.want == "") {
+			t.Fatalf("%s ranged=%t keeps %v", tc.method, tc.ranged, got)
+		}
+	}
+	for _, name := range append([]string{"Range", "If-Range"}, ignoredOnPull...) {
 		r := httptest.NewRequest(http.MethodHead, "/v2/docker-local/app/manifests/v1", nil)
 		r.Header.Add(name, "a")
 		r.Header.Add(name, "b")
 		for _, k := range kept {
 			r.Header.Set(k, k)
 		}
-		got := pullRequest(r)
+		got := pullRequest(r, true)
 		if got == r || len(got.Header.Values(name)) != 0 {
 			t.Fatalf("%s: %v", name, got.Header)
 		}

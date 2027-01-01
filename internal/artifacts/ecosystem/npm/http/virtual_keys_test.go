@@ -172,11 +172,14 @@ func TestAccNPMVirtualKeysUpstreamStatusKeepsDirectControl(t *testing.T) {
 			wantStatus(t, direct, directStatus)
 			response := f.do("GET", virtualNPMKeysPath, "reader")
 			want := directStatus
-			if status == 404 {
+			if status == 404 || status == 401 {
 				want = 200
 			}
 			wantStatus(t, response, want)
-			if status != 404 && response.Header().Get("WWW-Authenticate") != direct.Header().Get("WWW-Authenticate") {
+			if want == 200 && !strings.Contains(response.Body.String(), `"keyid"`) {
+				t.Fatal("the local member's key is missing", response.Body.String())
+			}
+			if want != 200 && response.Header().Get("WWW-Authenticate") != direct.Header().Get("WWW-Authenticate") {
 				t.Fatal("source failure challenged virtual caller", response.Header())
 			}
 		})

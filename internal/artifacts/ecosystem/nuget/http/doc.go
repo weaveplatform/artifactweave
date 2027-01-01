@@ -68,7 +68,9 @@
 //     check, and a symbol file the policy refuses answers the refusal
 //     rather than NuGet's own 404. A remote's documents and feeds check its
 //     blackout alone, so a pattern on a .nupkg refuses only the .nupkg and
-//     its .nuspec and leaves the version listed.
+//     its .nuspec and leaves the version listed. A local or federated
+//     repository leaves such a version out of every list, feed and search
+//     (handler.visible), as captured on JFrog 7.184.0.
 //   - A repository with forceNugetAuthentication on answers an anonymous
 //     request 401 with the Basic challenge before routing, because the
 //     NuGet client sends its credentials only after a 401.

@@ -70,7 +70,9 @@ carry trusted `RepositoryFile` provenance from an actual repository-file reader:
 the item-route resource builder, the existing P2/Alpine/CRAN/opkg/RPM/Debian
 physical-file classifiers, Maven's file preparation, or the metadata interceptor's
 member-file lookup. These producers cover native non-Maven index-file requests
-as well as raw `maven-metadata.xml`. Format-owned API metadata keeps its ordinary
+as well as raw `maven-metadata.xml`. The npm route's packument carries it too: JFrog 7.184.0
+goes on answering 200 with the packument it holds after the upstream deletes the package
+(captured). Other format-owned API metadata keeps its ordinary
 404/negative behavior even when its raw representation is persisted. This
 provenance affects only the new origin-miss decision; it changes no admission,
 offline, TTL, cache identity or persistence rule. `NoCacheFile` and POST still

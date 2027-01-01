@@ -30,7 +30,7 @@
 //   - Driven: the format packages implement Handler and the optional
 //     interfaces they need: Inspector, Admitter, TransferSourceGuard,
 //     WriteGuard, FolderAdmitter, AnnotationAdmitter, Resolver, Annotator,
-//     Reindexer, PathReindexer, Worker, Classifier, SidecarOwner and
+//     Reindexer, PathReindexer, Worker, Settler, Classifier, SidecarOwner and
 //     SidecarKeeper. The persistent work queue runs a Worker's items.
 //   - Env: Store, the part of the metadata store a format reads and writes
 //     (repositories, items, the package index and the remote cache, from

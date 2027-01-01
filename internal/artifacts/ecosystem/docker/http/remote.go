@@ -109,7 +109,7 @@ func (g *Registry) serveRemoteResult(w http.ResponseWriter, r *http.Request, q R
 	}
 	digest := "sha256:" + stream.Checksums.SHA256
 	w.Header().Set(contentDigestHeader, digest)
-	out, req := w, pullRequest(r)
+	out, req := w, pullRequest(r, q.Kind == KindBlob)
 	if q.Kind == KindBlob {
 		stream.MediaType = "application/octet-stream"
 		// A remote blob is named as a local one is, and carries no

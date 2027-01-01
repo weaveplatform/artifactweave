@@ -26,7 +26,7 @@ import (
 // component. The work queue and the items keep these values, so they never
 // change.
 const (
-	KindIndex        = "alpine.index"
+	KindIndex        = format.KindAlpineIndex
 	IndexName        = "APKINDEX.tar.gz"
 	PropName         = "alpine.name"
 	PropVersion      = "alpine.version"

@@ -112,9 +112,10 @@ Bazel, Hex and Nix merge per request. Hex preserves the winning releases'
 advisories and re-signs its registry; Nix preserves the serving member's signature.
 
 **[I], P19/#216:** cache all merged Conan metadata, pass over qualifying upstream
-faults with warnings, retain Conan's native remove 405, and route native Nix
-publication to the default deployment target. These are controlled-fixture
-implementation choices, not live Artifactory observations.
+faults with warnings, and route native Nix publication to the default deployment
+target. These are controlled-fixture implementation choices, not live Artifactory
+observations. Conan's native remove deletes from the default deployment repository,
+and answers 400 without one, as captured on JFrog 7.184.0.
 
 ## Virtual repositories
 

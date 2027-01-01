@@ -116,27 +116,27 @@ func StartFrontDoor(o FrontDoorOptions) (*Edge, error) {
 	return e, nil
 }
 
-// answer serves r from the cache or the origin and reports whether the
-// cache answered.
-func (f *frontDoorEdge) answer(w http.ResponseWriter, r *http.Request) bool {
+// answer serves r from the cache or the origin.
+func (f *frontDoorEdge) answer(w *statusWriter, r *http.Request) {
 	key := r.URL.RequestURI()
 	cacheable := f.ttl > 0 && r.Header.Get("Range") == "" &&
 		r.Header.Get("If-None-Match") == "" && r.Header.Get("If-Modified-Since") == ""
 	if cacheable {
 		if c, ok := f.lookup(key); ok {
+			w.cached = true
 			copyHeader(w.Header(), c.header)
 			w.WriteHeader(http.StatusOK)
 			if r.Method == http.MethodGet {
 				_, _ = w.Write(c.body)
 			}
-			return true
+			return
 		}
 	}
 	//nolint:gosec // G704: a test edge forwards to the origin its test set
 	req, err := http.NewRequestWithContext(r.Context(), r.Method, f.origin+key, nil)
 	if err != nil {
 		http.Error(w, "origin: "+err.Error(), http.StatusBadGateway)
-		return false
+		return
 	}
 	for _, h := range forwarded {
 		if v := r.Header.Get(h); v != "" {
@@ -147,22 +147,22 @@ func (f *frontDoorEdge) answer(w http.ResponseWriter, r *http.Request) bool {
 	resp, err := f.client.Do(req)
 	if err != nil {
 		http.Error(w, "origin: "+err.Error(), http.StatusBadGateway)
-		return false
+		return
 	}
 	defer func() { _ = resp.Body.Close() }()
 	body, err := io.ReadAll(resp.Body)
 	if err != nil {
 		http.Error(w, "origin: "+err.Error(), http.StatusBadGateway)
-		return false
+		return
 	}
-	copyHeader(w.Header(), resp.Header)
-	w.WriteHeader(resp.StatusCode)
-	_, _ = w.Write(body)
+	// Stored first: the client may ask again as soon as it has the body.
 	if life := f.lifetime(resp.Header.Get("Cache-Control")); cacheable && life > 0 &&
 		r.Method == http.MethodGet && resp.StatusCode == http.StatusOK {
 		f.store(key, cached{header: resp.Header.Clone(), body: body}, life)
 	}
-	return false
+	copyHeader(w.Header(), resp.Header)
+	w.WriteHeader(resp.StatusCode)
+	_, _ = w.Write(body)
 }
 
 // lifetime is how long a response with Cache-Control cc stays cached: the

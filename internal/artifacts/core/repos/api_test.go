@@ -335,7 +335,7 @@ func TestUnitRepositoriesRequestReindex(t *testing.T) {
 	at := time.Date(2026, 11, 8, 12, 0, 0, 0, time.UTC)
 	for by, literal := range map[string]string{"admin": `{"by":"admin"}`, "": `{}`} {
 		key := "libs-" + by
-		if err := r.RequestReindex(ctx, key, by, at); err != nil {
+		if err := r.RequestReindex(ctx, format.KindReindex, key, by, at); err != nil {
 			t.Fatal(err)
 		}
 		item, err := db.WorkQueue().Get(ctx, format.KindReindex, key)
@@ -353,7 +353,7 @@ func TestUnitRepositoriesRequestReindex(t *testing.T) {
 
 	// A request in a transaction that rolls back is gone with it.
 	if err := db.Tx(ctx, func(ctx context.Context) error {
-		if err := r.RequestReindex(ctx, "rolled-back", "admin", at); err != nil {
+		if err := r.RequestReindex(ctx, format.KindReindex, "rolled-back", "admin", at); err != nil {
 			return err
 		}
 		return errBoom
@@ -365,7 +365,7 @@ func TestUnitRepositoriesRequestReindex(t *testing.T) {
 		t.Fatalf("the request outlived its transaction: %v", err)
 	}
 
-	sameError(t, r.RequestReindex(ctx, "", "admin", at),
+	sameError(t, r.RequestReindex(ctx, format.KindReindex, "", "admin", at),
 		db.WorkQueue().Enqueue(ctx, format.KindReindex, "", []byte(`{"by":"admin"}`), at),
 		kernel.ErrInvalid)
 }
@@ -488,7 +488,7 @@ func TestUnitRepositoriesMerge(t *testing.T) {
 	}
 }
 
-func TestUnitRepositoriesOwesReindex(t *testing.T) {
+func TestUnitRepositoriesOwedReindex(t *testing.T) {
 	r := bound(world(t))
 	untyped := repo.Config{Key: "tf", Class: repo.Local, PackageType: repo.Terraform}
 	typed := untyped
@@ -499,29 +499,39 @@ func TestUnitRepositoriesOwesReindex(t *testing.T) {
 			PrimaryKeyPairRef: primary, SecondaryKeyPairRef: secondary,
 		}
 	}
+	alpine := func(class repo.Class, include, exclude *string) repo.Config {
+		return repo.Config{
+			Key: "a", Class: class, PackageType: repo.Alpine,
+			IncludesPattern: include, ExcludesPattern: exclude,
+		}
+	}
 	for name, tc := range map[string]struct {
 		stored, updated repo.Config
-		want            bool
+		want            string
 	}{
-		"type given": {untyped, typed, true},
-		"type kept":  {typed, typed, false},
-		"still none": {untyped, untyped, false},
+		"alpine exclude set":     {alpine(repo.Local, nil, nil), alpine(repo.Local, nil, new("a/**")), format.KindAlpineIndex},
+		"alpine include changed": {alpine(repo.Federated, nil, nil), alpine(repo.Federated, new("a/**"), nil), format.KindAlpineIndex},
+		"alpine patterns kept":   {alpine(repo.Local, nil, nil), alpine(repo.Local, nil, new("")), ""},
+		"alpine remote":          {alpine(repo.Remote, nil, nil), alpine(repo.Remote, nil, new("a/**")), ""},
+		"type given":             {untyped, typed, format.KindReindex},
+		"type kept":              {typed, typed, ""},
+		"still none":             {untyped, untyped, ""},
 		// An npm repository signs every version again when its primary
 		// pair changes (decision 0034, "Signatures").
-		"npm primary set":     {npm(repo.Local, "", ""), npm(repo.Local, "k1", ""), true},
-		"npm primary changed": {npm(repo.Local, "k1", ""), npm(repo.Local, "k2", "k1"), true},
-		"npm primary cleared": {npm(repo.Federated, "k1", ""), npm(repo.Federated, "", ""), true},
-		"npm primary kept":    {npm(repo.Local, "k1", ""), npm(repo.Local, "k1", "k2"), false},
-		"npm remote":          {npm(repo.Remote, "", ""), npm(repo.Remote, "k1", ""), false},
+		"npm primary set":     {npm(repo.Local, "", ""), npm(repo.Local, "k1", ""), format.KindReindex},
+		"npm primary changed": {npm(repo.Local, "k1", ""), npm(repo.Local, "k2", "k1"), format.KindReindex},
+		"npm primary cleared": {npm(repo.Federated, "k1", ""), npm(repo.Federated, "", ""), format.KindReindex},
+		"npm primary kept":    {npm(repo.Local, "k1", ""), npm(repo.Local, "k1", "k2"), ""},
+		"npm remote":          {npm(repo.Remote, "", ""), npm(repo.Remote, "k1", ""), ""},
 		"not terraform": {
 			repo.Config{Key: "g", PackageType: repo.Generic},
 			repo.Config{Key: "g", PackageType: repo.Generic, TerraformType: repo.TerraformModule},
-			false,
+			"",
 		},
 	} {
-		if got := r.OwesReindex(tc.stored, tc.updated); got != tc.want ||
-			got != OwesReindex(tc.stored, tc.updated) {
-			t.Errorf("%s: %v, want %v", name, got, tc.want)
+		if got := r.OwedReindex(tc.stored, tc.updated); got != tc.want ||
+			got != OwedReindex(tc.stored, tc.updated) {
+			t.Errorf("%s: %q, want %q", name, got, tc.want)
 		}
 	}
 }
