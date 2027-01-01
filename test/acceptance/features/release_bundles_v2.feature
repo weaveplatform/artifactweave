@@ -194,7 +194,7 @@ Feature: Release bundle v2 versions
        "source": {"builds": [{"build_name": "rb2-absent", "build_number": "1"}]}}
       """
     Then the response status is 404
-    And the JSON field "errors.0.message" equals "Release Bundle source build not found: rb2-absent/1"
+    And the JSON field "errors.0.message" equals "Build not found, name: rb2-absent, number: 1, repository: artifactory-build-info, started: null"
     When I POST "/lifecycle/api/v2/release_bundle?async=false" as admin with body:
       """
       {"release_bundle_name": "unpacked", "release_bundle_version": "1.0.0", "source_type": "packages",
@@ -202,3 +202,194 @@ Feature: Release bundle v2 versions
       """
     Then the response status is 404
     And the JSON field "errors.0.message" equals "Release Bundle source package not found: rb2-local:lib/1.0.0"
+
+  Scenario: jf release-bundle-search and jf release-bundle-annotate read, tag and annotate a version
+    Given a file "artifacts-spec.json" with content:
+      """
+      {"files": [{"pattern": "rb2-local/app/*.txt"}]}
+      """
+    When I run jf "release-bundle-create read 1.0.0 --spec {dir}/artifacts-spec.json --signing-key rb2-signer --sync=true --url {platform} --user admin --password {password}"
+    Then the command succeeds
+    # The search takes no server options and reads the configured server.
+    When I run jf "config add aw --url {platform} --artifactory-url {url} --user admin --password {password} --interactive=false"
+    Then the command succeeds
+    When I run jf "release-bundle-search versions read"
+    Then the command succeeds
+    And the server answered 200 to GET "/lifecycle/api/v2/release_bundle/records/read" since the last command
+    And the server answered no request with 500 since the last command
+    When I run jf "release-bundle-search names"
+    Then the command succeeds
+    And the server answered 200 to GET "/lifecycle/api/v2/release_bundle/groups" since the last command
+    And the server answered no request with 500 since the last command
+    # The tag is a column of the version; the CLI sends it with a member
+    # "exist" that the server ignores.
+    When I run jf "release-bundle-annotate read 1.0.0 --tag=approved --url {platform} --user admin --password {password}"
+    Then the command succeeds
+    And the server answered 200 to PUT "/lifecycle/api/v2/release_bundle/records/read/1.0.0/tag" since the last command
+    When I GET "/lifecycle/api/v2/release_bundle/records/read?tag=approved" as admin
+    Then the response status is 200
+    And the JSON field "total" is the number 1
+    And the JSON field "release_bundles.0.release_bundle_version" equals "1.0.0"
+    And the JSON field "release_bundles.0.tag" equals "approved"
+    And the JSON field "release_bundles.0.status" equals "COMPLETED"
+    # Properties are set on the signed statement through the storage API,
+    # the one path of the storing repository open to a client's change.
+    When I run jf "release-bundle-annotate read 1.0.0 --properties team=core;env=prod --url {platform} --user admin --password {password}"
+    Then the command succeeds
+    And the server answered 204 to PUT "/artifactory/api/storage/release-bundles-v2/read/1.0.0/release-bundle.json.evd" since the last command
+    When I GET "/artifactory/api/storage/release-bundles-v2/read/1.0.0/release-bundle.json.evd?properties" as admin
+    Then the response status is 200
+    And the JSON field "properties.team.0" equals "core"
+    And the JSON field "properties.env.0" equals "prod"
+    When I run jf "release-bundle-annotate read 1.0.0 --del-prop env --url {platform} --user admin --password {password}"
+    Then the command succeeds
+    And the server answered 204 to DELETE "/artifactory/api/storage/release-bundles-v2/read/1.0.0/release-bundle.json.evd" since the last command
+    When I GET "/artifactory/api/storage/release-bundles-v2/read/1.0.0/release-bundle.json.evd?properties" as admin
+    Then the response status is 200
+    And the JSON field "properties.team.0" equals "core"
+    And the JSON field "properties.env" does not exist
+    # A file of the version stays closed to the same change.
+    When I PUT "/artifactory/api/storage/release-bundles-v2/read/1.0.0/artifacts/generic/app/a.txt?properties=team=core" as admin
+    Then the response status is 400
+    And the JSON field "errors.0.message" equals "Forbidden to create properties in Release Bundles repository"
+    # The record, the latest version, the existence check and the search by
+    # a file the version holds.
+    When I GET "/lifecycle/api/v2/release_bundle/records/read/1.0.0" as admin
+    Then the response status is 200
+    And the JSON field "total_artifacts_count" is the number 2
+    And the JSON field "artifacts" has 2 entries
+    And the response body contains "app/a.txt"
+    And the response body contains "app/b.txt"
+    And the response body contains "rb2-local"
+    When I GET "/lifecycle/api/v2/release_bundle/records/read/latest" as admin
+    Then the response status is 200
+    And the JSON field "total_artifacts_count" is the number 2
+    When I GET "/lifecycle/api/v2/release_bundle/existence/read/1.0.0" as admin
+    Then the response status is 200
+    And the JSON field "exists" is true
+    When I GET "/lifecycle/api/v2/release_bundle/existence/read/9.9.9" as admin
+    Then the response status is 200
+    And the JSON field "exists" equals "false"
+    When I GET "/lifecycle/api/v2/release_bundle/names" as admin
+    Then the response status is 200
+    And the JSON field "release_bundles" has 1 entries
+    And the JSON field "release_bundles.0.release_bundle_name" equals "read"
+    And the JSON field "release_bundles.0.project_key" equals "default"
+    When I GET "/lifecycle/api/v2/release_bundle/search-by-artifact?artifact_path=app/a.txt" as admin
+    Then the response status is 200
+    And the JSON field "release_bundles.0.release_bundle_name" equals "read"
+    And the JSON field "release_bundles.0.release_bundle_version" equals "1.0.0"
+    When I run jf "release-bundle-annotate read 9.9.9 --tag=approved --url {platform} --user admin --password {password}"
+    Then the command fails
+    And the server answered 404 to PUT "/lifecycle/api/v2/release_bundle/records/read/9.9.9/tag" since the last command
+
+  Scenario: jf release-bundle-create --draft, release-bundle-update and release-bundle-finalize assemble a version
+    # The CLI runs the draft commands only against Artifactory 7.136.0 or
+    # later, which the version this server reports passes.
+    Given a file "draft-spec.json" with content:
+      """
+      {"files": [{"pattern": "rb2-local/app/a.txt"}]}
+      """
+    And a file "more-spec.json" with content:
+      """
+      {"files": [{"pattern": "rb2-local/app/b.txt"}]}
+      """
+    When I run jf "release-bundle-create drafted 1.0.0 --draft --spec {dir}/draft-spec.json --sync=true --url {platform} --user admin --password {password}"
+    Then the command succeeds
+    And the server answered 201 to POST "/lifecycle/api/v2/release_bundle" since the last command
+    And the server answered no request with 500 since the last command
+    When I GET "/lifecycle/api/v2/release_bundle/statuses/drafted/1.0.0" as admin
+    Then the response status is 200
+    And the JSON field "status" equals "DRAFT"
+    # A draft is not signed: it holds an unsigned document where a version
+    # holds its signed statement.
+    When I GET "/artifactory/release-bundles-v2/drafted/1.0.0/release-bundle.json.draft" as admin
+    Then the response status is 200
+    And the JSON field "draft" is true
+    And the JSON field "artifacts" has 1 entries
+    When I GET "/lifecycle/api/v2/release_bundle/signatures/drafted/1.0.0" as admin
+    Then the response status is 404
+    And the JSON field "errors.0.message" equals "Path not found: release-bundles-v2/drafted/1.0.0/release-bundle.json.evd"
+    When I run jf "release-bundle-update drafted 1.0.0 --add --spec {dir}/more-spec.json --sync=true --url {platform} --user admin --password {password}"
+    Then the command succeeds
+    And the server answered 200 to PATCH "/lifecycle/api/v2/release_bundle" since the last command
+    And the server answered no request with 500 since the last command
+    When I GET "/lifecycle/api/v2/release_bundle/statuses/drafted/1.0.0" as admin
+    Then the response status is 200
+    And the JSON field "status" equals "DRAFT"
+    When I GET "/lifecycle/api/v2/release_bundle/records/drafted/1.0.0" as admin
+    Then the response status is 200
+    And the JSON field "total_artifacts_count" is the number 2
+    When I GET "/artifactory/release-bundles-v2/drafted/1.0.0/artifacts/generic/app/b.txt" as admin
+    Then the response status is 200
+    When I run jf "release-bundle-finalize drafted 1.0.0 --signing-key rb2-signer --sync=true --url {platform} --user admin --password {password}"
+    Then the command succeeds
+    And the server answered 200 to POST "/lifecycle/api/v2/release_bundle/drafted/1.0.0/finalize" since the last command
+    And the server answered no request with 500 since the last command
+    When I GET "/lifecycle/api/v2/release_bundle/statuses/drafted/1.0.0" as admin until the response body contains "COMPLETED"
+    Then the response status is 200
+    And the JSON field "status" equals "COMPLETED"
+    And the signed statement of release bundle "drafted" version "1.0.0" verifies against the key pair "rb2-signer"
+    When I GET "/artifactory/release-bundles-v2/drafted/1.0.0/release-bundle.json.draft" as admin
+    Then the response status is 404
+    # A finalized version is as closed as any other.
+    When I run jf "release-bundle-update drafted 1.0.0 --add --spec {dir}/more-spec.json --sync=true --url {platform} --user admin --password {password}"
+    Then the command fails
+    And the server answered 403 to PATCH "/lifecycle/api/v2/release_bundle" since the last command
+    When I POST "/lifecycle/api/v2/release_bundle/drafted/1.0.0/finalize" as admin with body:
+      """
+      {}
+      """
+    Then the response status is 403
+    And the JSON field "errors.0.message" equals "Only draft Release Bundles can be finalized"
+
+  Scenario: jf release-bundle-delete-local deletes a version, which the deleted list shows and a restore brings back
+    Given a file "gone-spec.json" with content:
+      """
+      {"files": [{"pattern": "rb2-local/app/a.txt"}]}
+      """
+    When I run jf "release-bundle-create gone 1.0.0 --spec {dir}/gone-spec.json --signing-key rb2-signer --sync=true --url {platform} --user admin --password {password}"
+    Then the command succeeds
+    # With --sync the CLI sends async=false and accepts only 204.
+    When I run jf "release-bundle-delete-local gone 1.0.0 --quiet --sync=true --url {platform} --user admin --password {password}"
+    Then the command succeeds
+    And the server answered 204 to DELETE "/lifecycle/api/v2/release_bundle/records/gone/1.0.0" since the last command
+    And the server answered no request with 500 since the last command
+    When I GET "/lifecycle/api/v2/release_bundle/statuses/gone/1.0.0" as admin
+    Then the response status is 404
+    And the JSON field "errors.0.message" equals "Record not found, repository: release-bundles-v2, name: gone, version: 1.0.0"
+    When I GET "/artifactory/release-bundles-v2/gone/1.0.0/artifacts/generic/app/a.txt" as admin
+    Then the response status is 404
+    When I GET "/lifecycle/api/v2/release_bundle/records/deleted" as admin
+    Then the response status is 200
+    And the JSON field "release_bundles" has 1 entries
+    And the JSON field "release_bundles.0.release_bundle_name" equals "gone"
+    And the JSON field "release_bundles.0.release_bundle_version" equals "1.0.0"
+    And the JSON field "release_bundles.0.deleted_by" equals "admin"
+    # A second delete finds nothing, and the CLI reports it.
+    When I run jf "release-bundle-delete-local gone 1.0.0 --quiet --sync=true --url {platform} --user admin --password {password}"
+    Then the command fails
+    And the server answered 404 to DELETE "/lifecycle/api/v2/release_bundle/records/gone/1.0.0" since the last command
+    # The CLI has no restore: the operation is asked for directly.
+    When I POST "/lifecycle/api/v2/release_bundle/records/gone/1.0.0/restore" as admin with body:
+      """
+      {}
+      """
+    Then the response status is 201
+    And the JSON field "release_bundle_name" equals "gone"
+    When I GET "/lifecycle/api/v2/release_bundle/statuses/gone/1.0.0" as admin
+    Then the response status is 200
+    And the JSON field "status" equals "COMPLETED"
+    And the signed statement of release bundle "gone" version "1.0.0" verifies against the key pair "rb2-signer"
+    When I GET "/artifactory/release-bundles-v2/gone/1.0.0/artifacts/generic/app/a.txt" as admin
+    Then the response status is 200
+    And the response body is "a"
+    When I GET "/lifecycle/api/v2/release_bundle/records/deleted" as admin
+    Then the response status is 200
+    And the JSON field "release_bundles" has 0 entries
+    # Without --sync=true the CLI accepts the 200 of a delete that is not waited for.
+    When I run jf "release-bundle-delete-local gone 1.0.0 --quiet --sync=false --url {platform} --user admin --password {password}"
+    Then the command succeeds
+    And the server answered 200 to DELETE "/lifecycle/api/v2/release_bundle/records/gone/1.0.0" since the last command
+    When I GET "/lifecycle/api/v2/release_bundle/statuses/gone/1.0.0" as admin until the response status is 404
+    Then the response status is 404

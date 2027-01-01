@@ -57,8 +57,19 @@ func releasesWith(t *testing.T, db *inmem.Store, tokens *token.Service, blobs bl
 	if err := releaseBundleDirs(cfg); err != nil {
 		t.Fatal(err)
 	}
+	// The writes of release bundles v2 ask the caller again, as they are now,
+	// inside their transaction; without an authenticator they answer 501.
+	opts := authn.Options{Hash: testHash}
+	if tokens != nil {
+		// A nil service in the interface would not read as absent.
+		opts.Tokens = tokens
+	}
+	auth, err := authn.NewAuthenticator(db.Users(), db.Settings(), opts)
+	if err != nil {
+		t.Fatal(err)
+	}
 	mods, err := buildModules(t.Context(), cfg, moduleDeps{
-		store: db, instanceID: id, tokens: tokens, blobs: blobs, work: queue, transport: &boundTransport{},
+		store: db, instanceID: id, tokens: tokens, auth: auth, blobs: blobs, work: queue, transport: &boundTransport{},
 	})
 	if err != nil {
 		t.Fatal(err)

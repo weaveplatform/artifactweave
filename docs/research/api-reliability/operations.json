@@ -2985,34 +2985,58 @@
     "route": "DELETE /lifecycle/api/v2/release_bundle/records/{name}/{version}",
     "spec": "lifecycle.openapi.yaml",
     "operation_id": "deleteBundleVersion",
-    "state": "stub: 501",
-    "contract": "Without a body, deletes the version, its files in the storing repository and the files its promotions placed; needs Delete on the release bundle. With a body that holds `distribution_rules`, removes the version from the matching edges and keeps it here; needs Distribute. Not implemented; answers 501.",
-    "handler": "internal/platform/gen/lifecycle/unimplemented.gen.go",
-    "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended natural on path:name, path:version, query:project, query:repository_key",
+    "state": "implemented",
+    "contract": "Deletes the version, its files in the storing repository and the files its promotions placed; needs Delete on the release bundle. A `COMPLETED` version can be restored until the trash can's retention period has passed; a `FAILED` version and a draft cannot. A version that is `STARTED` or `DELETING` answers 400 with a message that names the status. The body is not parsed, so the answer is the same whatever it holds, and `is_remote_delete_by_distribution` is not read.",
+    "handler": "internal/releases/adapters/http/lifecycle_delete.go: LifecycleAPI.DeleteBundleVersion",
+    "direct_calls": [
+      "a.Bundles.DeleteVersion",
+      "a.allow",
+      "a.scope"
+    ],
+    "review_family": "release-bundle-v2-reads",
+    "effects": "resource-addressed write/delete; additional index, retention, audit or lifecycle effects are possible",
+    "retry": "natural on path:name, path:version, query:project, query:repository_key: repeating the identical request converges on one state, though the answer may differ; reconcile the target after ambiguous completion; do not send Idempotency-Key",
     "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
-    "pagination_execution": "schema-only; no collection query executes",
+    "pagination_execution": "not a collection",
     "evidence": [
-      "internal/platform/gen/lifecycle/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/releases/adapters/http/lifecycle_read.go",
+      "internal/releases/adapters/http/lifecycle_list.go",
+      "internal/releases/adapters/http/lifecycle_tag.go",
+      "internal/releases/adapters/http/lifecycle_delete.go",
+      "internal/releases/core/bundlev2/read.go",
+      "internal/releases/core/bundlev2/delete.go",
+      "internal/releases/adapters/sql/lifecycle.go",
+      "internal/releases/adapters/storetest/lifecycle.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
     "route": "DELETE /lifecycle/api/v2/release_bundle/records/{name}/{version}/tag",
     "spec": "lifecycle.openapi.yaml",
     "operation_id": "deleteBundleTag",
-    "state": "stub: 501",
-    "contract": "Removes the version's tag. Needs Annotate on the release bundle. Not implemented; answers 501.",
-    "handler": "internal/platform/gen/lifecycle/unimplemented.gen.go",
-    "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended natural on path:name, path:version, query:project, query:repository_key",
+    "state": "implemented",
+    "contract": "Removes the version's tag. Needs Annotate on the release bundle.",
+    "handler": "internal/releases/adapters/http/lifecycle_tag.go: LifecycleAPI.DeleteBundleTag",
+    "direct_calls": [
+      "a.tag"
+    ],
+    "review_family": "release-bundle-v2-reads",
+    "effects": "resource-addressed write/delete; additional index, retention, audit or lifecycle effects are possible",
+    "retry": "natural on path:name, path:version, query:project, query:repository_key: repeating the identical request converges on one state, though the answer may differ; reconcile the target after ambiguous completion; do not send Idempotency-Key",
     "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
-    "pagination_execution": "schema-only; no collection query executes",
+    "pagination_execution": "not a collection",
     "evidence": [
-      "internal/platform/gen/lifecycle/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/releases/adapters/http/lifecycle_read.go",
+      "internal/releases/adapters/http/lifecycle_list.go",
+      "internal/releases/adapters/http/lifecycle_tag.go",
+      "internal/releases/adapters/http/lifecycle_delete.go",
+      "internal/releases/core/bundlev2/read.go",
+      "internal/releases/core/bundlev2/delete.go",
+      "internal/releases/adapters/sql/lifecycle.go",
+      "internal/releases/adapters/storetest/lifecycle.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
@@ -14984,17 +15008,30 @@
     "route": "GET /lifecycle/api/v2/release_bundle/existence/{name}/{version}",
     "spec": "lifecycle.openapi.yaml",
     "operation_id": "getBundleVersionExistence",
-    "state": "stub: 501",
-    "contract": "Says whether the storing repository holds the version. Needs Read on the release bundle. Not implemented; answers 501.",
-    "handler": "internal/platform/gen/lifecycle/unimplemented.gen.go",
-    "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended safe",
+    "state": "implemented",
+    "contract": "Says whether the storing repository holds the version; a version whose creation failed is not held. Needs Read on the release bundle.",
+    "handler": "internal/releases/adapters/http/lifecycle_read.go: LifecycleAPI.GetBundleVersionExistence",
+    "direct_calls": [
+      "a.Bundles.Exists",
+      "a.allow",
+      "a.scope"
+    ],
+    "review_family": "release-bundle-v2-reads",
+    "effects": "read; downloads may update cache, usage statistics or remote-fetch state",
+    "retry": "safe: bounded read retry with deadline/backoff and Retry-After; do not send Idempotency-Key",
     "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
-    "pagination_execution": "schema-only; no collection query executes",
+    "pagination_execution": "not a collection",
     "evidence": [
-      "internal/platform/gen/lifecycle/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/releases/adapters/http/lifecycle_read.go",
+      "internal/releases/adapters/http/lifecycle_list.go",
+      "internal/releases/adapters/http/lifecycle_tag.go",
+      "internal/releases/adapters/http/lifecycle_delete.go",
+      "internal/releases/core/bundlev2/read.go",
+      "internal/releases/core/bundlev2/delete.go",
+      "internal/releases/adapters/sql/lifecycle.go",
+      "internal/releases/adapters/storetest/lifecycle.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
@@ -15018,12 +15055,21 @@
     "route": "GET /lifecycle/api/v2/release_bundle/groups",
     "spec": "lifecycle.openapi.yaml",
     "operation_id": "getBundleGroups",
-    "state": "stub: 501",
-    "contract": "Lists release bundle names, each with its latest version and its number of versions, leaving out those the caller may not read. Not implemented; answers 501.",
-    "handler": "internal/platform/gen/lifecycle/unimplemented.gen.go",
-    "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended safe",
+    "state": "implemented",
+    "contract": "Lists release bundle names, each with its latest version and its number of versions, leaving out those the caller may not read.",
+    "handler": "internal/releases/adapters/http/lifecycle_list.go: LifecycleAPI.GetBundleGroups",
+    "direct_calls": [
+      "a.Bundles.Groups",
+      "a.Bundles.Project",
+      "a.allowScope",
+      "a.scope",
+      "g.Created.UTC",
+      "g.Created.UTC().Format",
+      "httpkit.PtrTo"
+    ],
+    "review_family": "release-bundle-v2-reads",
+    "effects": "read; downloads may update cache, usage statistics or remote-fetch state",
+    "retry": "safe: bounded read retry with deadline/backoff and Retry-After; do not send Idempotency-Key",
     "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
     "declared_page_controls": [
       "query limit: Optional query parameter. The largest number of names to return. Defaults to 10.",
@@ -15032,30 +15078,52 @@
     "response_collections": [
       "200 application/json.release_bundles[]"
     ],
-    "pagination_execution": "schema-only; no collection query executes; declared offset",
+    "pagination_execution": "offset (position offset, size limit, next link); release-bundle-v2-reads: version list: filters and order in SQL with OFFSET and LIMIT plus a COUNT, or one ordered scan cut in Go where the caller's permissions or the semantic order decide the window; groups: one aggregate query for the repository, then permission, order and window in Go; record and latest: one version and its files by position in store windows, at most 1000 a window, written as they are read when no limit is sent; search: the versions the indexed path or digest selects, then permission, order and window in Go; names: the repository's names read whole; existence singular; tag: one transaction that rechecks the caller and locks the version; delete of a version: one transaction that rechecks the caller, locks the version and either removes its folder, its promotions and its rows and keeps the deleted version with a hold on each content, or marks it for the queue to do so in a transaction of its own",
     "evidence": [
-      "internal/platform/gen/lifecycle/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/releases/adapters/http/lifecycle_read.go",
+      "internal/releases/adapters/http/lifecycle_list.go",
+      "internal/releases/adapters/http/lifecycle_tag.go",
+      "internal/releases/adapters/http/lifecycle_delete.go",
+      "internal/releases/core/bundlev2/read.go",
+      "internal/releases/core/bundlev2/delete.go",
+      "internal/releases/adapters/sql/lifecycle.go",
+      "internal/releases/adapters/storetest/lifecycle.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
     "route": "GET /lifecycle/api/v2/release_bundle/names",
     "spec": "lifecycle.openapi.yaml",
     "operation_id": "getBundleNames",
-    "state": "stub: 501",
-    "contract": "Lists the release bundle names in a storing repository, leaving out those the caller may not read. Not implemented; answers 501.",
-    "handler": "internal/platform/gen/lifecycle/unimplemented.gen.go",
-    "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended safe",
+    "state": "implemented",
+    "contract": "Lists the release bundle names in a storing repository, leaving out those the caller may not read and those that have only drafts or versions whose creation failed.",
+    "handler": "internal/releases/adapters/http/lifecycle_list.go: LifecycleAPI.GetBundleNames",
+    "direct_calls": [
+      "a.Bundles.Names",
+      "a.Bundles.Project",
+      "a.allowScope",
+      "a.scope"
+    ],
+    "review_family": "release-bundle-v2-reads",
+    "effects": "read; downloads may update cache, usage statistics or remote-fetch state",
+    "retry": "safe: bounded read retry with deadline/backoff and Retry-After; do not send Idempotency-Key",
     "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
     "response_collections": [
       "200 application/json.release_bundles[]"
     ],
-    "pagination_execution": "schema-only; no collection query executes; declared complete",
+    "pagination_execution": "complete: the whole collection in one answer, collected before it is written: the bundle names of one storing repository, which the store reads whole and the caller's permissions then filter; the API documents no paging; release-bundle-v2-reads: version list: filters and order in SQL with OFFSET and LIMIT plus a COUNT, or one ordered scan cut in Go where the caller's permissions or the semantic order decide the window; groups: one aggregate query for the repository, then permission, order and window in Go; record and latest: one version and its files by position in store windows, at most 1000 a window, written as they are read when no limit is sent; search: the versions the indexed path or digest selects, then permission, order and window in Go; names: the repository's names read whole; existence singular; tag: one transaction that rechecks the caller and locks the version; delete of a version: one transaction that rechecks the caller, locks the version and either removes its folder, its promotions and its rows and keeps the deleted version with a hold on each content, or marks it for the queue to do so in a transaction of its own",
     "evidence": [
-      "internal/platform/gen/lifecycle/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/releases/adapters/http/lifecycle_read.go",
+      "internal/releases/adapters/http/lifecycle_list.go",
+      "internal/releases/adapters/http/lifecycle_tag.go",
+      "internal/releases/adapters/http/lifecycle_delete.go",
+      "internal/releases/core/bundlev2/read.go",
+      "internal/releases/core/bundlev2/delete.go",
+      "internal/releases/adapters/sql/lifecycle.go",
+      "internal/releases/adapters/storetest/lifecycle.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
@@ -15154,12 +15222,21 @@
     "route": "GET /lifecycle/api/v2/release_bundle/records/deleted",
     "spec": "lifecycle.openapi.yaml",
     "operation_id": "getDeletedBundles",
-    "state": "stub: 501",
-    "contract": "Lists the deleted versions that can still be restored, leaving out those the caller may not read. Not implemented; answers 501.",
-    "handler": "internal/platform/gen/lifecycle/unimplemented.gen.go",
-    "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended safe",
+    "state": "implemented",
+    "contract": "Lists the deleted versions that can still be restored, the newest deletion first, leaving out those the caller may not read.",
+    "handler": "internal/releases/adapters/http/lifecycle_delete.go: LifecycleAPI.GetDeletedBundles",
+    "direct_calls": [
+      "a.Bundles.Deleted",
+      "a.scope",
+      "d.DeletedAt.UTC",
+      "d.DeletedAt.UTC().Format",
+      "httpkit.Deref",
+      "httpkit.PtrTo",
+      "kernel.RequireAuthenticated"
+    ],
+    "review_family": "release-bundle-v2-deleted",
+    "effects": "read; downloads may update cache, usage statistics or remote-fetch state",
+    "retry": "safe: bounded read retry with deadline/backoff and Retry-After; do not send Idempotency-Key",
     "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
     "declared_page_controls": [
       "query limit: Optional query parameter. The largest number of versions to return. Defaults to 10.",
@@ -15168,46 +15245,73 @@
     "response_collections": [
       "200 application/json.release_bundles[]"
     ],
-    "pagination_execution": "schema-only; no collection query executes; declared offset",
+    "pagination_execution": "offset (position offset, size limit, next link); release-bundle-v2-deleted: deleted list: one storing repository's deleted versions read in order in store windows of 500, the caller's permissions then deciding the window and the total; restore: one transaction that rechecks the caller, locks the key and records the version, then its files put back a transaction at a time as a create's copy does, the deleted version and its holds going in the transaction that completes it",
     "evidence": [
-      "internal/platform/gen/lifecycle/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/releases/adapters/http/lifecycle_delete.go",
+      "internal/releases/core/bundlev2/delete.go",
+      "internal/releases/core/bundlev2/snapshot.go",
+      "internal/releases/adapters/sql/lifecycle.go",
+      "internal/releases/adapters/storetest/lifecycle.go",
+      "test/server/releases/delete_test.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
     "route": "GET /lifecycle/api/v2/release_bundle/records/{name}",
     "spec": "lifecycle.openapi.yaml",
     "operation_id": "getBundleVersions",
-    "state": "stub: 501",
-    "contract": "Lists the versions under one name, newest first. A name with no version answers an empty list. Needs Read on the release bundle. Not implemented; answers 501.",
-    "handler": "internal/platform/gen/lifecycle/unimplemented.gen.go",
-    "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended safe",
+    "state": "implemented",
+    "contract": "Lists the versions under one name, newest first. A name with no version answers an empty list. Needs Read on the release bundle.",
+    "handler": "internal/releases/adapters/http/lifecycle_list.go: LifecycleAPI.GetBundleVersions",
+    "direct_calls": [
+      "a.Authority.Of",
+      "a.Bundles.List",
+      "a.allowName",
+      "a.scope",
+      "httpkit.Deref"
+    ],
+    "review_family": "release-bundle-v2-reads",
+    "effects": "read; downloads may update cache, usage statistics or remote-fetch state",
+    "retry": "safe: bounded read retry with deadline/backoff and Retry-After; do not send Idempotency-Key",
     "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
     "declared_page_controls": [
-      "query limit: Optional query parameter. The largest number of versions to return. Defaults to 1000.",
+      "query limit: Optional query parameter. The largest number of versions to return. Defaults to 1000; a value below 1 or above 1000 is refused.",
       "query offset: Optional query parameter. The number of entries to skip. Defaults to 0."
     ],
     "response_collections": [
       "200 application/json.release_bundles[]"
     ],
-    "pagination_execution": "schema-only; no collection query executes; declared offset",
+    "pagination_execution": "offset (position offset, size limit, next link); release-bundle-v2-reads: version list: filters and order in SQL with OFFSET and LIMIT plus a COUNT, or one ordered scan cut in Go where the caller's permissions or the semantic order decide the window; groups: one aggregate query for the repository, then permission, order and window in Go; record and latest: one version and its files by position in store windows, at most 1000 a window, written as they are read when no limit is sent; search: the versions the indexed path or digest selects, then permission, order and window in Go; names: the repository's names read whole; existence singular; tag: one transaction that rechecks the caller and locks the version; delete of a version: one transaction that rechecks the caller, locks the version and either removes its folder, its promotions and its rows and keeps the deleted version with a hold on each content, or marks it for the queue to do so in a transaction of its own",
     "evidence": [
-      "internal/platform/gen/lifecycle/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/releases/adapters/http/lifecycle_read.go",
+      "internal/releases/adapters/http/lifecycle_list.go",
+      "internal/releases/adapters/http/lifecycle_tag.go",
+      "internal/releases/adapters/http/lifecycle_delete.go",
+      "internal/releases/core/bundlev2/read.go",
+      "internal/releases/core/bundlev2/delete.go",
+      "internal/releases/adapters/sql/lifecycle.go",
+      "internal/releases/adapters/storetest/lifecycle.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
     "route": "GET /lifecycle/api/v2/release_bundle/records/{name}/latest",
     "spec": "lifecycle.openapi.yaml",
     "operation_id": "getBundleVersionLatest",
-    "state": "stub: 501",
-    "contract": "Returns the first version the ordering and filters select, with its files; by default the one created last. Needs Read on the release bundle. Not implemented; answers 501.",
-    "handler": "internal/platform/gen/lifecycle/unimplemented.gen.go",
-    "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended safe",
+    "state": "implemented",
+    "contract": "Returns the first completed version the ordering and filters select, with its files; by default the one created last. Needs Read on the release bundle.",
+    "handler": "internal/releases/adapters/http/lifecycle_read.go: LifecycleAPI.GetBundleVersionLatest",
+    "direct_calls": [
+      "a.Bundles.Latest",
+      "a.allowName",
+      "a.describe",
+      "a.scope"
+    ],
+    "review_family": "release-bundle-v2-reads",
+    "effects": "read; downloads may update cache, usage statistics or remote-fetch state",
+    "retry": "safe: bounded read retry with deadline/backoff and Retry-After; do not send Idempotency-Key",
     "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
     "declared_page_controls": [
       "query limit: Optional query parameter. The largest number of files to return. Defaults to 1000.",
@@ -15216,22 +15320,36 @@
     "response_collections": [
       "200 application/json.artifacts[]"
     ],
-    "pagination_execution": "schema-only; no collection query executes; declared offset",
+    "pagination_execution": "offset (position offset, size limit, next link); release-bundle-v2-reads: version list: filters and order in SQL with OFFSET and LIMIT plus a COUNT, or one ordered scan cut in Go where the caller's permissions or the semantic order decide the window; groups: one aggregate query for the repository, then permission, order and window in Go; record and latest: one version and its files by position in store windows, at most 1000 a window, written as they are read when no limit is sent; search: the versions the indexed path or digest selects, then permission, order and window in Go; names: the repository's names read whole; existence singular; tag: one transaction that rechecks the caller and locks the version; delete of a version: one transaction that rechecks the caller, locks the version and either removes its folder, its promotions and its rows and keeps the deleted version with a hold on each content, or marks it for the queue to do so in a transaction of its own",
     "evidence": [
-      "internal/platform/gen/lifecycle/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/releases/adapters/http/lifecycle_read.go",
+      "internal/releases/adapters/http/lifecycle_list.go",
+      "internal/releases/adapters/http/lifecycle_tag.go",
+      "internal/releases/adapters/http/lifecycle_delete.go",
+      "internal/releases/core/bundlev2/read.go",
+      "internal/releases/core/bundlev2/delete.go",
+      "internal/releases/adapters/sql/lifecycle.go",
+      "internal/releases/adapters/storetest/lifecycle.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
     "route": "GET /lifecycle/api/v2/release_bundle/records/{name}/{version}",
     "spec": "lifecycle.openapi.yaml",
     "operation_id": "getBundleVersion",
-    "state": "stub: 501",
-    "contract": "Returns a version with the files it holds. Needs Read on the release bundle. Not implemented; answers 501.",
-    "handler": "internal/platform/gen/lifecycle/unimplemented.gen.go",
-    "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended safe",
+    "state": "implemented",
+    "contract": "Returns a version with the files it holds. Needs Read on the release bundle.",
+    "handler": "internal/releases/adapters/http/lifecycle_read.go: LifecycleAPI.GetBundleVersion",
+    "direct_calls": [
+      "a.Bundles.Described",
+      "a.allow",
+      "a.describe",
+      "a.scope"
+    ],
+    "review_family": "release-bundle-v2-reads",
+    "effects": "read; downloads may update cache, usage statistics or remote-fetch state",
+    "retry": "safe: bounded read retry with deadline/backoff and Retry-After; do not send Idempotency-Key",
     "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
     "declared_page_controls": [
       "query limit: Optional query parameter. The largest number of files to return. Every file when omitted.",
@@ -15240,22 +15358,36 @@
     "response_collections": [
       "200 application/json.artifacts[]"
     ],
-    "pagination_execution": "schema-only; no collection query executes; declared offset",
+    "pagination_execution": "offset (position offset, size limit, next link); release-bundle-v2-reads: version list: filters and order in SQL with OFFSET and LIMIT plus a COUNT, or one ordered scan cut in Go where the caller's permissions or the semantic order decide the window; groups: one aggregate query for the repository, then permission, order and window in Go; record and latest: one version and its files by position in store windows, at most 1000 a window, written as they are read when no limit is sent; search: the versions the indexed path or digest selects, then permission, order and window in Go; names: the repository's names read whole; existence singular; tag: one transaction that rechecks the caller and locks the version; delete of a version: one transaction that rechecks the caller, locks the version and either removes its folder, its promotions and its rows and keeps the deleted version with a hold on each content, or marks it for the queue to do so in a transaction of its own",
     "evidence": [
-      "internal/platform/gen/lifecycle/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/releases/adapters/http/lifecycle_read.go",
+      "internal/releases/adapters/http/lifecycle_list.go",
+      "internal/releases/adapters/http/lifecycle_tag.go",
+      "internal/releases/adapters/http/lifecycle_delete.go",
+      "internal/releases/core/bundlev2/read.go",
+      "internal/releases/core/bundlev2/delete.go",
+      "internal/releases/adapters/sql/lifecycle.go",
+      "internal/releases/adapters/storetest/lifecycle.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
     "route": "GET /lifecycle/api/v2/release_bundle/search-by-artifact",
     "spec": "lifecycle.openapi.yaml",
     "operation_id": "getBundlesByArtifact",
-    "state": "stub: 501",
-    "contract": "Lists the versions that hold a file, named by its path or its SHA-256. Needs Read on each release bundle; others are left out. Not implemented; answers 501.",
-    "handler": "internal/platform/gen/lifecycle/unimplemented.gen.go",
-    "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended safe",
+    "state": "implemented",
+    "contract": "Lists the versions that hold a file, named by its path or its SHA-256, drafts among them. Needs Read on each release bundle; others are left out.",
+    "handler": "internal/releases/adapters/http/lifecycle_list.go: LifecycleAPI.GetBundlesByArtifact",
+    "direct_calls": [
+      "a.Bundles.ByArtifact",
+      "a.allowScope",
+      "a.scope",
+      "httpkit.Deref"
+    ],
+    "review_family": "release-bundle-v2-reads",
+    "effects": "read; downloads may update cache, usage statistics or remote-fetch state",
+    "retry": "safe: bounded read retry with deadline/backoff and Retry-After; do not send Idempotency-Key",
     "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
     "declared_page_controls": [
       "query limit: Optional query parameter. The largest number of versions to return. Defaults to 1000.",
@@ -15264,10 +15396,18 @@
     "response_collections": [
       "200 application/json.release_bundles[]"
     ],
-    "pagination_execution": "schema-only; no collection query executes; declared offset",
+    "pagination_execution": "offset (position offset, size limit, next link); release-bundle-v2-reads: version list: filters and order in SQL with OFFSET and LIMIT plus a COUNT, or one ordered scan cut in Go where the caller's permissions or the semantic order decide the window; groups: one aggregate query for the repository, then permission, order and window in Go; record and latest: one version and its files by position in store windows, at most 1000 a window, written as they are read when no limit is sent; search: the versions the indexed path or digest selects, then permission, order and window in Go; names: the repository's names read whole; existence singular; tag: one transaction that rechecks the caller and locks the version; delete of a version: one transaction that rechecks the caller, locks the version and either removes its folder, its promotions and its rows and keeps the deleted version with a hold on each content, or marks it for the queue to do so in a transaction of its own",
     "evidence": [
-      "internal/platform/gen/lifecycle/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/releases/adapters/http/lifecycle_read.go",
+      "internal/releases/adapters/http/lifecycle_list.go",
+      "internal/releases/adapters/http/lifecycle_tag.go",
+      "internal/releases/adapters/http/lifecycle_delete.go",
+      "internal/releases/core/bundlev2/read.go",
+      "internal/releases/core/bundlev2/delete.go",
+      "internal/releases/adapters/sql/lifecycle.go",
+      "internal/releases/adapters/storetest/lifecycle.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
@@ -18584,17 +18724,31 @@
     "route": "PATCH /lifecycle/api/v2/release_bundle",
     "spec": "lifecycle.openapi.yaml",
     "operation_id": "updateBundleVersion",
-    "state": "stub: 501",
-    "contract": "Adds sources to a draft. Needs Read on every source path and Read and Create on the release bundle. Not implemented; answers 501.",
-    "handler": "internal/platform/gen/lifecycle/unimplemented.gen.go",
+    "state": "implemented",
+    "contract": "Adds the files of more sources to a draft and rewrites its unsigned document. A file the draft already holds is not added again; other content at a path it holds is refused. Nothing is signed, and the signing header is not read. A request that waits more than 30 seconds for a draft another request is changing answers 409. Needs Read on every source path and Read and Create on the release bundle.",
+    "handler": "internal/releases/adapters/http/lifecycle_draft.go: LifecycleAPI.UpdateBundleVersion",
+    "direct_calls": [
+      "a.Bundles.Update",
+      "a.allow",
+      "a.updateRequest",
+      "httpkit.PtrTo",
+      "lifecyclegen.UpdateBundleVersion200JSONResponse",
+      "v.Updated.UTC",
+      "v.Updated.UTC().Format"
+    ],
     "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended natural on body:/release_bundle_name, body:/release_bundle_version, query:project, query:repository_key",
+    "effects": "resource mutation/action; see served contract and handler calls",
+    "retry": "natural on body:/release_bundle_name, body:/release_bundle_version, query:project, query:repository_key: repeating the identical request converges on one state, though the answer may differ; reconcile the target after ambiguous completion; do not send Idempotency-Key",
     "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
-    "pagination_execution": "schema-only; no collection query executes",
+    "pagination_execution": "not a collection",
     "evidence": [
-      "internal/platform/gen/lifecycle/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/app/router.go",
+      "internal/artifacts/adapters/http/items.go",
+      "internal/artifacts/adapters/http/storage.go",
+      "internal/artifacts/adapters/sql/content_items.go",
+      "internal/access/adapters/sql/projects.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
@@ -26322,21 +26476,27 @@
     "spec": "lifecycle.openapi.yaml",
     "operation_id": "createBundleVersion",
     "state": "implemented",
-    "contract": "Creates a version from files named by path, by an AQL query, by build, by package version or by another release bundle, copies each file into the storing repository and signs the list of them. Needs Read on every source path and Read and Create on the release bundle.",
+    "contract": "Creates a version from files named by path, by an AQL query, by build, by package version or by another release bundle, copies each file into the storing repository and signs the list of them. `filters` narrow the files of all the sources together. With `draft` the version is not signed and holds an unsigned document until it is finalized. With `dry_run` nothing is stored and the answer lists the files the version would hold. Needs Read on every source path and Read and Create on the release bundle.",
     "handler": "internal/releases/adapters/http/lifecycle_create.go: LifecycleAPI.CreateBundleVersion",
     "direct_calls": [
       "a.Bundles.Create",
       "a.allow",
       "a.createRequest",
+      "a.previewBundleVersion",
       "lifecyclegen.CreateBundleVersion200JSONResponse",
       "lifecyclegen.CreateBundleVersion201JSONResponse",
       "v.Created.UTC",
-      "v.Created.UTC().Format"
+      "v.Created.UTC().Format",
+      "v.Draft"
     ],
     "review_family": "content-and-configuration",
     "effects": "resource mutation/action; see served contract and handler calls",
     "retry": "natural on body:/release_bundle_name, body:/release_bundle_version, query:project, query:repository_key: repeating the identical request converges on one state, though the answer may differ; reconcile the target after ambiguous completion; do not send Idempotency-Key",
     "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
+    "response_collections": [
+      "200 application/json.artifacts[]",
+      "201 application/json.artifacts[]"
+    ],
     "pagination_execution": "not a collection",
     "evidence": [
       "internal/app/router.go",
@@ -26386,34 +26546,63 @@
     "route": "POST /lifecycle/api/v2/release_bundle/records/{name}/{version}/restore",
     "spec": "lifecycle.openapi.yaml",
     "operation_id": "restoreBundleVersion",
-    "state": "stub: 501",
-    "contract": "Brings a deleted version back with its original creation time. Needs Create on the release bundle. Not implemented; answers 501.",
-    "handler": "internal/platform/gen/lifecycle/unimplemented.gen.go",
-    "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended natural on path:name, path:version, query:project, query:repository_key",
+    "state": "implemented",
+    "contract": "Brings a deleted version back with its original creation time, signed statement, files and properties, unassigned to any stage and without its tag. Needs Create on the release bundle.",
+    "handler": "internal/releases/adapters/http/lifecycle_delete.go: LifecycleAPI.RestoreBundleVersion",
+    "direct_calls": [
+      "a.Bundles.Restore",
+      "a.allow",
+      "a.scope",
+      "httpkit.PtrTo",
+      "v.Created.UTC",
+      "v.Created.UTC().Format"
+    ],
+    "review_family": "release-bundle-v2-deleted",
+    "effects": "resource mutation/action; see served contract and handler calls",
+    "retry": "natural on path:name, path:version, query:project, query:repository_key: repeating the identical request converges on one state, though the answer may differ; reconcile the target after ambiguous completion; do not send Idempotency-Key",
     "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
-    "pagination_execution": "schema-only; no collection query executes",
+    "pagination_execution": "not a collection",
     "evidence": [
-      "internal/platform/gen/lifecycle/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/releases/adapters/http/lifecycle_delete.go",
+      "internal/releases/core/bundlev2/delete.go",
+      "internal/releases/core/bundlev2/snapshot.go",
+      "internal/releases/adapters/sql/lifecycle.go",
+      "internal/releases/adapters/storetest/lifecycle.go",
+      "test/server/releases/delete_test.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
     "route": "POST /lifecycle/api/v2/release_bundle/{name}/{version}/finalize",
     "spec": "lifecycle.openapi.yaml",
     "operation_id": "finalizeBundleVersion",
-    "state": "stub: 501",
-    "contract": "Signs a draft, after which it cannot change. Needs Read and Create on the release bundle. Not implemented; answers 501.",
-    "handler": "internal/platform/gen/lifecycle/unimplemented.gen.go",
+    "state": "implemented",
+    "contract": "Signs a draft's statement and removes its unsigned document, after which the version cannot change. A request body is not read. Needs Read and Create on the release bundle.",
+    "handler": "internal/releases/adapters/http/lifecycle_draft.go: LifecycleAPI.FinalizeBundleVersion",
+    "direct_calls": [
+      "a.Bundles.FinalizeDraft",
+      "a.allow",
+      "a.scope",
+      "httpkit.Deref",
+      "httpkit.PtrTo",
+      "lifecyclegen.FinalizeBundleVersion200JSONResponse",
+      "v.Updated.UTC",
+      "v.Updated.UTC().Format"
+    ],
     "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended natural on path:name, path:version, query:project, query:repository_key",
+    "effects": "resource mutation/action; see served contract and handler calls",
+    "retry": "natural on path:name, path:version, query:project, query:repository_key: repeating the identical request converges on one state, though the answer may differ; reconcile the target after ambiguous completion; do not send Idempotency-Key",
     "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
-    "pagination_execution": "schema-only; no collection query executes",
+    "pagination_execution": "not a collection",
     "evidence": [
-      "internal/platform/gen/lifecycle/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/app/router.go",
+      "internal/artifacts/adapters/http/items.go",
+      "internal/artifacts/adapters/http/storage.go",
+      "internal/artifacts/adapters/sql/content_items.go",
+      "internal/access/adapters/sql/projects.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
@@ -30300,17 +30489,30 @@
     "route": "PUT /lifecycle/api/v2/release_bundle/records/{name}/{version}/tag",
     "spec": "lifecycle.openapi.yaml",
     "operation_id": "setBundleTag",
-    "state": "stub: 501",
-    "contract": "Sets or replaces the version's tag. Needs Annotate on the release bundle. Not implemented; answers 501.",
-    "handler": "internal/platform/gen/lifecycle/unimplemented.gen.go",
-    "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended natural on path:name, path:version, query:project, query:repository_key",
+    "state": "implemented",
+    "contract": "Sets or replaces the version's tag. Needs Annotate on the release bundle.",
+    "handler": "internal/releases/adapters/http/lifecycle_tag.go: LifecycleAPI.SetBundleTag",
+    "direct_calls": [
+      "a.tag",
+      "httpkit.Deref",
+      "lifecyclegen.SetBundleTag200JSONResponse"
+    ],
+    "review_family": "release-bundle-v2-reads",
+    "effects": "resource-addressed write/delete; additional index, retention, audit or lifecycle effects are possible",
+    "retry": "natural on path:name, path:version, query:project, query:repository_key: repeating the identical request converges on one state, though the answer may differ; reconcile the target after ambiguous completion; do not send Idempotency-Key",
     "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
-    "pagination_execution": "schema-only; no collection query executes",
+    "pagination_execution": "not a collection",
     "evidence": [
-      "internal/platform/gen/lifecycle/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/releases/adapters/http/lifecycle_read.go",
+      "internal/releases/adapters/http/lifecycle_list.go",
+      "internal/releases/adapters/http/lifecycle_tag.go",
+      "internal/releases/adapters/http/lifecycle_delete.go",
+      "internal/releases/core/bundlev2/read.go",
+      "internal/releases/core/bundlev2/delete.go",
+      "internal/releases/adapters/sql/lifecycle.go",
+      "internal/releases/adapters/storetest/lifecycle.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {

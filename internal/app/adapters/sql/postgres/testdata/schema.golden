@@ -1234,6 +1234,7 @@ column release_bundle_v2_files.role text NOT NULL DEFAULT ''::text
 column release_bundle_v2_files.source_ids text
 column release_bundle_v2_files.properties text
 column release_bundle_v2_files.position bigint NOT NULL DEFAULT 0
+column release_bundle_v2_files.source_created_ms bigint NOT NULL DEFAULT 0
 constraint release_bundle_v2_files.release_bundle_v2_files_pkey PRIMARY KEY (repository, name, version, package_type, path)
 constraint release_bundle_v2_files.release_bundle_v2_files_repository_name_version_fkey FOREIGN KEY (repository, name, version) REFERENCES release_bundle_v2_versions(repository, name, version) ON DELETE CASCADE
 index release_bundle_v2_files.release_bundle_v2_files_pkey CREATE UNIQUE INDEX release_bundle_v2_files_pkey ON release_bundle_v2_files USING btree (repository, name, version, package_type, path)

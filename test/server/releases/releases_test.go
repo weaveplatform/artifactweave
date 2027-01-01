@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/weaveplatform/artifactweave/internal/access/accesstest"
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
@@ -60,7 +61,13 @@ type world struct {
 	queue     *work.Queue
 	access    accessapi.API
 	artifacts artifactsapi.API
+	module    *releases.Module
+	// clock is the time the module deletes and purges at. It stands still
+	// unless a test moves it, so a deletion's time is the test's.
+	clock time.Time
 }
+
+func (w *world) now() time.Time { return w.clock }
 
 // worldDeps is the releases module's dependencies in this world: the ports
 // the release bundle v2 operations use, over the world's store. The tickets
@@ -71,7 +78,9 @@ func worldDeps(w *world) releases.Deps {
 		BundleItems: w.artifacts.BundleItems, BundleSources: w.artifacts.BundleSources,
 		BundleRepositories: w.artifacts.ReleaseBundleRepositories,
 		Repositories:       w.artifacts.Repositories,
+		StoragePolicies:    w.artifacts.StoragePolicies,
 		Work:               w.queue, InstanceID: instanceID,
+		Now: w.now,
 	}
 }
 
@@ -104,7 +113,7 @@ func newWorld(t *testing.T, st harness.Store, tune ...func(*releases.Deps)) *wor
 	if err != nil {
 		t.Fatal(err)
 	}
-	w := &world{t: t, store: st, blobs: blobs}
+	w := &world{t: t, store: st, blobs: blobs, clock: time.Date(2027, 1, 10, 9, 0, 0, 0, time.UTC)}
 	var ok bool
 	if w.rel, ok = st.(releases.Store); !ok {
 		t.Fatal("the composite store is not the releases module's")
@@ -140,6 +149,7 @@ func newWorld(t *testing.T, st harness.Store, tune ...func(*releases.Deps)) *wor
 	if err := module.RegisterWork(w.queue); err != nil {
 		t.Fatal(err)
 	}
+	w.module = module
 	w.h = harness.Router(harness.Config{Store: st, Blobs: blobs, Auth: auth, Releases: module})
 
 	const all = "**"
@@ -326,13 +336,21 @@ func (w *world) keyPairs() []string {
 }
 
 // statement verifies the signed statement of a version against the public
-// key of the pair that signed it, trusted under the pair's name, and
-// returns the statement.
+// key of the default pair, which must have signed it, and returns the
+// statement.
 func (w *world) statement(k model.VersionKey) bundlev2.Statement {
+	w.t.Helper()
+	return w.signedBy(k, model.DefaultKeyName)
+}
+
+// signedBy verifies the signed statement of a version against the public
+// key of the pair named, trusted under the pair's name, which must be the
+// one that signed it, and returns the statement.
+func (w *world) signedBy(k model.VersionKey, pairName string) bundlev2.Statement {
 	w.t.Helper()
 	ctx := w.t.Context()
 	envelope := []byte(w.stored(k.Repository, k.ManifestPath()))
-	pair, err := w.access.Keys.Keypair(ctx, model.DefaultKeyName)
+	pair, err := w.access.Keys.Keypair(ctx, pairName)
 	if err != nil {
 		w.t.Fatal(err)
 	}
@@ -343,8 +361,8 @@ func (w *world) statement(k model.VersionKey) bundlev2.Statement {
 	if err != nil {
 		w.t.Fatalf("the statement of %s does not verify: %v", k, err)
 	}
-	if keyName != model.DefaultKeyName {
-		w.t.Fatalf("the statement of %s is signed by %q", k, keyName)
+	if keyName != pairName {
+		w.t.Fatalf("the statement of %s is signed by %q, want %q", k, keyName, pairName)
 	}
 	st, err := bundlev2.ParseStatement(payload)
 	if err != nil {
@@ -375,6 +393,35 @@ func message(t *testing.T, rec *httptest.ResponseRecorder) string {
 		t.Fatalf("%d %s is not an error document with one error", rec.Code, rec.Body)
 	}
 	return doc.Errors[0].Message
+}
+
+// answer is one entry of an error document.
+type answer struct {
+	status int
+	text   string
+}
+
+// refusedEach fails unless rec is an error document with exactly entries,
+// in their order, each with its own status, under the first one's HTTP
+// status.
+func (w *world) refusedEach(step string, rec *httptest.ResponseRecorder, entries ...answer) {
+	w.t.Helper()
+	var doc struct {
+		Errors []struct {
+			Status  int    `json:"status"`
+			Message string `json:"message"`
+		} `json:"errors"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &doc); err != nil {
+		w.t.Fatalf("%s: %d %s is no error document: %v", step, rec.Code, rec.Body, err)
+	}
+	got := make([]answer, 0, len(doc.Errors))
+	for _, e := range doc.Errors {
+		got = append(got, answer{e.Status, e.Message})
+	}
+	if rec.Code != entries[0].status || !slices.Equal(got, entries) {
+		w.t.Fatalf("%s: %d %+v, want %d %+v", step, rec.Code, got, entries[0].status, entries)
+	}
 }
 
 // refused fails unless rec is status with text as its one message.

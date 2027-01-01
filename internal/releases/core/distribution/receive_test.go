@@ -82,6 +82,11 @@ func (f *fakeItems) Open(context.Context, string, string) (io.ReadCloser, error)
 	return nil, kernel.ErrNotFound
 }
 
+// Properties is not part of receiving either.
+func (f *fakeItems) Properties(context.Context, string, string) (map[string][]string, error) {
+	return nil, kernel.ErrNotFound
+}
+
 // Delete removes the placed file; a path in fail answers that error.
 func (f *fakeItems) Delete(ctx context.Context, repository, path string) error {
 	return f.db.Do(ctx, func() error {

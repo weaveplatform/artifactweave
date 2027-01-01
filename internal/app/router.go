@@ -659,10 +659,38 @@ func repositoryLifecycle(cfg RouterConfig) artifactsapi.RepositoryLifecycle {
 	if cfg.Store != nil {
 		all = append(all, configuration.RepositoryLifecycle(cfg.Store))
 	}
+	if cfg.Releases != nil {
+		// A deleted storing repository takes its release bundle v2 records
+		// with it.
+		all = append(all, cfg.Releases.RepositoryLifecycle())
+	}
 	if len(all) == 0 {
 		return nil
 	}
 	return all
+}
+
+// lateRepositoryLifecycle forwards to a consumer that is built after the
+// artifacts module, which takes its lifecycles at construction: the
+// releases module, whose ports are the artifacts module's. Until to is
+// set it does nothing, which loses nothing: no storing repository holds a
+// version before the releases module exists.
+type lateRepositoryLifecycle struct {
+	to artifactsapi.RepositoryLifecycle
+}
+
+func (l *lateRepositoryLifecycle) ResetRepository(ctx context.Context, key string) error {
+	if l.to == nil {
+		return nil
+	}
+	return l.to.ResetRepository(ctx, key) //nolint:wrapcheck // the consumer names what failed
+}
+
+func (l *lateRepositoryLifecycle) RefreshRepository(ctx context.Context, key string) error {
+	if l.to == nil {
+		return nil
+	}
+	return l.to.RefreshRepository(ctx, key) //nolint:wrapcheck // the consumer names what failed
 }
 
 // repositoryLifecycles runs each consumer's lifecycle in turn, inside the
@@ -757,6 +785,11 @@ func kitDeps(cfg RouterConfig) itemkit.Deps {
 	}
 	if cfg.Configuration.System != nil {
 		d.DownloadRedirectMinSize = cfg.Configuration.System.DownloadRedirectMinSize
+	}
+	// Set only with the module: a nil module must leave a nil interface,
+	// which is how the storing repository's format knows the path is shut.
+	if cfg.Releases != nil {
+		d.ManifestAnnotations = cfg.Releases.ManifestAnnotations()
 	}
 	return d
 }
@@ -1316,10 +1349,12 @@ func NewRouter(cfg RouterConfig) http.Handler {
 		// a repository path that spans segments and the multipart import, are
 		// hand-written; registerHandwrittenStubs mounts them until PRO-01 and
 		// DST-05 serve them.
-		// A create's two refusals that happen while the request is bound, a
-		// body that is not JSON and a boolean that is not one, answer with
-		// the captured text (research 47, "Create"); CreateBindingError
-		// leaves every other request to BindingError.
+		// A create's refusal that happens while the request is bound, a
+		// body that is not JSON, answers with the captured text (research
+		// 47, "Create"); CreateBindingError leaves every other request to
+		// BindingError. BundleQuery runs before the binding, since that is
+		// where a boolean query parameter would be refused or read as true
+		// where the capture reads it as false.
 		lifecycleBinding := releaseshttp.CreateBindingError(middleware.BindingError(http.StatusBadRequest))
 		lifecycleOpts := lifecyclegen.StrictHTTPServerOptions{
 			RequestErrorHandlerFunc:  lifecycleBinding,
@@ -1333,7 +1368,7 @@ func NewRouter(cfg RouterConfig) http.Handler {
 			),
 			lifecyclegen.ChiServerOptions{
 				BaseURL:          "/lifecycle",
-				BaseRouter:       g,
+				BaseRouter:       g.With(releaseshttp.BundleQuery),
 				ErrorHandlerFunc: lifecycleBinding,
 			},
 		)

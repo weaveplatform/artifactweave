@@ -41,6 +41,15 @@ func (b bundleItems) Open(ctx context.Context, repository, path string) (io.Read
 	return b.items.OpenBundle(ctx, c, path) //nolint:wrapcheck // the item service names the item
 }
 
+func (b bundleItems) Properties(ctx context.Context, repository, path string) (map[string][]string, error) {
+	c, err := b.store.Repos().Get(ctx, repository)
+	if err != nil {
+		return nil, fmt.Errorf("bundle repository %s: %w", repository, err)
+	}
+	props, err := b.items.BundleProperties(ctx, c, path)
+	return props, err //nolint:wrapcheck // the item service names the item
+}
+
 func (b bundleItems) Delete(ctx context.Context, repository, path string) error {
 	c, err := b.store.Repos().Get(ctx, repository)
 	if err != nil {

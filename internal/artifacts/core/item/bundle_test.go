@@ -477,3 +477,38 @@ func TestUnitOpenBundle(t *testing.T) {
 		t.Errorf("OpenBundle over a failing blob store = %v", err)
 	}
 }
+
+// BundleProperties returns a file's properties in a map of its own, an
+// empty one for a file without any. Nothing at the path and a folder are
+// not found.
+func TestUnitBundleProperties(t *testing.T) {
+	w := newWorld(t)
+	ctx := context.Background()
+	const path = "app/1/release-bundle.json.evd"
+	if _, err := w.svc.PutBundle(ctx, BundlePut{
+		Repo: w.loc, Path: path, Content: []byte(`{"payload":"e30="}`),
+		Properties: model.Properties{"team": {"core"}, "env": {"prod", "test"}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range []string{path, "/" + path + "/"} {
+		got, err := w.svc.BundleProperties(ctx, w.loc, p)
+		if err != nil || len(got) != 2 || !slices.Equal(got["team"], []string{"core"}) || !slices.Equal(got["env"], []string{"prod", "test"}) {
+			t.Fatalf("BundleProperties(%q) = %v, %v", p, got, err)
+		}
+		// The map is the caller's: a change to it is none to the file.
+		got["team"][0] = "changed"
+		delete(got, "env")
+	}
+	if _, err := w.deploy("app/1/plain.txt", "plain", kernel.Checksums{}); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := w.svc.BundleProperties(ctx, w.loc, "app/1/plain.txt"); err != nil || got == nil || len(got) != 0 {
+		t.Fatalf("BundleProperties of a file without any = %v, %v", got, err)
+	}
+	for name, p := range map[string]string{"nothing at the path": "app/1/missing.evd", "a folder": "app/1"} {
+		if got, err := w.svc.BundleProperties(ctx, w.loc, p); !errors.Is(err, kernel.ErrNotFound) || got != nil {
+			t.Errorf("BundleProperties of %s = %v, %v; want kernel.ErrNotFound", name, got, err)
+		}
+	}
+}

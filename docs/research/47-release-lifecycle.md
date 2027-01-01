@@ -163,11 +163,53 @@ the refusal in `messages[].text`; it appears in `release_bundle/groups` and has 
 
 **Same path from two sources.** Two repositories each held `x/f.txt`, and a bundle named
 both. By default (`conflict_resolution=automatic`) creation answers 201 and the version holds
-one file, from the repository where it was deployed later; the same happens when both files
-have the same checksum, with `fail_fast=false`, and with an AQL source. With
+one file, from the repository where it was created later: the time is the storage info's
+`created`, which a redeploy of the file, with the same or other content, does not move, so
+a file created first and deployed last still loses (captured 2027-01-01). The same happens
+when both files have the same checksum, with `fail_fast=false`, and with an AQL source. With
+two files of different content the answer was not steady: the same pair answered 201 with
+the later-created file in some runs and 400
+`Conflicting source artifact: <path>; multiple binaries for the same package type and path`
+in others, five of ten each, on create and on a draft update alike. Artifactweave takes the
+400 there for a fault and always answers 201 ("Artifactweave choices"). With
 `conflict_resolution=manual` creation answers 400
 `Conflicting source artifacts: multiple source repositories for the same package type and path: <repo b>/<path> vs <repo a>/<path>`,
 whether or not the checksums match.
+
+**Boolean query parameters** (JFrog 7.184.0). No boolean query parameter is refused. `true` in
+any letter case is true, an empty value is the parameter's default, and anything else, `1`,
+`t`, `yes`, `0` and any other word, is false. So `?async=1` on a create waits and answers 201,
+and `?async=perhaps` on a delete answers 204. This was captured for `async` on create, update,
+finalize and delete, for `dry_run` on create and update, and for `order_asc` on the version
+list and the deleted list.
+
+**Several failures** (JFrog 7.184.0; creates with `sources` and `async=false`). With
+`fail_fast=false` the answer has one entry for each failure, each with its own status, under
+that status:
+
+```json
+{"errors":[{"status":404,"message":"Input source not found: release-bundles-v2/example/1"},{"status":404,"message":"Input source not found: release-bundles-v2/example/2"}]}
+```
+
+and the FAILED version has one message that holds each text after its status:
+`[404] Input source not found: release-bundles-v2/example/1; [404] Input source not found: release-bundles-v2/example/2`.
+Two wrong checksums in two sources answer the same way with 400 and
+`Invalid source artifact: <repo>/<path>; mismatched checksums`, and two manual collisions with
+400 and the collision text. A single failure, whatever `fail_fast` says, is one entry and a
+message without the status before it. With `fail_fast=true` the first failure is answered
+alone.
+
+A file or a build that is missing is answered alone even with `fail_fast=false`: of two
+missing files in two sources only the first is told, of two missing builds only the first, of
+a missing file and a missing source version only the file, and of a missing file, a missing
+source version and a missing build, in either order, only the build. Of several missing files
+in one `artifacts` source the one told was the last by path, whichever order they were sent
+in, and the same with `fail_fast` true, false or left out. The answer for failures of
+different statuses collected together was not observed.
+
+A source version that is missing answers 404
+`Input source not found: <repository>/<name>/<version>`, and a build that is missing 404
+`Build not found, name: <name>, number: <number>, repository: <build repository>, started: null`.
 
 **Image manifests and the skip flags** (2026-12-31). A `manifest.json` or
 `list.manifest.json` brings the files it refers to, and a list its platform images. Docker
@@ -195,56 +237,249 @@ version with that text. An `aql` that is missing, empty or blank answers 400
 ``Bad request: [`The 'aql' must be non-blank`]`` and leaves no version. A `.limit(-1)` is accepted
 as no limit.
 
+**Filters on a create** (JFrog 7.184.0). A create takes `filters` beside `source` or
+`sources`, in the form and with the matching of a draft update's ("Drafts"). They apply to
+the files of every source together before the version is recorded, and the statement holds
+them as sent beside the sources as sent. For a file of a `release_bundles` source the path
+matched is where that bundle stores it,
+`release-bundles-v2/<name>/<version>/artifacts/<package type>/<path>`. Filters that leave no
+file answer 404 `Source artifacts not found` and leave a FAILED version. A list of more than
+50 answers 400 ``Bad request: [`The 'excluded' must not contain more than 50 items`]``
+(`'included'` alike), and a list of strings the 400 of malformed JSON; neither leaves a
+version.
+
+**Dry run** (JFrog 7.184.0). `dry_run=true` answers 200, with `async=false` or without, and
+creates nothing:
+
+```json
+{"repository_key":"release-bundles-v2","release_bundle_name":"example","release_bundle_version":"1.0.0","draft":false,"artifacts":[{"path":"example-repo/x/f.txt","sha256":"…","package_type":"generic","size":3}],"summary":{"artifact_count":1,"total_size":3}}
+```
+
+There is no `created`; `tag` is there when the request sent one; `draft` is `false` even
+when the request asks for a draft. The files are those left after the filters. A version that
+exists answers 409, a missing source its 404 with nothing recorded, and an unknown key pair
+404.
+
 ### Drafts
 
-**Captured.** `"draft": true` in the create body (a `draft` query parameter is ignored).
+**Captured** (JFrog 7.184.0). `"draft": true` in the create body (a `draft` query parameter is
+ignored).
 
-- The version's `status` is `DRAFT` and `draft` is `true`.
+- The create answers 200 by default and 201 with `async=false`, with `draft` `true`. The
+  version's `status` is `DRAFT`. An unknown key pair in the signing header is 404
+  `Key-pair <name> not found`; a source that is missing leaves a FAILED version.
+- **A draft is not signed.** Its folder holds `release-bundle.json.draft`
+  (`application/octet-stream`) where a version holds `release-bundle.json.evd`: unsigned JSON
+  with `statement` (the in-toto statement, `predicate.draft` `true`), `artifacts`, `created`,
+  `createdMillis`, `draft` `true`, `origin` `RLM`, `createdBy` and `serviceId`. An entry of
+  `artifacts` is
+  `{"path":"x","name":"f.txt","packageType":"generic","packageArtifactRole":"STANDALONE","sourceRepoKey":"<repo>","sha256":"…","size":3,"properties":[],"sourceIds":[1],"sourceRepoPath":"<repo>/x/f.txt","pathAndName":"x/f.txt"}`.
+  A file at the root of its repository has `"path":""`.
+  Each update rewrites the file. The signature read of a draft answers 404
+  `Path not found: <repository>/<name>/<version>/release-bundle.json.evd`; the record read
+  answers 200 with the files. The file is protected like the rest of the repository: a
+  client's delete is 400, and a property set 400
+  `Forbidden to create properties in Release Bundles repository`.
 - `PATCH /lifecycle/api/v2/release_bundle` with `add_sources` answers 200 with
-  `draft`, `updated` and `added_artifacts_count`.
-- `POST …/release_bundle/{name}/{version}/finalize` answers 200 with `updated`; the status
-  becomes `COMPLETED`.
+  `repository_key`, `release_bundle_name`, `release_bundle_version`, `draft` and `updated`;
+  with `async=false` also `added_artifacts_count`. The signing header is not read: one that
+  names an unknown pair still answers 200. Two updates of one draft at once both succeeded.
+- A file an update adds at a package type and path the draft holds: other content answers
+  400 `Conflicting source artifact: x/f.txt; multiple binaries for the same package type and path`
+  in both modes, and the held file is never replaced. Two such clashes in one update answer
+  one entry each with `fail_fast=false` and the first alone with `fail_fast=true`. The same repository, path and content
+  changes nothing and counts 0. The same content from another repository answers, with
+  `conflict_resolution=manual`, 400
+  `Conflicting source artifacts: multiple source repositories for the same package type and path: release-bundles-v2/<name>/<version>/artifacts/generic/x/g.txt vs <new repo>/x/g.txt`,
+  the held file named first by where the draft stores it; with automatic resolution the file
+  created later is kept, whether it is the held or the new one (a held file that loses
+  counts 1, one that wins 0), also when the held file's source has since been deleted or
+  deployed again. Among the new sources of one update the create's rule applies.
+- `filters` is `{"included":[…],"excluded":[…]}`, each a list of at most 50 objects with
+  `package_type`, `package_name`, `package_version`, `path` and `sha256`. The members of an
+  object must all match and the objects of a list are alternatives; `{}` and `{"path":""}`
+  match every file, as any member sent empty does. `path` is an Ant pattern, matched with
+  regard to case over `<source repository>/<path>`: `**/*.log` and `<repo>/x/*` match,
+  `x/*` and `*.log` do not. A pattern that starts with `/` matches nothing (`/<repo>/x/f.txt`,
+  `/<repo>/x/**`); an empty segment is dropped, so `<repo>//x/f.txt` matches `x/f.txt`; and a
+  pattern that ends in `/` matches only when what comes before the slash ends in `**`: `**/`
+  and `<repo>/**/` match every file, `<repo>/x/`, `<repo>/` and, being no file, `<repo>/x`
+  match none. `**/**/f.txt` and `<repo>/x/**/f.txt` match `x/f.txt`, and `<repo>/X/**`
+  matches nothing. `package_type` is lower case. A generic file has no package
+  name, so any `package_name` fails it. With a non-empty `included` only matching files are
+  kept, and `excluded` wins. The filters apply only to the files the request adds, and
+  before collisions: on a create, with automatic and with manual resolution, and on an
+  update, where a new file that clashes with a held one and is filtered out is no clash. The
+  statement's filters accumulate across updates, each object with the members it was sent
+  with, and a source is listed as sent, before filtering. An update that adds no file
+  records neither its source nor its filters.
+- Refusals of an update: filters that leave no file, 404 `Source artifacts not found`;
+  `add_sources` missing or empty, also with `filters`, 400
+  `Bad request: ['Missing or empty 'add_sources' field']`, answered before the version is
+  looked up, so also for a version that is not recorded and for one that is no draft; no
+  name, 400 ``Bad request: [`The 'release_bundle_name' must be non-null`]``; no version, 400
+  ``Bad request: [`The 'release_bundle_version' must be non-null`]``; neither, both in one
+  answer, the version first:
+  ``Bad request: [`The 'release_bundle_version' must be non-null`, `The 'release_bundle_name' must be non-null`]``;
+  a version that is not recorded, 404 before its sources are resolved; a list of strings as
+  filters, the 400 of malformed JSON; a `conflict_resolution` other than the two, 400
+  ``Bad request: [`Supported values for the 'conflict_resolution' parameter include {automatic, manual}`]``.
+  A refused update leaves the draft as it was: `DRAFT`, with no message.
+- `POST …/release_bundle/{name}/{version}/finalize`, with `{}` or no body, answers 200 with
+  `repository_key`, `release_bundle_name`, `release_bundle_version` and `updated`; the status
+  becomes `COMPLETED`, and the first status read after a finalize without `async=false`
+  already said so. The statement is sealed into `release-bundle.json.evd` with `draft`
+  `false` and the draft's creation timestamp, and `release-bundle.json.draft` is removed (its
+  path then answers 404). It succeeded after a source file had been deleted. An unknown key
+  pair is 404 `Key-pair <name> not found` and leaves the draft a draft. Of two finalizes at
+  once one answered 200 and the other the 403 below.
+- An unknown version answers 404
+  `Record not found, repository: release-bundles-v2, name: <name>, version: <version>` to an
+  update and a finalize.
+- A draft named as a source of another bundle answers 400
+  `Cannot use a draft Release Bundle as a source bundle: release-bundles-v2/<name>/<version>`
+  and leaves a FAILED version with that text.
 - Promoting a draft succeeds and finalizes it.
 - On a version that is not a draft: 403 `Only draft Release Bundles can be updated` and
   403 `Only draft Release Bundles can be finalized`.
+- `dry_run=true` on an update added the files all the same. Artifactweave takes that for a
+  fault: its dry run changes nothing ("Artifactweave choices").
 
 ### Reads
 
-**Captured.**
+**Captured**, the list rules, refusals, tags and properties on 2026-12-31 and 2027-01-01.
 
 - `records/{name}/{version}`: `service_id`, `created_by`, `created`, `created_millis`,
   `total_artifacts_count` and `artifacts[]` with `path`, `checksum`, `source_repository_key`,
-  `package_type`, `size`, `properties`. Unknown version: 404
+  `package_type`, `size`, `properties`. With `limit=1&offset=1` the second file is returned and
+  `total_artifacts_count` stays the whole version's. `limit=1001` answers 200 here, the one
+  list that refuses no large limit. A draft answers 200 with its files. An
+  unknown version, and a `FAILED` one: 404
   `Path not found: release-bundles-v2/<name>/<version>/release-bundle.json.evd`.
 - `records/{name}`: `release_bundles[]` newest first, with `status`, `repository_key`,
   `draft`, `release_status`, and after a promotion `current_environment`, `current_stage`
-  and `current_promotion_created`; `total`, `limit` 1000, `offset`. `include=permissions`
-  adds `permissions` with `create`, `promote`, `distribute`, `delete`, `annotate`. An unknown
-  name answers 200 with an empty list.
+  and `current_promotion_created`; `total`, `limit` 1000, `offset`, and no `next_offset`.
+  `DRAFT` and `FAILED` versions are listed. `include=permissions` adds `permissions` with
+  `create`, `promote`, `distribute`, `delete`, `annotate`; `include=messages` adds
+  `messages` (`[{"text": …}]`) to a `FAILED` version and nothing to a `COMPLETED` one; an
+  unknown `include` is ignored. An unknown name answers 200 with an empty list.
+  - `filter_by` is a prefix of the version or of `created_by`, matched with regard to case;
+    a `*` at its end is accepted.
+  - `tag` is matched with regard to case. It takes several values separated by commas, and
+    a value that ends in `*` matches the tags that start so (`rc-*`).
+  - `release_status` is read without regard to case (`pre_release`).
+  - `order_by=release_bundle_semver` is accepted although the refusal below does not name
+    it; `release_bundle_name`, which the page documents, is refused with that text.
+    Versions that are not semantic come last in
+    both directions, ordered as text in the direction asked: descending `1.10.0`, `1.2.0`,
+    `1.2.0-rc1`, `1.0.0`, `dr`, `bad`, `abc`, `2`; ascending `1.0.0`, `1.2.0-rc1`, `1.2.0`,
+    `1.10.0`, `2`, `abc`, `bad`, `dr`.
+- `records/{name}/latest`: the record of the newest `COMPLETED` version; `DRAFT` and `FAILED`
+  ones are passed over. A name without one, and an unknown name: 404
+  `Records not found, repository: release-bundles-v2, name: <name>`. `tag` and
+  `release_status` changed nothing here, which the page documents as filters; artifactweave
+  applies them ("Artifactweave choices").
 - `statuses/{name}/{version}`: `{"status":"COMPLETED"}`; unknown: 404
   `Record not found, repository: release-bundles-v2, name: <name>, version: <version>`.
 - `names`: `repository_key`, `release_bundle_name`, `draft`, `project_key` (`default` when
-  none), `project_name`.
+  none), `project_name` (`Default` when none). A name with only `FAILED` versions, or only
+  drafts, is left out; a name with a draft and a completed version shows `draft` `false`,
+  whether the draft is its newest version or not.
 - `groups`: adds `release_bundle_version_latest` and `release_bundle_versions_count`;
-  `limit` 10.
-- `existence/{name}/{version}`: `{"exists":true}`. **Client** only; JFrog documents no page.
-- `search-by-artifact?artifact_path=<source path>` returned an empty list for a file that was
-  in four versions; what it matches is not settled.
+  `limit` 10. `FAILED` and `DRAFT` versions count, and either can be the latest.
+  `filter_by` is a prefix of the name, matched with regard to case, and an empty one filters
+  nothing; a `*` at its end is accepted, and one inside it matched nothing.
+  `event` is matched with regard to case. `from` and `to` changed nothing, and
+  `from=x` was accepted; artifactweave applies them ("Artifactweave choices").
+- `existence/{name}/{version}`: `{"exists":true}` for a `COMPLETED` version and a draft,
+  `{"exists":false}` for a `FAILED` one and one that is absent. **Client** only; JFrog
+  documents no page.
+- `search-by-artifact`: `artifact_path` is the file's path inside its source repository
+  (`x/f.txt`), matched whole and with regard to case. The path with the repository before
+  it, the path in the storing repository, a pattern and the bare file name all answer an
+  empty list. `sha256` matches a version holding that content, and a value that is no
+  digest answers an empty list; given both, one file must have both. Drafts are returned; a `FAILED`
+  version was not tried. Each item has `release_bundle_name`, `release_bundle_version`,
+  `draft`, `origin`, `project_key`, `status`, `created_by`, `created`, `release_status`, and
+  `current_stage` once promoted; there is no `source_project_key`. The answer has
+  `release_bundles`, `limit` (1000 by default) and `offset`, which is the request's offset
+  plus the number of items returned, and no `total`. `origin=both` is accepted. Without an
+  order the list is by name, a name's versions downwards. `sort` takes `<member>:asc` or
+  `<member>:desc` for `release_bundle_name` and `release_bundle_version`.
 - Tag: `PUT …/records/{name}/{version}/tag` `{"tag":"x"}` answers 200 with the tag;
-  `?tag=x` filters the list; `DELETE …/tag` answers 204.
+  `?tag=x` filters the list; `DELETE …/tag` answers 204, also when the version has no tag.
+  A body of `{"tag":""}`, `{"tag":null}` or `{}` answers 200 without `tag` and removes it.
+  `DRAFT` and `FAILED` versions can be tagged, and several versions can hold one tag.
+- Properties: `PUT` and `DELETE /artifactory/api/storage/release-bundles-v2/<name>/<version>/release-bundle.json.evd?properties=…`
+  answer 204 on a `COMPLETED` version. Every other path of the storing repository, a
+  folder with or without `recursive` and each file of a draft included, answers 400
+  `Forbidden to create properties in Release Bundles repository`. A draft has no
+  `release-bundle.json.evd`, and its path answers 404 `Not Found`.
 - Unknown routes under `/lifecycle` answer 404 `404 page not found` in plain text.
+
+| Case | Answer |
+|---|---|
+| `limit` of 0 or less, on the version list, the deleted list, the search, the groups, the record read and the latest version | 400 ``Bad request: [`The 'limit' parameter must be a positive number`]`` |
+| `limit` above 1000, on each of those but the record read | 400 ``Bad request: [`The 'limit' parameter must be less than or equal to 1000`]``; it is not cut |
+| `offset=-1`, on each of those | 400 ``Bad request: [`The 'offset' parameter must be a positive number or zero`]`` |
+| Unknown `order_by` of the version list, and `release_bundle_name` | 400 ``Bad request: [`Supported values for the 'order_by' parameter include {created, created_by, release_bundle_version, promotion_created}`]`` |
+| Unknown `release_status` | 400 ``Bad request: [`Supported values for the 'release_status' parameter include {PRE_RELEASE, RELEASED, TRUSTED_RELEASE} (comma-separated values are allowed)`]`` |
+| `order_by` of the groups other than `release_bundle_name`, `release_bundle_version_latest`, `created` | 400 ``Bad request: [`Supported values for the 'order_by' parameter include {release_bundle_name, release_bundle_version_latest, created}`]`` |
+| Unknown `event` of the groups | 400 ``Bad request: [`Supported values for the 'event' parameter include {CREATED, PROMOTED, DISTRIBUTED, UPDATED, FINALIZED}`]`` |
+| Search with neither `artifact_path` nor `sha256` | 400 `Either artifact_path or sha256 must be provided`, without the `Bad request` form |
+| `order_by` of the search other than `release_bundle_name`, `release_bundle_version` | 400 ``Bad request: [`Supported value for the 'order_by' parameter is {release_bundle_name, release_bundle_version}`]`` |
+| `origin` of the search other than `source`, `target`, `both` | 400 ``Bad request: [`Supported value for the 'origin' parameter is {source, target}`]`` |
+| `sort` of the search in another form than `<member>:asc` or `<member>:desc` (`asc`, `release_bundle_name`) | 400 `Invalid order key/value: <value>` |
+| `sort` of the search in that form with another member (`created:asc`) | 400 `Invalid filter option: <member>` |
+| Tag with a space or another character outside letters, digits, `_`, `-`, `.` (on a create too) | 400 ``Bad request: [`Release Bundle tag must not contain spaces or special characters`]`` |
+| Tag of 129 characters (on a create too) | 400 ``Bad request: [`Release Bundle tag must be less than or equal to 128 characters`]`` |
+| Tag that breaks both rules | 400 ``Bad request: [`Release Bundle tag must not contain spaces or special characters`, `Release Bundle tag must be less than or equal to 128 characters`]`` |
+| Tag body that is no JSON | 400 `An error has occurred while attempting to parse the sent JSON` |
+| Tag set on an unknown version | 404 `Failed to update tag for Release Bundle, repository: release-bundles-v2, name: <name>, version: <version>` |
+| Tag removed from an unknown version | 404 `Failed to remove tag for Release Bundle release-bundles-v2/<name>/<version>` |
 
 ### Delete and restore
 
 **Captured.**
 
-- `DELETE …/records/{name}/{version}?async=false` answers 204, the default 200. Again: 404
-  `Record not found, …`. Files that its promotions placed are removed.
+- `DELETE …/records/{name}/{version}?async=false` answers 204, the default 200 with an empty
+  body. Again: 404 `Record not found, …`. Files that its promotions placed are removed.
+- A delete that does not wait leaves the version `DELETING`, the documented status, for as
+  long as its removal takes; a short one has finished by the next request, and the status
+  read then answers no status and the version is out of the version list. While it lasts
+  (JFrog 7.184.0) the status read answers `{"status":"DELETING"}`, and a
+  delete of the version answers 400 `Invalid status: DELETING for Release Bundle deletion`.
+- A delete does not parse its body: with the body `{` it answers as without one. A finalize
+  does not parse its body either.
+- After a restore the version is no longer in the deleted list.
+- A `FAILED` version and a draft are deleted with 204 and are not listed as deleted; a
+  restore of either is the 404 below. A draft's `release-bundle.json.draft` goes with its
+  folder.
 - A bundle created from the deleted version keeps its own copy of the files.
 - `records/deleted` lists `repository_key`, `release_bundle_name`, `release_bundle_version`,
-  `deleted_by`, `deleted_at`; `limit` 10.
-- `POST …/records/{name}/{version}/restore` answers 201 with the original `created`.
-  Creating the same version afterwards answers 409.
+  `deleted_by`, `deleted_at`; `limit` 10. An unknown `order_by` answers 400
+  ``Bad request: [`Supported values for the 'order_by' parameter include {deleted_at, name, version}`]``;
+  `limit` and `offset` are refused as on the other lists ("Reads").
+- `POST …/records/{name}/{version}/restore` answers 201 `{"repository_key", "release_bundle_name",
+  "release_bundle_version", "created"}` with the original `created`. The restored version is
+  `COMPLETED` and `PRE_RELEASE` with no `current_stage`; its `release-bundle.json.evd` is the
+  same bytes, and the properties set on that file are kept. Its tag is lost.
+- JFrog adds the property `trash.originalRepository` to the restored
+  `release-bundle.json.evd`. Artifactweave does not: its restore does not go through the
+  trash can, and the property would name a repository the file never left.
+- A restore beside a live version of the name and version answers 409
+  `Release Bundle version already exists: release-bundles-v2/<name>/<version>`, whether or
+  not a deleted one exists. With no deleted version it answers 404
+  `No deleted Release Bundle to restore: release-bundles-v2/<name>/<version>`.
+- Creating a version beside a deleted one of its name and version answers 201, and the
+  deleted one stays listed. Deleting the new version replaces the entry, and a restore
+  then brings back the newer version. Creating the same version after a restore answers
+  409.
+
+**Documented.** The deleted list takes `order_by` `deleted_at`, `name` or `version` with
+`order_asc`, and holds the versions the caller may read ("Permissions"). A restore needs
+Create on the bundle. A restored version is unassigned, and its promotions do not come
+back.
 
 ## Promotion
 
@@ -704,14 +939,14 @@ come with the DST tickets that build them, and distribution evidence with DST-02
 | Caller refused by a Lifecycle operation | Read on the bundle is asked before anything is looked up, so the refusal is the same for a version that exists and one that does not: 403 for a user without the permission, 401 for a request without a user (anonymous access included), the split the other routes of this server make. | [I] | [RB-01](https://github.com/weaveplatform/artifactweave/issues/2839) |
 | Envelope a receiver refuses | An envelope is trusted only when its one signature verifies against the trusted key stored under its `keyid`, and that key's type alone decides the algorithm. No signature, more than one, another `payloadType`, an unknown `keyid`, a GPG signature made by another trusted key and a trusted key that is neither RSA nor GPG are refused. | [I] | [RB-01](https://github.com/weaveplatform/artifactweave/issues/2839) |
 | Members of a create body that are not known | They are ignored: a body with an unknown member creates the version as if it were absent. | [I] | [RB-02](https://github.com/weaveplatform/artifactweave/issues/2840) |
-| Refusals of a create's form that were not captured | Each follows the captured form ``Bad request: [`…`]`` with 400: no version, `The 'release_bundle_version' must be non-null`; a version that is not `^\w[\w\-.+]*$`, `Release Bundle version must begin with a {letter \| _ \| digit} and consist of {letters \| _ \| . \| - \| + \| digits}`; a `conflict_resolution` other than `automatic` or `manual`, `Supported values for 'conflict_resolution': {automatic, manual}`; an `async`, `fail_fast` or `dry_run` that is not `true` or `false`, `The '<parameter>' must be true or false`; a `tag` that is not `^[\w\-.]*$` or is longer than 128 characters, `Release Bundle tag must consist of {letters \| _ \| . \| - \| digits} and be at most 128 characters`. All are checked before anything is read or written, so none leaves a FAILED version. | [I] | [RB-02](https://github.com/weaveplatform/artifactweave/issues/2840) |
-| Drafts a create does not serve yet | Until RB-05 `"draft": true` answers 501 `Draft Release Bundles are not available yet`. | [I] | [RB-02](https://github.com/weaveplatform/artifactweave/issues/2840) |
+| Refusals of a create's form that were not captured | Each follows the captured form ``Bad request: [`…`]`` with 400: no version, `The 'release_bundle_version' must be non-null`; a version that is not `^\w[\w\-.+]*$`, `Release Bundle version must begin with a {letter \| _ \| digit} and consist of {letters \| _ \| . \| - \| + \| digits}`. All are checked before anything is read or written, so none leaves a FAILED version. | [I] | [RB-02](https://github.com/weaveplatform/artifactweave/issues/2840) |
+
 | Repository that cannot be a source | A named file of a repository that is not local or federated, or that stores release bundles, answers 400 `Invalid source artifact: <repository>/<path>; only local and federated repositories can be a source` to a caller who may read in that repository, and as a missing file to one who may not. A file an AQL source selects from such a repository is refused with the same text as one failing source; a remote's cached file is named `<remote>-cache/<path>`. The rule is documented; the text and its use for AQL are the choice. | [I] | [RB-02](https://github.com/weaveplatform/artifactweave/issues/2840) |
 | Empty `artifacts` list | 404 `Source artifacts not found`, the captured answer of an AQL source that matches nothing. | [I] | [RB-02](https://github.com/weaveplatform/artifactweave/issues/2840) |
-| Answer with `fail_fast=false` | Every source is checked. The answer carries the status of the first failure and the texts of all of them joined by `; `; the FAILED version holds one message for each. | [I] | [RB-02](https://github.com/weaveplatform/artifactweave/issues/2840) |
-| Collision of two source files | Two files collide when their package type and path are equal. A file named twice from one repository with the same content is one file. Automatic resolution keeps the file deployed later and, when the times are equal, the one named later. Manual resolution names first the repository automatic resolution would keep (ruling R32). | [I] | [RB-02](https://github.com/weaveplatform/artifactweave/issues/2840) |
+| Answer with `fail_fast=false` | Captured ("Several failures"), with these choices where the capture is silent or is not followed. Failures of different statuses answer under the first one's status, each entry with its own. A missing file or build ends the check at the first one in the request's order and is answered alone, dropping what was collected before it: JFrog told the last of several missing files of one source by path order, and a missing build in preference to a missing file named before it, and neither is copied. Every other failure is collected: a source version that is missing or a draft, a wrong checksum, a repository that cannot be a source, a package, an entry of a build found as no file, a linked file of a manifest, a query and a collision. `fail_fast` and `is_remote_delete_by_distribution` are read as the captured booleans are. | [I] | [RB-02](https://github.com/weaveplatform/artifactweave/issues/2840) |
+| Collision of two source files | Two files collide when their package type and path are equal. A file named twice from one repository with the same content is one file. When the creation times are equal, automatic resolution keeps the one named later. Two new files of different content always resolve so, where JFrog answered 400 in half of the runs. A file of a release bundle source has no creation time and loses to a repository's file. Manual resolution names first the repository automatic resolution would keep (ruling R32). | [I] | [RB-02](https://github.com/weaveplatform/artifactweave/issues/2840) |
 | Sources of a create that does not wait | Sources are resolved, as the caller, before the 200 of a create without `async=false`: a refusal of the sources is the request's answer, and only the copy of the files is left to the queue. | [I] | [RB-02](https://github.com/weaveplatform/artifactweave/issues/2840) |
-| `dry_run=true` on a create | It checks the form, the permission, the key pair and the sources and answers 200 with the body of a create, writing nothing: no version, FAILED or other, no storing repository and no key pair. It does not report an unknown project. | [I] | [RB-02](https://github.com/weaveplatform/artifactweave/issues/2840) |
+| `dry_run=true` on a create | The body is captured ("Create", "Dry run"). What it leaves is the choice: it checks the form, the permission, the key pair, the sources and the filters and writes nothing: no version, FAILED or other, no storing repository and no key pair. It does not report an unknown project. | [I] | [RB-02](https://github.com/weaveplatform/artifactweave/issues/2840), [RB-05](https://github.com/weaveplatform/artifactweave/issues/2843) |
 | Create in a project that does not exist | 404 `Project '<key>' does not exist`, the text the repositories API gives an unknown project. Nothing is recorded. | [I] | [RB-02](https://github.com/weaveplatform/artifactweave/issues/2840) |
 | Create with a `repository_key` that is not the scope's own | A `repository_key` other than `release-bundles-v2`, or `<project>-release-bundles-v2` for the request's project, is used only when it is already a local or federated repository that stores release bundles; it is never created. Otherwise 404 `Release Bundles repository <key> not found`. The key of the scope's own repository held by another kind (the FND-03 row) answers 409 `Repository <key> exists and cannot store this Release Bundle`. | [I] | [RB-02](https://github.com/weaveplatform/artifactweave/issues/2840) |
 | What a refused create leaves behind | The storing repository and the default key pair are made on first use before the version is recorded, each in a transaction of its own. A create that is refused afterwards (other than a dry run) leaves them, and for a refusal of its sources the captured FAILED version. | [I] | [RB-02](https://github.com/weaveplatform/artifactweave/issues/2840) |
@@ -720,22 +955,32 @@ come with the DST tickets that build them, and distribution evidence with DST-02
 | Cleanup policy without criteria | An empty or incomplete cleanup `searchCriteria` answers 400, not JFrog's 500 ("Cleanup policies"): the contract is mirrored, not its bugs. | [I] | [CLN-01b](https://github.com/weaveplatform/artifactweave/issues/2856), [CLN-02](https://github.com/weaveplatform/artifactweave/issues/2858) |
 | Create over a failed version | A failed create leaves a FAILED version that answers 409 to a new create until it is deleted. | [I] | [RB-02](https://github.com/weaveplatform/artifactweave/issues/2840) |
 | Build source: which run, and where it is read | Without `build_started` the latest run of the number is taken. `build_started` is read in the build-info form `yyyy-MM-dd'T'HH:mm:ss.SSSZ` or as epoch milliseconds; any other value answers 400 ``Bad request: [`Invalid 'build_started': <value>`]``. A `build_repository` names the project whose builds are read, whatever `?project=` says; without one the request's project is read. | [I] | [RB-03](https://github.com/weaveplatform/artifactweave/issues/2841) |
-| Build source that cannot be used | A build or run that does not exist, a `build_repository` that is no project's build-info repository and a build the caller may not read all answer 404 `Release Bundle source build not found: <name>/<number>`. A run with an artifact, or with `include_dependencies` a dependency, that has checksums and is found as no file the caller may read answers 404 `Release Bundle source artifact not found: <name>/<number>:<artifact name or dependency id>`. A run that yields no file, and an empty `builds` list, answer 404 `Source artifacts not found`. | [I] | [RB-03](https://github.com/weaveplatform/artifactweave/issues/2841) |
+| Build source that cannot be used | A build or run that does not exist, a `build_repository` that is no project's build-info repository and a build the caller may not read all answer the captured 404 of a missing build ("Several failures"), where the repository is the one the request names or the one its project implies, and a `build_started` that was sent is told in the build-info form, in UTC, which was not observed. A run with an artifact, or with `include_dependencies` a dependency, that has checksums and is found as no file the caller may read answers 404 `Release Bundle source artifact not found: <name>/<number>:<artifact name or dependency id>`. A run that yields no file, and an empty `builds` list, answer 404 `Source artifacts not found`. | [I] | [RB-03](https://github.com/weaveplatform/artifactweave/issues/2841) |
 | Files of a build source | They are found as a build promotion finds them (decision 0014). An entry without checksums is skipped, as there. A second entry for a file another entry of the run already gave, as two modules that list one artifact are, adds nothing and fails nothing. | [I] | [RB-03](https://github.com/weaveplatform/artifactweave/issues/2841) |
 | Build document of a version | The document of each build is copied to `builds/<build repository>/<name>/<number>-<started millis>.json` after the version's files and before it is COMPLETED, by the SHA-256 the `BUILDS` source records. A document whose content is no longer stored fails the version as a file's does. | [I] | [RB-03](https://github.com/weaveplatform/artifactweave/issues/2841) |
-| Release bundle source | The files are those the source version recorded, in its order, each with its source repository, checksum, properties and package; its build documents are not carried over, and a manifest among them is not resolved again. A version that does not exist, one that is not COMPLETED and one the caller may not read all answer 404 `Release Bundle source version not found: <repository>/<name>/<version>`. An entry's repository is its `repository_key`, else the storing repository of its `project_key` or, as the JFrog CLI sends it, `project`, else the global one. An empty `release_bundles` list answers 404 `Source artifacts not found`. | [I] | [RB-03](https://github.com/weaveplatform/artifactweave/issues/2841) |
+| Release bundle source | The files are those the source version recorded, in its order, each with its source repository, checksum, properties and package; its build documents are not carried over, and a manifest among them is not resolved again. A version that does not exist, one that is not COMPLETED and one the caller may not read all answer the captured 404 `Input source not found: <repository>/<name>/<version>`, except a draft the caller may read, which answers the captured 400 ("Drafts"). An entry's repository is its `repository_key`, else the storing repository of its `project_key` or, as the JFrog CLI sends it, `project`, else the global one. An empty `release_bundles` list answers 404 `Source artifacts not found`. | [I] | [RB-03](https://github.com/weaveplatform/artifactweave/issues/2841) |
 | Package source | The files are those the package index links to the version the package's lead file belongs to, in the repository that holds the lead file, so a virtual repository gives its member's files. When the lead file belongs to several versions the one spelled as the request spells it is taken, else the first. A lead file of no indexed version is the package alone. The stored rows carry the name and version as the index spells them; the statement's source keeps the request's. | [I] | [RB-03](https://github.com/weaveplatform/artifactweave/issues/2841) |
 | Package source that cannot be used | A package that is not found, a repository that does not exist and a package with a file the caller may not read answer 404 `Release Bundle source package not found: <repository_key>:<name>/<version>`. A `package_type` that is not the type of the repository holding the package answers 400 `Invalid source package: <repository_key>:<name>/<version>; repository package type is <type>`, told only once the package was found there. A package type without a lead file answers 400 `Invalid source package: <repository_key>:<name>/<version>; package type <type> cannot be a source`. A package in a remote repository's cache is refused as a file of that repository is. | [I] | [RB-03](https://github.com/weaveplatform/artifactweave/issues/2841) |
 | Entries of a source without a required member | 400 in the captured form: ``Bad request: [`The '<member>' must be non-null`]`` for `build_name`, `build_number`, `package_name`, `package_version`, `package_type`, a package's `repository_key`, and a source bundle's `release_bundle_name` and `release_bundle_version`. | [I] | [RB-03](https://github.com/weaveplatform/artifactweave/issues/2841) |
 | `sources` beside `source_type` | A body with `sources` and also `source_type` or `source` answers 400 ``Bad request: [`Only one of 'sources' and 'source_type' may be given`]``; an empty `sources` list answers 400 ``Bad request: [`The 'sources' must not be empty`]``. An entry of `sources` with an unknown or missing `source_type` answers the captured 400 of an unknown `source_type`. | [I] | [RB-03](https://github.com/weaveplatform/artifactweave/issues/2841) |
 | Manifest resolution | A `manifest.json` or `list.manifest.json` of a docker, oci or helmoci repository, supplied by any source but another release bundle, brings its config and layers and, for a list, each platform manifest with its own, placed right after it under the same `sourceId`. The skip flags are captured ("Create"). A linked file that is missing, or that the caller may not read, answers 404 `Release Bundle source artifact not found: <repository>:<path it would have>`. | [I] | [RB-03](https://github.com/weaveplatform/artifactweave/issues/2841) |
 | Collision with a file of a release bundle source | A release bundle source records no deployment time for its files, so under automatic resolution a file from a repository wins over a release bundle source's file of the same package type and path from another repository, and of two such files of release bundle sources the one named later is kept. The same holds within one repository when the contents differ, as when two versions recorded a file before and after it changed; manual resolution then names that repository twice. | [I] | [RB-03](https://github.com/weaveplatform/artifactweave/issues/2841) |
+| Read by a caller without Read | Each of the nine reads and tag operations asks Read before it tells anything. One that names a bundle answers 403 for a version that exists and one that does not (ruling R41). The names, the groups and the search answer 401 without a user, 403 to a user who may read none of the repository's names, and otherwise leave out what the caller may not read. A group is shown to a caller with Read on its name, and counts every version of it. | [I] | [RB-04](https://github.com/weaveplatform/artifactweave/issues/2842) |
+| Checks of a read's parameters | A refused parameter answers its 400 before the permission is asked, so the answer does not depend on the caller. | [I] | [RB-04](https://github.com/weaveplatform/artifactweave/issues/2842) |
+| Record read without `limit` | Every file from `offset` on is written, a store page at a time. | [I] | [RB-04](https://github.com/weaveplatform/artifactweave/issues/2842) |
+| Record of a version that is not finished | A `STARTED` or `DELETING` version answers its files as a completed one does; only `FAILED`, unknown and deleted versions answer the captured 404. | [I] | [RB-04](https://github.com/weaveplatform/artifactweave/issues/2842) |
+| Parts of the version list that were not tried | `release_status=TRUSTED_RELEASE` matches nothing. Under `promotion_created` a version never promoted comes last in both directions. A `*` at a tag value's end never matches a version without a tag. | [I] | [RB-04](https://github.com/weaveplatform/artifactweave/issues/2842) |
+| Filters of the latest version | `tag` and `release_status` narrow the versions the latest is taken from, as documented, where the capture showed them ignored; `filter_by`, `order_by` and `order_asc` do not apply. A `STARTED` version is passed over as a draft is. | [I] | [RB-04](https://github.com/weaveplatform/artifactweave/issues/2842) |
+| Groups: range, event and order | `from` and `to` (RFC 3339 or epoch milliseconds) keep the groups with a version whose event time is in the range, where the capture showed them ignored; a value that is neither answers 400 ``Bad request: [`Invalid '<parameter>': <value>`]``. `event` picks the time: `CREATED` the creation, `UPDATED` and `FINALIZED` the last update, `PROMOTED` the latest promotion, and `DISTRIBUTED` matches nothing until distribution records a time; without `event` it is the creation. `order_by=release_bundle_version_latest` orders by the latest version as text. | [I] | [RB-04](https://github.com/weaveplatform/artifactweave/issues/2842) |
+| Search by a file | A `FAILED` version is left out. A version is not found by where a promotion placed its files. `sort` wins over `order_by` and `order_asc`, and a value whose direction is neither `asc` nor `desc` gets the refusal of a value in another form. `origin` of a version created here is `source` and of a received one `target`; `project_key` is the storing repository's project, `default` when none. | [I] | [RB-04](https://github.com/weaveplatform/artifactweave/issues/2842) |
+| Tag: members and permission | Members other than `tag`, as the JFrog CLI's `exist`, are ignored. A tag operation needs Annotate, asked again when the tag is written. | [I] | [RB-04](https://github.com/weaveplatform/artifactweave/issues/2842) |
+| Properties of a version's signed statement | The storage API's property set and delete, and the property part of a metadata `PATCH`, are open on `release-bundle.json.evd` of a `COMPLETED` version to a caller with Read and Annotate on the release bundle; the artifact permission on the storing repository is not asked (ruling R10). Without Read the answer is 403 for any version, asked before the file is looked up; an unknown version, a `FAILED` one and a draft are then 404, having no such file, and a version that is `STARTED` or `DELETING` 400 `Properties can be set only on a completed Release Bundle version`. The file's download statistics stay under the artifact permission, and an AQL `properties.update` stays refused. | [I] | [RB-04](https://github.com/weaveplatform/artifactweave/issues/2842) |
 | Protected file in a policy run | Cleanup policies, archive policies and trash operations skip a file a promotion placed and report it: a policy run records it as skipped. | [I] | [CLN-03](https://github.com/weaveplatform/artifactweave/issues/2857) |
 | Deleting a whole repository | Deleting a whole repository is allowed and removes its promoted files. For a storing repository it drops its versions, promotions and protection. | [I] | [CLN-03](https://github.com/weaveplatform/artifactweave/issues/2857), [RB-06](https://github.com/weaveplatform/artifactweave/issues/2844) |
 | Limits on stages | Stages and environments are one record in the existing `environments` table, and the existing limits on environments stay. | [I] | [STG-01](https://github.com/weaveplatform/artifactweave/issues/2836) |
 | Edge on peer protocol 1.3 | v2 distribution entries need peer protocol minor 1.4. An edge on 1.3 is not a valid v2 target: its tracker site fails with a clear message. | [I] | [DST-02b](https://github.com/weaveplatform/artifactweave/issues/2851) |
 | Version delete with distribution rules | A `DELETE /lifecycle/api/v2/release_bundle/records/{name}/{version}` that carries a `distribution_rules` body removes the version from the matching edges, keeps the source's version and answers 200 (decision 80). | [I] | [DST-03](https://github.com/weaveplatform/artifactweave/issues/2852) |
-| Retention of a deleted version | A deleted version is kept for the trash can's retention period (`TrashRetentionDays`, default 14), whether or not the trash can is enabled, then purged (decision 81). | [I] | [RB-06](https://github.com/weaveplatform/artifactweave/issues/2844) |
+| Retention of a deleted version | A deleted version is kept for the trash can's retention period (`TrashRetentionDays`, default 14), whether or not the trash can is enabled, then purged (decision 81). A pass every hour purges what is due, so a version goes within an hour of its retention running out, and a retention of zero purges at the next pass. A purged version answers the captured 404 to a restore, and its content is collected when nothing else refers to it. | [I] | [RB-06](https://github.com/weaveplatform/artifactweave/issues/2844) |
 | Known path, method it does not take | A known `/lifecycle` path sent a method it does not take answers the 404 `404 page not found` an unknown path does ("Reads"), not 405. | [I] | [FND-01](https://github.com/weaveplatform/artifactweave/issues/2833) |
 | Project of a `repository_key` | A request's project is its `project` parameter. It is never derived from `repository_key`, since a project key may hold a hyphen; a handler that needs the repository's project reads it from the repository. | [I] | [FND-01](https://github.com/weaveplatform/artifactweave/issues/2833) |
 | Permission to promote | Promoting, rolling a promotion back and deleting one need Read and the permission to create the bundle on its storing repository; the service adds Write on each target path. JFrog's createpromotion page names a "Promote" permission that no permission target or role has, so the owner decided it (decision 79). | [I] | [FND-02](https://github.com/weaveplatform/artifactweave/issues/2834) |
@@ -780,3 +1025,23 @@ come with the DST tickets that build them, and distribution evidence with DST-02
 | Lifecycles of a stage without a project | Without `project_key`, `used_in_lifecycles` holds every project whose lifecycle names the stage, the default ones included, in ascending order. The global lifecycle has no key and adds none. | [I] | [STG-02](https://github.com/weaveplatform/artifactweave/issues/2837) |
 | Who manages a lifecycle | A platform administrator the global one, and an administrator of the project its own, reads included. | [I] | [STG-02](https://github.com/weaveplatform/artifactweave/issues/2837) |
 | Lifecycles and Access Federation | A lifecycle is each member's own. An environment that a federated change deletes leaves the lifecycles that name it. | [I] | [STG-02](https://github.com/weaveplatform/artifactweave/issues/2837) |
+| Filter matching that was not captured | `package_name`, `package_version` and `sha256` are compared whole and with regard to case; the name and version are those of the package the file belongs to in its source. In a `path`, `?` is one character of a segment, and a pattern of slashes alone matches nothing. A member the schema does not know is ignored, so an object with such members alone matches every file, as `{}` does. | [I] | [RB-05](https://github.com/weaveplatform/artifactweave/issues/2843) |
+| Unsigned document of a draft | `release-bundle.json.draft` is compact JSON with the captured members in the captured order. `sourceIds` is always filled. | [I] | [RB-05](https://github.com/weaveplatform/artifactweave/issues/2843) |
+| Key pair of a draft | A create of a draft checks the pair its header names and creates none. An update reads no header, as captured. A finalize signs with the pair its header names, or else the pair the draft's create named, or else the default pair, which it creates when it is not there. | [I] | [RB-05](https://github.com/weaveplatform/artifactweave/issues/2843) |
+| Finalize that does not wait | A finalize answers once the statement is signed and stored; the version is `STARTED` until the queue has copied every file, then `COMPLETED`, where JFrog's first status read already said `COMPLETED`. With `async=false` it is `COMPLETED` when the request is answered. | [I] | [RB-05](https://github.com/weaveplatform/artifactweave/issues/2843) |
+| Copy of a draft's files | The files of a draft are copied when they are added, by the queue or before the answer with `async=false`, so a source deleted while the draft is open is held. A draft whose copy cannot finish becomes FAILED as a version does ("Copy of a version's files that cannot finish"). | [I] | [RB-05](https://github.com/weaveplatform/artifactweave/issues/2843) |
+| Update and finalize at once | An update or a finalize waits up to 30 seconds for a draft another request holds, and then answers 409 `Release Bundle <repository>/<name>/<version> is being updated` and changes nothing. The draft is taken twice: first alone, to check it, and again to change it. The sources are resolved in between, so they hold no lock. The limit is on each taking of the draft: a request that holds it is not cut off. | [I] | [RB-05](https://github.com/weaveplatform/artifactweave/issues/2843) |
+| Answer and effect of an update | `added_artifacts_count` is in the answer of an update with `async=false`, as captured, and of a dry run. `dry_run=true` resolves the sources, meets the held files and writes nothing, where JFrog added the files. With `fail_fast=false` every collision with a held file is an entry of the answer, as captured, also on a dry run and for a collision with `conflict_resolution=manual`. `updated` is the time of the draft's last change, so an update that adds nothing answers the earlier one. | [I] | [RB-05](https://github.com/weaveplatform/artifactweave/issues/2843) |
+| Refusals of an update's and a finalize's form that were not captured | An entry of `add_sources` is checked as an entry of a create's `sources`. The order is: the body, the name, the version, `add_sources`, its entries, `filters`, `conflict_resolution`. A create's `conflict_resolution` other than the two answers the text captured on the update. All come before the permission is asked. | [I] | [RB-05](https://github.com/weaveplatform/artifactweave/issues/2843) |
+| Caller of an update or a finalize | Both need Read and Write on the bundle, as a create does, asked before anything is looked up, so the refusal is the same for a draft and for a version that does not exist. An update's sources are read as the caller: one the caller may not read answers as one that is not there. | [I] | [RB-05](https://github.com/weaveplatform/artifactweave/issues/2843) |
+| Held file against a new one with no order | When a held file and a new one of the same content were created at the same instant, the new one is kept, as among a create's own sources. A held file that came from a release bundle source has no creation time and loses to a repository's file. | [I] | [RB-05](https://github.com/weaveplatform/artifactweave/issues/2843) |
+| Draft in a dry run of a create | A dry run whose source is a draft answers the captured 400 and records nothing, as every refused dry run. | [I] | [RB-05](https://github.com/weaveplatform/artifactweave/issues/2843) |
+| Delete of a version that is being copied | A delete of a `STARTED` version answers 400 `Invalid status: STARTED for Release Bundle deletion`, with or without `async`: the text and status captured for `DELETING`, which was not observed for `STARTED`. The status does not last: the copy ends the version as `COMPLETED` or `FAILED`. | [I] |
+| Delete that the queue gives up on | The queue tries a delete that was not waited for ten times, and stops at once on a failure that cannot pass. The version then gets back the status it had before the delete, and the failure is logged, so that it does not stay `DELETING`, which no request could end: a new delete is accepted and is tried anew. What JFrog does with a delete that cannot finish was not observed. | [I] | [RB-06](https://github.com/weaveplatform/artifactweave/issues/2844) |
+| Version during a delete that is not waited for | The version reads `DELETING`, as captured, with its files in place, until the queue has removed it; it is listed as deleted only then, and it stays in the version list until then. | [I] | [RB-06](https://github.com/weaveplatform/artifactweave/issues/2844) |
+| Form of a delete | The body is not parsed, as captured, so a delete that carries `distribution_rules` deletes the version on this instance, and `is_remote_delete_by_distribution` is read as a boolean and not acted on, until DST-03 serves the delete from edges (decision 80). A body over the limit on a management request's size is still refused with 413. | [I] | [RB-06](https://github.com/weaveplatform/artifactweave/issues/2844) |
+| What is kept of a deleted version | A `COMPLETED` version is kept whole: its record, its file rows, the properties of its signed statement, and a hold on the content of each file, of the statement and of each build-info document, so that garbage collection keeps the content with no file left. Only the newest deleted version of a name and version is kept, as captured; the content that only an older one held is released when it is replaced. A `COMPLETED` version whose signed statement is no longer in its folder is deleted without being kept, since nothing could be restored from it. | [I] | [RB-06](https://github.com/weaveplatform/artifactweave/issues/2844) |
+| Caller of the deleted list | The list needs a signed-in user and answers the deleted versions that user may read, as documented, with `total` counting those alone. A user who may read none gets an empty list and not 403, although the reference lists 403 for the operation. A parameter's form is checked before the caller. | [I] | [RB-06](https://github.com/weaveplatform/artifactweave/issues/2844) |
+| Caller of a delete and of a restore | Delete, and Create for a restore, are asked on the bundle before anything is looked up, and again inside the transaction, so a caller without the permission is refused with 403 for a version that is there and for one that is not alike. Both also need Read, as every operation on a bundle does. | [I] | [RB-06](https://github.com/weaveplatform/artifactweave/issues/2844) |
+| Restore that is interrupted | A restore records the version `STARTED`, puts its statement and documents back, copies its files as a create does and answers when the version is `COMPLETED`. The deleted version and its holds go in the transaction that completes it. If the request ends before that, the queue finishes the copy, and until then the version reads `STARTED` and is still listed as deleted. Content that was lost all the same fails the version as it fails a create. | [I] | [RB-06](https://github.com/weaveplatform/artifactweave/issues/2844) |
+| Deleted storing repository | Deleting a storing repository forgets, in the same transaction, its versions with their files, promotions and promoted-file rows and its deleted versions, whose holds are released. A file one of its promotions placed in another repository stays there, unprotected (ruling R38). A storing repository made again under the key starts empty. | [I] | [RB-06](https://github.com/weaveplatform/artifactweave/issues/2844) |

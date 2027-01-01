@@ -38,8 +38,12 @@ func TestUnitBundleSourcesFile(t *testing.T) {
 	sums := kernel.Checksums{
 		SHA256: strings.Repeat("a", 64), SHA1: strings.Repeat("b", 40), MD5: strings.Repeat("c", 32),
 	}
+	// A file deployed again an hour after it was created: the source has
+	// the time of its creation.
 	deployed := time.Date(2026, 12, 30, 19, 24, 33, 0, time.UTC)
-	it, err := m.store.Items().Put(ctx, model.Item{RepoKey: "libs", Name: "d/f.tgz", Size: 9, Actual: sums, Modified: deployed})
+	it, err := m.store.Items().Put(ctx, model.Item{
+		RepoKey: "libs", Name: "d/f.tgz", Size: 9, Actual: sums, Created: deployed, Modified: deployed.Add(time.Hour),
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -47,8 +51,8 @@ func TestUnitBundleSourcesFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, other := range []model.Item{
-		{RepoKey: "other", Name: "o.txt", Size: 1, Actual: sums, Modified: deployed},
-		{RepoKey: "up", Cached: true, Name: "c.txt", Size: 2, Actual: sums, Modified: deployed},
+		{RepoKey: "other", Name: "o.txt", Size: 1, Actual: sums, Created: deployed, Modified: deployed},
+		{RepoKey: "up", Cached: true, Name: "c.txt", Size: 2, Actual: sums, Created: deployed, Modified: deployed},
 	} {
 		if _, err := m.store.Items().Put(ctx, other); err != nil {
 			t.Fatal(err)
@@ -66,14 +70,14 @@ func TestUnitBundleSourcesFile(t *testing.T) {
 		BundleItem: artifactsapi.BundleItem{
 			Repository: "libs", Path: "d/f.tgz", Checksums: sums, Size: 9, Properties: map[string][]string{"k": {"v"}},
 		},
-		PackageType: repo.NPM, Class: repo.Local, Modified: it.Modified,
+		PackageType: repo.NPM, Class: repo.Local, Created: deployed,
 	}
 	for name, caller := range map[string]context.Context{"an administrator": admin, "a user who may read it": dev} {
 		got, err := sources.File(caller, "libs", "d/f.tgz")
-		if err != nil || !got.Modified.Equal(it.Modified) {
+		if err != nil || !got.Created.Equal(deployed) {
 			t.Fatalf("File for %s = %+v, %v", name, got, err)
 		}
-		got.Modified = want.Modified
+		got.Created = want.Created
 		if !reflect.DeepEqual(got, want) {
 			t.Fatalf("File for %s = %+v, want %+v", name, got, want)
 		}
@@ -101,10 +105,10 @@ func TestUnitBundleSourcesFile(t *testing.T) {
 	if err != nil || len(found) != 3 {
 		t.Fatalf("Query = %+v, %v", found, err)
 	}
-	if !found[0].Modified.Equal(it.Modified) {
-		t.Fatalf("Query's first file was deployed at %s, want %s", found[0].Modified, it.Modified)
+	if !found[0].Created.Equal(deployed) {
+		t.Fatalf("Query's first file was created at %s, want %s", found[0].Created, deployed)
 	}
-	found[0].Modified = want.Modified
+	found[0].Created = want.Created
 	if !reflect.DeepEqual(found[0], want) {
 		t.Fatalf("Query's first file = %+v, want %+v", found[0], want)
 	}

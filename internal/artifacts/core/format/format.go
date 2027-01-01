@@ -74,6 +74,12 @@ type Store interface {
 // inside a hook, ctx carries the operation's transaction, which Store,
 // Leases, WorkQueue, Keys, Derive and Enqueue join.
 type Env struct {
+	// ManifestAnnotation decides a client's property change on the signed
+	// statement of a release bundle v2 version (artifacts/api
+	// .ManifestAnnotations). It is nil in every service but the one that
+	// serves the storage API's property routes, so every other road to a
+	// property change keeps the storing repository's refusal.
+	ManifestAnnotation func(ctx context.Context, repository, name, version string) error
 	// Store is the metadata store, narrowed to what formats use.
 	Store Store
 	// Leases is the store's lease table. A format takes a write lock through

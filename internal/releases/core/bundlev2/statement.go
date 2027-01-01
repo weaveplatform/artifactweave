@@ -120,12 +120,28 @@ type SourceBundle struct{ Name, Version, RepositoryKey string }
 // SourcePackage is one package version of a PACKAGES source.
 type SourcePackage struct{ Name, Version, Type, RepositoryKey string }
 
-// Filters are the predicate's filters. Each list is [] when it has none,
-// never null.
-type Filters struct {
-	Included []string `json:"included"`
-	Excluded []string `json:"excluded"`
+// Filter is one condition of a request's filters, with the member names of
+// the request. A member the request did not send is nil and is not written;
+// one it sent as "" is written as "", as captured, and matches anything.
+type Filter struct {
+	PackageType    *string `json:"package_type,omitempty"`
+	PackageName    *string `json:"package_name,omitempty"`
+	PackageVersion *string `json:"package_version,omitempty"`
+	Path           *string `json:"path,omitempty"`
+	SHA256         *string `json:"sha256,omitempty"`
 }
+
+// Filters are the predicate's filters: the conditions of the create and of
+// every update that added a file, as they were sent. Each list is [] when
+// it has none, never null.
+type Filters struct {
+	Included []Filter `json:"included"`
+	Excluded []Filter `json:"excluded"`
+}
+
+// Empty reports whether the filters hold no condition, and so keep every
+// file.
+func (f Filters) Empty() bool { return len(f.Included) == 0 && len(f.Excluded) == 0 }
 
 // sourceWire is a source as it is written. Each list is a pointer so that
 // the one its type has is written even when empty, and the others not at
@@ -288,8 +304,8 @@ func NewStatement(v model.Version, files []model.VersionFile, sources []Source, 
 			CreatedBy: v.CreatedBy, ServiceID: v.ServiceID, Origin: originRLM, Draft: v.Draft(),
 			Sources: append([]Source{}, sources...),
 			Filters: Filters{
-				Included: append([]string{}, filters.Included...),
-				Excluded: append([]string{}, filters.Excluded...),
+				Included: append([]Filter{}, filters.Included...),
+				Excluded: append([]Filter{}, filters.Excluded...),
 			},
 		},
 	}

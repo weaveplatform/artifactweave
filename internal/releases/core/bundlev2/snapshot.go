@@ -69,7 +69,10 @@ func (s Snapshotter) now() time.Time {
 }
 
 // Run puts every file of the version k into its folder and, when it finds k
-// STARTED, marks it COMPLETED. It is safe to repeat: no port says whether a
+// STARTED, marks it COMPLETED. A draft's files are copied as they are
+// added, so that a source removed while the draft is open is already held;
+// the draft keeps its status, and the run that follows its finalize
+// completes it. It is safe to repeat: no port says whether a
 // file is in place, so a repeated run puts every file again, and a put of
 // the same SHA-256 at the same path replaces the file by equal content, as
 // v1's Storer.Run does. Each batch runs under the version's lock, so a
@@ -85,9 +88,10 @@ func (s Snapshotter) Run(ctx context.Context, k model.VersionKey) error {
 		return nil
 	case err != nil:
 		return fmt.Errorf("read release bundle %s: %w", k, err)
-	case v.Status != model.VersionStarted:
+	case !copying(v.Status):
 		return nil
 	}
+	draft := v.Draft()
 	batch := s.Batch
 	if batch <= 0 {
 		batch = DefaultSnapshotBatch
@@ -126,12 +130,23 @@ func (s Snapshotter) Run(ctx context.Context, k model.VersionKey) error {
 			return nil
 		case err != nil:
 			return fmt.Errorf("read release bundle %s: %w", k, err)
-		case cur.Status != model.VersionStarted:
+		case !copying(cur.Status):
+			return nil
+		case draft && !cur.Draft():
+			// Finalized while this run copied: an update may have added
+			// files after this run listed them, so it must not complete
+			// the version. The item the finalize queued copies them all.
 			return nil
 		}
 		// Under the same lock as the completion, so a version is never
 		// COMPLETED without the documents its statement names.
-		if err := s.documents(ctx, k); err != nil {
+		if err := s.documents(ctx, k, cur.Draft()); err != nil {
+			return err
+		}
+		if cur.Draft() {
+			return nil
+		}
+		if err := s.restored(ctx, cur); err != nil {
 			return err
 		}
 		cur.Status, cur.Updated = model.VersionCompleted, s.now()
@@ -147,8 +162,44 @@ func (s Snapshotter) Run(ctx context.Context, k model.VersionKey) error {
 	return nil
 }
 
+// restored ends the keeping of a deleted version once the version v, which
+// a restore made of it, has every file in place again: the holds that kept
+// its content are released and the deleted entry is removed, in the
+// transaction that completes v. Until then the holds are what the copy
+// reads, so they must outlive it.
+//
+// An entry is v's own only when it has v's signed statement and creation
+// time: a version created anew beside a deleted one of its name and version
+// has neither, and that entry stays, restorable until the new version is
+// deleted in turn. For a version that was never deleted, and for a repeated
+// run, there is no entry and nothing is done.
+func (s Snapshotter) restored(ctx context.Context, v model.Version) error {
+	entry, err := s.Store.DeletedVersions().Get(ctx, v.Key)
+	switch {
+	case errors.Is(err, kernel.ErrNotFound):
+		return nil
+	case err != nil:
+		return fmt.Errorf("read the deleted release bundle %s: %w", v.Key, err)
+	case entry.Version.ManifestSHA256 != v.ManifestSHA256 || !entry.Version.Created.Equal(v.Created):
+		return nil
+	}
+	if err := release(ctx, s.Items, entry); err != nil {
+		return err
+	}
+	if err := s.Store.DeletedVersions().Remove(ctx, v.Key); err != nil {
+		return fmt.Errorf("forget the deleted release bundle %s: %w", v.Key, err)
+	}
+	return nil
+}
+
+// copying reports whether a version in status takes files into its folder:
+// one being created, and a draft.
+func copying(status model.VersionStatus) bool {
+	return status == model.VersionStarted || status == model.VersionDraft
+}
+
 // waiting locks the version and returns errSettled unless it is still
-// STARTED.
+// STARTED or a draft.
 func (s Snapshotter) waiting(ctx context.Context, k model.VersionKey) error {
 	cur, err := s.Store.Versions().GetForUpdate(ctx, k)
 	switch {
@@ -156,7 +207,7 @@ func (s Snapshotter) waiting(ctx context.Context, k model.VersionKey) error {
 		return errSettled
 	case err != nil:
 		return fmt.Errorf("read release bundle %s: %w", k, err)
-	case cur.Status != model.VersionStarted:
+	case !copying(cur.Status):
 		return errSettled
 	}
 	return nil
@@ -169,33 +220,20 @@ func (s Snapshotter) waiting(ctx context.Context, k model.VersionKey) error {
 // SHA-256. A put of content already at its path changes nothing, so the
 // step is safe to repeat. The statement is stored in the transaction that
 // records the version, so one that is missing is a fault: the version must
-// not become COMPLETED without its signature.
-func (s Snapshotter) documents(ctx context.Context, k model.VersionKey) error {
-	r, err := s.Items.Open(ctx, k.Repository, k.ManifestPath())
-	if errors.Is(err, kernel.ErrNotFound) {
-		return fmt.Errorf("release bundle %s: %w", k, errNoStatement)
+// not become COMPLETED without its signature. A draft has no signed
+// statement: its statement is read out of its own document.
+func (s Snapshotter) documents(ctx context.Context, k model.VersionKey, draft bool) error {
+	var (
+		st  Statement
+		err error
+	)
+	if draft {
+		st, err = readDraft(ctx, s.Items, k)
+	} else {
+		st, err = s.statement(ctx, k)
 	}
 	if err != nil {
-		return fmt.Errorf("open the statement of release bundle %s: %w", k, err)
-	}
-	raw, err := io.ReadAll(r)
-	if cerr := r.Close(); err == nil {
-		err = cerr
-	}
-	if err != nil {
-		return fmt.Errorf("read the statement of release bundle %s: %w", k, err)
-	}
-	var env envelope
-	if err := json.Unmarshal(raw, &env); err != nil {
-		return fmt.Errorf("the stored statement of release bundle %s is no envelope: %w", k, err)
-	}
-	payload, err := base64.StdEncoding.DecodeString(env.Payload)
-	if err != nil {
-		return fmt.Errorf("the stored statement of release bundle %s: %w", k, err)
-	}
-	st, err := ParseStatement(payload)
-	if err != nil {
-		return fmt.Errorf("the stored statement of release bundle %s: %w", k, err)
+		return err
 	}
 	for _, doc := range st.Documents() {
 		err := s.Items.Put(ctx, artifactsapi.BundlePut{
@@ -211,6 +249,45 @@ func (s Snapshotter) documents(ctx context.Context, k model.VersionKey) error {
 		}
 	}
 	return nil
+}
+
+// statement reads back the statement the version k was signed with.
+func (s Snapshotter) statement(ctx context.Context, k model.VersionKey) (Statement, error) {
+	st, _, err := storedStatement(ctx, s.Items, k)
+	return st, err
+}
+
+// storedStatement reads back the statement the version k was signed with
+// and the number of bytes of the envelope that holds it, which no record
+// keeps. A version without the file is errNoStatement.
+func storedStatement(ctx context.Context, items artifactsapi.BundleItems, k model.VersionKey) (Statement, int64, error) {
+	r, err := items.Open(ctx, k.Repository, k.ManifestPath())
+	if errors.Is(err, kernel.ErrNotFound) {
+		return Statement{}, 0, fmt.Errorf("release bundle %s: %w", k, errNoStatement)
+	}
+	if err != nil {
+		return Statement{}, 0, fmt.Errorf("open the statement of release bundle %s: %w", k, err)
+	}
+	raw, err := io.ReadAll(r)
+	if cerr := r.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil {
+		return Statement{}, 0, fmt.Errorf("read the statement of release bundle %s: %w", k, err)
+	}
+	var env envelope
+	if err := json.Unmarshal(raw, &env); err != nil {
+		return Statement{}, 0, fmt.Errorf("the stored statement of release bundle %s is no envelope: %w", k, err)
+	}
+	payload, err := base64.StdEncoding.DecodeString(env.Payload)
+	if err != nil {
+		return Statement{}, 0, fmt.Errorf("the stored statement of release bundle %s: %w", k, err)
+	}
+	st, err := ParseStatement(payload)
+	if err != nil {
+		return Statement{}, 0, fmt.Errorf("the stored statement of release bundle %s: %w", k, err)
+	}
+	return st, int64(len(raw)), nil
 }
 
 // put copies one file with its source's properties.
@@ -261,8 +338,8 @@ func (s Snapshotter) collected(ctx context.Context, k model.VersionKey, gone *co
 }
 
 // markFailed records the version FAILED with one message, unless it is no
-// longer STARTED (errSettled). Only the status, the messages and the update
-// time change.
+// longer STARTED or a draft (errSettled). Only the status, the messages and
+// the update time change.
 func (s Snapshotter) markFailed(ctx context.Context, k model.VersionKey, message string) error {
 	cur, err := s.Store.Versions().GetForUpdate(ctx, k)
 	switch {
@@ -270,7 +347,7 @@ func (s Snapshotter) markFailed(ctx context.Context, k model.VersionKey, message
 		return errSettled
 	case err != nil:
 		return fmt.Errorf("read release bundle %s: %w", k, err)
-	case cur.Status != model.VersionStarted:
+	case !copying(cur.Status):
 		return errSettled
 	}
 	cur.Status, cur.Messages, cur.Updated = model.VersionFailed, []string{message}, s.now()

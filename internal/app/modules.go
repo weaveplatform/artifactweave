@@ -169,6 +169,9 @@ type moduleDeps struct {
 	// stuckAfter is RuntimeOptions.DistributionStuckAfter, zero in
 	// production.
 	stuckAfter time.Duration
+	// bundleUpdateWait is RuntimeOptions.BundleUpdateWait, zero in
+	// production.
+	bundleUpdateWait time.Duration
 	// scheduleClock is RuntimeOptions.ScheduleClock, nil in production.
 	scheduleClock func() time.Time
 
@@ -216,12 +219,17 @@ func buildModules(ctx context.Context, cfg config.Config, d moduleDeps) (modules
 	if err != nil {
 		return modules{}, fmt.Errorf("federation: %w", err)
 	}
+	// The releases module is built from this module's ports, so its
+	// repository lifecycle is bound once it exists.
+	releasesLifecycle := &lateRepositoryLifecycle{}
 	art, err := artifacts.New(artifacts.Deps{
 		Revocation: d.revocation,
 		Meters:     d.meters,
 		Store:      d.store, Blobs: d.blobs, ColdBlobs: d.coldBlobs, Keys: d.keys, Access: accessAPI,
-		RepositoryLifecycle: repositoryLifecycles{fed.RepositoryLifecycle(), configuration.RepositoryLifecycle(d.store)},
-		Work:                d.work, GC: d.gc, Settings: cfg.Artifacts(), Log: d.logging.Logger("artifactweave.artifacts"),
+		RepositoryLifecycle: repositoryLifecycles{
+			fed.RepositoryLifecycle(), configuration.RepositoryLifecycle(d.store), releasesLifecycle,
+		},
+		Work: d.work, GC: d.gc, Settings: cfg.Artifacts(), Log: d.logging.Logger("artifactweave.artifacts"),
 		UsageSampler: d.usageSampler, DataDir: cfg.DataDir,
 		// The artifacts module root may not import an ecosystem's http
 		// package, where NIM's upload preparation lives; app may.
@@ -289,7 +297,9 @@ func buildModules(ctx context.Context, cfg config.Config, d moduleDeps) (modules
 		BundleKeys:         accessAPI.BundleSigningKeys, TrustedKeys: accessAPI.TrustedKeys,
 		DistributionPeers: fed.DistributionPeers(), TrustedKeyPush: fed.TrustedKeyPush(),
 		Repositories: artifactsAPI.Repositories, Work: d.work, StuckAfter: d.stuckAfter,
-		Blobs: d.blobs, ExportDir: cfg.DistributionExportDir(), ImportDir: cfg.DistributionImportDir(),
+		UpdateWait:      d.bundleUpdateWait,
+		StoragePolicies: artifactsAPI.StoragePolicies,
+		Blobs:           d.blobs, ExportDir: cfg.DistributionExportDir(), ImportDir: cfg.DistributionImportDir(),
 		Log: d.logging.Logger("artifactweave.releases"),
 	}
 	if d.transport != nil {
@@ -301,6 +311,7 @@ func buildModules(ctx context.Context, cfg config.Config, d moduleDeps) (modules
 	if err != nil {
 		return modules{}, fmt.Errorf("releases: %w", err)
 	}
+	releasesLifecycle.to = rel.RepositoryLifecycle()
 	limits := cfg.WorkerLimits()
 	workersLog := d.logging.Logger("artifactweave.workers")
 	// NewPool does no I/O and starts no helper, so building it here keeps
