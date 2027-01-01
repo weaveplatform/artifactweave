@@ -1244,7 +1244,7 @@ components:
         username or username_pattern, the issued scope also holds applied-permissions/user, unless it holds project
         roles or applied-permissions/admin. An admin scope combines with no other scope or pattern; username_pattern
         combines with neither username nor an applied-permissions/user scope; neither form of dynamic groups combines with
-        a groups scope; resource_pattern does not combine with artifact entries in scope; every other combination
+        a groups scope; resource_scope_pattern does not combine with artifact entries in scope; every other combination
         is accepted. A mapping without username or username_pattern needs a groups scope, a project roles scope
         or a dynamic groups pattern, and its scope holds nothing but groups and project roles.
 
@@ -1283,6 +1283,11 @@ components:
             singular pattern or a static groups scope.
           x-omitempty: true
         resource_pattern:
+          deprecated: true
+          description: Not accepted. Artifactory names this field resource_scope_pattern, and a request that
+            sends resource_pattern answers 400. Responses never carry it.
+          type: string
+        resource_scope_pattern:
           description: 'Optional within this object. Pattern whose values limit the repositories the issued token
             reaches. A value that is a repository key becomes artifact:<key>/**:r; any other value must be a single
             artifact scope entry naming one repository without wildcards. These entries narrow the artifact access

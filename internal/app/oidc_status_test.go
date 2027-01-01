@@ -116,8 +116,15 @@ func oidcStatusRows() []statusCase {
 			mapNew,
 			base + "/ci/identity_mappings",
 			"admin",
-			`{"name":"user-resource","token_spec":{"username":"u","resource_pattern":"{{jfrog_scope}}"}}`,
+			`{"name":"user-resource","token_spec":{"username":"u","resource_scope_pattern":"{{jfrog_scope}}"}}`,
 			200,
+		},
+		{
+			mapNew,
+			base + "/ci/identity_mappings",
+			"admin",
+			`{"name":"x","token_spec":{"username":"u","resource_pattern":"{{jfrog_scope}}"}}`,
+			400,
 		},
 		{
 			mapNew,
@@ -144,7 +151,7 @@ func oidcStatusRows() []statusCase {
 			mapNew,
 			base + "/ci/identity_mappings",
 			"admin",
-			`{"name":"x","token_spec":{"resource_pattern":"{{jfrog_scope}}"}}`,
+			`{"name":"x","token_spec":{"resource_scope_pattern":"{{jfrog_scope}}"}}`,
 			400,
 		},
 		{

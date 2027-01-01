@@ -190,7 +190,7 @@ These are choices made where no source documents Artifactory's behaviour:
     predefined"
     ([create scoped token](https://docs.jfrog.com/administration/reference/create-scoped-token));
     here an entry never grants on its own, whether an administrator minted it or an OIDC
-    mapping's `resource_pattern` took it from a claim
+    mapping's `resource_scope_pattern` took it from a claim
     ([DV-092](../../implementation/deviations.md#security), #476).
   - A scope of resource entries only reaches artifacts through its artifact entries, and
     no other resource.
