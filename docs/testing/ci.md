@@ -473,8 +473,8 @@ Terraform federated scenario that reuses them (QUA-02):
   because each request's budget charge waited for SQLite's one writer; SQLite
   now counts budgets in process memory
   ([#2045](https://github.com/weaveplatform/artifactweave/issues/2045)), and
-  `TestAccPeerFixtureAdmissionWithMetadataWriter` shows a request admitted
-  behind a writer held for six seconds.
+  `TestAccPeerFixtureAdmissionWithMetadataWriter` shows a read answered beside
+  a held writer and a write admitted behind one held for six seconds.
   On PostgreSQL a loaded host can still make a charge miss the deadline, which
   answers 503 with `Retry-After: 1`. The harness sends its own setup request
   again then, at most three times in all, and logs each retry
@@ -583,10 +583,10 @@ and `absent` through controlled 401/403/500/503 responses and a closed
 transport. It checks the reported failures, 200 content/presence and true 404
 controls, and restores the instance address to verify both files remain.
 `TestAccPeerFixtureAdmissionWithMetadataWriter` owns the SQLite fixture's
-admission regression: it holds a real metadata writer, releases finite work
-after one second from the client's request-write signal and requires 200;
-holding the writer until the response must still yield the admission 503.
-The client signal bounds the controlled hold without claiming server-side
+admission regression. It holds a real metadata writer and requires 200 for a read
+before the release. It then sends a write, releases the writer one second and, in a
+second case, six seconds after the client's request-write signal, and requires that
+the write answers 200 and not before the release. The client signal bounds the controlled hold without claiming server-side
 admission-start synchronization. Production limit/envelope tests retain their
 500ms policy and `Retry-After` controls outside this fixture.
 
