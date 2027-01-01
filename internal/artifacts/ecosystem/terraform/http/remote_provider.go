@@ -426,33 +426,39 @@ func (h handler) providerBundle(
 	}
 	b.results = append(b.results, artifact)
 	if q.isMirror && !b.isDeferred {
-		var reader io.ReadSeeker
-		var size int64
-		if artifact.Item != nil {
-			opened, info, e := h.k.Blobs().Open(r.Context(), artifact.Item.Actual.SHA256)
-			if e != nil {
-				return b, fmt.Errorf("terraform provider archive: %w", e)
-			}
-			defer opened.Close()
-			reader, size = opened, info.Size
-		} else {
-			var ok bool
-			reader, ok = artifact.Stream.Body.(io.ReadSeeker)
-			if !ok {
-				return b, remoteProviderError("archive cannot be verified")
-			}
-			size = artifact.Stream.Size
-		}
-		hash, ok, e := tf.H1(&archiveReaderAt{ctx: r.Context(), r: archive.ReaderAt(reader)}, size)
-		if e != nil || !ok {
-			return b, remoteProviderError("archive content hash cannot be verified")
-		}
-		b.h1 = hash
-		if _, e = reader.Seek(0, io.SeekStart); e != nil {
-			return b, fmt.Errorf("terraform provider rewind: %w", e)
-		}
+		b.h1, err = h.readArchiveH1(r, artifact)
 	}
-	return b, nil
+	return b, err
+}
+
+// readArchiveH1 is the h1 hash of an archive that was read, whose body it leaves
+// at its start.
+func (h handler) readArchiveH1(r *http.Request, artifact source.Result) (string, error) {
+	var reader io.ReadSeeker
+	var size int64
+	if artifact.Item != nil {
+		opened, info, err := h.k.Blobs().Open(r.Context(), artifact.Item.Actual.SHA256)
+		if err != nil {
+			return "", fmt.Errorf("terraform provider archive: %w", err)
+		}
+		defer opened.Close()
+		reader, size = opened, info.Size
+	} else {
+		var ok bool
+		reader, ok = artifact.Stream.Body.(io.ReadSeeker)
+		if !ok {
+			return "", remoteProviderError("archive cannot be verified")
+		}
+		size = artifact.Stream.Size
+	}
+	hash, ok, err := tf.H1(&archiveReaderAt{ctx: r.Context(), r: archive.ReaderAt(reader)}, size)
+	if err != nil || !ok {
+		return "", remoteProviderError("archive content hash cannot be verified")
+	}
+	if _, err = reader.Seek(0, io.SeekStart); err != nil {
+		return "", fmt.Errorf("terraform provider rewind: %w", err)
+	}
+	return hash, nil
 }
 
 func (h handler) remoteProvider(w http.ResponseWriter, r *http.Request, q providerOp) {

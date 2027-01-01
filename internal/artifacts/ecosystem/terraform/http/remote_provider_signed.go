@@ -74,12 +74,9 @@ func (b providerBundle) resultIndex(kind int) int {
 	return kind
 }
 
-func (h handler) remoteSignedProvider(w http.ResponseWriter, r *http.Request, c claims) {
-	if h.o.Authenticator == nil || c.Credential == nil || c.Source == nil || c.Provider == nil {
-		h.k.Error(w, r, forbidden)
-		return
-	}
-	p := c.Provider
+// claimedProvider is the operation a remote provider's claim names, and
+// whether the claim is complete.
+func claimedProvider(p *providerClaim) (providerOp, bool) {
 	q := providerOp{
 		name:             p.Name,
 		version:          p.Version,
@@ -88,8 +85,18 @@ func (h handler) remoteSignedProvider(w http.ResponseWriter, r *http.Request, c 
 		host:             p.Host,
 		isUpstreamMirror: p.Mirror,
 	}
-	if !validRemoteProvider(q) || p.Kind < 0 || p.Kind > 2 || p.Metadata == "" ||
-		p.Mirror && (!validHostname(p.Host) || p.Kind != 0) {
+	return q, validRemoteProvider(q) && p.Kind >= 0 && p.Kind <= 2 && p.Metadata != "" &&
+		(!p.Mirror || validHostname(p.Host) && p.Kind == 0)
+}
+
+func (h handler) remoteSignedProvider(w http.ResponseWriter, r *http.Request, c claims) {
+	if h.o.Authenticator == nil || c.Credential == nil || c.Source == nil || c.Provider == nil {
+		h.k.Error(w, r, forbidden)
+		return
+	}
+	p := c.Provider
+	q, ok := claimedProvider(p)
+	if !ok {
 		h.k.Error(w, r, forbidden)
 		return
 	}

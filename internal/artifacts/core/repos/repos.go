@@ -354,8 +354,8 @@ func OwedReindex(stored, updated repo.Config) string {
 			updated.TerraformType != "":
 		return format.KindReindex
 	case updated.PackageType == repo.Alpine && derives &&
-		!(samePattern(stored.IncludesPattern, updated.IncludesPattern) &&
-			samePattern(stored.ExcludesPattern, updated.ExcludesPattern)):
+		(!samePattern(stored.IncludesPattern, updated.IncludesPattern) ||
+			!samePattern(stored.ExcludesPattern, updated.ExcludesPattern)):
 		return format.KindAlpineIndex
 	}
 	return ""
