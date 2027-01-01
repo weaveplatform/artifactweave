@@ -117,7 +117,7 @@ Sources:
 | Before that `PUT` the client drops the dist-tags that named the version and, if it was `latest`, points `latest` at the highest remaining version by loose SemVer, prereleases included | [S] `unpublish.js:71-84` |
 | The client treats a 404 during unpublish as already done | [S] `unpublish.js:110-115` |
 | The statuses and bodies Artifactory answers for dist-tag, deprecate and unpublish requests, and what its `?write=true` read adds. artifactweave answers each dist-tag change with the resulting tags, a packument update and each unpublish step with 200 `{"ok":true}`, and a tarball already gone with 404 | [I] |
-| Whether unpublishing a whole package also removes its folder and the files in it off their canonical paths. artifactweave removes only the versions' tarballs | [I] |
+| Unpublishing a whole package removes its folder and every file in it; a tarball of the package outside the folder stays | captured on JFrog 7.184.0 |
 
 ## 3. Reading packages
 
@@ -328,9 +328,8 @@ Each item below is on #216 for the live comparison in P19:
 28. How long a `latest` set by `npm dist-tag add` lasts across later publishes, reindex,
     copy, move and delete; which version 7.x makes `latest` when every version left is a
     pre-release; and what it answers `npm dist-tag rm latest` (section 7).
-29. Whether unpublishing a whole package removes its folder and files off their canonical
-    paths, and whether an unpublish `PUT` that leaves out a version published after the
-    client's read removes it (section 2.2).
+29. Whether an unpublish `PUT` that leaves out a version published after the client's read
+    removes it (section 2.2).
 30. What the strict-layout conversion does with a tarball whose canonical path is taken,
     and how it reports it (section 6).
 31. What 7.x does with the dist-tags and deprecation of a tarball overwritten with other
