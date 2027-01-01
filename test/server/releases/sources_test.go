@@ -249,7 +249,7 @@ func TestAccBundleV2FromBuild(t *testing.T) {
 		// A start that no run of the number has.
 		none := with(build("app", "1"), "build_started", strconv.FormatInt(runAt(5).UnixMilli(), 10))
 		w.refused("a start of no run", w.create("admin", "dry_run=true", fromBuilds("app", "none", none)), http.StatusNotFound,
-			"Release Bundle source build not found: app/1")
+			"Build not found, name: app, number: 1, repository: artifactory-build-info, started: "+runAt(5).UTC().Format("2006-01-02T15:04:05.000-0700"))
 	})
 }
 
@@ -296,7 +296,7 @@ func TestAccBundleV2FromBuildOfProject(t *testing.T) {
 		}
 
 		// releaser reads libs-local and no build; then the project's builds.
-		const unknown = "Release Bundle source build not found: svc/7"
+		const unknown = "Build not found, name: svc, number: 7, repository: alpha-build-info, started: null"
 		w.refused("without Read on the build", w.create("releaser", "dry_run=true", fromBuilds("svc", "x", there)), http.StatusNotFound, unknown)
 		w.grant("releaser-builds", accessapi.ResourceBuild, "alpha-build-info", "**", "releaser", accessapi.ActionRead)
 		w.created("with Read on the build", w.create("releaser", "async=false", fromBuilds("svc", "read", there)), http.StatusCreated,
@@ -328,8 +328,8 @@ func TestAccBundleV2FromBuildRefusals(t *testing.T) {
 			text                      string
 			failed                    bool
 		}{
-			{"an unknown build", "admin", "unknown", fromBuilds("rb", "unknown", build("nope", "1")), 404, "Release Bundle source build not found: nope/1", true},
-			{"a build the caller cannot read", "releaser", "unread", fromBuilds("rb", "unread", build("app", "1")), 404, "Release Bundle source build not found: app/1", true},
+			{"an unknown build", "admin", "unknown", fromBuilds("rb", "unknown", build("nope", "1")), 404, "Build not found, name: nope, number: 1, repository: artifactory-build-info, started: null", true},
+			{"a build the caller cannot read", "releaser", "unread", fromBuilds("rb", "unread", build("app", "1")), 404, "Build not found, name: app, number: 1, repository: artifactory-build-info, started: null", true},
 			{
 				"an artifact found nowhere", "admin", "holes", fromBuilds("rb", "holes", build("holes", "1")), 404,
 				"Release Bundle source artifact not found: holes/1:gone.bin", true,
@@ -352,9 +352,10 @@ func TestAccBundleV2FromBuildRefusals(t *testing.T) {
 			}
 		}
 		// Every entry found as no file is named when fail_fast is off.
-		w.refused("without fail_fast", w.create("admin", "fail_fast=false&dry_run=true",
-			fromBuilds("rb", "all", with(build("holes", "1"), "include_dependencies", true))), http.StatusNotFound,
-			"Release Bundle source artifact not found: holes/1:gone.bin; Release Bundle source artifact not found: holes/1:lost")
+		w.refusedEach("without fail_fast", w.create("admin", "fail_fast=false&dry_run=true",
+			fromBuilds("rb", "all", with(build("holes", "1"), "include_dependencies", true))),
+			answer{404, "Release Bundle source artifact not found: holes/1:gone.bin"},
+			answer{404, "Release Bundle source artifact not found: holes/1:lost"})
 		if got := w.tree(storing); len(got) != 0 {
 			t.Fatalf("the refused creates stored %q", got)
 		}
@@ -402,7 +403,7 @@ func TestAccBundleV2FromBundles(t *testing.T) {
 			t.Fatal(err)
 		}
 		w.grant("narrow-bundles", accessapi.ResourceReleaseBundle, storing, "all/**", "narrow", accessapi.ActionRead|accessapi.ActionWrite)
-		const notFound = "Release Bundle source version not found: "
+		const notFound = "Input source not found: "
 		for _, c := range []struct {
 			name, user string
 			source     map[string]any

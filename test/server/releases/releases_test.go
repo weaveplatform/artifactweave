@@ -395,6 +395,35 @@ func message(t *testing.T, rec *httptest.ResponseRecorder) string {
 	return doc.Errors[0].Message
 }
 
+// answer is one entry of an error document.
+type answer struct {
+	status int
+	text   string
+}
+
+// refusedEach fails unless rec is an error document with exactly entries,
+// in their order, each with its own status, under the first one's HTTP
+// status.
+func (w *world) refusedEach(step string, rec *httptest.ResponseRecorder, entries ...answer) {
+	w.t.Helper()
+	var doc struct {
+		Errors []struct {
+			Status  int    `json:"status"`
+			Message string `json:"message"`
+		} `json:"errors"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &doc); err != nil {
+		w.t.Fatalf("%s: %d %s is no error document: %v", step, rec.Code, rec.Body, err)
+	}
+	got := make([]answer, 0, len(doc.Errors))
+	for _, e := range doc.Errors {
+		got = append(got, answer{e.Status, e.Message})
+	}
+	if rec.Code != entries[0].status || !slices.Equal(got, entries) {
+		w.t.Fatalf("%s: %d %+v, want %d %+v", step, rec.Code, got, entries[0].status, entries)
+	}
+}
+
 // refused fails unless rec is status with text as its one message.
 func (w *world) refused(step string, rec *httptest.ResponseRecorder, status int, text string) {
 	w.t.Helper()

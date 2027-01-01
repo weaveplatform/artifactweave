@@ -50,7 +50,8 @@ func lifecycleStatusRows() []statusCase {
 		{bundleV2Create, dryRun, "admin", nameless, 400},
 		{bundleV2Create, dryRun, "user", nameless, 400},
 		{bundleV2Create, dryRun, "admin", `{`, 400},
-		{bundleV2Create, bundleV2CreatePath + "?async=perhaps", "admin", create, 400},
+		// No boolean is refused: one that is not "true" is false.
+		{bundleV2Create, dryRun + "&async=perhaps", "admin", create, 404},
 		{bundleV2Create, dryRun, "user", create, 403},
 		{bundleV2Create, dryRun, "", create, 401},
 		{bundleV2Create, dryRun, "anonymous", create, 401},

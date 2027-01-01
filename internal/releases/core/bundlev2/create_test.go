@@ -962,7 +962,8 @@ func TestUnitBundleV2CreateNamedRepository(t *testing.T) {
 // TestUnitBundleV2Resolve: the sources become files in the order they were
 // named, each with its repository's package type, its source's id and its
 // properties ordered by key. Every failure has its captured status and
-// text; fail_fast=false collects them under the first one's status; a
+// text; fail_fast=false answers one entry for each under the first one's
+// status, except that a named file that is not there is answered alone; a
 // fault of a read is no failure of a source.
 func TestUnitBundleV2Resolve(t *testing.T) {
 	w := newCreateWorld(t)
@@ -1039,14 +1040,27 @@ func TestUnitBundleV2Resolve(t *testing.T) {
 		}
 	}
 
-	_, _, err = resolve(false, named("libs-local/none.txt", "libs-local/app/a.txt", "up/x.txt"), SourceItem{Type: TypeAQL, AQL: "nothing"})
-	wantRefusal(t, "every failure", err, 404, strings.Join([]string{
-		"Release Bundle source artifact not found: libs-local:none.txt",
-		"Invalid source artifact: up/x.txt; only local and federated repositories can be a source",
-		"Source artifacts not found",
-	}, "; "))
-	_, _, err = resolve(true, named("libs-local/none.txt"), SourceItem{Type: TypeAQL, AQL: "nothing"})
-	wantRefusal(t, "the first failure", err, 404, "Release Bundle source artifact not found: libs-local:none.txt")
+	// Without fail_fast each failure is an entry of the answer, and the
+	// version would keep them as one message, each with its status.
+	const (
+		remote   = "Invalid source artifact: up/x.txt; only local and federated repositories can be a source"
+		mismatch = "Invalid source artifact: libs-local/app/a.txt; mismatched checksums"
+		nothing  = "Source artifacts not found"
+		noFile   = "Release Bundle source artifact not found: libs-local:none.txt"
+	)
+	_, _, err = resolve(false, named("up/x.txt", "libs-local/app/a.txt"), sha("libs-local/app/a.txt", "sha-b"), SourceItem{Type: TypeAQL, AQL: "nothing"})
+	wantFailures(t, "every failure", err, "[400] "+remote+"; [400] "+mismatch+"; [404] "+nothing,
+		entry{400, remote}, entry{400, mismatch}, entry{404, nothing})
+	_, _, err = resolve(true, named("up/x.txt"), SourceItem{Type: TypeAQL, AQL: "nothing"})
+	wantFailures(t, "the first failure", err, remote, entry{400, remote})
+	// A named file that is not there ends the check and is answered alone,
+	// whatever failed before it and whatever fail_fast says.
+	for _, failFast := range []bool{false, true} {
+		_, _, err = resolve(failFast, named("libs-local/none.txt", "up/x.txt"), SourceItem{Type: TypeAQL, AQL: "nothing"})
+		wantFailures(t, "a missing file first", err, noFile, entry{404, noFile})
+	}
+	_, _, err = resolve(false, named("up/x.txt", "libs-local/none.txt", "libs-local/gone.txt"), SourceItem{Type: TypeAQL, AQL: "nothing"})
+	wantFailures(t, "a missing file after another failure", err, noFile, entry{404, noFile})
 
 	w.sources.queryErr = fmt.Errorf("the query is not one: %w", kernel.ErrInvalid)
 	_, _, err = resolve(true, SourceItem{Type: TypeAQL, AQL: "all"})
@@ -1115,8 +1129,8 @@ func TestUnitBundleV2ResolveCollisions(t *testing.T) {
 	_, err := resolve(true, true, "libs-local/app/a.txt", "other-local/app/a.txt")
 	wantRefusal(t, "manual, equal content", err, 400, conflict+"libs-local/app/a.txt vs other-local/app/a.txt")
 	_, err = resolve(true, false, earlier, later, "libs-local/app/a.txt", "other-local/app/a.txt")
-	wantRefusal(t, "manual, every collision", err, 400,
-		conflict+"other-local/x/f.txt vs libs-local/x/f.txt; "+conflict+"libs-local/app/a.txt vs other-local/app/a.txt")
+	const first, second = conflict + "other-local/x/f.txt vs libs-local/x/f.txt", conflict + "libs-local/app/a.txt vs other-local/app/a.txt"
+	wantFailures(t, "manual, every collision", err, "[400] "+first+"; [400] "+second, entry{400, first}, entry{400, second})
 	_, err = resolve(true, true, earlier, later, "libs-local/app/a.txt", "other-local/app/a.txt")
 	wantRefusal(t, "manual, the first collision", err, 400, conflict+"other-local/x/f.txt vs libs-local/x/f.txt")
 	if got, err := resolve(true, true, earlier, earlier, "npm-local/x/f.txt"); err != nil || len(got) != 2 {

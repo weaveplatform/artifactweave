@@ -106,8 +106,12 @@
 //     version that is no draft is 403 in each operation's captured words.
 //     CreateBindingError wraps the generated server's binding error
 //     handler for what is refused before a handler runs: the captured 400
-//     of malformed JSON for a body that does not decode, and 400 for a
-//     boolean query parameter that is not one. lifecycle_status.go serves the status
+//     of malformed JSON for a body that does not decode.
+//     lifecycle_query.go's BundleQuery runs before the generated server
+//     binds a release bundle request and rewrites its boolean query
+//     parameters as captured: "true" in any letter case is true, an empty
+//     value is the default and anything else is false, so none is
+//     refused. lifecycle_status.go serves the status
 //     read, GetBundleVersionStatus: the version's status and, when it has
 //     any, its messages, after Read on the bundle. Its
 //     scope gives every handler the storing
@@ -165,7 +169,8 @@
 // TestAccBundleV2SignatureRead on SQLite and PostgreSQL). RB-02 (#2840)
 // serves the create from artifacts and from an AQL query and the status
 // read (TestUnitLifecycleCreateForm, TestUnitLifecycleCreateAnswers,
-// TestUnitLifecycleStatus and TestUnitLifecycleCreateBindingError; the
+// TestUnitLifecycleStatus, TestUnitLifecycleCreateBindingError and
+// TestUnitLifecycleBundleQuery; the
 // TestAccBundleV2Create suites of test/server/releases over the in-memory
 // store, SQLite and PostgreSQL). RB-03 (#2841) serves the create from
 // builds, packages and release bundles and from a list of sources

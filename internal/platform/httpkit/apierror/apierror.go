@@ -111,6 +111,13 @@ type Error struct {
 	// envelope and the earlier 403 elsewhere (decision 0013, #1881). Only
 	// one level is followed; an override's own ByProfile is ignored.
 	ByProfile map[Profile]*Error
+	// More are further entries of the answer's errors list, after this
+	// one, each with its own status and message: 7.x answers a release
+	// bundle whose sources fail in several ways with one entry for each
+	// (research 47, "Create"). The answer's status stays this error's.
+	// Only the Artifactory envelope lists them; every other profile
+	// answers this error alone.
+	More []*Error
 }
 
 // Hideable is a refusal with the answer that hides it: 7.x answers a
@@ -355,9 +362,12 @@ func envelope(s Profile, e *Error) any {
 			"code": e.Code, "message": e.Message,
 		}}
 	default:
-		return map[string]any{
-			"errors": []map[string]any{{"status": e.Status, "message": e.Message}},
+		items := make([]map[string]any, 0, 1+len(e.More))
+		items = append(items, map[string]any{"status": e.Status, "message": e.Message})
+		for _, more := range e.More {
+			items = append(items, map[string]any{"status": more.Status, "message": more.Message})
 		}
+		return map[string]any{"errors": items}
 	}
 }
 

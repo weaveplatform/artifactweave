@@ -90,6 +90,7 @@ func TestUnitBundleV2ResolveBuilds(t *testing.T) {
 		t.Fatalf("asked %q, want %q", w.sources.asked, asked)
 	}
 
+	const noBuild = "Build not found, name: app, number: 9, repository: artifactory-build-info, started: null"
 	for name, c := range map[string]struct {
 		failFast bool
 		refs     []SourceBuildRef
@@ -97,20 +98,17 @@ func TestUnitBundleV2ResolveBuilds(t *testing.T) {
 		text     string
 	}{
 		"no build":                   {true, nil, 404, "Source artifacts not found"},
-		"an unknown build":           {true, []SourceBuildRef{build("", "app", "9")}, 404, "Release Bundle source build not found: app/9"},
-		"a build of another project": {true, []SourceBuildRef{build("", "app", "2")}, 404, "Release Bundle source build not found: app/2"},
+		"an unknown build":           {true, []SourceBuildRef{build("", "app", "9")}, 404, noBuild},
+		"a build of another project": {true, []SourceBuildRef{build("", "app", "2")}, 404, "Build not found, name: app, number: 2, repository: artifactory-build-info, started: null"},
 		"an entry found as no file": {
 			true,
 			[]SourceBuildRef{build("artifactory-build-info", "holes", "1")},
 			404,
 			"Release Bundle source artifact not found: holes/1:lib.jar",
 		},
-		"every entry found as no file": {
-			false,
-			[]SourceBuildRef{build("artifactory-build-info", "holes", "1"), build("", "app", "9")},
-			404,
-			"Release Bundle source artifact not found: holes/1:lib.jar; " +
-				"Release Bundle source artifact not found: holes/1:sha1:dep; Release Bundle source build not found: app/9",
+		// A build that is not there ends the check and is answered alone.
+		"an unknown build after other failures": {
+			false, []SourceBuildRef{build("artifactory-build-info", "holes", "1"), build("", "app", "9"), build("", "empty", "1")}, 404, noBuild,
 		},
 		"a build without a file": {true, []SourceBuildRef{build("", "empty", "1")}, 404, "Source artifacts not found"},
 		"a cached file": {
@@ -120,12 +118,27 @@ func TestUnitBundleV2ResolveBuilds(t *testing.T) {
 			"Invalid source artifact: up-cache/c.txt; only local and federated repositories can be a source",
 		},
 		"the first failure alone": {
-			true, []SourceBuildRef{build("", "app", "9"), build("", "empty", "1")}, 404, "Release Bundle source build not found: app/9",
+			true, []SourceBuildRef{build("", "empty", "1"), build("artifactory-build-info", "holes", "1")}, 404, "Source artifacts not found",
 		},
 	} {
 		_, _, err := resolve("", c.failFast, c.refs...)
 		wantRefusal(t, name, err, c.status, c.text)
 	}
+	const (
+		noJar = "Release Bundle source artifact not found: holes/1:lib.jar"
+		noDep = "Release Bundle source artifact not found: holes/1:sha1:dep"
+	)
+	_, _, err = resolve("", false, build("artifactory-build-info", "holes", "1"), build("", "empty", "1"))
+	wantFailures(t, "every entry found as no file", err, "[404] "+noJar+"; [404] "+noDep+"; [404] Source artifacts not found",
+		entry{404, noJar}, entry{404, noDep}, entry{404, "Source artifacts not found"})
+	// The repository a project implies, and a start that was named.
+	_, _, err = resolve("p1", true, build("", "app", "9"))
+	wantRefusal(t, "an unknown build of a project", err, 404, "Build not found, name: app, number: 9, repository: p1-build-info, started: null")
+	_, _, err = resolve("default", true, SourceBuildRef{Repository: "other-build-info", Name: "app", Number: "9", Started: time.Date(2027, 1, 2, 3, 4, 5, 6e6, time.UTC)})
+	wantRefusal(t, "an unknown run", err, 404,
+		"Build not found, name: app, number: 9, repository: other-build-info, started: 2027-01-02T03:04:05.006+0000")
+	_, _, err = resolve("default", true, build("", "app", "9"))
+	wantRefusal(t, "an unknown build of the default project", err, 404, noBuild)
 	_, _, err = resolve("", true, build("", "broken", "1"))
 	wantFault(t, "a build read that fails", err)
 }
@@ -227,14 +240,15 @@ func TestUnitBundleV2ResolveBundles(t *testing.T) {
 	wantRefusal(t, "two contents of one path, manual", err, http.StatusBadRequest,
 		"Conflicting source artifacts: multiple source repositories for the same package type and path: libs-local/cfg.txt vs libs-local/cfg.txt")
 
-	const notFound = "Release Bundle source version not found: "
+	const notFound = "Input source not found: "
 	_, _, err = resolve(ctx, true)
 	wantRefusal(t, "no source version", err, http.StatusNotFound, "Source artifacts not found")
 	_, _, err = resolve(ctx, true, ref(bundleKey("9")), ref(started))
 	wantRefusal(t, "an unknown version", err, http.StatusNotFound, notFound+"release-bundles-v2/app/9")
 	_, _, err = resolve(ctx, false, ref(bundleKey("9")), ref(started), ref(base))
-	wantRefusal(t, "a version that is not complete", err, http.StatusNotFound,
-		notFound+"release-bundles-v2/app/9; "+notFound+"release-bundles-v2/app/started")
+	wantFailures(t, "a version that is not complete", err,
+		"[404] "+notFound+"release-bundles-v2/app/9; [404] "+notFound+"release-bundles-v2/app/started",
+		entry{404, notFound + "release-bundles-v2/app/9"}, entry{404, notFound + "release-bundles-v2/app/started"})
 
 	// bob holds no permission on a release bundle.
 	bob := accessapi.WithCaller(t.Context(), kernel.Principal{Name: "bob"}, &accessapitest.Decider{})
@@ -342,16 +356,14 @@ func TestUnitBundleV2ResolvePackages(t *testing.T) {
 			404,
 			"Release Bundle source package not found: npm-local:lib/9.9.9",
 		},
-		"every failure": {
-			false,
-			[]SourcePackageRef{pkg("npm-local", "npm", "lib", "9.9.9"), pkg("npm-local", "npm", "lib", "8.8.8")},
-			404,
-			"Release Bundle source package not found: npm-local:lib/9.9.9; Release Bundle source package not found: npm-local:lib/8.8.8",
-		},
 	} {
 		_, _, err := resolve(c.failFast, c.refs...)
 		wantRefusal(t, name, err, c.status, c.text)
 	}
+	const noPackage = "Release Bundle source package not found: npm-local:lib/"
+	_, _, err = resolve(false, pkg("npm-local", "npm", "lib", "9.9.9"), pkg("npm-local", "npm", "lib", "8.8.8"))
+	wantFailures(t, "every failure", err, "[404] "+noPackage+"9.9.9; [404] "+noPackage+"8.8.8",
+		entry{404, noPackage + "9.9.9"}, entry{404, noPackage + "8.8.8"})
 	_, _, err = resolve(true, pkg("npm-local", "npm", "broken", "1.0.0"))
 	wantFault(t, "a package read that fails", err)
 
@@ -462,8 +474,12 @@ func TestUnitBundleV2ResolveManifests(t *testing.T) {
 	}
 	const missing = "Release Bundle source artifact not found: docker-local:img/4/sha256__gone"
 	wantRefusal(t, "a missing layer", resolve(true, "docker-local/img/4/manifest.json", "docker-local/img/1/manifest.json"), http.StatusNotFound, missing)
-	wantRefusal(t, "a missing layer and more", resolve(false, "docker-local/img/4/manifest.json", "libs-local/none.txt"), http.StatusNotFound,
-		"Release Bundle source artifact not found: libs-local:none.txt; "+missing)
+	// The named file that is not there is answered alone, before the
+	// manifest beside it is followed.
+	wantRefusal(t, "a missing layer and a missing file", resolve(false, "docker-local/img/4/manifest.json", "libs-local/none.txt"), http.StatusNotFound,
+		"Release Bundle source artifact not found: libs-local:none.txt")
+	wantFailures(t, "two missing layers", resolve(false, "docker-local/img/4/manifest.json", "docker-local/img/4/manifest.json"),
+		"[404] "+missing+"; [404] "+missing, entry{404, missing}, entry{404, missing})
 	wantRefusal(t, "a cached layer", resolve(true, "docker-local/img/6/manifest.json"), http.StatusBadRequest,
 		"Invalid source artifact: docker-cache/img/6/sha256__c; only local and federated repositories can be a source")
 	wantFault(t, "a link read that fails", resolve(true, "docker-local/img/5/manifest.json"))

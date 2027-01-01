@@ -3,7 +3,6 @@ package releaseshttp
 import (
 	"context"
 	"errors"
-	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
@@ -250,53 +249,4 @@ func TestUnitLifecycleDeleteForm(t *testing.T) {
 	wantAnswer(t, err, http.StatusNotImplemented, "")
 	_, err = LifecycleAPI{}.GetDeletedBundles(adminCaller(t), lifecyclegen.GetDeletedBundlesRequestObject{})
 	wantAnswer(t, err, http.StatusNotImplemented, "")
-}
-
-// TestUnitLifecycleDeleteBindingError: a delete whose async is no boolean,
-// and one whose body is not JSON, are refused while the request is bound
-// in the words a create's are. Another parameter's error, a body that is
-// too large, the removal of a tag and the deleted list reach the next
-// handler unchanged.
-func TestUnitLifecycleDeleteBindingError(t *testing.T) {
-	var seen error
-	handler := CreateBindingError(func(_ http.ResponseWriter, _ *http.Request, err error) { seen = err })
-	const path = "/lifecycle/api/v2/release_bundle/records/app/1.0.0"
-	record := func() *http.Request { return httptest.NewRequest(http.MethodDelete, path+"?async=perhaps", nil) }
-	decode := fmt.Errorf("can't decode JSON body: %w", errors.New("unexpected end of JSON input"))
-	format := func(name string) error {
-		return &lifecyclegen.InvalidParamFormatError{ParamName: name, Err: errors.New("not a boolean")}
-	}
-	handler(httptest.NewRecorder(), record(), format("async"))
-	wantAnswer(t, seen, http.StatusBadRequest, "Bad request: [`The 'async' must be true or false`]")
-	handler(httptest.NewRecorder(), record(), decode)
-	wantAnswer(t, seen, http.StatusBadRequest, "An error has occurred while attempting to parse the sent JSON")
-	handler(httptest.NewRecorder(), httptest.NewRequest(http.MethodDelete, path+"/", nil), format("async"))
-	wantAnswer(t, seen, http.StatusBadRequest, "Bad request: [`The 'async' must be true or false`]")
-	for name, err := range map[string]error{
-		"another parameter": format("is_remote_delete_by_distribution"),
-		"a body too large":  fmt.Errorf("can't decode JSON body: %w", &http.MaxBytesError{Limit: 1}),
-		"another failure":   errors.New("another failure"),
-	} {
-		handler(httptest.NewRecorder(), record(), err)
-		if !errors.Is(seen, err) || errors.Is(seen, errMalformedJSON) {
-			t.Errorf("%s: %v reached the next handler as %v", name, err, seen)
-		}
-	}
-	for name, r := range map[string]*http.Request{
-		"the removal of a tag":        httptest.NewRequest(http.MethodDelete, path+"/tag", nil),
-		"the deleted list":            httptest.NewRequest(http.MethodGet, "/lifecycle/api/v2/release_bundle/records/deleted", nil),
-		"the versions of a name":      httptest.NewRequest(http.MethodDelete, "/lifecycle/api/v2/release_bundle/records/app", nil),
-		"another service's record":    httptest.NewRequest(http.MethodDelete, "/lifecycle/api/v2/promotion/records/app/1.0.0", nil),
-		"the record by another verb":  httptest.NewRequest(http.MethodGet, path, nil),
-		"a restore of the version":    httptest.NewRequest(http.MethodPost, path+"/restore", nil),
-		"a promotion of the version":  httptest.NewRequest(http.MethodDelete, path+"/1700000000000", nil),
-		"a path that only holds them": httptest.NewRequest(http.MethodDelete, "/lifecycle/api/v2/release_bundle/recordsx/app/1", nil),
-	} {
-		for _, err := range []error{decode, format("async")} {
-			handler(httptest.NewRecorder(), r, err)
-			if !errors.Is(seen, err) || errors.Is(seen, errMalformedJSON) {
-				t.Errorf("%s: %v reached the next handler as %v", name, err, seen)
-			}
-		}
-	}
 }

@@ -724,13 +724,10 @@ func TestAccBundleV2DraftRefusals(t *testing.T) {
 				"an unknown conflict resolution", "conflict_resolution=zz", add("app", "2.0.0"),
 				"Bad request: [`Supported values for the 'conflict_resolution' parameter include {automatic, manual}`]",
 			},
-			{"dry_run that is no boolean", "dry_run=2", add("app", "2.0.0"), "Bad request: [`The 'dry_run' must be true or false`]"},
-			{"async that is no boolean", "async=maybe", add("app", "2.0.0"), "Bad request: [`The 'async' must be true or false`]"},
 		} {
 			w.refused(c.name, w.update("releaser", c.query, c.body), http.StatusBadRequest, c.text)
 		}
-		w.refused("a finalize whose async is no boolean", w.finalize("releaser", k, "async=maybe", ""), http.StatusBadRequest,
-			"Bad request: [`The 'async' must be true or false`]")
+
 		w.wantState("after the refusals", k, "DRAFT")
 		w.draftHolds("after the refusals", k, map[string]string{"app/a.txt": "alpha"})
 

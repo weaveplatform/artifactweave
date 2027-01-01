@@ -412,42 +412,25 @@ func (a LifecycleAPI) previewBundleVersion(
 	return lifecyclegen.CreateBundleVersion200JSONResponse(body), nil
 }
 
-// createBooleans are the query parameters of a create that are booleans.
-var createBooleans = []string{"async", "fail_fast", "dry_run"}
-
 // CreateBindingError wraps the handler the generated server gives a request
-// it could not bind, for the two refusals of a create that happen there,
-// before any handler of this package runs: a body that is not the JSON the
-// operation takes, and a boolean query parameter that is not one. Both get
-// the text research 47 captured or its form. A tag set whose body is not
-// that JSON gets the same text as the create's, and so does a delete of a
-// version, which has an async and may carry a body. Every other request,
-// and a body that is too large or too slow, goes to next unchanged.
+// it could not bind, for the refusal of a create that happens there, before
+// any handler of this package runs: a body that is not the JSON the
+// operation takes, which gets the text research 47 captured. An update and
+// a tag set whose body is not that JSON get the same text. Every other
+// request, and a body that is too large or too slow, goes to next
+// unchanged. No boolean query parameter fails to bind: BundleQuery has
+// rewritten each before the binding.
 func CreateBindingError(next func(http.ResponseWriter, *http.Request, error)) func(http.ResponseWriter, *http.Request, error) {
 	return func(w http.ResponseWriter, r *http.Request, err error) {
 		path := strings.TrimSuffix(r.URL.Path, "/")
 		switch {
 		case (r.Method == http.MethodPost || r.Method == http.MethodPatch) && strings.HasSuffix(path, "/api/v2/release_bundle"):
-			err = createBindingError(err)
-		case r.Method == http.MethodPost && strings.Contains(path, "/api/v2/release_bundle/") && strings.HasSuffix(path, "/finalize"):
-			// Only its async can fail to bind: a finalize reads no body.
-			err = createBindingError(err)
+			err = bodyBindingError(err)
 		case r.Method == http.MethodPut && strings.Contains(path, "/api/v2/release_bundle/records/") && strings.HasSuffix(path, "/tag"):
 			err = bodyBindingError(err)
-		case r.Method == http.MethodDelete && versionRecord(path):
-			err = createBindingError(err)
 		}
 		next(w, r, err)
 	}
-}
-
-// versionRecord reports whether path is the record of one version,
-// …/api/v2/release_bundle/records/<name>/<version>, and nothing below it:
-// the removal of a tag is a DELETE two segments further down and binds
-// nothing.
-func versionRecord(path string) bool {
-	_, rest, ok := strings.Cut(path, "/api/v2/release_bundle/records/")
-	return ok && strings.Count(rest, "/") == 1
 }
 
 // bodyBindingError is the answer for a body the generated server could not
@@ -463,28 +446,4 @@ func bodyBindingError(err error) error {
 		return err
 	}
 	return errMalformedJSON
-}
-
-func createBindingError(err error) error {
-	var (
-		format   *lifecyclegen.InvalidParamFormatError
-		tooLarge *http.MaxBytesError
-		timeout  *httpkit.BodyTimeoutError
-		typed    *apierror.Error
-	)
-	switch {
-	case errors.As(err, &tooLarge), errors.As(err, &timeout), errors.As(err, &typed):
-		return err
-	case errors.As(err, &format):
-		for _, name := range createBooleans {
-			if format.ParamName == name {
-				return badRequest("The '" + name + "' must be true or false")
-			}
-		}
-		return err
-	case strings.HasPrefix(err.Error(), "can't decode JSON body"):
-		return errMalformedJSON
-	default:
-		return err
-	}
 }

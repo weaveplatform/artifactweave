@@ -578,3 +578,33 @@ func TestUnitOneModelProfile(t *testing.T) {
 		})
 	}
 }
+
+// TestUnitMoreEntries: an error with further entries lists each in the
+// Artifactory envelope, after its own and with its own status, under the
+// first one's HTTP status; another profile answers the first alone, and an
+// error without any is answered as before.
+func TestUnitMoreEntries(t *testing.T) {
+	several := &Error{
+		Status: http.StatusNotFound, Message: "first", Code: "NOT_FOUND",
+		More: []*Error{New(http.StatusBadRequest, "second"), New(http.StatusNotFound, "third")},
+	}
+	for _, c := range []struct {
+		err     error
+		profile Profile
+		status  int
+		body    string
+	}{
+		{
+			several, ProfileArtifactory, http.StatusNotFound,
+			`{"errors":[{"message":"first","status":404},{"message":"second","status":400},{"message":"third","status":404}]}`,
+		},
+		{fmt.Errorf("wrapped: %w", several), ProfileAccess, http.StatusNotFound, `{"errors":[{"code":"NOT_FOUND","message":"first"}]}`},
+		{New(http.StatusNotFound, "only"), ProfileArtifactory, http.StatusNotFound, `{"errors":[{"message":"only","status":404}]}`},
+	} {
+		rec := httptest.NewRecorder()
+		Write(rec, c.profile, c.err)
+		if rec.Code != c.status || strings.TrimSpace(rec.Body.String()) != c.body {
+			t.Errorf("profile %d: %d %s, want %d %s", c.profile, rec.Code, rec.Body, c.status, c.body)
+		}
+	}
+}

@@ -255,10 +255,7 @@ func TestAccBundleV2Delete(t *testing.T) {
 			w.refused("a delete of a STARTED version with "+query, w.del("remover", started, query), http.StatusConflict, notNow(started, "STARTED"))
 		}
 		w.wantState("after the refused deletes", started, "STARTED")
-		w.refused("an async that is no boolean", w.del("remover", waited, "async=perhaps"), http.StatusBadRequest,
-			"Bad request: [`The 'async' must be true or false`]")
-		w.refused("a body that is not JSON", w.send(http.MethodDelete, record(waited, "", ""), "remover", "{"), http.StatusBadRequest, notParsed)
-		w.wantState("after the refused forms", waited, "COMPLETED")
+
 		for _, query := range both {
 			w.refused("a delete of an unknown version with "+query, w.del("remover", global("app", "9"), query), http.StatusNotFound,
 				notRecorded(global("app", "9")))

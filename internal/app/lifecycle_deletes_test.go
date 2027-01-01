@@ -32,7 +32,7 @@ func lifecycleDeleteStatusRows() []statusCase {
 	return []statusCase{
 		{bundleV2Delete, record, "admin", "", 404},
 		{bundleV2Delete, record + "?async=false", "admin", "", 404},
-		{bundleV2Delete, record + "?async=perhaps", "admin", "", 400},
+		{bundleV2Delete, record + "?async=perhaps", "admin", "", 404},
 		{bundleV2Delete, record, "user", "", 403},
 		{bundleV2Delete, record, "", "", 401},
 		{bundleV2Delete, record, "anonymous", "", 401},

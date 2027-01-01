@@ -64,7 +64,8 @@
 // create_test.go: TestAccBundleV2CreateFromArtifactsAndAQL,
 // TestAccBundleV2CreateRefusals, TestAccBundleV2CreateFailedVersion,
 // TestAccBundleV2CreateConflict, TestAccBundleV2CreateCollision,
-// TestAccBundleV2CreateFailFastAndDryRun, TestAccBundleV2CreateInProject,
+// TestAccBundleV2CreateFailFastAndDryRun, TestAccBundleV2FailFast,
+// TestAccBundleV2BooleanParameters, TestAccBundleV2CreateInProject,
 // TestAccBundleV2CreateSurvivesSourceDeletion, TestAccBundleV2CreateRights
 // and TestAccBundleV2CreateFirstKeyConcurrent. draft_test.go:
 // TestAccBundleV2DraftCreate, TestAccBundleV2UpdateAddsSources,

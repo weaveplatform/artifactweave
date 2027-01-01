@@ -64,7 +64,8 @@
 //     checksums", and no file at all 404 "Source artifacts not found". Two
 //     files with one package type and path collide: the one created later
 //     is kept, or with manual resolution the request is refused with 400.
-//     With fail_fast false every refusal is collected and joined.
+//     With fail_fast false each refusal is an entry of the answer; a named
+//     file or a build that is not there is answered alone.
 //   - Service.Create (create.go): the version, STARTED with its files, its
 //     signed statement stored at release-bundle.json.evd and the copy
 //     queued, all in one transaction; COMPLETED when the request waited. A

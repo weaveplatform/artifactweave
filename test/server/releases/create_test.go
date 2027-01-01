@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -305,9 +306,7 @@ func TestAccBundleV2CreateRefusals(t *testing.T) {
 				"an unknown conflict resolution", "conflict_resolution=newest", valid, nil, 400,
 				"Bad request: [`Supported values for the 'conflict_resolution' parameter include {automatic, manual}`]",
 			},
-			{"async that is no boolean", "async=maybe", valid, nil, 400, "Bad request: [`The 'async' must be true or false`]"},
-			{"fail_fast that is no boolean", "fail_fast=never", valid, nil, 400, "Bad request: [`The 'fail_fast' must be true or false`]"},
-			{"dry_run that is no boolean", "dry_run=2", valid, nil, 400, "Bad request: [`The 'dry_run' must be true or false`]"},
+
 			{"a bad tag", "", `{"release_bundle_name":"app","release_bundle_version":"1","tag":"a b",` + source + `}`, nil, 400, badTag},
 			{
 				"a tag too long", "",
@@ -567,9 +566,10 @@ func TestAccBundleV2CreateCollision(t *testing.T) {
 // files a create would hold, for a request that would succeed, and the
 // source's own refusal for one that would not; it stores no version, not
 // even a FAILED one, no file, no storing repository and no key pair, and
-// does not report an unknown project. With fail_fast=false every failing
-// source is in one answer, under the first one's status, and in the FAILED
-// version's messages; by default the first failure ends the request.
+// does not report an unknown project. With fail_fast=false each failing
+// source is an entry of the answer, as it is of a create's; by default the
+// first failure ends the request. Two files of one source that are not
+// there answer the first alone, whatever fail_fast says.
 func TestAccBundleV2CreateFailFastAndDryRun(t *testing.T) {
 	overStores(t, func(t *testing.T, st harness.Store) {
 		w := newWorld(t, st)
@@ -603,35 +603,195 @@ func TestAccBundleV2CreateFailFastAndDryRun(t *testing.T) {
 			w.create("releaser", "dry_run=true", fromArtifacts("app", "1.0.0", named("libs-local/app/none.txt")...)), http.StatusNotFound, missing)
 		nothing("a dry run of a missing artifact")
 
-		failing := []file{
-			{"libs-local/app/none.txt", ""},
-			{"libs-local/app/a.txt", sum("beta")},
-			{"libs-local/app/a.txt", sum("alpha")},
-			{"libs-local/app/gone.txt", ""},
+		const mismatch = "Invalid source artifact: libs-local/app/a.txt; mismatched checksums"
+		wrong := []file{{"libs-local/app/a.txt", sum("beta")}, {"libs-local/app/a.txt", sum("alpha")}, {"libs-local/app/a.txt", sum("gamma")}}
+		w.refusedEach("every failure, on a dry run", w.create("releaser", "dry_run=true&fail_fast=false", fromArtifacts("app", "1.0.0", wrong...)),
+			answer{400, mismatch}, answer{400, mismatch})
+		nothing("a dry run of two failures")
+		for _, query := range []string{"dry_run=true", "dry_run=true&fail_fast=true"} {
+			w.refused("the first failure, on a dry run with "+query, w.create("releaser", query, fromArtifacts("app", "1.0.0", wrong...)),
+				http.StatusBadRequest, mismatch)
+			nothing("a dry run of the first failure")
 		}
-		texts := []string{
-			missing,
-			"Invalid source artifact: libs-local/app/a.txt; mismatched checksums",
-			"Release Bundle source artifact not found: libs-local:app/gone.txt",
+		// Two files of one source that are not there: one answer, whatever
+		// fail_fast says.
+		absent := named("libs-local/app/none.txt", "libs-local/app/gone.txt")
+		for _, query := range []string{"dry_run=true", "dry_run=true&fail_fast=true", "dry_run=true&fail_fast=false"} {
+			w.refused("two missing files with "+query, w.create("releaser", query, fromArtifacts("app", "1.0.0", absent...)), http.StatusNotFound, missing)
+			nothing("a dry run of two missing files")
 		}
-		w.refused("every failure, on a dry run", w.create("releaser", "dry_run=true&fail_fast=false", fromArtifacts("app", "1.0.0", failing...)),
-			http.StatusNotFound, strings.Join(texts, "; "))
-		nothing("a dry run of three failures")
+	})
+}
 
-		all := global("app", "all")
-		w.refused("every failure", w.create("releaser", "fail_fast=false", fromArtifacts("app", "all", failing...)),
-			http.StatusNotFound, strings.Join(texts, "; "))
-		w.wantState("every failure", all, "FAILED", texts...)
-		first := global("app", "first")
-		for _, query := range []string{"", "fail_fast=true"} {
-			first.Version = "first" + strings.TrimPrefix(query, "fail_fast=")
-			w.refused("the first failure with "+query, w.create("releaser", query, fromArtifacts("app", first.Version, failing...)),
-				http.StatusNotFound, missing)
-			w.wantState("the first failure with "+query, first, "FAILED", missing)
+// fromSources is the body of a create of name/version from a list of
+// sources, each an entry as artifactsOf gives one.
+func fromSources(name, version string, sources ...map[string]any) string {
+	// Marshal cannot fail: the body holds strings, lists and maps of them.
+	b, _ := json.Marshal(map[string]any{"release_bundle_name": name, "release_bundle_version": version, "sources": sources})
+	return string(b)
+}
+
+// TestAccBundleV2FailFast: with fail_fast=false a create answers one entry
+// for each failing source, each with its own status, under the first
+// one's, and leaves a FAILED version with one message that holds every
+// text after its status: for two source versions that are not there, two
+// wrong checksums and two manual collisions. With fail_fast=true, and by
+// default, it answers the first alone, and a single failure is told
+// without its status before it. A named file or a build that is not there
+// ends the check and is answered alone, whatever fail_fast says and
+// whatever failed before it.
+func TestAccBundleV2FailFast(t *testing.T) {
+	overStores(t, func(t *testing.T, st harness.Store) {
+		w := newWorld(t, st)
+		w.put("libs-local/x/f.txt", "one")
+		w.put("libs-local/y/g.txt", "same")
+		w.put("libs-local/app/a.txt", "alpha")
+		w.put("libs-local/app/b.txt", "beta")
+		// Later by more than any store's clock rounds to, so that the
+		// collision names other-local first.
+		time.Sleep(50 * time.Millisecond)
+		w.put("other-local/x/f.txt", "two")
+		w.put("other-local/y/g.txt", "same")
+
+		bundlesOf := func(refs ...map[string]any) map[string]any {
+			return map[string]any{"source_type": "release_bundles", "release_bundles": refs}
 		}
-		// The first failure's status is the answer's: here a 400 comes first.
-		w.refused("a 400 first", w.create("releaser", "fail_fast=false", fromArtifacts("app", "mixed", failing[1], failing[0])),
-			http.StatusBadRequest, texts[1]+"; "+texts[0])
+		buildsOf := func(refs ...map[string]any) map[string]any {
+			return map[string]any{"source_type": "builds", "builds": refs}
+		}
+		checked := func(path, sha string) map[string]any {
+			return map[string]any{"source_type": "artifacts", "artifacts": []map[string]string{{"path": path, "sha256": sha}}}
+		}
+		const (
+			noVersion = "Input source not found: " + storing + "/gone/"
+			noFile    = "Release Bundle source artifact not found: libs-local:app/none"
+			noBuild   = "Build not found, name: nope, number: 1, repository: artifactory-build-info, started: null"
+			wrongSum  = "; mismatched checksums"
+			collision = "Conflicting source artifacts: multiple source repositories for the same package type and path: "
+		)
+		missingVersions := bundlesOf(bundle("gone", "1"), bundle("gone", "2"))
+		for i, c := range []struct {
+			name, query string
+			sources     []map[string]any
+			// each is the answer with fail_fast=false. fast is the answer
+			// with fail_fast=true and by default, when it is not each's
+			// first entry: the first failure in the request's order.
+			each []answer
+			fast answer
+		}{
+			{
+				"two source versions that are not there", "",
+				[]map[string]any{missingVersions},
+				[]answer{{404, noVersion + "1"}, {404, noVersion + "2"}},
+				answer{},
+			},
+			{
+				"two wrong checksums in two sources", "",
+				[]map[string]any{checked("libs-local/app/a.txt", sum("zeta")), checked("libs-local/app/b.txt", sum("zeta"))},
+				[]answer{
+					{400, "Invalid source artifact: libs-local/app/a.txt" + wrongSum},
+					{400, "Invalid source artifact: libs-local/app/b.txt" + wrongSum},
+				},
+				answer{},
+			},
+			{
+				"two manual collisions", "conflict_resolution=manual",
+				[]map[string]any{artifactsOf("libs-local/x/f.txt", "other-local/x/f.txt", "libs-local/y/g.txt", "other-local/y/g.txt")},
+				[]answer{
+					{400, collision + "other-local/x/f.txt vs libs-local/x/f.txt"},
+					{400, collision + "other-local/y/g.txt vs libs-local/y/g.txt"},
+				},
+				answer{},
+			},
+			{
+				"failures of two statuses, under the first one's", "",
+				[]map[string]any{checked("libs-local/app/a.txt", sum("zeta")), bundlesOf(bundle("gone", "1"))},
+				[]answer{{400, "Invalid source artifact: libs-local/app/a.txt" + wrongSum}, {404, noVersion + "1"}},
+				answer{},
+			},
+			{"one failure", "", []map[string]any{bundlesOf(bundle("gone", "1"))}, []answer{{404, noVersion + "1"}}, answer{}},
+			{
+				"two files that are not there, in two sources", "",
+				[]map[string]any{artifactsOf("libs-local/app/none1.txt"), artifactsOf("libs-local/app/none2.txt")},
+				[]answer{{404, noFile + "1.txt"}},
+				answer{},
+			},
+			{
+				"three files that are not there, in one source", "",
+				[]map[string]any{artifactsOf("libs-local/app/none1.txt", "libs-local/app/none2.txt", "libs-local/app/none3.txt")},
+				[]answer{{404, noFile + "1.txt"}},
+				answer{},
+			},
+			{
+				"two builds that are not there", "",
+				[]map[string]any{buildsOf(build("nope", "1"), build("nope", "2"))},
+				[]answer{{404, noBuild}},
+				answer{},
+			},
+			{
+				"a file and a source version that are not there", "",
+				[]map[string]any{artifactsOf("libs-local/app/none1.txt"), missingVersions},
+				[]answer{{404, noFile + "1.txt"}},
+				answer{},
+			},
+			{
+				"a source version and a file that are not there", "",
+				[]map[string]any{missingVersions, artifactsOf("libs-local/app/none1.txt")},
+				[]answer{{404, noFile + "1.txt"}},
+				answer{404, noVersion + "1"},
+			},
+			{
+				"a wrong checksum and a build that is not there", "",
+				[]map[string]any{checked("libs-local/app/a.txt", sum("zeta")), buildsOf(build("nope", "1"))},
+				[]answer{{404, noBuild}},
+				answer{400, "Invalid source artifact: libs-local/app/a.txt" + wrongSum},
+			},
+			{
+				"a file, a source version and a build that are not there", "",
+				[]map[string]any{artifactsOf("libs-local/app/none1.txt"), missingVersions, buildsOf(build("nope", "1"))},
+				[]answer{{404, noFile + "1.txt"}},
+				answer{},
+			},
+			{
+				"a build, a source version and a file that are not there", "",
+				[]map[string]any{buildsOf(build("nope", "1")), missingVersions, artifactsOf("libs-local/app/none1.txt")},
+				[]answer{{404, noBuild}},
+				answer{},
+			},
+		} {
+			fast := c.each[0]
+			if c.fast.text != "" {
+				fast = c.fast
+			}
+			joined := c.each[0].text
+			if len(c.each) > 1 {
+				parts := make([]string, 0, len(c.each))
+				for _, e := range c.each {
+					parts = append(parts, "["+strconv.Itoa(e.status)+"] "+e.text)
+				}
+				joined = strings.Join(parts, "; ")
+			}
+			for j, run := range []struct {
+				query   string
+				entries []answer
+				message string
+			}{
+				{"fail_fast=false", c.each, joined},
+				{"fail_fast=true", []answer{fast}, fast.text},
+				{"", []answer{fast}, fast.text},
+			} {
+				k := global("ff", strconv.Itoa(i)+"."+strconv.Itoa(j))
+				query := strings.Trim(run.query+"&"+c.query, "&")
+				step := c.name + " with " + query
+				w.refusedEach(step, w.create("admin", query, fromSources(k.Name, k.Version, c.sources...)), run.entries...)
+				w.wantState(step, k, "FAILED", run.message)
+				w.refusedEach(step+", on a dry run", w.create("admin", strings.Trim(query+"&dry_run=true", "&"),
+					fromSources(k.Name, k.Version+"-dry", c.sources...)), run.entries...)
+			}
+		}
+		if got := w.tree(storing); len(got) != 0 {
+			t.Fatalf("the failed creates stored %q", got)
+		}
 	})
 }
 
@@ -884,6 +1044,145 @@ func TestAccBundleV2CreateFirstKeyConcurrent(t *testing.T) {
 		}
 		if got := w.storingRepositories(); !slices.Equal(got, []string{storing}) {
 			t.Fatalf("storing repositories %q", got)
+		}
+	})
+}
+
+// TestAccBundleV2BooleanParameters: no boolean query parameter of a
+// release bundle operation is refused. "true" in any letter case is true,
+// an empty value is the parameter's default and anything else is false,
+// "1" and "t" included: for async on a create, an update, a finalize and a
+// delete, for dry_run and fail_fast, and for order_asc on the version list
+// and the deleted list.
+func TestAccBundleV2BooleanParameters(t *testing.T) {
+	overStores(t, func(t *testing.T, st harness.Store) {
+		w := newWorld(t, st)
+		w.remover()
+		for _, name := range []string{"a", "b", "c"} {
+			w.put("libs-local/app/"+name+".txt", name)
+		}
+		body := func(version string) string { return fromArtifacts("app", version, named("libs-local/app/a.txt")...) }
+
+		// A create waits unless async is true, which is also its default.
+		for i, c := range []struct {
+			query  string
+			status int
+		}{
+			{"async=1", http.StatusCreated},
+			{"async=t", http.StatusCreated},
+			{"async=yes", http.StatusCreated},
+			{"async=zz", http.StatusCreated},
+			{"async=0", http.StatusCreated},
+			{"async=false", http.StatusCreated},
+			{"async=FALSE", http.StatusCreated},
+			{"async=true", http.StatusOK},
+			{"async=TRUE", http.StatusOK},
+			{"async=True", http.StatusOK},
+			{"async=", http.StatusOK},
+			{"", http.StatusOK},
+		} {
+			k := global("app", "1."+strconv.Itoa(i))
+			step := "a create with " + c.query
+			w.created(step, w.create("releaser", c.query, body(k.Version)), c.status, k)
+			state := "STARTED"
+			if c.status == http.StatusCreated {
+				state = "COMPLETED"
+			}
+			w.wantState(step, k, state)
+		}
+		w.drain()
+
+		// dry_run: only "true" stores nothing.
+		for _, query := range []string{"dry_run=true", "dry_run=TRUE", "dry_run=tRuE&async=1"} {
+			k := global("app", "dry")
+			w.previewed("a create with "+query, w.create("releaser", query, body(k.Version)), k, "", "libs-local/app/a.txt", "a")
+			w.must(w.status("releaser", k.Name, k.Version, ""), http.StatusNotFound)
+		}
+		for i, query := range []string{"dry_run=1", "dry_run=t", "dry_run=yes", "dry_run=", "dry_run=false"} {
+			k := global("app", "2."+strconv.Itoa(i))
+			w.created("a create with "+query, w.create("releaser", query+"&async=false", body(k.Version)), http.StatusCreated, k)
+		}
+
+		// fail_fast: only "true", and its default, ends at the first failure.
+		const mismatch = "Invalid source artifact: libs-local/app/a.txt; mismatched checksums"
+		wrong := []file{{"libs-local/app/a.txt", sum("x")}, {"libs-local/app/a.txt", sum("y")}}
+		for _, query := range []string{"fail_fast=1", "fail_fast=t", "fail_fast=never", "fail_fast=false"} {
+			w.refusedEach("a create with "+query, w.create("releaser", query+"&dry_run=true", fromArtifacts("app", "ff", wrong...)),
+				answer{400, mismatch}, answer{400, mismatch})
+		}
+		for _, query := range []string{"fail_fast=true", "fail_fast=TRUE", "fail_fast=", ""} {
+			w.refusedEach("a create with "+query, w.create("releaser", strings.Trim(query+"&dry_run=true", "&"), fromArtifacts("app", "ff", wrong...)),
+				answer{400, mismatch})
+		}
+
+		// order_asc on the version list, whose default is false.
+		versions := func(query string) []string {
+			doc := w.versionsOf("the versions with "+query, "releaser", "app", strings.Trim("order_by=release_bundle_version&limit=1000&"+query, "&"))
+			return column(entries(t, "the versions with "+query, doc, "release_bundles"), "release_bundle_version")
+		}
+		up := versions("order_asc=true")
+		down := slices.Clone(up)
+		slices.Reverse(down)
+		if len(up) != 17 || slices.Equal(up, down) {
+			t.Fatalf("the versions, upwards, are %q", up)
+		}
+		for query, want := range map[string][]string{
+			"order_asc=TRUE": up, "order_asc=True": up,
+			"order_asc=1": down, "order_asc=t": down, "order_asc=yes": down, "order_asc=0": down, "order_asc=false": down, "order_asc=": down, "": down,
+		} {
+			if got := versions(query); !slices.Equal(got, want) {
+				t.Fatalf("the versions with %q are %q, want %q", query, got, want)
+			}
+		}
+
+		// An update and a finalize.
+		draft := global("dr", "1.0.0")
+		w.draftCreated("the draft", w.create("releaser", "async=false", drafted(fromArtifacts("dr", "1.0.0", named("libs-local/app/a.txt")...))),
+			http.StatusCreated, draft)
+		w.updated("an update with async=0 and dry_run=yes", w.update("releaser", "async=0&dry_run=yes", adding("dr", "1.0.0", artifactsOf("libs-local/app/b.txt"))), draft, 1)
+		w.draftHolds("after the update", draft, map[string]string{"app/a.txt": "a", "app/b.txt": "b"})
+		w.must(w.update("releaser", "dry_run=TRUE&async=1", adding("dr", "1.0.0", artifactsOf("libs-local/app/c.txt"))), http.StatusOK)
+		w.draftHolds("after a dry run with dry_run=TRUE", draft, map[string]string{"app/a.txt": "a", "app/b.txt": "b"})
+		w.updated("an update with dry_run= and async=maybe", w.update("releaser", "dry_run=&async=maybe", adding("dr", "1.0.0", artifactsOf("libs-local/app/c.txt"))), draft, 1)
+		w.finalized("a finalize with async=maybe", w.finalize("releaser", draft, "async=maybe", ""), draft)
+		w.wantState("after a finalize with async=maybe", draft, "COMPLETED")
+
+		// A delete waits unless async is true, which is also its default.
+		for i, c := range []struct {
+			query  string
+			status int
+		}{
+			{"async=perhaps", http.StatusNoContent},
+			{"async=1", http.StatusNoContent},
+			{"async=t", http.StatusNoContent},
+			{"async=false&is_remote_delete_by_distribution=zz", http.StatusNoContent},
+			{"async=TRUE", http.StatusOK},
+			{"async=", http.StatusOK},
+		} {
+			k := global("app", "1."+strconv.Itoa(i))
+			step := "a delete with " + c.query
+			w.bodiless(step, w.del("remover", k, c.query), c.status)
+			if c.status == http.StatusOK {
+				w.wantState(step, k, "DELETING")
+				continue
+			}
+			w.gone(step, k)
+		}
+		w.runDeletes()
+
+		// order_asc on the deleted list, whose default is false.
+		deleted := func(query string) []string {
+			doc := w.deletedAs("the deleted list with "+query, "remover", strings.Trim("order_by=version&"+query, "&"))
+			return column(entries(t, "the deleted list with "+query, doc, "release_bundles"), "release_bundle_version")
+		}
+		up = []string{"1.0", "1.1", "1.2", "1.3", "1.4", "1.5"}
+		down = []string{"1.5", "1.4", "1.3", "1.2", "1.1", "1.0"}
+		for query, want := range map[string][]string{
+			"order_asc=true": up, "order_asc=TRUE": up, "order_asc=1": down, "order_asc=t": down, "order_asc=": down, "": down,
+		} {
+			if got := deleted(query); !slices.Equal(got, want) {
+				t.Fatalf("the deleted list with %q is %q, want %q", query, got, want)
+			}
 		}
 	})
 }

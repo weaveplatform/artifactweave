@@ -1348,10 +1348,12 @@ func NewRouter(cfg RouterConfig) http.Handler {
 		// a repository path that spans segments and the multipart import, are
 		// hand-written; registerHandwrittenStubs mounts them until PRO-01 and
 		// DST-05 serve them.
-		// A create's two refusals that happen while the request is bound, a
-		// body that is not JSON and a boolean that is not one, answer with
-		// the captured text (research 47, "Create"); CreateBindingError
-		// leaves every other request to BindingError.
+		// A create's refusal that happens while the request is bound, a
+		// body that is not JSON, answers with the captured text (research
+		// 47, "Create"); CreateBindingError leaves every other request to
+		// BindingError. BundleQuery runs before the binding, since that is
+		// where a boolean query parameter would be refused or read as true
+		// where the capture reads it as false.
 		lifecycleBinding := releaseshttp.CreateBindingError(middleware.BindingError(http.StatusBadRequest))
 		lifecycleOpts := lifecyclegen.StrictHTTPServerOptions{
 			RequestErrorHandlerFunc:  lifecycleBinding,
@@ -1365,7 +1367,7 @@ func NewRouter(cfg RouterConfig) http.Handler {
 			),
 			lifecyclegen.ChiServerOptions{
 				BaseURL:          "/lifecycle",
-				BaseRouter:       g,
+				BaseRouter:       g.With(releaseshttp.BundleQuery),
 				ErrorHandlerFunc: lifecycleBinding,
 			},
 		)

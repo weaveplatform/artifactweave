@@ -393,7 +393,7 @@ func mergeDraft(
 			out[i] = f
 			count++
 		}
-		if failFast && len(failed.texts) > 0 {
+		if failed.done(failFast) {
 			break
 		}
 	}

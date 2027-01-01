@@ -194,7 +194,7 @@ Feature: Release bundle v2 versions
        "source": {"builds": [{"build_name": "rb2-absent", "build_number": "1"}]}}
       """
     Then the response status is 404
-    And the JSON field "errors.0.message" equals "Release Bundle source build not found: rb2-absent/1"
+    And the JSON field "errors.0.message" equals "Build not found, name: rb2-absent, number: 1, repository: artifactory-build-info, started: null"
     When I POST "/lifecycle/api/v2/release_bundle?async=false" as admin with body:
       """
       {"release_bundle_name": "unpacked", "release_bundle_version": "1.0.0", "source_type": "packages",

@@ -2134,7 +2134,7 @@ type UpdateBundleVersionParams struct {
 	// Async Optional query parameter. When `true`, the default, the request is answered once accepted and the work continues; when `false` it is answered when the work is done.
 	Async *bool `form:"async,omitempty" json:"async,omitempty"`
 
-	// FailFast Optional query parameter. Whether to stop at the first source that fails. Defaults to `true`.
+	// FailFast Optional query parameter. Whether to stop at the first source that fails. When `false`, each source that fails is an entry of the answer's `errors`. Defaults to `true`.
 	FailFast *bool `form:"fail_fast,omitempty" json:"fail_fast,omitempty"`
 
 	// DryRun Optional query parameter. Whether to check the request without storing anything. Defaults to `false`.
@@ -2164,7 +2164,7 @@ type CreateBundleVersionParams struct {
 	// ConflictResolution Optional query parameter. What to do when two sources supply the same path: `automatic` keeps the file created later, `manual` refuses with 400.
 	ConflictResolution *CreateBundleVersionParamsConflictResolution `form:"conflict_resolution,omitempty" json:"conflict_resolution,omitempty"`
 
-	// FailFast Optional query parameter. Whether to stop at the first source that fails. Defaults to `true`.
+	// FailFast Optional query parameter. Whether to stop at the first source that fails. When `false`, each source that fails is an entry of the answer's `errors`. Defaults to `true`.
 	FailFast *bool `form:"fail_fast,omitempty" json:"fail_fast,omitempty"`
 
 	// Project Optional query parameter. The project that owns the release bundle. It selects the storing repository `<project>-release-bundles-v2`; absent or `default` selects `release-bundles-v2`.

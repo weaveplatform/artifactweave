@@ -569,10 +569,11 @@ func TestUnitLifecycleStatus(t *testing.T) {
 	wantAnswer(t, err, http.StatusInternalServerError, "internal error")
 }
 
-// TestUnitLifecycleCreateBindingError: the two refusals a create gets while
-// its request is bound have the captured text and its form; a body that is
-// too large or too slow, a typed refusal, any other error and every other
-// route's errors reach the next handler unchanged.
+// TestUnitLifecycleCreateBindingError: the refusal a create gets while its
+// request is bound, for a body that is not JSON, has the captured text; a
+// body that is too large or too slow, a typed refusal, a parameter's error,
+// any other error and every other route's errors reach the next handler
+// unchanged.
 func TestUnitLifecycleCreateBindingError(t *testing.T) {
 	var seen error
 	handler := CreateBindingError(func(_ http.ResponseWriter, _ *http.Request, err error) { seen = err })
@@ -592,9 +593,6 @@ func TestUnitLifecycleCreateBindingError(t *testing.T) {
 		text   string
 	}{
 		"a body that is not JSON": {decode, 400, "An error has occurred while attempting to parse the sent JSON"},
-		"async":                   {format("async"), 400, "Bad request: [`The 'async' must be true or false`]"},
-		"fail_fast":               {format("fail_fast"), 400, "Bad request: [`The 'fail_fast' must be true or false`]"},
-		"dry_run":                 {format("dry_run"), 400, "Bad request: [`The 'dry_run' must be true or false`]"},
 	} {
 		handler(httptest.NewRecorder(), create, c.err)
 		var got *apierror.Error
@@ -604,7 +602,7 @@ func TestUnitLifecycleCreateBindingError(t *testing.T) {
 	}
 	for name, err := range map[string]error{
 		"a body too large": tooLarge, "a body too slow": tooSlow, "a typed refusal": typed,
-		"another parameter": format("project"), "another failure": other,
+		"another parameter": format("project"), "a boolean parameter": format("async"), "another failure": other,
 	} {
 		handler(httptest.NewRecorder(), create, err)
 		if !errors.Is(seen, err) || errors.Is(seen, errMalformedJSON) {
@@ -627,18 +625,20 @@ func TestUnitLifecycleCreateBindingError(t *testing.T) {
 	if !errors.Is(seen, errMalformedJSON) {
 		t.Errorf("the create route with a trailing slash: %v", seen)
 	}
-	// An update is bound as a create is, and a finalize has its async.
+	// An update is bound as a create is. A finalize and a delete of a
+	// version read no body here, so nothing of theirs is rewritten.
 	update := httptest.NewRequest(http.MethodPatch, "/lifecycle/api/v2/release_bundle", nil)
 	handler(httptest.NewRecorder(), update, decode)
 	if !errors.Is(seen, errMalformedJSON) {
 		t.Errorf("an update that is not JSON: %v", seen)
 	}
-	finalize := httptest.NewRequest(http.MethodPost, "/lifecycle/api/v2/release_bundle/app/1/finalize", nil)
-	for _, r := range []*http.Request{update, finalize} {
-		handler(httptest.NewRecorder(), r, format("async"))
-		var got *apierror.Error
-		if !errors.As(seen, &got) || got.Status != http.StatusBadRequest || got.Message != "Bad request: [`The 'async' must be true or false`]" {
-			t.Errorf("%s %s with a bad async: %v", r.Method, r.URL.Path, seen)
+	for _, r := range []*http.Request{
+		httptest.NewRequest(http.MethodPost, "/lifecycle/api/v2/release_bundle/app/1/finalize", nil),
+		httptest.NewRequest(http.MethodDelete, "/lifecycle/api/v2/release_bundle/records/app/1", nil),
+	} {
+		handler(httptest.NewRecorder(), r, decode)
+		if !errors.Is(seen, decode) || errors.Is(seen, errMalformedJSON) {
+			t.Errorf("%s %s: the error reached the next handler as %v", r.Method, r.URL.Path, seen)
 		}
 	}
 }

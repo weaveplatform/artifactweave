@@ -764,7 +764,7 @@ paths:
           schema:
             default: true
             type: boolean
-        - description: Optional query parameter. Whether to stop at the first source that fails. Defaults to `true`.
+        - description: Optional query parameter. Whether to stop at the first source that fails. When `false`, each source that fails is an entry of the answer's `errors`. Defaults to `true`.
           in: query
           name: fail_fast
           required: false
@@ -891,7 +891,7 @@ paths:
               - automatic
               - manual
             type: string
-        - description: Optional query parameter. Whether to stop at the first source that fails. Defaults to `true`.
+        - description: Optional query parameter. Whether to stop at the first source that fails. When `false`, each source that fails is an entry of the answer's `errors`. Defaults to `true`.
           in: query
           name: fail_fast
           required: false

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -88,9 +89,10 @@ type SourceArtifact struct{ Path, SHA256 string }
 
 // SourceFailure is a request whose sources cannot make a version: a source
 // that names nothing usable, or two that supply one path when the request
-// asked to be told. Messages holds one text for each failure, which a failed
-// create keeps on its version; the error itself answers with the
-// first failure's status and every text.
+// asked to be told. Messages is what a failed create keeps on its version:
+// one text, the failure's own when there is one and otherwise each with its
+// status before it, "[404] …; [400] …", as captured. The error itself
+// answers with the first failure's status and one entry for each failure.
 type SourceFailure struct {
 	Messages []string
 	refusal  *apierror.Error
@@ -103,24 +105,53 @@ func (f *SourceFailure) Unwrap() error { return f.refusal }
 
 // failures collects the failing sources of one request.
 type failures struct {
-	status int
-	texts  []string
+	found []*apierror.Error
+	// ended is set by a failure that is answered alone.
+	ended bool
 }
 
 func (f *failures) add(status int, text string) {
-	if len(f.texts) == 0 {
-		f.status = status
+	if !f.ended {
+		f.found = append(f.found, apierror.New(status, text))
 	}
-	f.texts = append(f.texts, text)
 }
 
-// err is nil when no source failed. The texts are joined by "; " under the
-// first failure's status: JFrog documents only that they are collected.
+// alone records a failure that ends the request and is answered without
+// any other, whatever fail_fast says: a named file or a build that is not
+// there, as captured. Failures collected before it are dropped, and none
+// is taken after it.
+func (f *failures) alone(status int, text string) {
+	if !f.ended {
+		f.found, f.ended = []*apierror.Error{apierror.New(status, text)}, true
+	}
+}
+
+// count is how many failures there are.
+func (f *failures) count() int { return len(f.found) }
+
+// done reports whether no more sources are to be read: after a failure
+// that is answered alone, and after any failure when failFast is set.
+func (f *failures) done(failFast bool) bool {
+	return f.ended || failFast && len(f.found) > 0
+}
+
+// err is nil when no source failed. The answer has the first failure's
+// status and one entry for each failure, as captured for failures of one
+// status.
 func (f *failures) err() error {
-	if len(f.texts) == 0 {
+	if len(f.found) == 0 {
 		return nil
 	}
-	return &SourceFailure{Messages: f.texts, refusal: apierror.New(f.status, strings.Join(f.texts, "; "))}
+	first := *f.found[0]
+	if len(f.found) == 1 {
+		return &SourceFailure{Messages: []string{first.Message}, refusal: &first}
+	}
+	first.More = f.found[1:]
+	texts := make([]string, 0, len(f.found))
+	for _, e := range f.found {
+		texts = append(texts, "["+strconv.Itoa(e.Status)+"] "+e.Message)
+	}
+	return &SourceFailure{Messages: []string{strings.Join(texts, "; ")}, refusal: &first}
 }
 
 const textNoArtifacts = "Source artifacts not found"
@@ -185,7 +216,7 @@ func (s Service) Resolve(ctx context.Context, in SourceRequest) ([]model.Version
 		if err != nil {
 			return nil, nil, err
 		}
-		if in.FailFast && len(failed.texts) > 0 {
+		if failed.done(in.FailFast) {
 			return nil, nil, failed.err()
 		}
 		sources = append(sources, source)
@@ -245,15 +276,15 @@ func (s Service) resolveItem(
 		files := make([]artifactsapi.BundleSource, 0, len(item.Artifacts))
 		for _, a := range item.Artifacts {
 			source.Artifacts = append(source.Artifacts, strings.TrimPrefix(a.Path, "/"))
-			before := len(failed.texts)
+			before := failed.count()
 			f, err := s.file(ctx, a, failed)
 			if err != nil {
 				return nil, Source{}, err
 			}
-			if len(failed.texts) > before {
-				if in.FailFast {
-					return nil, source, nil
-				}
+			if failed.done(in.FailFast) {
+				return nil, source, nil
+			}
+			if failed.count() > before {
 				continue
 			}
 			files = append(files, f)
@@ -302,7 +333,7 @@ func (s Service) builds(
 		run := ref.Name + "/" + ref.Number
 		switch {
 		case errors.Is(err, kernel.ErrNotFound):
-			failed.add(http.StatusNotFound, "Release Bundle source build not found: "+run)
+			failed.alone(http.StatusNotFound, textNoBuild(in.Project, ref))
 		case err != nil:
 			return nil, Source{}, err //nolint:wrapcheck // the port names the build
 		case len(b.Missing) > 0:
@@ -320,11 +351,31 @@ func (s Service) builds(
 			})
 			files = append(files, b.Files...)
 		}
-		if in.FailFast && len(failed.texts) > 0 {
+		if failed.done(in.FailFast) {
 			return nil, source, nil
 		}
 	}
 	return plain(files), source, nil
+}
+
+// textNoBuild is the captured answer for a build that is not there. The
+// repository is the one the request named or the one its project implies,
+// and started reads "null" for the latest run, as captured; a named start
+// is told in the build-info form, which was not observed.
+func textNoBuild(project string, ref SourceBuildRef) string {
+	repository := ref.Repository
+	switch {
+	case repository != "":
+	case project == "" || project == DefaultProject:
+		repository = "artifactory-build-info"
+	default:
+		repository = project + "-build-info"
+	}
+	started := "null"
+	if !ref.Started.IsZero() {
+		started = ref.Started.UTC().Format("2006-01-02T15:04:05.000-0700")
+	}
+	return "Build not found, name: " + ref.Name + ", number: " + ref.Number + ", repository: " + repository + ", started: " + started
 }
 
 // bundles reads the versions a release bundles source names: each one's
@@ -350,7 +401,7 @@ func (s Service) bundles(
 			if status == model.VersionDraft {
 				failed.add(http.StatusBadRequest, "Cannot use a draft Release Bundle as a source bundle: "+key.String())
 			} else {
-				failed.add(http.StatusNotFound, "Release Bundle source version not found: "+key.String())
+				failed.add(http.StatusNotFound, "Input source not found: "+key.String())
 			}
 			if failFast {
 				return nil, source, nil
@@ -469,7 +520,7 @@ func (s Service) packages(
 				out = append(out, candidate{file: f, packageName: p.Name, packageVersion: p.Version})
 			}
 		}
-		if failFast && len(failed.texts) > 0 {
+		if failed.done(failFast) {
 			return nil, source, nil
 		}
 	}
@@ -516,7 +567,7 @@ func (s Service) file(ctx context.Context, a SourceArtifact, failed *failures) (
 	switch {
 	case errors.Is(err, kernel.ErrNotFound):
 		// Also a file the caller may not read: it answers as a missing one.
-		failed.add(http.StatusNotFound, textNotFound(repository, path))
+		failed.alone(http.StatusNotFound, textNotFound(repository, path))
 		return artifactsapi.BundleSource{}, nil
 	case errors.Is(err, kernel.ErrInvalid):
 		failed.add(http.StatusBadRequest, textNotSource(repository, path))
@@ -601,7 +652,7 @@ func settle(found []candidate, manual, failFast bool, failed *failures) []candid
 			if held.file.Created.After(c.file.Created) {
 				winner, loser = held, c
 			}
-			if !failFast || len(failed.texts) == 0 {
+			if !failed.done(failFast) {
 				failed.add(http.StatusBadRequest,
 					"Conflicting source artifacts: multiple source repositories for the same package type and path: "+
 						winner.file.Repository+"/"+p.path+" vs "+loser.file.Repository+"/"+p.path)

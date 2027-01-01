@@ -280,8 +280,8 @@ func TestUnitBundleV2ResolveDraftSource(t *testing.T) {
 	_, err := resolve(true, Filters{}, ref("1.0.0"), ref("8.0.0"))
 	wantRefusal(t, "a draft as a source", err, http.StatusBadRequest, isDraft)
 	_, err = resolve(false, Filters{}, ref("1.0.0"), ref("8.0.0"))
-	wantRefusal(t, "a draft and an unknown version", err, http.StatusBadRequest,
-		isDraft+"; Release Bundle source version not found: release-bundles-v2/app/8.0.0")
+	const unknown = "Input source not found: release-bundles-v2/app/8.0.0"
+	wantFailures(t, "a draft and an unknown version", err, "[400] "+isDraft+"; [404] "+unknown, entry{400, isDraft}, entry{404, unknown})
 
 	whole := artifacts("2.0.0", "libs-local/app/a.txt", "libs-local/app/b.txt")
 	whole.Wait = true
