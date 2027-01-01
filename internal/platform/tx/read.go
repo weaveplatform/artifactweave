@@ -19,9 +19,19 @@ type ReadRunner interface {
 	// of the same store it joins it, so fn reads that transaction's own
 	// writes, and what the transaction holds stays held until it ends.
 	//
-	// fn must not write. A nested Tx and a statement that changes rows fail
-	// with ErrReadOnly; a nested ReadTx joins. An error fn returns is
-	// returned as Runner's Tx returns it, and fails the joined transaction
-	// under the same rules.
+	// fn must not write. A nested Tx fails with ErrReadOnly, and so does a
+	// statement run through the SQL stores' Exec helpers; a nested ReadTx
+	// joins. Not every write can be told from a read, so these are not refused
+	// with ErrReadOnly:
+	//
+	//   - In memory a write made through Do returns nil. A root ReadTx undoes it
+	//     when fn ends; joined to a transaction it stays, as that transaction's.
+	//   - A query that writes and returns rows, such as INSERT ... RETURNING
+	//     through Q, fails with the driver's own error in a root ReadTx on
+	//     SQLite. On PostgreSQL, or joined to a transaction on SQLite, it runs
+	//     and commits with the transaction.
+	//
+	// An error fn returns is returned as Runner's Tx returns it, and fails the
+	// joined transaction under the same rules.
 	ReadTx(ctx context.Context, fn func(ctx context.Context) error) error
 }

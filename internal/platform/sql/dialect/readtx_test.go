@@ -3,13 +3,32 @@ package dialect_test
 import (
 	"context"
 	"database/sql"
+	"database/sql/driver"
 	"errors"
 	"path/filepath"
+	"sync/atomic"
 	"testing"
+
+	"modernc.org/sqlite"
 
 	"github.com/weaveplatform/artifactweave/internal/platform/sql/dialect"
 	platformtx "github.com/weaveplatform/artifactweave/internal/platform/tx"
 )
+
+// queryHook is what the SQL function query_hook calls, for a test that acts
+// while a query runs. The function is registered before any test opens a
+// connection, because a connection has only the functions it opened with.
+var queryHook = func() *atomic.Pointer[context.CancelFunc] {
+	var hook atomic.Pointer[context.CancelFunc]
+	sqlite.MustRegisterScalarFunction("query_hook", 1,
+		func(*sqlite.FunctionContext, []driver.Value) (driver.Value, error) {
+			if f := hook.Load(); f != nil {
+				(*f)()
+			}
+			return int64(1), nil
+		})
+	return &hook
+}()
 
 // openWAL opens a database as the server's SQLite driver does where ReadTx
 // depends on it: in WAL mode, with transactions that begin IMMEDIATE.
@@ -169,6 +188,31 @@ func TestAccReadTxLeavesAWritableConnection(t *testing.T) {
 			if err := s.ReadTx(ctx, func(context.Context) error { cancel(); return nil }); !errors.Is(err, context.Canceled) {
 				t.Errorf("ReadTx = %v; want the cancellation", err)
 			}
+		},
+		"cancelled during a query": func(t *testing.T, s *dialect.Store) {
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			queryHook.Store(&cancel)
+			defer queryHook.Store(nil)
+			// The query has no end of its own, so only the cancellation, which
+			// it makes from its first row, can end it.
+			if err := s.ReadTx(ctx, func(ctx context.Context) error {
+				var n int
+				return s.Q(ctx).QueryRowContext(ctx, `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n)
+					SELECT COUNT(*) FROM n WHERE query_hook(i)`).Scan(&n)
+			}); err == nil || ctx.Err() == nil {
+				t.Errorf("ReadTx = %v, context %v; want the query cancelled", err, ctx.Err())
+			}
+		},
+		"begin fails": func(t *testing.T, s *dialect.Store) {
+			// The connection is already in a transaction, so it takes the
+			// pragma and then refuses BEGIN.
+			mustExec(t, s.DB(), "BEGIN")
+			err := s.ReadTx(t.Context(), func(context.Context) error { t.Error("the function ran"); return nil })
+			if !errors.Is(err, dialect.ErrTransaction) {
+				t.Errorf("ReadTx = %v; want ErrTransaction", err)
+			}
+			mustExec(t, s.DB(), "ROLLBACK")
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
