@@ -287,7 +287,9 @@ components:
           type: boolean
         environments:
           description: Optional within this object. Environments the repository belongs to, for example DEV or PROD.
-            Mandatory when projectKey is set; a repository may belong to several environments. An administrator's read
+            A repository of a project may name the global environments and the project's own, and gets DEV when it
+            names none. A repository of no project may name the global environments only, and has none when it names
+            none (decision 0013). A repository may belong to several environments. An administrator's read
             lists none as an empty array rather than leaving the field out.
           items:
             description: Optional within this object. An environment name.
@@ -773,7 +775,9 @@ components:
           type: boolean
         environments:
           description: Optional within this object. Environments the repository belongs to, for example DEV or PROD.
-            Mandatory when projectKey is set; a repository may belong to several environments. An administrator's read
+            A repository of a project may name the global environments and the project's own, and gets DEV when it
+            names none. A repository of no project may name the global environments only, and has none when it names
+            none (decision 0013). A repository may belong to several environments. An administrator's read
             lists none as an empty array rather than leaving the field out.
           items:
             description: Optional within this object. An environment name.
@@ -1479,7 +1483,9 @@ components:
           type: boolean
         environments:
           description: Optional within this object. Environments the repository belongs to, for example DEV or PROD.
-            Mandatory when projectKey is set; a repository may belong to several environments. An administrator's read
+            A repository of a project may name the global environments and the project's own, and gets DEV when it
+            names none. A repository of no project may name the global environments only, and has none when it names
+            none (decision 0013). A repository may belong to several environments. An administrator's read
             lists none as an empty array rather than leaving the field out.
           items:
             description: Optional within this object. An environment name.
@@ -2716,7 +2722,9 @@ components:
           type: boolean
         environments:
           description: Optional within this object. Environments the repository belongs to, for example DEV or PROD.
-            Mandatory when projectKey is set; a repository may belong to several environments. An administrator's read
+            A repository of a project may name the global environments and the project's own, and gets DEV when it
+            names none. A repository of no project may name the global environments only, and has none when it names
+            none (decision 0013). A repository may belong to several environments. An administrator's read
             lists none as an empty array rather than leaving the field out.
           items:
             description: Optional within this object. An environment name.

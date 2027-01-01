@@ -32,12 +32,29 @@ quota warns and blocks at the documented thresholds.
 Global and project environments live in the Access API with the documented endpoints;
 a repository's `environments` field follows Artifactory's project rule.
 
-- **Outside a project** (no `projectKey`), `environments` is ignored, and none are stored.
-  Sources:
-  - JFrog's repository configuration spec marks the field "Mandatory when assigning
-    repository to a project".
-  - terraform-provider-artifactory's guide says it "is ignored by Artifactory, if the
-    repository is not assigned to an existing project".
+- **Outside a project** (no `projectKey`), a repository keeps the `environments` it is given.
+  Captured on JFrog 7.184.0, which replaces the first form of this rule (ignored, none
+  stored), taken from two documents the capture contradicts:
+  - A create, an update and a read of a local, a remote and a virtual repository store and
+    return the list, several names included.
+  - Only a global environment can be named: DEV, PROD or a custom global one. Another name,
+    a project's own environment and an empty name answer 400
+    `Undefined environment '<name>' in the project 'default'` and write nothing.
+  - No list and an empty list store none: there is no DEV default outside a project. An
+    update without the member keeps the stored list, and an update with an empty list clears
+    it.
+  - Attaching the repository to a project keeps its environments.
+  - Deleting a global environment such a repository names is refused, and renaming one
+    renames it in the repository.
+  - These environments say where a release bundle of no project is promoted to
+    ([research 47](../47-release-lifecycle.md#promotion)). They give nobody a permission: a
+    project's roles apply inside the project, and a repository of no project that is shared
+    with a project is matched by that project's roles as one without environments **[I]**.
+  - Leaving a project, by a detach or an update that clears `projectKey`, keeps the global
+    environments and drops the project's own, which name nothing outside the project
+    **[I]**. JFrog shows an internal name in their place, a fault that is not copied.
+    Deleting a project still clears the environments of its repositories **[I]**.
+  - Repositories stored before this rule have none, so nothing is migrated.
 - **In a project:**
   - An empty list becomes `["DEV"]`, Artifactory's default on assignment. `repo.Validate`
     therefore no longer requires the list when `projectKey` is set.
@@ -47,11 +64,14 @@ a repository's `environments` field follows Artifactory's project rule.
     (terraform-provider-project, `resource_project_environment.go`).
 - **Case and spelling:** names compare without regard to case and are stored in the
   environment's own spelling, so rename and delete find every repository that uses one.
+  JFrog compares with regard to case, at least outside a project, where `dev` is refused
+  with the 400 above: the rule here stays one rule for both **[I]**.
 - **Where it applies:** create, update, the batch endpoints and the descriptor, all through
   `repos.CheckEnvironments`.
 - **Unknown names:** an unknown entry answers 400 and writes nothing. The message,
   "Undefined environment 'X' in the project 'P'", is the one captured from JFrog
-  ([research 47](../47-release-lifecycle.md#stages-and-lifecycle)).
+  ([research 47](../47-release-lifecycle.md#stages-and-lifecycle)); outside a project `P` is
+  `default`.
 
 **Global roles and environments** (`/access/api/v1/roles`, `/access/api/v1/environments`,
 issue #77, `internal/access/core/roles`):

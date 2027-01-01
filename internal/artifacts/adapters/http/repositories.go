@@ -1199,6 +1199,11 @@ func (s ArtifactoryAPI) checkReferences(
 	if err := repos.CheckKeypairs(ctx, s.cfg.Access.Keys, *c); err != nil {
 		return nil, fmt.Errorf("repositories: %w", err)
 	}
+	if stored != nil {
+		if err := repos.LeaveProject(ctx, s.cfg.Access.Projects, *stored, c); err != nil {
+			return nil, fmt.Errorf("repositories: %w", err)
+		}
+	}
 	if err := repos.CheckEnvironments(ctx, s.cfg.Access.Projects, c); err != nil {
 		return nil, fmt.Errorf("repositories: %w", err)
 	}

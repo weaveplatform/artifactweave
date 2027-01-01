@@ -971,8 +971,10 @@ func TestUnitCheckEnvironments(t *testing.T) {
 		c        repo.Config
 		expected string
 	}{
-		"outside a project, ignored": {
-			repo.Config{Key: "r", Environments: []string{"nope", "DEV"}}, "",
+		"outside a project, no list stores none":       {repo.Config{Key: "r"}, ""},
+		"outside a project, an empty list stores none": {repo.Config{Key: "r", Environments: []string{}}, ""},
+		"outside a project, built-in and global, any case, once each": {
+			repo.Config{Key: "r", Environments: []string{"prod", "qa", "DEV", "PROD"}}, "PROD,QA,DEV",
 		},
 		"a project without a list gets DEV": {repo.Config{Key: "r", ProjectKey: "proj"}, "DEV"},
 		"built-in and global, any case, once each": {
@@ -1002,6 +1004,10 @@ func TestUnitCheckEnvironments(t *testing.T) {
 			"proj", "stage", "Undefined environment 'stage' in the project 'proj'",
 		},
 		"another project's": {"ghost", "proj-stage", "Undefined environment 'proj-stage' in the project 'ghost'"},
+		// Outside a project the refusal names the project "default".
+		"outside a project, unknown":         {"", "nope", "Undefined environment 'nope' in the project 'default'"},
+		"outside a project, a project's own": {"", "proj-stage", "Undefined environment 'proj-stage' in the project 'default'"},
+		"outside a project, an empty name":   {"", "", "Undefined environment '' in the project 'default'"},
 	} {
 		c := repo.Config{Key: "r", ProjectKey: tc.project, Environments: []string{"DEV", tc.environment}}
 		if _, err := check(c); err == nil || err.Error() != tc.want {
@@ -1016,5 +1022,64 @@ func TestUnitCheckEnvironments(t *testing.T) {
 			!strings.Contains(err.Error(), "boom") {
 			t.Errorf("store failure for %q: %v", scope, err)
 		}
+	}
+	loose := repo.Config{Key: "r", Environments: []string{"DEV"}}
+	if err := CheckEnvironments(ctx, failingProjects{projects, ""}, &loose); err == nil || !strings.Contains(err.Error(), "boom") {
+		t.Errorf("store failure outside a project: %v", err)
+	}
+	// Without the projects port the two built-in environments are known.
+	bare := repo.Config{Key: "r", Environments: []string{"prod"}}
+	if err := CheckEnvironments(ctx, nil, &bare); err != nil || !slices.Equal(bare.Environments, []string{"PROD"}) {
+		t.Errorf("without the projects port: %v, %v", bare.Environments, err)
+	}
+	bare.Environments = []string{"QA"}
+	if err := CheckEnvironments(ctx, nil, &bare); err == nil {
+		t.Error("a custom environment is known without the projects port")
+	}
+}
+
+// TestUnitLeaveProject: an update that takes a repository out of its
+// project drops the environments it had that are not global and keeps the
+// global ones; a name the update adds is left for CheckEnvironments to
+// judge, and every other update is left alone.
+func TestUnitLeaveProject(t *testing.T) {
+	ctx := context.Background()
+	projects := &accessapitest.Projects{
+		Global:   []string{"QA"},
+		Projects: map[string]accessapitest.Project{"proj": {Environments: []string{"stage"}}},
+	}
+	stored := repo.Config{Key: "r", ProjectKey: "proj", Environments: []string{"proj-stage", "QA", "PROD"}}
+	for name, tc := range map[string]struct {
+		stored, updated repo.Config
+		want            []string
+	}{
+		"leaving": {stored, repo.Config{Key: "r", Environments: []string{"proj-stage", "QA", "PROD"}}, []string{"QA", "PROD"}},
+		"leaving, in another case": {
+			stored, repo.Config{Key: "r", Environments: []string{"PROJ-STAGE", "qa"}}, []string{"qa"},
+		},
+		"leaving with a name of its own": {
+			stored, repo.Config{Key: "r", Environments: []string{"proj-other", "DEV"}}, []string{"proj-other", "DEV"},
+		},
+		"leaving with none": {stored, repo.Config{Key: "r"}, nil},
+		"staying": {
+			stored, repo.Config{Key: "r", ProjectKey: "proj", Environments: []string{"proj-stage"}}, []string{"proj-stage"},
+		},
+		"moving to another project": {
+			stored, repo.Config{Key: "r", ProjectKey: "other", Environments: []string{"proj-stage"}}, []string{"proj-stage"},
+		},
+		"never in a project": {
+			repo.Config{Key: "r", Environments: []string{"proj-stage"}},
+			repo.Config{Key: "r", Environments: []string{"proj-stage"}},
+			[]string{"proj-stage"},
+		},
+	} {
+		c := tc.updated
+		if err := LeaveProject(ctx, projects, tc.stored, &c); err != nil || !slices.Equal(c.Environments, tc.want) {
+			t.Errorf("%s: %v, %v; want %v", name, c.Environments, err, tc.want)
+		}
+	}
+	c := repo.Config{Key: "r", Environments: []string{"proj-stage"}}
+	if err := LeaveProject(ctx, failingProjects{projects, ""}, stored, &c); err == nil || !strings.Contains(err.Error(), "boom") {
+		t.Errorf("store failure: %v", err)
 	}
 }

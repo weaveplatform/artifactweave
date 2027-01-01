@@ -452,6 +452,33 @@ func TestUnitRepositoriesCheckEnvironments(t *testing.T) {
 	}
 	sameError(t, NewRepositories(world(t), testKeys, failing).CheckEnvironments(ctx, &got),
 		CheckEnvironments(ctx, failing, &want), errBoom)
+
+	// A repository that leaves its project: the stored one is read by key,
+	// and the project's own environments go with the project.
+	db := world(t)
+	owned := repo.Config{Key: "proj-owned", Class: repo.Local, ProjectKey: "proj", Environments: []string{"proj-stage", "QA"}}
+	if err := db.Repos().Create(ctx, *repo.Defaults(&owned)); err != nil {
+		t.Fatal(err)
+	}
+	leaving := repo.Config{Key: "proj-owned", Environments: []string{"proj-stage", "QA"}}
+	if err := bound(db).CheckEnvironments(ctx, &leaving); err != nil || strings.Join(leaving.Environments, ",") != "QA" {
+		t.Fatalf("leaving the project: %v, %v", leaving.Environments, err)
+	}
+	// One that was never in a project is refused the same name.
+	loose := repo.Config{Key: "libs", Environments: []string{"proj-stage"}}
+	if err := bound(db).CheckEnvironments(ctx, &loose); err == nil ||
+		err.Error() != "Undefined environment 'proj-stage' in the project 'default'" {
+		t.Fatalf("a project's environment outside the project: %v", err)
+	}
+	broken := sourceFailStore{Store: db, key: "proj-owned", err: errBoom}
+	if err := bound(broken).CheckEnvironments(ctx, &leaving); !errors.Is(err, errBoom) {
+		t.Fatalf("a failed read of the stored repository: %v", err)
+	}
+	if err := NewRepositories(db, testKeys, failing).CheckEnvironments(ctx, &repo.Config{
+		Key: "proj-owned", Environments: []string{"proj-stage"},
+	}); !errors.Is(err, errBoom) {
+		t.Fatalf("a failed read of the global environments: %v", err)
+	}
 }
 
 func TestUnitRepositoriesMerge(t *testing.T) {

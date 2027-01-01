@@ -151,17 +151,19 @@ type Repositories interface {
 	// is wrapped as "repos: key pair <name>: %w".
 	CheckKeypairs(ctx context.Context, c repo.Config) error
 	// CheckEnvironments applies Artifactory's rule for a repository's
-	// environments (decision 0013) to c in place. Outside a project they are
-	// cleared, so none are stored. In a project an empty list becomes DEV,
-	// and every entry must be DEV, PROD, a global environment or one of the
-	// project's own, named "<projectKey>-<name>"; names compare without
+	// environments (decision 0013) to c in place. Every entry must be DEV,
+	// PROD or a global environment, and in a project it may also be one of
+	// the project's own, named "<projectKey>-<name>". In a project an empty
+	// list becomes DEV; outside one it stores none. Names compare without
 	// regard to case and are rewritten in the environment's own spelling,
-	// once each. It reads the environment names through access with ctx, and
+	// once each. When c takes the stored repository of its key out of its
+	// project, the environments it had that are not global are dropped
+	// first. It reads the environment names through access with ctx, and
 	// an unknown project is refused with a 400 apierror before binding.
-	// An unknown name answers a 400 apierror "Environment
-	// '<name>' does not exist"; an error reading the names is wrapped as
-	// "repos: global environments: %w" or "repos: environments of project
-	// <key>: %w".
+	// An unknown name answers a 400 apierror "Undefined environment
+	// '<name>' in the project '<key>'", the key being "default" outside a
+	// project; an error reading the names is wrapped as "repos: global
+	// environments: %w" or "repos: environments of project <key>: %w".
 	CheckEnvironments(ctx context.Context, c *repo.Config) error
 	// Merge merges an update body, patch, into stored with Artifactory's
 	// rules and returns the result, validated (repo.ValidateStored and

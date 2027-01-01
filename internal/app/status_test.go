@@ -710,7 +710,8 @@ func repositoryStatusRows() []statusCase {
 			`{"rclass":"virtual","packageType":"npm","repositories":["libs-local"]}`,
 			400,
 		},
-		{create, r + "/env-local", "admin", `{"rclass":"local","environments":["nope"]}`, 200},
+		{create, r + "/env-local", "admin", `{"rclass":"local","environments":["nope"]}`, 400},
+		{create, r + "/env-local", "admin", `{"rclass":"local","environments":["PROD"]}`, 200},
 		{"POST /access/api/v1/projects", "/access/api/v1/projects", "admin", `{"project_key":"proj","display_name":"Repository environment project"}`, 201},
 		{
 			create,

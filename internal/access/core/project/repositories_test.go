@@ -57,9 +57,24 @@ func TestUnitRepositoryBindingIsSynchronousAndDetachKeepsShares(t *testing.T) {
 	must(t, err)
 	a, err = s.RepositoryStatus(ctx, c.Key)
 	must(t, err)
-	if after.Key != c.Key || after.ProjectKey != "" || len(after.Environments) != 0 || a.ProjectKey != "" ||
+	// DEV, which the attach gave it, is global, so it outlives the project.
+	if after.Key != c.Key || after.ProjectKey != "" || !reflect.DeepEqual(after.Environments, []string{"DEV"}) || a.ProjectKey != "" ||
 		!a.SharedWithAll || !a.SharedReadOnly || !reflect.DeepEqual(a.SharedWith, []string{"gamma"}) {
 		t.Fatalf("detach must clear owner and keep standard shares: config=%+v status=%+v", after, a)
+	}
+	// A project's own environment does not: it names nothing outside it.
+	must(t, db.Projects().CreateEnvironment(ctx, model.Environment{Name: "QA"}))
+	must(t, db.Projects().CreateEnvironment(ctx, model.Environment{ProjectKey: "alpha", Name: "alpha-stage"}))
+	must(t, s.AttachRepository(ctx, c.Key, "alpha", false))
+	owned, err := db.Repos().Get(ctx, c.Key)
+	must(t, err)
+	owned.Environments = []string{"alpha-stage", "QA", "PROD"}
+	must(t, support.Repositories(db).Update(ctx, owned))
+	must(t, s.DetachRepository(ctx, c.Key))
+	after, err = db.Repos().Get(ctx, c.Key)
+	must(t, err)
+	if after.ProjectKey != "" || !reflect.DeepEqual(after.Environments, []string{"QA", "PROD"}) {
+		t.Fatalf("detach must keep the global environments alone: %+v", after)
 	}
 }
 
