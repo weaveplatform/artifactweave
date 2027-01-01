@@ -730,6 +730,7 @@
       "evidence_test.go",
       "foundation_test.go",
       "promote_test.go",
+      "promotion_concurrency_test.go",
       "promotion_evidence_test.go",
       "promotion_remove_test.go",
       "read_test.go",
