@@ -6871,7 +6871,7 @@ paths:
       x-oracle-source: https://docs.jfrog.com/governance/reference/updatelifecycle-1.md
   /api/v2/permissions:
     get:
-      description: Returns permissions as a cursor-paginated page. Without filters the page holds name and uri per permission. With user or group filters it holds only permissions that grant something to those principals, and expand=true then returns the full PermissionDetails instead of the name and uri pair. Requires a platform admin, a holder of the Manage Resources role or the system:permissions:r scope.
+      description: Returns permissions as a cursor-paginated page. Without filters the page holds name and uri per permission. With user or group filters it holds only permissions that grant something to those principals, and expand=true then returns the full PermissionDetails instead of the name and uri pair. Requires a platform admin or the system:permissions:r scope.
       operationId: getPermissions
       parameters:
         - description: Optional query parameter. The cursor from the previous page; omitted starts at the first page.
@@ -6946,7 +6946,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: The caller is neither an admin nor a Manage Resources holder, and does not hold system:permissions:r.
+          description: The caller is not an admin and does not hold system:permissions:r.
         '404':
           content:
             application/json:
@@ -6968,7 +6968,7 @@ paths:
         size: limit
       x-pagination-next: body:/cursor
     post:
-      description: Creates a permission in the Access v2 model and returns it with status 201. The /artifactory/api/security/permissions and /artifactory/api/v2/security/permissions endpoints are views of the same record. Every principal, repository and build target named in the body must exist, except the special targets ANY, ANY LOCAL, ANY REMOTE and ANY DISTRIBUTION. Requires a platform admin or a Manage Resources holder. An existing name answers 409.
+      description: Creates a permission in the Access v2 model and returns it with status 201. The /artifactory/api/security/permissions and /artifactory/api/v2/security/permissions endpoints are views of the same record. Every principal, repository and build target named in the body must exist, except the special targets ANY, ANY LOCAL, ANY REMOTE and ANY DISTRIBUTION. Requires a platform admin. An existing name answers 409.
       operationId: createPermission
       requestBody:
         content:
@@ -7001,7 +7001,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: The caller is neither a platform admin nor a Manage Resources holder.
+          description: The caller is not a platform admin.
         '409':
           content:
             application/json:
@@ -7021,7 +7021,7 @@ paths:
       x-cost: expensive
   /api/v2/permissions/{permissionName}:
     delete:
-      description: Removes the permission and every grant it carried. Requires a platform admin or a Manage Resources holder. Answers 204 with no body.
+      description: Removes the permission and every grant it carried. Requires a platform admin. Answers 204 with no body.
       operationId: deletePermission
       parameters:
         - $ref: '#/components/parameters/permissionName'
@@ -7045,7 +7045,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: The caller is neither a platform admin nor a Manage Resources holder.
+          description: The caller is not a platform admin.
         '404':
           content:
             application/json:
@@ -7064,7 +7064,7 @@ paths:
         - path:permissionName
       x-cost: expensive
     get:
-      description: Returns the full permission document. Requires a platform admin, a Manage Resources holder, the system:permissions:r scope, or MANAGE on every resource of the permission.
+      description: Returns the full permission document. Requires a platform admin, the system:permissions:r scope, or MANAGE on every resource of the permission.
       operationId: getPermissionDetails
       parameters:
         - $ref: '#/components/parameters/permissionName'
@@ -7110,7 +7110,7 @@ paths:
       x-cost: ordinary
   /api/v2/permissions/{permissionName}/{resourceType}:
     delete:
-      description: Removes the section for the resource type; the permission itself stays, even when it ends up with no sections. Requires a platform admin or a Manage Resources holder. Answers 204 with no body.
+      description: Removes the section for the resource type; the permission itself stays, even when it ends up with no sections. Requires a platform admin. Answers 204 with no body.
       operationId: deletePermissionResource
       parameters:
         - $ref: '#/components/parameters/permissionName'
@@ -7135,7 +7135,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: The caller is neither a platform admin nor a Manage Resources holder.
+          description: The caller is not a platform admin.
         '404':
           content:
             application/json:
@@ -7155,7 +7155,7 @@ paths:
         - path:resourceType
       x-cost: expensive
     get:
-      description: Returns the actions and targets of a single resource type within the permission. A permission that has no section for the type answers 404. Requires a platform admin or a Manage Resources holder.
+      description: Returns the actions and targets of a single resource type within the permission. A permission that has no section for the type answers 404. Requires a platform admin.
       operationId: getPermissionResource
       parameters:
         - $ref: '#/components/parameters/permissionName'
@@ -7184,7 +7184,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: The caller is neither a platform admin nor a Manage Resources holder.
+          description: The caller is not a platform admin.
         '404':
           content:
             application/json:
@@ -7201,7 +7201,7 @@ paths:
       x-idempotency: safe
       x-cost: ordinary
     patch:
-      description: 'Merges the body into the existing section: principals and targets present in the body replace their stored counterparts, others stay. To remove a principal or target use PUT with the full section. Requires a platform admin or a Manage Resources holder.'
+      description: 'Merges the body into the existing section: principals and targets present in the body replace their stored counterparts, others stay. To remove a principal or target use PUT with the full section. Requires a platform admin.'
       operationId: updatePermissionResource
       parameters:
         - $ref: '#/components/parameters/permissionName'
@@ -7237,7 +7237,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: The caller is neither a platform admin nor a Manage Resources holder.
+          description: The caller is not a platform admin.
         '404':
           content:
             application/json:
@@ -7257,7 +7257,7 @@ paths:
         - path:resourceType
       x-cost: expensive
     put:
-      description: Replaces the whole actions and targets section for the resource type, creating the section when the permission did not have one. Grants and targets not in the body are dropped. Requires a platform admin or a Manage Resources holder.
+      description: Replaces the whole actions and targets section for the resource type, creating the section when the permission did not have one. Grants and targets not in the body are dropped. Requires a platform admin.
       operationId: replacePermissionResource
       parameters:
         - $ref: '#/components/parameters/permissionName'
@@ -7293,7 +7293,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: The caller is neither a platform admin nor a Manage Resources holder.
+          description: The caller is not a platform admin.
         '404':
           content:
             application/json:
@@ -8847,7 +8847,7 @@ components:
           type: string
         manage_resources:
           default: false
-          description: Optional within this object. Manage Resources role for the group's members, who may list, read, create, replace and delete every permission through the permission APIs, under a token only while its scope acts through this group. It grants nothing else. Defaults to false.
+          description: Optional within this object. Manage Resources role for the group's members, who may read the whole configuration of every repository, under a token only while its scope acts through this group. It grants nothing else. Defaults to false.
           type: boolean
         manage_webhook:
           default: false
@@ -8897,7 +8897,7 @@ components:
           description: Optional within this object. The external identifier.
           type: string
         manage_resources:
-          description: Optional within this object. Manage Resources role for the group's members, who may list, read, create, replace and delete every permission through the permission APIs, under a token only while its scope acts through this group. It grants nothing else.
+          description: Optional within this object. Manage Resources role for the group's members, who may read the whole configuration of every repository, under a token only while its scope acts through this group. It grants nothing else.
           type: boolean
         manage_webhook:
           description: Optional within this object. Webhook management right.
@@ -8995,7 +8995,7 @@ components:
           description: Optional within this object. External identifier.
           type: string
         manage_resources:
-          description: Optional within this object. Manage Resources role for the group's members, who may list, read, create, replace and delete every permission through the permission APIs, under a token only while its scope acts through this group. It grants nothing else.
+          description: Optional within this object. Manage Resources role for the group's members, who may read the whole configuration of every repository, under a token only while its scope acts through this group. It grants nothing else.
           type: boolean
         manage_webhook:
           description: Optional within this object. Webhook management right.
@@ -10916,7 +10916,7 @@ components:
           description: Optional within this object. Xray reports right. Stored and echoed; no effect.
           type: boolean
         resources_manager:
-          description: Optional within this object. Manage Resources role, with which the user may list, read, create, replace and delete every permission through the permission APIs, under a token only while its scope acts as the user. It grants nothing else.
+          description: Optional within this object. Manage Resources role, with which the user may read the whole configuration of every repository, under a token only while its scope acts as the user. It grants nothing else.
           type: boolean
         username:
           description: Required within this object. The login name. Stored lower-case; at most 255 characters; must not be admin or anonymous.
@@ -10978,7 +10978,7 @@ components:
           description: Optional within this object. Echo of the stored flag.
           type: boolean
         resources_manager:
-          description: Optional within this object. Manage Resources role, with which the user may list, read, create, replace and delete every permission through the permission APIs, under a token only while its scope acts as the user. It grants nothing else.
+          description: Optional within this object. Manage Resources role, with which the user may read the whole configuration of every repository, under a token only while its scope acts as the user. It grants nothing else.
           type: boolean
         status:
           description: Required within this object. Server-owned lifecycle state. locked is set by the user lock policy after repeated failed logins.
@@ -11114,7 +11114,7 @@ components:
           description: Optional within this object. Stored and echoed; no effect.
           type: boolean
         resources_manager:
-          description: Optional within this object. Manage Resources role, with which the user may list, read, create, replace and delete every permission through the permission APIs, under a token only while its scope acts as the user. It grants nothing else.
+          description: Optional within this object. Manage Resources role, with which the user may read the whole configuration of every repository, under a token only while its scope acts as the user. It grants nothing else.
           type: boolean
         watch_manager:
           description: Optional within this object. Stored and echoed; no effect.

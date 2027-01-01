@@ -71,8 +71,8 @@ type matrixPrincipal struct {
 	identity kernel.TokenIdentity
 	// admin: acts as an administrator.
 	admin bool
-	// resources: holds the Manage Resources role, which manages every
-	// permission and reaches nothing else (decision 0006).
+	// resources: holds the Manage Resources role, which reads every
+	// repository's configuration and reaches nothing else (decision 0006).
 	resources bool
 	grants    []matrixGrant
 	// excludes are the path suffixes its grants leave out, as a permission
@@ -102,8 +102,8 @@ var matrixPrincipals = []matrixPrincipal{
 	{name: "gadmin", user: "gadmin", admin: true, grants: []matrixGrant{{"*", "", allContent}}},
 	{name: "nobody", user: "nobody"},
 	// Manage Resources holders, through the user's flag and through a
-	// group's: they manage every permission, and hold no content and no
-	// other admin route.
+	// group's: they read every repository's configuration, and hold no
+	// content and no admin route.
 	{name: "resmgr", user: "resmgr", resources: true},
 	{name: "gresmgr", user: "gresmgr", resources: true},
 	// resmgr's token scoped to A, where it holds nothing: a scope of
@@ -386,14 +386,16 @@ func systemHolders(area string, want kernel.ScopeActions) rule {
 	}
 }
 
-// permissionManagers: an administrator or a holder of the Manage Resources
-// role, who may "create, edit, and delete permissions on any resource type"
-// and sees every permission target (decision 0006).
-func permissionManagers(p matrixPrincipal) int {
-	if p.resources {
-		return 0
+// readsConfiguration: a caller that sees the repository, or a holder of the
+// Manage Resources role, which JFrog 7.184.0 gives this read alone
+// (decision 0006).
+func readsConfiguration(repoKey string) rule {
+	return func(p matrixPrincipal) int {
+		if p.resources {
+			return 0
+		}
+		return sees(repoKey)(p)
 	}
-	return administrators(p)
 }
 
 // namedRefusal is r for the storage API's item info and statistics, which
@@ -966,10 +968,10 @@ func repositoryMatrix() []matrixRow {
 			"GET "+r+"/{remoteRepoName}/configuration", r+"/remote-shared/configuration", "",
 			anyone, 200,
 		),
-		row("GET "+r+"/{repoKey}", r+"/libs-local", "", sees("libs-local"), 200),
-		row("GET "+r+"/{repoKey}", r+"/libs-b", "", sees("libs-b"), 200),
+		row("GET "+r+"/{repoKey}", r+"/libs-local", "", readsConfiguration("libs-local"), 200),
+		row("GET "+r+"/{repoKey}", r+"/libs-b", "", readsConfiguration("libs-b"), 200),
 		// Covered by the seeded Any Remote alone, which grants no one.
-		row("GET "+r+"/{repoKey}", r+"/remote-private", "", sees("remote-private"), 200),
+		row("GET "+r+"/{repoKey}", r+"/remote-private", "", readsConfiguration("remote-private"), 200),
 		row("PUT "+r+"/{repoKey}", r+"/new-{p}", `{"rclass":"local"}`, administrators, 200),
 		// A virtual repository without members (#394).
 		row("PUT "+r+"/{repoKey}", r+"/nv-{p}", `{"rclass":"virtual"}`, administrators, 200),
@@ -980,7 +982,7 @@ func repositoryMatrix() []matrixRow {
 			administrators, 200,
 		),
 		row("DELETE "+r+"/{repoKey}", r+"/r-{p}", "", administrators, 200),
-		row("GET "+v2+"/{repoKey}", v2+"/libs-local", "", sees("libs-local"), 200),
+		row("GET "+v2+"/{repoKey}", v2+"/libs-local", "", readsConfiguration("libs-local"), 200),
 		row("GET "+v2+"/batch", v2+"/batch?names=libs-local,libs-b", "", anyone, 200),
 		at("PUT "+v2+"/batch", `[{"key":"nb-{p}","rclass":"local"}]`, administrators, 201),
 		at("POST "+v2+"/batch", `[{"key":"libs-local","description":"{p}"}]`, administrators, 200),
@@ -1381,9 +1383,9 @@ func roleMatrix() []matrixRow {
 	}
 }
 
-// permissionMatrix covers the three permission APIs. Administrators and
-// the Manage Resources holders manage every permission through each of
-// them. No other principal holds MANAGE, so the v2 views that also answer a
+// permissionMatrix covers the three permission APIs. Administrators alone
+// manage every permission through each of them. No other principal holds
+// MANAGE, so the v2 views that also answer a
 // manager list nothing for the others, and the details refuse them.
 func permissionMatrix() []matrixRow {
 	const (
@@ -1395,22 +1397,22 @@ func permissionMatrix() []matrixRow {
 		section = `{"actions":{"users":{"v-{p}":["READ"]}},"targets":{"perm-local":{}}}`
 	)
 	return []matrixRow{
-		at("GET "+permV1, "", permissionManagers, 200),
+		at("GET "+permV1, "", administrators, 200),
 		row(
 			"GET "+permV1+"/{permissionTargetName}",
 			permV1+"/Anything",
 			"",
-			permissionManagers,
+			administrators,
 			200,
 		),
 		row(
 			"PUT "+permV1+"/{permissionTargetName}", permV1+"/np-{p}",
 			`{"repositories":["perm-local"],"principals":{"users":{"v-{p}":["r"]}}}`,
-			permissionManagers, 200,
+			administrators, 200,
 		),
 		row(
 			"DELETE "+permV1+"/{permissionTargetName}", permV1+"/perm-{p}",
-			"", permissionManagers, 200,
+			"", administrators, 200,
 		),
 
 		at("GET "+permV2, "", signedIn, 200),
@@ -1420,61 +1422,60 @@ func permissionMatrix() []matrixRow {
 			"GET "+permV2+"/{permissionTargetName}",
 			permV2+"/Anything",
 			"",
-			permissionManagers,
+			administrators,
 			200,
 		),
 		row(
 			"HEAD "+permV2+"/{permissionTargetName}",
 			permV2+"/Anything",
 			"",
-			permissionManagers,
+			administrators,
 			200,
 		),
 		row(
 			"POST "+permV2+"/{permissionTargetName}", permV2+"/np-{p}",
-			v2Body, permissionManagers, 201,
+			v2Body, administrators, 201,
 		),
 		row(
-			"PUT "+permV2+"/{permissionTargetName}", permV2+"/perm-{p}", v2Body, permissionManagers,
+			"PUT "+permV2+"/{permissionTargetName}", permV2+"/perm-{p}", v2Body, administrators,
 			200,
 		),
-		// A caller granting itself: an administrator or a holder of the
-		// Manage Resources role may change its own entry, which a holder of
-		// MANAGE may not (decision 0006).
+		// A caller granting itself: an administrator may change its own
+		// entry, which a holder of MANAGE may not (decision 0006).
 		row(
 			"PUT "+permV2+"/{permissionTargetName}", permV2+"/perm-{p}", v2Self,
-			namesSelf(permissionManagers), 200,
+			namesSelf(administrators), 200,
 		),
 		row(
 			"DELETE "+permV2+"/{permissionTargetName}", permV2+"/perm-{p}",
-			"", permissionManagers, 200,
+			"", administrators, 200,
 		),
 
-		at("GET "+permAcc, "", permissionManagers, 200),
-		at("POST "+permAcc, access, permissionManagers, 201),
-		row("GET "+permAcc+"/{permissionName}", permAcc+"/Anything", "", permissionManagers, 200),
+		at("GET "+permAcc, "", administrators, 200),
+		at("POST "+permAcc, access, administrators, 201),
+		row("GET "+permAcc+"/{permissionName}", permAcc+"/Anything", "", administrators, 200),
 		row(
 			"DELETE "+permAcc+"/{permissionName}",
 			permAcc+"/perm-{p}",
 			"",
-			permissionManagers,
+			administrators,
 			204,
 		),
 		row(
 			"GET "+permAcc+"/{permissionName}/{resourceType}", permAcc+"/Anything/artifact", "",
-			permissionManagers, 200,
+			administrators, 200,
 		),
 		row(
 			"PUT "+permAcc+"/{permissionName}/{resourceType}", permAcc+"/perm-{p}/artifact",
-			section, permissionManagers, 200,
+			section, administrators, 200,
 		),
 		row(
 			"PATCH "+permAcc+"/{permissionName}/{resourceType}", permAcc+"/perm-{p}/artifact",
-			section, permissionManagers, 200,
+			section, administrators, 200,
 		),
 		row(
 			"DELETE "+permAcc+"/{permissionName}/{resourceType}", permAcc+"/perm-{p}/artifact", "",
-			permissionManagers, 204,
+			administrators, 204,
 		),
 	}
 }

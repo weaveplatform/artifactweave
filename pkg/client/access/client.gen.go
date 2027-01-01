@@ -847,7 +847,7 @@ type GroupCreateRequest struct {
 	// ImportFromLdapGroupSetting Optional within this object. Name of an LDAP group setting to import the group from. The group whose name attribute equals name is looked up in that setting's directory, by the directory's own comparison rule for the attribute, and stored in the ldap realm under the directory's name in lower case, which the response carries. The name must identify a single group. Mutually exclusive with members; LDAP login and refresh manage the members.
 	ImportFromLdapGroupSetting *string `json:"import_from_ldap_group_setting,omitempty"`
 
-	// ManageResources Optional within this object. Manage Resources role for the group's members, who may list, read, create, replace and delete every permission through the permission APIs, under a token only while its scope acts through this group. It grants nothing else. Defaults to false.
+	// ManageResources Optional within this object. Manage Resources role for the group's members, who may read the whole configuration of every repository, under a token only while its scope acts through this group. It grants nothing else. Defaults to false.
 	ManageResources *bool `json:"manage_resources,omitempty"`
 
 	// ManageWebhook Optional within this object. Members may manage webhook subscriptions. Defaults to false.
@@ -886,7 +886,7 @@ type GroupDetails struct {
 	// ExternalId Optional within this object. The external identifier.
 	ExternalId *string `json:"external_id,omitempty"`
 
-	// ManageResources Optional within this object. Manage Resources role for the group's members, who may list, read, create, replace and delete every permission through the permission APIs, under a token only while its scope acts through this group. It grants nothing else.
+	// ManageResources Optional within this object. Manage Resources role for the group's members, who may read the whole configuration of every repository, under a token only while its scope acts through this group. It grants nothing else.
 	ManageResources *bool `json:"manage_resources,omitempty"`
 
 	// ManageWebhook Optional within this object. Webhook management right.
@@ -964,7 +964,7 @@ type GroupUpdateRequest struct {
 	// ExternalId Optional within this object. External identifier.
 	ExternalId *string `json:"external_id,omitempty"`
 
-	// ManageResources Optional within this object. Manage Resources role for the group's members, who may list, read, create, replace and delete every permission through the permission APIs, under a token only while its scope acts through this group. It grants nothing else.
+	// ManageResources Optional within this object. Manage Resources role for the group's members, who may read the whole configuration of every repository, under a token only while its scope acts through this group. It grants nothing else.
 	ManageResources *bool `json:"manage_resources,omitempty"`
 
 	// ManageWebhook Optional within this object. Webhook management right.
@@ -2494,7 +2494,7 @@ type UserCreateRequest struct {
 	// ReportsManager Optional within this object. Xray reports right. Stored and echoed; no effect.
 	ReportsManager *bool `json:"reports_manager,omitempty"`
 
-	// ResourcesManager Optional within this object. Manage Resources role, with which the user may list, read, create, replace and delete every permission through the permission APIs, under a token only while its scope acts as the user. It grants nothing else.
+	// ResourcesManager Optional within this object. Manage Resources role, with which the user may read the whole configuration of every repository, under a token only while its scope acts as the user. It grants nothing else.
 	ResourcesManager *bool `json:"resources_manager,omitempty"`
 
 	// Username Required within this object. The login name. Stored lower-case; at most 255 characters; must not be admin or anonymous.
@@ -2548,7 +2548,7 @@ type UserDetails struct {
 	// ReportsManager Optional within this object. Echo of the stored flag.
 	ReportsManager *bool `json:"reports_manager,omitempty"`
 
-	// ResourcesManager Optional within this object. Manage Resources role, with which the user may list, read, create, replace and delete every permission through the permission APIs, under a token only while its scope acts as the user. It grants nothing else.
+	// ResourcesManager Optional within this object. Manage Resources role, with which the user may read the whole configuration of every repository, under a token only while its scope acts as the user. It grants nothing else.
 	ResourcesManager *bool `json:"resources_manager,omitempty"`
 
 	// Status Required within this object. Server-owned lifecycle state. locked is set by the user lock policy after repeated failed logins.
@@ -2647,7 +2647,7 @@ type UserUpdateRequest struct {
 	// ReportsManager Optional within this object. Stored and echoed; no effect.
 	ReportsManager *bool `json:"reports_manager,omitempty"`
 
-	// ResourcesManager Optional within this object. Manage Resources role, with which the user may list, read, create, replace and delete every permission through the permission APIs, under a token only while its scope acts as the user. It grants nothing else.
+	// ResourcesManager Optional within this object. Manage Resources role, with which the user may read the whole configuration of every repository, under a token only while its scope acts as the user. It grants nothing else.
 	ResourcesManager *bool `json:"resources_manager,omitempty"`
 
 	// WatchManager Optional within this object. Stored and echoed; no effect.
@@ -5418,14 +5418,14 @@ type ClientInterface interface {
 
 	// GetPermissions List permissions
 	//
-	// Returns permissions as a cursor-paginated page. Without filters the page holds name and uri per permission. With user or group filters it holds only permissions that grant something to those principals, and expand=true then returns the full PermissionDetails instead of the name and uri pair. Requires a platform admin, a holder of the Manage Resources role or the system:permissions:r scope.
+	// Returns permissions as a cursor-paginated page. Without filters the page holds name and uri per permission. With user or group filters it holds only permissions that grant something to those principals, and expand=true then returns the full PermissionDetails instead of the name and uri pair. Requires a platform admin or the system:permissions:r scope.
 	//
 	// Corresponds with GET /api/v2/permissions (the `GetPermissions` operationId).
 	GetPermissions(ctx context.Context, params *GetPermissionsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CreatePermissionWithBody Create a permission
 	//
-	// Creates a permission in the Access v2 model and returns it with status 201. The /artifactory/api/security/permissions and /artifactory/api/v2/security/permissions endpoints are views of the same record. Every principal, repository and build target named in the body must exist, except the special targets ANY, ANY LOCAL, ANY REMOTE and ANY DISTRIBUTION. Requires a platform admin or a Manage Resources holder. An existing name answers 409.
+	// Creates a permission in the Access v2 model and returns it with status 201. The /artifactory/api/security/permissions and /artifactory/api/v2/security/permissions endpoints are views of the same record. Every principal, repository and build target named in the body must exist, except the special targets ANY, ANY LOCAL, ANY REMOTE and ANY DISTRIBUTION. Requires a platform admin. An existing name answers 409.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -5434,7 +5434,7 @@ type ClientInterface interface {
 
 	// CreatePermission Create a permission
 	//
-	// Creates a permission in the Access v2 model and returns it with status 201. The /artifactory/api/security/permissions and /artifactory/api/v2/security/permissions endpoints are views of the same record. Every principal, repository and build target named in the body must exist, except the special targets ANY, ANY LOCAL, ANY REMOTE and ANY DISTRIBUTION. Requires a platform admin or a Manage Resources holder. An existing name answers 409.
+	// Creates a permission in the Access v2 model and returns it with status 201. The /artifactory/api/security/permissions and /artifactory/api/v2/security/permissions endpoints are views of the same record. Every principal, repository and build target named in the body must exist, except the special targets ANY, ANY LOCAL, ANY REMOTE and ANY DISTRIBUTION. Requires a platform admin. An existing name answers 409.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -5443,35 +5443,35 @@ type ClientInterface interface {
 
 	// DeletePermission Delete a permission
 	//
-	// Removes the permission and every grant it carried. Requires a platform admin or a Manage Resources holder. Answers 204 with no body.
+	// Removes the permission and every grant it carried. Requires a platform admin. Answers 204 with no body.
 	//
 	// Corresponds with DELETE /api/v2/permissions/{permissionName} (the `DeletePermission` operationId).
 	DeletePermission(ctx context.Context, permissionName PermissionName, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetPermissionDetails Get a permission
 	//
-	// Returns the full permission document. Requires a platform admin, a Manage Resources holder, the system:permissions:r scope, or MANAGE on every resource of the permission.
+	// Returns the full permission document. Requires a platform admin, the system:permissions:r scope, or MANAGE on every resource of the permission.
 	//
 	// Corresponds with GET /api/v2/permissions/{permissionName} (the `GetPermissionDetails` operationId).
 	GetPermissionDetails(ctx context.Context, permissionName PermissionName, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DeletePermissionResource Delete one resource section
 	//
-	// Removes the section for the resource type; the permission itself stays, even when it ends up with no sections. Requires a platform admin or a Manage Resources holder. Answers 204 with no body.
+	// Removes the section for the resource type; the permission itself stays, even when it ends up with no sections. Requires a platform admin. Answers 204 with no body.
 	//
 	// Corresponds with DELETE /api/v2/permissions/{permissionName}/{resourceType} (the `DeletePermissionResource` operationId).
 	DeletePermissionResource(ctx context.Context, permissionName PermissionName, resourceType DeletePermissionResourceParamsResourceType, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetPermissionResource Get one resource section of a permission
 	//
-	// Returns the actions and targets of a single resource type within the permission. A permission that has no section for the type answers 404. Requires a platform admin or a Manage Resources holder.
+	// Returns the actions and targets of a single resource type within the permission. A permission that has no section for the type answers 404. Requires a platform admin.
 	//
 	// Corresponds with GET /api/v2/permissions/{permissionName}/{resourceType} (the `GetPermissionResource` operationId).
 	GetPermissionResource(ctx context.Context, permissionName PermissionName, resourceType GetPermissionResourceParamsResourceType, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// UpdatePermissionResourceWithBody Merge into one resource section
 	//
-	// Merges the body into the existing section: principals and targets present in the body replace their stored counterparts, others stay. To remove a principal or target use PUT with the full section. Requires a platform admin or a Manage Resources holder.
+	// Merges the body into the existing section: principals and targets present in the body replace their stored counterparts, others stay. To remove a principal or target use PUT with the full section. Requires a platform admin.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -5480,7 +5480,7 @@ type ClientInterface interface {
 
 	// UpdatePermissionResource Merge into one resource section
 	//
-	// Merges the body into the existing section: principals and targets present in the body replace their stored counterparts, others stay. To remove a principal or target use PUT with the full section. Requires a platform admin or a Manage Resources holder.
+	// Merges the body into the existing section: principals and targets present in the body replace their stored counterparts, others stay. To remove a principal or target use PUT with the full section. Requires a platform admin.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -5489,7 +5489,7 @@ type ClientInterface interface {
 
 	// ReplacePermissionResourceWithBody Replace one resource section
 	//
-	// Replaces the whole actions and targets section for the resource type, creating the section when the permission did not have one. Grants and targets not in the body are dropped. Requires a platform admin or a Manage Resources holder.
+	// Replaces the whole actions and targets section for the resource type, creating the section when the permission did not have one. Grants and targets not in the body are dropped. Requires a platform admin.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -5498,7 +5498,7 @@ type ClientInterface interface {
 
 	// ReplacePermissionResource Replace one resource section
 	//
-	// Replaces the whole actions and targets section for the resource type, creating the section when the permission did not have one. Grants and targets not in the body are dropped. Requires a platform admin or a Manage Resources holder.
+	// Replaces the whole actions and targets section for the resource type, creating the section when the permission did not have one. Grants and targets not in the body are dropped. Requires a platform admin.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -9199,7 +9199,7 @@ func (c *Client) UpdateLifecycle(ctx context.Context, params *UpdateLifecyclePar
 
 // GetPermissions List permissions
 //
-// Returns permissions as a cursor-paginated page. Without filters the page holds name and uri per permission. With user or group filters it holds only permissions that grant something to those principals, and expand=true then returns the full PermissionDetails instead of the name and uri pair. Requires a platform admin, a holder of the Manage Resources role or the system:permissions:r scope.
+// Returns permissions as a cursor-paginated page. Without filters the page holds name and uri per permission. With user or group filters it holds only permissions that grant something to those principals, and expand=true then returns the full PermissionDetails instead of the name and uri pair. Requires a platform admin or the system:permissions:r scope.
 //
 // Corresponds with GET /api/v2/permissions (the `GetPermissions` operationId).
 func (c *Client) GetPermissions(ctx context.Context, params *GetPermissionsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -9216,7 +9216,7 @@ func (c *Client) GetPermissions(ctx context.Context, params *GetPermissionsParam
 
 // CreatePermissionWithBody Create a permission
 //
-// Creates a permission in the Access v2 model and returns it with status 201. The /artifactory/api/security/permissions and /artifactory/api/v2/security/permissions endpoints are views of the same record. Every principal, repository and build target named in the body must exist, except the special targets ANY, ANY LOCAL, ANY REMOTE and ANY DISTRIBUTION. Requires a platform admin or a Manage Resources holder. An existing name answers 409.
+// Creates a permission in the Access v2 model and returns it with status 201. The /artifactory/api/security/permissions and /artifactory/api/v2/security/permissions endpoints are views of the same record. Every principal, repository and build target named in the body must exist, except the special targets ANY, ANY LOCAL, ANY REMOTE and ANY DISTRIBUTION. Requires a platform admin. An existing name answers 409.
 //
 // Takes any type of body and a specified content type.
 //
@@ -9235,7 +9235,7 @@ func (c *Client) CreatePermissionWithBody(ctx context.Context, contentType strin
 
 // CreatePermission Create a permission
 //
-// Creates a permission in the Access v2 model and returns it with status 201. The /artifactory/api/security/permissions and /artifactory/api/v2/security/permissions endpoints are views of the same record. Every principal, repository and build target named in the body must exist, except the special targets ANY, ANY LOCAL, ANY REMOTE and ANY DISTRIBUTION. Requires a platform admin or a Manage Resources holder. An existing name answers 409.
+// Creates a permission in the Access v2 model and returns it with status 201. The /artifactory/api/security/permissions and /artifactory/api/v2/security/permissions endpoints are views of the same record. Every principal, repository and build target named in the body must exist, except the special targets ANY, ANY LOCAL, ANY REMOTE and ANY DISTRIBUTION. Requires a platform admin. An existing name answers 409.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -9254,7 +9254,7 @@ func (c *Client) CreatePermission(ctx context.Context, body CreatePermissionJSON
 
 // DeletePermission Delete a permission
 //
-// Removes the permission and every grant it carried. Requires a platform admin or a Manage Resources holder. Answers 204 with no body.
+// Removes the permission and every grant it carried. Requires a platform admin. Answers 204 with no body.
 //
 // Corresponds with DELETE /api/v2/permissions/{permissionName} (the `DeletePermission` operationId).
 func (c *Client) DeletePermission(ctx context.Context, permissionName PermissionName, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -9271,7 +9271,7 @@ func (c *Client) DeletePermission(ctx context.Context, permissionName Permission
 
 // GetPermissionDetails Get a permission
 //
-// Returns the full permission document. Requires a platform admin, a Manage Resources holder, the system:permissions:r scope, or MANAGE on every resource of the permission.
+// Returns the full permission document. Requires a platform admin, the system:permissions:r scope, or MANAGE on every resource of the permission.
 //
 // Corresponds with GET /api/v2/permissions/{permissionName} (the `GetPermissionDetails` operationId).
 func (c *Client) GetPermissionDetails(ctx context.Context, permissionName PermissionName, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -9288,7 +9288,7 @@ func (c *Client) GetPermissionDetails(ctx context.Context, permissionName Permis
 
 // DeletePermissionResource Delete one resource section
 //
-// Removes the section for the resource type; the permission itself stays, even when it ends up with no sections. Requires a platform admin or a Manage Resources holder. Answers 204 with no body.
+// Removes the section for the resource type; the permission itself stays, even when it ends up with no sections. Requires a platform admin. Answers 204 with no body.
 //
 // Corresponds with DELETE /api/v2/permissions/{permissionName}/{resourceType} (the `DeletePermissionResource` operationId).
 func (c *Client) DeletePermissionResource(ctx context.Context, permissionName PermissionName, resourceType DeletePermissionResourceParamsResourceType, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -9305,7 +9305,7 @@ func (c *Client) DeletePermissionResource(ctx context.Context, permissionName Pe
 
 // GetPermissionResource Get one resource section of a permission
 //
-// Returns the actions and targets of a single resource type within the permission. A permission that has no section for the type answers 404. Requires a platform admin or a Manage Resources holder.
+// Returns the actions and targets of a single resource type within the permission. A permission that has no section for the type answers 404. Requires a platform admin.
 //
 // Corresponds with GET /api/v2/permissions/{permissionName}/{resourceType} (the `GetPermissionResource` operationId).
 func (c *Client) GetPermissionResource(ctx context.Context, permissionName PermissionName, resourceType GetPermissionResourceParamsResourceType, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -9322,7 +9322,7 @@ func (c *Client) GetPermissionResource(ctx context.Context, permissionName Permi
 
 // UpdatePermissionResourceWithBody Merge into one resource section
 //
-// Merges the body into the existing section: principals and targets present in the body replace their stored counterparts, others stay. To remove a principal or target use PUT with the full section. Requires a platform admin or a Manage Resources holder.
+// Merges the body into the existing section: principals and targets present in the body replace their stored counterparts, others stay. To remove a principal or target use PUT with the full section. Requires a platform admin.
 //
 // Takes any type of body and a specified content type.
 //
@@ -9341,7 +9341,7 @@ func (c *Client) UpdatePermissionResourceWithBody(ctx context.Context, permissio
 
 // UpdatePermissionResource Merge into one resource section
 //
-// Merges the body into the existing section: principals and targets present in the body replace their stored counterparts, others stay. To remove a principal or target use PUT with the full section. Requires a platform admin or a Manage Resources holder.
+// Merges the body into the existing section: principals and targets present in the body replace their stored counterparts, others stay. To remove a principal or target use PUT with the full section. Requires a platform admin.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -9360,7 +9360,7 @@ func (c *Client) UpdatePermissionResource(ctx context.Context, permissionName Pe
 
 // ReplacePermissionResourceWithBody Replace one resource section
 //
-// Replaces the whole actions and targets section for the resource type, creating the section when the permission did not have one. Grants and targets not in the body are dropped. Requires a platform admin or a Manage Resources holder.
+// Replaces the whole actions and targets section for the resource type, creating the section when the permission did not have one. Grants and targets not in the body are dropped. Requires a platform admin.
 //
 // Takes any type of body and a specified content type.
 //
@@ -9379,7 +9379,7 @@ func (c *Client) ReplacePermissionResourceWithBody(ctx context.Context, permissi
 
 // ReplacePermissionResource Replace one resource section
 //
-// Replaces the whole actions and targets section for the resource type, creating the section when the permission did not have one. Grants and targets not in the body are dropped. Requires a platform admin or a Manage Resources holder.
+// Replaces the whole actions and targets section for the resource type, creating the section when the permission did not have one. Grants and targets not in the body are dropped. Requires a platform admin.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -18678,7 +18678,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetPermissionsWithResponse List permissions
 	//
-	// Returns permissions as a cursor-paginated page. Without filters the page holds name and uri per permission. With user or group filters it holds only permissions that grant something to those principals, and expand=true then returns the full PermissionDetails instead of the name and uri pair. Requires a platform admin, a holder of the Manage Resources role or the system:permissions:r scope.
+	// Returns permissions as a cursor-paginated page. Without filters the page holds name and uri per permission. With user or group filters it holds only permissions that grant something to those principals, and expand=true then returns the full PermissionDetails instead of the name and uri pair. Requires a platform admin or the system:permissions:r scope.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -18687,7 +18687,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreatePermissionWithBodyWithResponse Create a permission
 	//
-	// Creates a permission in the Access v2 model and returns it with status 201. The /artifactory/api/security/permissions and /artifactory/api/v2/security/permissions endpoints are views of the same record. Every principal, repository and build target named in the body must exist, except the special targets ANY, ANY LOCAL, ANY REMOTE and ANY DISTRIBUTION. Requires a platform admin or a Manage Resources holder. An existing name answers 409.
+	// Creates a permission in the Access v2 model and returns it with status 201. The /artifactory/api/security/permissions and /artifactory/api/v2/security/permissions endpoints are views of the same record. Every principal, repository and build target named in the body must exist, except the special targets ANY, ANY LOCAL, ANY REMOTE and ANY DISTRIBUTION. Requires a platform admin. An existing name answers 409.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -18696,7 +18696,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreatePermissionWithResponse Create a permission
 	//
-	// Creates a permission in the Access v2 model and returns it with status 201. The /artifactory/api/security/permissions and /artifactory/api/v2/security/permissions endpoints are views of the same record. Every principal, repository and build target named in the body must exist, except the special targets ANY, ANY LOCAL, ANY REMOTE and ANY DISTRIBUTION. Requires a platform admin or a Manage Resources holder. An existing name answers 409.
+	// Creates a permission in the Access v2 model and returns it with status 201. The /artifactory/api/security/permissions and /artifactory/api/v2/security/permissions endpoints are views of the same record. Every principal, repository and build target named in the body must exist, except the special targets ANY, ANY LOCAL, ANY REMOTE and ANY DISTRIBUTION. Requires a platform admin. An existing name answers 409.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -18705,7 +18705,7 @@ type ClientWithResponsesInterface interface {
 
 	// DeletePermissionWithResponse Delete a permission
 	//
-	// Removes the permission and every grant it carried. Requires a platform admin or a Manage Resources holder. Answers 204 with no body.
+	// Removes the permission and every grant it carried. Requires a platform admin. Answers 204 with no body.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -18714,7 +18714,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetPermissionDetailsWithResponse Get a permission
 	//
-	// Returns the full permission document. Requires a platform admin, a Manage Resources holder, the system:permissions:r scope, or MANAGE on every resource of the permission.
+	// Returns the full permission document. Requires a platform admin, the system:permissions:r scope, or MANAGE on every resource of the permission.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -18723,7 +18723,7 @@ type ClientWithResponsesInterface interface {
 
 	// DeletePermissionResourceWithResponse Delete one resource section
 	//
-	// Removes the section for the resource type; the permission itself stays, even when it ends up with no sections. Requires a platform admin or a Manage Resources holder. Answers 204 with no body.
+	// Removes the section for the resource type; the permission itself stays, even when it ends up with no sections. Requires a platform admin. Answers 204 with no body.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -18732,7 +18732,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetPermissionResourceWithResponse Get one resource section of a permission
 	//
-	// Returns the actions and targets of a single resource type within the permission. A permission that has no section for the type answers 404. Requires a platform admin or a Manage Resources holder.
+	// Returns the actions and targets of a single resource type within the permission. A permission that has no section for the type answers 404. Requires a platform admin.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -18741,7 +18741,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdatePermissionResourceWithBodyWithResponse Merge into one resource section
 	//
-	// Merges the body into the existing section: principals and targets present in the body replace their stored counterparts, others stay. To remove a principal or target use PUT with the full section. Requires a platform admin or a Manage Resources holder.
+	// Merges the body into the existing section: principals and targets present in the body replace their stored counterparts, others stay. To remove a principal or target use PUT with the full section. Requires a platform admin.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -18750,7 +18750,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdatePermissionResourceWithResponse Merge into one resource section
 	//
-	// Merges the body into the existing section: principals and targets present in the body replace their stored counterparts, others stay. To remove a principal or target use PUT with the full section. Requires a platform admin or a Manage Resources holder.
+	// Merges the body into the existing section: principals and targets present in the body replace their stored counterparts, others stay. To remove a principal or target use PUT with the full section. Requires a platform admin.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -18759,7 +18759,7 @@ type ClientWithResponsesInterface interface {
 
 	// ReplacePermissionResourceWithBodyWithResponse Replace one resource section
 	//
-	// Replaces the whole actions and targets section for the resource type, creating the section when the permission did not have one. Grants and targets not in the body are dropped. Requires a platform admin or a Manage Resources holder.
+	// Replaces the whole actions and targets section for the resource type, creating the section when the permission did not have one. Grants and targets not in the body are dropped. Requires a platform admin.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -18768,7 +18768,7 @@ type ClientWithResponsesInterface interface {
 
 	// ReplacePermissionResourceWithResponse Replace one resource section
 	//
-	// Replaces the whole actions and targets section for the resource type, creating the section when the permission did not have one. Grants and targets not in the body are dropped. Requires a platform admin or a Manage Resources holder.
+	// Replaces the whole actions and targets section for the resource type, creating the section when the permission did not have one. Grants and targets not in the body are dropped. Requires a platform admin.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -36838,7 +36838,7 @@ func (c *ClientWithResponses) UpdateLifecycleWithResponse(ctx context.Context, p
 
 // GetPermissionsWithResponse List permissions
 //
-// Returns permissions as a cursor-paginated page. Without filters the page holds name and uri per permission. With user or group filters it holds only permissions that grant something to those principals, and expand=true then returns the full PermissionDetails instead of the name and uri pair. Requires a platform admin, a holder of the Manage Resources role or the system:permissions:r scope.
+// Returns permissions as a cursor-paginated page. Without filters the page holds name and uri per permission. With user or group filters it holds only permissions that grant something to those principals, and expand=true then returns the full PermissionDetails instead of the name and uri pair. Requires a platform admin or the system:permissions:r scope.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -36853,7 +36853,7 @@ func (c *ClientWithResponses) GetPermissionsWithResponse(ctx context.Context, pa
 
 // CreatePermissionWithBodyWithResponse Create a permission
 //
-// Creates a permission in the Access v2 model and returns it with status 201. The /artifactory/api/security/permissions and /artifactory/api/v2/security/permissions endpoints are views of the same record. Every principal, repository and build target named in the body must exist, except the special targets ANY, ANY LOCAL, ANY REMOTE and ANY DISTRIBUTION. Requires a platform admin or a Manage Resources holder. An existing name answers 409.
+// Creates a permission in the Access v2 model and returns it with status 201. The /artifactory/api/security/permissions and /artifactory/api/v2/security/permissions endpoints are views of the same record. Every principal, repository and build target named in the body must exist, except the special targets ANY, ANY LOCAL, ANY REMOTE and ANY DISTRIBUTION. Requires a platform admin. An existing name answers 409.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -36868,7 +36868,7 @@ func (c *ClientWithResponses) CreatePermissionWithBodyWithResponse(ctx context.C
 
 // CreatePermissionWithResponse Create a permission
 //
-// Creates a permission in the Access v2 model and returns it with status 201. The /artifactory/api/security/permissions and /artifactory/api/v2/security/permissions endpoints are views of the same record. Every principal, repository and build target named in the body must exist, except the special targets ANY, ANY LOCAL, ANY REMOTE and ANY DISTRIBUTION. Requires a platform admin or a Manage Resources holder. An existing name answers 409.
+// Creates a permission in the Access v2 model and returns it with status 201. The /artifactory/api/security/permissions and /artifactory/api/v2/security/permissions endpoints are views of the same record. Every principal, repository and build target named in the body must exist, except the special targets ANY, ANY LOCAL, ANY REMOTE and ANY DISTRIBUTION. Requires a platform admin. An existing name answers 409.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -36883,7 +36883,7 @@ func (c *ClientWithResponses) CreatePermissionWithResponse(ctx context.Context, 
 
 // DeletePermissionWithResponse Delete a permission
 //
-// Removes the permission and every grant it carried. Requires a platform admin or a Manage Resources holder. Answers 204 with no body.
+// Removes the permission and every grant it carried. Requires a platform admin. Answers 204 with no body.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -36898,7 +36898,7 @@ func (c *ClientWithResponses) DeletePermissionWithResponse(ctx context.Context, 
 
 // GetPermissionDetailsWithResponse Get a permission
 //
-// Returns the full permission document. Requires a platform admin, a Manage Resources holder, the system:permissions:r scope, or MANAGE on every resource of the permission.
+// Returns the full permission document. Requires a platform admin, the system:permissions:r scope, or MANAGE on every resource of the permission.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -36913,7 +36913,7 @@ func (c *ClientWithResponses) GetPermissionDetailsWithResponse(ctx context.Conte
 
 // DeletePermissionResourceWithResponse Delete one resource section
 //
-// Removes the section for the resource type; the permission itself stays, even when it ends up with no sections. Requires a platform admin or a Manage Resources holder. Answers 204 with no body.
+// Removes the section for the resource type; the permission itself stays, even when it ends up with no sections. Requires a platform admin. Answers 204 with no body.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -36928,7 +36928,7 @@ func (c *ClientWithResponses) DeletePermissionResourceWithResponse(ctx context.C
 
 // GetPermissionResourceWithResponse Get one resource section of a permission
 //
-// Returns the actions and targets of a single resource type within the permission. A permission that has no section for the type answers 404. Requires a platform admin or a Manage Resources holder.
+// Returns the actions and targets of a single resource type within the permission. A permission that has no section for the type answers 404. Requires a platform admin.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -36943,7 +36943,7 @@ func (c *ClientWithResponses) GetPermissionResourceWithResponse(ctx context.Cont
 
 // UpdatePermissionResourceWithBodyWithResponse Merge into one resource section
 //
-// Merges the body into the existing section: principals and targets present in the body replace their stored counterparts, others stay. To remove a principal or target use PUT with the full section. Requires a platform admin or a Manage Resources holder.
+// Merges the body into the existing section: principals and targets present in the body replace their stored counterparts, others stay. To remove a principal or target use PUT with the full section. Requires a platform admin.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -36958,7 +36958,7 @@ func (c *ClientWithResponses) UpdatePermissionResourceWithBodyWithResponse(ctx c
 
 // UpdatePermissionResourceWithResponse Merge into one resource section
 //
-// Merges the body into the existing section: principals and targets present in the body replace their stored counterparts, others stay. To remove a principal or target use PUT with the full section. Requires a platform admin or a Manage Resources holder.
+// Merges the body into the existing section: principals and targets present in the body replace their stored counterparts, others stay. To remove a principal or target use PUT with the full section. Requires a platform admin.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -36973,7 +36973,7 @@ func (c *ClientWithResponses) UpdatePermissionResourceWithResponse(ctx context.C
 
 // ReplacePermissionResourceWithBodyWithResponse Replace one resource section
 //
-// Replaces the whole actions and targets section for the resource type, creating the section when the permission did not have one. Grants and targets not in the body are dropped. Requires a platform admin or a Manage Resources holder.
+// Replaces the whole actions and targets section for the resource type, creating the section when the permission did not have one. Grants and targets not in the body are dropped. Requires a platform admin.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -36988,7 +36988,7 @@ func (c *ClientWithResponses) ReplacePermissionResourceWithBodyWithResponse(ctx 
 
 // ReplacePermissionResourceWithResponse Replace one resource section
 //
-// Replaces the whole actions and targets section for the resource type, creating the section when the permission did not have one. Grants and targets not in the body are dropped. Requires a platform admin or a Manage Resources holder.
+// Replaces the whole actions and targets section for the resource type, creating the section when the permission did not have one. Grants and targets not in the body are dropped. Requires a platform admin.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //

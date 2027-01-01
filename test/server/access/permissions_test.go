@@ -652,10 +652,9 @@ func TestAccV2SectionDefaults(t *testing.T) {
 }
 
 // TestAccManageResourcesRole checks a holder of the Manage Resources role, set
-// on the user or on a group, manages every permission as an administrator
-// does: it lists and reads them all, learns a missing name is missing, and
-// creates, replaces past the actions and deletes. It stays out of every
-// other admin route, so it cannot give itself more than the role.
+// on the user or on a group, reads every repository's whole configuration
+// and gains nothing else, as captured on JFrog 7.184.0: the permission and
+// user APIs refuse it as they refuse any user, and change nothing.
 func TestAccManageResourcesRole(t *testing.T) {
 	h := statusFixture(t, false)
 	admin := adminJSON()
@@ -672,42 +671,59 @@ func TestAccManageResourcesRole(t *testing.T) {
 		`{"username":"gil","email":"g@example.com","password":"Gil-pass-1"}`), 201, "gil")
 	mustStatus(t, do(t, h, http.MethodPost, "/access/api/v2/groups", admin,
 		`{"name":"res-managers","manage_resources":true,"members":["gil"]}`), 201, "group")
+	mustStatus(t, do(t, h, http.MethodPost, "/access/api/v2/users", admin,
+		`{"username":"una","email":"u@example.com","password":"Una-pass-1"}`), 201, "una")
+	const config = "/artifactory/api/repositories/perm-local"
+	whole := do(t, h, http.MethodGet, config, admin, "")
+	mustStatus(t, whole, 200, "admin's read")
+	before := do(t, h, http.MethodGet, permAcc+"/Anything", admin, "")
+	mustStatus(t, before, 200, "the permission")
+	mustStatus(t, do(t, h, http.MethodGet, config, jsonHeaders(basic("una", "Una-pass-1")), ""), 403,
+		"a user without the role")
 	for user, pw := range map[string]string{"rita": "Rita-pass-1", "gil": "Gil-pass-1"} {
 		as := jsonHeaders(basic(user, pw))
-		rec := do(t, h, http.MethodGet, permV2, as, "")
-		mustStatus(t, rec, 200, user+" v2 list")
-		if !strings.Contains(rec.Body.String(), `"Anything"`) ||
-			!strings.Contains(rec.Body.String(), `"st-managed"`) {
-			t.Fatalf("%s sees %s", user, rec.Body)
+		for _, p := range []string{config, "/artifactory/api/v2/repositories/perm-local"} {
+			mustStatus(t, do(t, h, http.MethodGet, p, as, ""), 200, user+" GET "+p)
 		}
-		mustStatus(t, do(t, h, http.MethodGet, permAcc, as, ""), 200, user+" access list")
-		mustStatus(t, do(t, h, http.MethodGet, permV2+"/missing", as, ""), 404, user+" missing")
+		if got := do(t, h, http.MethodGet, config, as, ""); got.Body.String() != whole.Body.String() {
+			t.Fatalf("%s reads %s, an administrator %s", user, got.Body, whole.Body)
+		}
+		list := do(t, h, http.MethodGet, permV2, as, "")
+		mustStatus(t, list, 200, user+" v2 list")
+		if got := strings.Join(strings.Fields(list.Body.String()), ""); got != "[]" {
+			t.Fatalf("%s sees %s", user, got)
+		}
 		name := "rm-" + user
-		mustStatus(t, do(t, h, http.MethodPost, permV2+"/"+name, as,
-			`{"name":"`+name+`","repo":{"repositories":["perm-local"],`+
-				`"actions":{"users":{"user":["read","manage"]}}}}`), 201, user+" create")
-		// Unlike a MANAGE holder, it may change the targets too.
-		mustStatus(t, do(
-			t,
-			h,
-			http.MethodPut,
-			permV2+"/"+name,
-			as,
-			`{"name":"`+name+`","repo":{"repositories":["ANY LOCAL"],"include-patterns":["org/**"],`+
-				`"actions":{"users":{"user":["read"]}}}}`,
-		), 200, user+" replace")
-		mustStatus(t, do(t, h, http.MethodGet, permAcc+"/"+name+"/artifact", as, ""), 200,
-			user+" section")
-		mustStatus(t, do(t, h, http.MethodDelete, permAcc+"/"+name, as, ""), 204, user+" delete")
-		// Nothing outside the permissions: not users, groups or
-		// repositories, so not its own role or the admin flag either.
+		v2 := `{"name":"` + name + `","repo":{"repositories":["perm-local"],` +
+			`"actions":{"users":{"` + user + `":["read"]}}}}`
 		for _, c := range []struct{ method, path, body string }{
+			{http.MethodGet, permV1, ""},
+			{http.MethodGet, permV1 + "/Anything", ""},
+			{http.MethodGet, permV2 + "/Anything", ""},
+			{http.MethodPost, permV2 + "/" + name, v2},
+			{http.MethodPut, permV2 + "/" + name, v2},
+			{http.MethodDelete, permV2 + "/Anything", ""},
+			{http.MethodGet, permAcc, ""},
+			{http.MethodGet, permAcc + "/Anything", ""},
+			{http.MethodGet, permAcc + "/Anything/artifact", ""},
+			{http.MethodPost, permAcc, `{"name":"` + name + `"}`},
+			{http.MethodDelete, permAcc + "/Anything", ""},
 			{http.MethodGet, "/access/api/v2/users", ""},
 			{http.MethodPatch, "/access/api/v2/users/" + user, `{"admin":true}`},
 			{http.MethodPatch, "/access/api/v2/groups/res-managers", `{"admin_privileges":true}`},
+			{http.MethodGet, "/artifactory/api/repositories/configurations", ""},
 			{http.MethodPut, "/artifactory/api/repositories/rm-repo", `{"rclass":"local"}`},
+			{http.MethodPost, config, `{"description":"changed"}`},
 		} {
 			mustStatus(t, do(t, h, c.method, c.path, as, c.body), 403, user+" "+c.method+" "+c.path)
 		}
+		mustStatus(t, do(t, h, http.MethodGet, permV2+"/"+name, admin, ""), 404, "the refused permission")
+	}
+	after := do(t, h, http.MethodGet, permAcc+"/Anything", admin, "")
+	if after.Body.String() != before.Body.String() {
+		t.Fatalf("the permission changed from %s to %s", before.Body, after.Body)
+	}
+	if got := do(t, h, http.MethodGet, config, admin, ""); got.Body.String() != whole.Body.String() {
+		t.Fatalf("the repository changed from %s to %s", whole.Body, got.Body)
 	}
 }

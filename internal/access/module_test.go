@@ -11,6 +11,7 @@ import (
 
 	"github.com/weaveplatform/artifactweave/internal/access"
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
+	"github.com/weaveplatform/artifactweave/internal/access/api/accessapitest"
 	"github.com/weaveplatform/artifactweave/internal/access/core/authn"
 	"github.com/weaveplatform/artifactweave/internal/access/core/authz"
 	"github.com/weaveplatform/artifactweave/internal/access/core/model"
@@ -298,6 +299,25 @@ func TestUnitAuthorizerBinding(t *testing.T) {
 	subject := accessapi.Subject{Name: "ann", Groups: []string{"readers"}}
 	if d, err := az.Decide(ctx, subject, false); err != nil || !reads(d, libs) {
 		t.Errorf("Decide(ann) = %v, %v; want ann's grants", d, err)
+	}
+
+	// The Manage Resources role is read from the store behind the evaluator,
+	// so a decider that is not one holds none.
+	must(t, w.st.Groups().Create(ctx, model.Group{
+		Name: "resmgrs", Roles: model.RoleFlags{ResourcesManager: true},
+	}))
+	for _, c := range []struct {
+		groups []string
+		held   bool
+	}{{[]string{"readers"}, false}, {[]string{"resmgrs"}, true}} {
+		d, err := az.Decide(ctx, accessapi.Subject{Name: "ann", Groups: c.groups}, false)
+		must(t, err)
+		if held, err := az.ManagesResources(ctx, d); err != nil || held != c.held {
+			t.Errorf("ManagesResources in %v = %v, %v; want %v", c.groups, held, err, c.held)
+		}
+	}
+	if held, err := az.ManagesResources(ctx, &accessapitest.Decider{}); err != nil || held {
+		t.Errorf("ManagesResources of another decider = %v, %v", held, err)
 	}
 
 	// A permission created inside a transaction counts inside it only.

@@ -3646,7 +3646,8 @@ paths:
       # 7.161.26's read models (LocalRepositoryConfigurationImpl, HttpRepositoryConfigurationImpl,
       # VirtualRepositoryConfigurationImpl) hold every field of their class whatever the package type,
       # as the v1 reads of RTFACT-29415, RTFACT-30672 and RTFACT-31100 show.
-      description: Returns the stored configuration with defaults filled in. Admins receive every field of the
+      description: Returns the stored configuration with defaults filled in. Admins, and holders of the Manage
+        Resources role for any repository, receive every field of the
         repository's class, whatever its package type, each a setting of another package type giving its default;
         other callers that can read the repository receive the public subset (key, rclass, packageType,
         description, layout and patterns) with secrets omitted. A stored remote password is left out and
