@@ -550,8 +550,11 @@ func (s ArtifactoryAPI) rootDeletionCheck(
 //
 // The root is for administrators alone: a Delete grant on ** covers each
 // item, and a repository's manager holds every action, yet neither may
-// empty the repository in one request (captured on JFrog 7.184.0). While hideUnauthorizedResources is
-// on, 7.161.26's assertNonRootPathDelete records ARTIFACT_NOT_FOUND in place
+// empty the repository in one request (captured on JFrog 7.184.0). A move of
+// the root needs no administrator there, nor here.
+//
+// While hideUnauthorizedResources is on, 7.161.26's
+// assertNonRootPathDelete records ARTIFACT_NOT_FOUND in place
 // of REQUIRES_DELETE_PERMISSION (3428-3444), and DeleteMethod sends it as
 // 404 with its text, which names the path as RepoPath.toPrettyPath does,
 // under the storing repository's key: a remote's cache's. The root is
