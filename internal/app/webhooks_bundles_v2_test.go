@@ -170,24 +170,57 @@ func (w *bundleHooks) created(name, project string) string {
 	return v.Created
 }
 
+// projectOf is the project_key the events of a storing repository carry.
+func projectOf(repository string) string {
+	if project, ok := strings.CutSuffix(repository, "-release-bundles-v2"); ok {
+		return project
+	}
+	return "default"
+}
+
 // versionEvent is a delivered release_bundle_v2 event of name/1.0.0.
 func versionEvent(kind, repository, name, created string) string {
+	return versionData(kind, repository, name, created, `"draft":false`)
+}
+
+// draftEvent is one of a version that is a draft, with the message of a
+// failure unless it is "".
+func draftEvent(kind, name, created, message string) string {
+	rest := `"draft":true`
+	if message != "" {
+		rest += `,"message":"` + message + `"`
+	}
+	return versionData(kind, "release-bundles-v2", name, created, rest)
+}
+
+func versionData(kind, repository, name, created, rest string) string {
 	return "release_bundle_v2_" + kind + ` {"repository_key":"` + repository + `","release_bundle_name":"` + name +
-		`","release_bundle_version":"1.0.0","created":"` + created + `"}`
+		`","release_bundle_version":"1.0.0","created":"` + created + `","created_by":"admin","project_key":"` +
+		projectOf(repository) + `",` + rest + `}`
 }
 
 // promotionEvents are the two events a promotion of name/1.0.0 to DEV that
 // completes delivers.
 func promotionEvents(repository, name, created string, millis int64) []string {
+	return promotionEventsIn(projectOf(repository), repository, name, created, millis)
+}
+
+// promotionEventsIn is promotionEvents for a storing repository that
+// belongs to project, whatever its key says.
+func promotionEventsIn(project, repository, name, created string, millis int64) []string {
 	return []string{
-		promotionEvent("started", repository, name, created, millis),
-		promotionEvent("completed", repository, name, created, millis),
+		promotionEvent("started", repository, name, created, millis, project, ""),
+		promotionEvent("completed", repository, name, created, millis, project, ""),
 	}
 }
 
-func promotionEvent(kind, repository, name, created string, millis int64) string {
+func promotionEvent(kind, repository, name, created string, millis int64, project, message string) string {
+	if message != "" {
+		message = `,"message":"` + message + `"`
+	}
 	return fmt.Sprintf(`release_bundle_v2_promotion_%s {"repository_key":"%s","release_bundle_name":"%s",`+
-		`"release_bundle_version":"1.0.0","environment":"DEV","created":"%s","created_millis":%d}`, kind, repository, name, created, millis)
+		`"release_bundle_version":"1.0.0","environment":"DEV","created":"%s","created_millis":%d,"created_by":"admin","project_key":"%s"%s}`,
+		kind, repository, name, created, millis, project, message)
 }
 
 // project creates the project key, whose lifecycle has the stage DEV and
@@ -235,34 +268,85 @@ func TestAccWebhookReleaseBundleV2Created(t *testing.T) {
 }
 
 // TestAccWebhookReleaseBundleV2FailedAndDraft: a version whose source is
-// missing is left FAILED and delivers that alone. A draft delivers nothing
-// until it is made final, which delivers a start and a completion.
+// missing delivers a start and a failure with the text of the answer, and
+// so does a draft. A draft that is created delivers its start alone, and
+// its update nothing; made final, by a finalize or by its promotion, it
+// delivers a start and a completion that carry the time of that and not
+// the draft's.
 func TestAccWebhookReleaseBundleV2FailedAndDraft(t *testing.T) {
 	overBundleHooks(t, func(t *testing.T, w *bundleHooks) {
-		w.hook("any", "release_bundle_v2", versionTypes, `{"anyReleaseBundle":true}`, "")
-		w.must(http.StatusNotFound, http.MethodPost, bundleVersions+"?async=false",
-			`{"release_bundle_name":"broken","release_bundle_version":"1.0.0","source_type":"artifacts",`+
-				`"source":{"artifacts":[{"path":"wh-src/app/none.txt"}]}}`)
-		failed := w.sent("any", "release_bundle_v2", 1)
-		if len(failed) != 1 || !strings.HasPrefix(failed[0], "release_bundle_v2_failed ") ||
-			!strings.Contains(failed[0], `"release_bundle_name":"broken"`) {
-			t.Fatalf("the failed create delivered %q", failed)
+		const (
+			domain = "release_bundle_v2"
+			ours   = "release-bundles-v2"
+			text   = "Release Bundle source artifact not found: wh-src:app/none.txt"
+		)
+		w.hook("any", domain, versionTypes, `{"anyReleaseBundle":true}`, "")
+		w.create(http.StatusNotFound, "broken", "wh-src/app/none.txt", "")
+		w.create(http.StatusNotFound, "unfinished", "wh-src/app/none.txt", "", `,"draft":true`)
+		// A FAILED version is read as one that is not there, so its time is
+		// the one its first event gives.
+		failed := w.sent("any", domain, 4)
+		broken, unfinished := w.createdIn(failed[0]), w.createdIn(failed[2])
+		want := []string{
+			versionEvent("started", ours, "broken", broken),
+			versionData("failed", ours, "broken", broken, `"draft":false,"message":"`+text+`"`),
+			draftEvent("started", "unfinished", unfinished, ""),
+			draftEvent("failed", "unfinished", unfinished, text),
 		}
+		w.equal("the failed creates", failed, want...)
+
+		w.must(http.StatusCreated, http.MethodPut, "/artifactory/wh-src/app/b.txt", "more of it")
 		w.create(http.StatusCreated, "app", "wh-src/app/a.txt", "", `,"draft":true`)
-		w.equal("the draft", w.marked("any", 1), failed...)
-		created := w.created("app", "")
+		w.must(http.StatusOK, http.MethodPatch, bundleVersions+"?async=false", `{"release_bundle_name":"app","release_bundle_version":"1.0.0",`+
+			`"add_sources":[{"source_type":"artifacts","source":{"artifacts":[{"path":"wh-src/app/b.txt"}]}}]}`)
+		drafted := w.created("app", "")
+		want = append(want, draftEvent("started", "app", drafted, ""))
+		w.equal("the draft and its update", w.marked("any", 5), want...)
+
+		// The time of the finalize is read from an event: it must be later
+		// than the draft's, which the record keeps, and the same in both.
 		w.must(http.StatusOK, http.MethodPost, bundleVersions+"/app/1.0.0/finalize?async=false", "")
-		got := w.sent("any", "release_bundle_v2", 5)
-		w.equal("the finalize", got[3:],
-			versionEvent("started", "release-bundles-v2", "app", created),
-			versionEvent("completed", "release-bundles-v2", "app", created))
+		got := w.sent("any", domain, 9)[7:]
+		final := w.createdIn(got[0])
+		if w.created("app", "") != drafted || final <= drafted {
+			t.Fatalf("made final at %s, drafted at %s, recorded at %s", final, drafted, w.created("app", ""))
+		}
+		w.equal("the finalize", got, versionEvent("started", ours, "app", final), versionEvent("completed", ours, "app", final))
+
+		w.hook("dev", "release_bundle_v2_promotion", promotionTypes, `{"selectedEnvironments":["DEV"]}`, "")
+		w.create(http.StatusCreated, "direct", "wh-src/app/b.txt", "", `,"draft":true`)
+		drafted = w.created("direct", "")
+		created, millis := w.promote("direct")
+		got = w.sent("any", domain, 12)[9:]
+		final = w.createdIn(got[1])
+		if final < drafted {
+			t.Fatalf("made final at %s by its promotion, drafted at %s", final, drafted)
+		}
+		w.equal("the promotion of a draft", got, draftEvent("started", "direct", drafted, ""),
+			versionEvent("started", ours, "direct", final), versionEvent("completed", ours, "direct", final))
+		w.equal("the promotion of a draft", w.sent("dev", "release_bundle_v2_promotion", 2), promotionEvents(ours, "direct", created, millis)...)
 	})
+}
+
+// createdIn is the creation time in an event as sent returns it. Times are
+// all written alike, so they compare as text.
+func (w *bundleHooks) createdIn(event string) string {
+	w.t.Helper()
+	_, data, _ := strings.Cut(event, " ")
+	var v struct {
+		Created string `json:"created"`
+	}
+	if err := json.Unmarshal([]byte(data), &v); err != nil || v.Created == "" {
+		w.t.Fatalf("the event %s: %v", event, err)
+	}
+	return v.Created
 }
 
 // TestAccWebhookReleaseBundleV2Promotion: a promotion delivers its start
 // and its completion with the time of its record, in both forms, to a
 // subscription to its stage and to no other; one that the request itself
-// records FAILED delivers that alone.
+// records FAILED delivers its start and its failure, with the refusal's
+// text.
 func TestAccWebhookReleaseBundleV2Promotion(t *testing.T) {
 	overBundleHooks(t, func(t *testing.T, w *bundleHooks) {
 		const domain = "release_bundle_v2_promotion"
@@ -287,8 +371,10 @@ func TestAccWebhookReleaseBundleV2Promotion(t *testing.T) {
 			t.Fatalf("the promotions are %s, %v", out, err)
 		}
 		refused := list.Promotions[0]
-		w.equal("the refused promotion", w.sent("dev", domain, 3),
-			append(want, promotionEvent("failed", "release-bundles-v2", "app", refused.Created, refused.Millis))...)
+		w.equal("the refused promotion", w.sent("dev", domain, 4), append(want,
+			promotionEvent("started", "release-bundles-v2", "app", refused.Created, refused.Millis, "default", ""),
+			promotionEvent("failed", "release-bundles-v2", "app", refused.Created, refused.Millis, "default",
+				"Invalid promotion overwrite strategy type was provided: never-heard-of"))...)
 		for _, r := range w.recv.requests() {
 			if r.path == "/prod" {
 				t.Errorf("a subscription to PROD received %s", r.body)
@@ -365,7 +451,7 @@ func TestAccWebhookReleaseBundleV2FollowsRepository(t *testing.T) {
 		promote := func(project, name string) {
 			t.Helper()
 			created, millis := w.promote(name, "&repository_key="+storing)
-			want[project] = promotionEvents(storing, name, created, millis)
+			want[project] = promotionEventsIn(project, storing, name, created, millis)
 			w.equal("the promotion in "+project, w.sent(project, domain, 2), want[project]...)
 		}
 		promote("alpha", "one")
@@ -380,14 +466,16 @@ func TestAccWebhookReleaseBundleV2FollowsRepository(t *testing.T) {
 }
 
 // TestAccWebhookReleaseBundleV2SilentOperations: a promotion's deletion, a
-// rollback, a version's deletion and its restore deliver nothing in the
-// two domains.
+// rollback and a version's deletion deliver nothing in the two domains, and
+// a version's restore its completion alone, with the creation time the
+// version had.
 func TestAccWebhookReleaseBundleV2SilentOperations(t *testing.T) {
 	overBundleHooks(t, func(t *testing.T, w *bundleHooks) {
 		const promotions = "release_bundle_v2_promotion"
 		w.hook("any", "release_bundle_v2", versionTypes, `{"anyReleaseBundle":true}`, "")
 		w.hook("dev", promotions, promotionTypes, `{"selectedEnvironments":["DEV"]}`, "")
 		w.create(http.StatusCreated, "app", "wh-src/app/a.txt", "")
+		created := w.created("app", "")
 		_, millis := w.promote("app")
 		w.must(http.StatusNoContent, http.MethodDelete, fmt.Sprintf("%sapp/1.0.0/%d?async=false", bundlePromotions, millis), "")
 		w.promote("app")
@@ -395,9 +483,9 @@ func TestAccWebhookReleaseBundleV2SilentOperations(t *testing.T) {
 		w.must(http.StatusNoContent, http.MethodDelete, bundleVersions+"/records/app/1.0.0?async=false", "")
 		w.must(http.StatusCreated, http.MethodPost, bundleVersions+"/records/app/1.0.0/restore", "")
 
-		if got := w.marked("any", 2); !strings.Contains(got[1], "release_bundle_v2_completed ") {
-			t.Errorf("the version delivered %q", got)
-		}
+		const ours = "release-bundles-v2"
+		w.equal("the version", w.marked("any", 3), versionEvent("started", ours, "app", created),
+			versionEvent("completed", ours, "app", created), versionEvent("completed", ours, "app", created))
 		// The promotion after them all is the fifth and the sixth event.
 		w.promote("marker")
 		got := w.sent("dev", promotions, 6)

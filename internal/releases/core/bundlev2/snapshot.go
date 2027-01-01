@@ -152,11 +152,18 @@ func (s Snapshotter) Run(ctx context.Context, k model.VersionKey) error {
 		if err != nil {
 			return err
 		}
+		created := begun(cur)
+		if restored {
+			// A restore is announced by its end alone, as the version it
+			// was before.
+			created = cur.Created
+		}
 		cur.Status, cur.Updated = model.VersionCompleted, s.now()
-		if err := s.Store.Versions().Update(ctx, cur); err != nil || restored {
+		if err := s.Store.Versions().Update(ctx, cur); err != nil {
 			return err //nolint:wrapcheck // named below
 		}
-		return events.EmitVersion(ctx, s.Store, releasesapi.ReleaseBundleV2Completed, cur, cur.Updated) //nolint:wrapcheck // as above
+		return events.EmitVersion(ctx, s.Store, releasesapi.ReleaseBundleV2Completed, cur, //nolint:wrapcheck // as above
+			events.VersionChange{At: cur.Updated, Created: created})
 	})
 	var gone *contentGone
 	switch {
@@ -167,6 +174,13 @@ func (s Snapshotter) Run(ctx context.Context, k model.VersionKey) error {
 	}
 	return nil
 }
+
+// begun is the time the events of the STARTED version v report as its
+// creation, as captured: for a draft made final the time of that, which the
+// record and the statement do not take over. It is v's update time, since
+// nothing writes a version between its start and its end; for a version
+// that was no draft that is its creation time.
+func begun(v model.Version) time.Time { return v.Updated }
 
 // restoring returns the deleted entry that the version v is being restored
 // from, and whether there is one.
@@ -335,7 +349,7 @@ func (s Snapshotter) collected(ctx context.Context, k model.VersionKey, gone *co
 		"repository", k.Repository, "bundle", k.Name, "version", k.Version,
 		"source", gone.file.SourceRepository+"/"+gone.file.Path)
 	err := s.Store.Tx(ctx, func(ctx context.Context) error {
-		if err := s.markFailed(ctx, k, gone.Error()); err != nil {
+		if err := s.markFailed(ctx, k, gone.Error(), gone.Error()); err != nil {
 			return err
 		}
 		if err := s.Items.DeleteFolder(ctx, k.Repository, k.Folder()); err != nil {
@@ -354,9 +368,10 @@ func (s Snapshotter) collected(ctx context.Context, k model.VersionKey, gone *co
 
 // markFailed records the version FAILED with one message, unless it is no
 // longer STARTED or a draft (errSettled). Only the status, the messages and
-// the update time change. The failure of a draft is not announced, since
-// its creation was not, nor is that of a restore, which creates nothing [I].
-func (s Snapshotter) markFailed(ctx context.Context, k model.VersionKey, message string) error {
+// the update time change. told is the text the failure is announced with,
+// which is sent to other systems. The failure of a restore is not
+// announced, since no event says that one began [I].
+func (s Snapshotter) markFailed(ctx context.Context, k model.VersionKey, message, told string) error {
 	cur, err := s.Store.Versions().GetForUpdate(ctx, k)
 	switch {
 	case errors.Is(err, kernel.ErrNotFound):
@@ -366,25 +381,28 @@ func (s Snapshotter) markFailed(ctx context.Context, k model.VersionKey, message
 	case !copying(cur.Status):
 		return errSettled
 	}
-	draft := cur.Draft()
+	change := events.VersionChange{Created: begun(cur), Draft: cur.Draft(), Message: told}
+	if change.Draft {
+		change.Created = cur.Created
+	}
 	cur.Status, cur.Messages, cur.Updated = model.VersionFailed, []string{message}, s.now()
+	change.At = cur.Updated
 	if err := s.Store.Versions().Update(ctx, cur); err != nil {
 		return fmt.Errorf("fail release bundle %s: %w", k, err)
-	}
-	if draft {
-		return nil
 	}
 	if _, restoring, err := s.restoring(ctx, cur); err != nil || restoring {
 		return err
 	}
-	return events.EmitVersion(ctx, s.Store, releasesapi.ReleaseBundleV2Failed, cur, cur.Updated) //nolint:wrapcheck // names the event
+	return events.EmitVersion(ctx, s.Store, releasesapi.ReleaseBundleV2Failed, cur, change) //nolint:wrapcheck // names the event
 }
 
 // Handle is the SnapshotKind handler. The queue parks an item after its
 // last attempt and never runs it again, so a version must not be left
 // STARTED then: when Run fails on the final attempt the version is marked
 // FAILED with the error's text, as it is at once for collected content.
-// Every STARTED version therefore ends COMPLETED or FAILED.
+// Every STARTED version therefore ends COMPLETED or FAILED. The error may
+// name a path on disk or a statement of the database, so the event does not
+// repeat it.
 func (s Snapshotter) Handle(ctx context.Context, item work.WorkItem) error {
 	var req snapshotRequest
 	if err := json.Unmarshal(item.Payload, &req); err != nil || req.Repository == "" || req.Name == "" || req.Version == "" {
@@ -395,7 +413,9 @@ func (s Snapshotter) Handle(ctx context.Context, item work.WorkItem) error {
 	if runErr == nil || !item.FinalAttempt || errors.Is(runErr, work.ErrPermanent) {
 		return runErr
 	}
-	err := s.Store.Tx(ctx, func(ctx context.Context) error { return s.markFailed(ctx, k, runErr.Error()) })
+	err := s.Store.Tx(ctx, func(ctx context.Context) error {
+		return s.markFailed(ctx, k, runErr.Error(), "Release Bundle "+k.String()+" could not be created")
+	})
 	if err != nil && !errors.Is(err, errSettled) {
 		// The version stays STARTED: the item is parked with both errors.
 		return errors.Join(runErr, err)

@@ -1006,35 +1006,71 @@ received nothing ("What the trial could not show").
 
 ## Webhooks
 
-**Documented**, `https://docs.jfrog.com/integrations/docs/webhook-event-types`.
+**Documented**, `https://docs.jfrog.com/integrations/docs/webhook-event-types`, and
+**Captured** on 7.184.0 (2027-01-01) through a custom webhook whose payload is `{{json .data}}`.
 
-| Domain | Event types | `data` members |
-|---|---|---|
-| `release_bundle_v2` | `release_bundle_v2_started`, `release_bundle_v2_failed`, `release_bundle_v2_completed` | `repository_key`, `release_bundle_name`, `release_bundle_version`, `created` |
-| `release_bundle_v2_promotion` | `release_bundle_v2_promotion_started`, `release_bundle_v2_promotion_failed`, `release_bundle_v2_promotion_completed` | `repository_key`, `release_bundle_name`, `release_bundle_version`, `environment`, `created`, `created_millis` |
+| Domain | Event types | `data` members on the page | Further members, captured |
+|---|---|---|---|
+| `release_bundle_v2` | `release_bundle_v2_started`, `release_bundle_v2_failed`, `release_bundle_v2_completed` | `repository_key`, `release_bundle_name`, `release_bundle_version`, `created` | `created_by`, `project_key`, `draft`; `message` in a failed event |
+| `release_bundle_v2_promotion` | `release_bundle_v2_promotion_started`, `release_bundle_v2_promotion_failed`, `release_bundle_v2_promotion_completed` | `repository_key`, `release_bundle_name`, `release_bundle_version`, `environment`, `created`, `created_millis` | `created_by`, `project_key`; `message` in a failed event |
 
 The page says a subscription to these domains can be scoped to a project from 7.125.3.
-Both samples on it are broken JSON, and no delivery was captured.
+Both samples on it are broken JSON. Captured of the members:
 
-What is sent (PRO-04, [#2848](https://github.com/weaveplatform/artifactweave/issues/2848)):
+- `created` is UTC with milliseconds and `Z`, and `created_millis` a JSON number. In a
+  promotion's event both are the promotion's. There is no `stage` member.
+- `project_key` is `default` for a bundle of no project, and `draft` is a boolean.
+- `message` is the text of the error, such as
+  `Release Bundle source artifact not found: libs-local:none.txt`.
+- The captured template sorts the members, so their order in a predefined webhook's body is
+  not known.
+
+What is sent, **Captured**, and sent here too (PRO-04,
+[#2848](https://github.com/weaveplatform/artifactweave/issues/2848)). The capture replaces
+ruling R27, by which drafts and restores were silent:
 
 | Change | Events |
 |---|---|
-| A version is created, or a draft is made final | `release_bundle_v2_started` when it is recorded, `release_bundle_v2_completed` when its files are in place. A request that waits has caused both before it is answered. |
-| A version is left `FAILED` | `release_bundle_v2_failed`, after `release_bundle_v2_started` when the copy of its files failed and alone when its source did |
-| A draft is created or updated | none (ruling R27) |
-| A version is promoted | `release_bundle_v2_promotion_started` when the promotion is recorded, then `release_bundle_v2_promotion_completed` or `release_bundle_v2_promotion_failed` |
-| A version or a promotion is deleted, a version is restored, a promotion is rolled back | none: the page documents no event type for them (ruling R27) |
+| A version is created | `release_bundle_v2_started` when it is recorded, `release_bundle_v2_completed` when its files are in place. A request that waits has caused both before it is answered. |
+| A create fails and leaves a `FAILED` version | `release_bundle_v2_started`, then `release_bundle_v2_failed` |
+| A draft is created | `release_bundle_v2_started` with `draft` true. One that fails also sends `release_bundle_v2_failed` with `draft` true. |
+| A draft is updated | none |
+| A draft is made final | `release_bundle_v2_started` and `release_bundle_v2_completed` with `draft` false. Their `created` is the time of the finalize; the record and the statement keep the draft's. |
+| A version is promoted | `release_bundle_v2_promotion_started`, then `release_bundle_v2_promotion_completed` or `release_bundle_v2_promotion_failed`, alike for both values of `async`. A move sends the same two, and nothing for the promotion it marks `MOVED`. |
+| A draft is promoted | the two events of its finalize, then the two of the promotion |
+| A promotion is refused and leaves a `FAILED` record | `release_bundle_v2_promotion_started`, then `release_bundle_v2_promotion_failed` |
+| A promotion or a create is refused without a record | none |
+| A deleted version is restored | `release_bundle_v2_completed` alone, with the creation time the version had |
+| A version or a promotion is deleted, a promotion is rolled back | none |
+
+JFrog does not keep the order of a start and a failure between two subscriptions.
 
 ```json
-{"repository_key":"release-bundles-v2","release_bundle_name":"app","release_bundle_version":"1.0.0","created":"2026-12-17T10:00:00.000Z"}
-{"repository_key":"release-bundles-v2","release_bundle_name":"app","release_bundle_version":"1.0.0","environment":"DEV","created":"2026-12-17T10:00:00.091Z","created_millis":1797501600091}
+{"repository_key":"release-bundles-v2","release_bundle_name":"app","release_bundle_version":"1.0.0","created":"2026-12-17T10:00:00.000Z","created_by":"alice","project_key":"default","draft":false}
+{"repository_key":"release-bundles-v2","release_bundle_name":"app","release_bundle_version":"1.0.0","environment":"DEV","created":"2026-12-17T10:00:00.091Z","created_millis":1797501600091,"created_by":"alice","project_key":"default"}
 ```
 
 These are the `data` objects of the two domains, in the envelope every predefined webhook has.
 `selectedReleaseBundles` is a map from the storing repository's key to bundle names
 (**Client**, the Terraform provider: `{"release-bundles-v2": ["fixture-bundle"]}`), and
-`selectedEnvironments` a list of stages.
+`selectedEnvironments` a list of stages. **Captured** of the criteria:
+
+- Bundle names and stages are compared with regard to case. A stage in another case is
+  accepted and never matches.
+- A repository key with an empty list of names is accepted (201) and matches nothing.
+- `release_bundle_v2` with neither `anyReleaseBundle` true nor a `selectedReleaseBundles`
+  entry is 400 `invalid input: bundles criteria cannot be empty., Misleading criteria
+  structure. Reason: bundles criteria cannot be empty.`
+- `release_bundle_v2_promotion` with an empty `selectedEnvironments` is 400 `invalid input:
+  promotion criteria cannot be empty or contains null value., Misleading criteria structure.
+  Reason: promotion criteria cannot be empty or contains null value.`
+- `includePatterns` or `excludePatterns` in a `release_bundle_v2` subscription, also as empty
+  lists, answer 500 `failed to parse validation errors: json: cannot unmarshal object into
+  ValidationError.errors.0 of type string`. That is a fault around a refusal and is not
+  copied: artifactweave accepts both and applies them to the bundle's name.
+
+A subscription stored with empty criteria before they were refused is still read, and matches
+nothing.
 
 ## GraphQL
 
@@ -1243,9 +1279,8 @@ come with the DST tickets that build them, and distribution evidence with DST-02
 | Promotion evidence: signing | The pair the promotion's record names signs. When it has been deleted since, `default-lifecycle-key` does. A promotion whose evidence cannot be signed or stored fails. | [I] | [PRO-03](https://github.com/weaveplatform/artifactweave/issues/2847) |
 | Promotion evidence: judgement | The record carries a stored flag that only the server sets. It stays `verified: false` when the pair's key becomes a trusted key, and a revocation that is undone keeps it so (ruling R42). `provider_id: jfrog` from a client gives no such standing. Evidence that another federation member generated gets no record here, since a member's word may not exempt a document from judgement. | [I] | [PRO-03](https://github.com/weaveplatform/artifactweave/issues/2847) |
 | Promotion evidence: removal | A rollback and a delete of the promotion remove it in their own transaction. The delete of a version removes all evidence about it, attached and generated, at once. A promotion that a move superseded keeps its evidence with its record. | [I] | [PRO-03](https://github.com/weaveplatform/artifactweave/issues/2847) |
-| Webhooks: `created` and `created_millis` | `created` is UTC with milliseconds and `Z`, as the REST answers write it, and `created_millis` is a JSON number. In a promotion's event both are the promotion's. No `stage` member is added beside `environment`. | [I] | [PRO-04](https://github.com/weaveplatform/artifactweave/issues/2848) |
-| Webhooks: criteria of `release_bundle_v2` | A repository key with an empty list of names selects nothing. The include and exclude patterns are applied to the bundle's name, as the build domain applies them to a build's. | [I] | [PRO-04](https://github.com/weaveplatform/artifactweave/issues/2848) |
-| Webhooks: criteria of `release_bundle_v2_promotion` | An empty list of stages selects nothing. A stage is compared with regard to case, as a promotion's own stage is. | [I] | [PRO-04](https://github.com/weaveplatform/artifactweave/issues/2848) |
-| Webhooks: promotions that send less | A promotion that the request itself records `FAILED` sends `release_bundle_v2_promotion_failed` alone, since it never started, and a refusal that leaves no record sends nothing. The earlier promotion that a move marks `MOVED`, or a rollback brings back, sends nothing. | [I] | [PRO-04](https://github.com/weaveplatform/artifactweave/issues/2848) |
-| Webhooks: restore and failed drafts | A restore sends nothing, whether it ends `COMPLETED` or `FAILED`, since it creates no version. A draft whose copy fails sends nothing, as its creation did not. | [I] | [PRO-04](https://github.com/weaveplatform/artifactweave/issues/2848) |
+| Webhooks: order of the members | The documented members come first, in the page's order, then `created_by`, `project_key`, `draft` and `message`. The capture shows which members there are and not their order. | [I] | [PRO-04](https://github.com/weaveplatform/artifactweave/issues/2848) |
+| Webhooks: patterns of `release_bundle_v2` | The include and exclude patterns are accepted and applied to the bundle's name, as the build domain applies them to a build's. JFrog answers 500 to them (captured), a fault that is not copied. | [I] | [PRO-04](https://github.com/weaveplatform/artifactweave/issues/2848) |
+| Webhooks: `message` | The text the request was or would be answered with. A fault of the server, whose own text may name a path on disk or a database statement, is sent as `Release Bundle <repository>/<name>/<version> could not be created` or `Promotion of Release Bundle <repository>/<name>/<version> failed`; the record keeps the cause. | [I] | [PRO-04](https://github.com/weaveplatform/artifactweave/issues/2848) |
+| Webhooks: a restore that fails | Nothing is sent, since no event said that it began. | [I] | [PRO-04](https://github.com/weaveplatform/artifactweave/issues/2848) |
 | Webhooks: a storing repository that changes project | The events of its versions go to the subscriptions of the project the repository belongs to now, as the rights on them do, whether the project changed through the projects API or through an update of the repository. The change is not refused. Events sent before it are not sent again. | [I] | [PRO-04](https://github.com/weaveplatform/artifactweave/issues/2848) |

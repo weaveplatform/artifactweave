@@ -85,10 +85,19 @@ func producerEvents(t *testing.T) map[string]struct {
 			Bundle: bundle(), TrackerID: 7, Source: "jfrt@src",
 		})},
 		"release-bundle-v2": {relapi.ReleaseBundleV2Started, raw(t, relapi.BundleV2Event{
-			RepositoryKey: "release-bundles-v2", Name: "app", ReleaseVersion: "1.0.0", Created: at,
+			RepositoryKey: "release-bundles-v2", Name: "app", ReleaseVersion: "1.0.0", Created: at, CreatedBy: "alice",
+		})},
+		"release-bundle-v2-failed": {relapi.ReleaseBundleV2Failed, raw(t, relapi.BundleV2Event{
+			RepositoryKey: "proj-release-bundles-v2", Name: "app", ReleaseVersion: "1.0.0", ProjectKey: "proj", Created: at,
+			CreatedBy: "alice", Draft: true, Message: "not found: none.txt",
 		})},
 		"release-bundle-v2-promotion": {relapi.ReleaseBundleV2PromotionStarted, raw(t, relapi.BundleV2Event{
 			RepositoryKey: "release-bundles-v2", Name: "app", ReleaseVersion: "1.0.0", Created: at.Add(91 * time.Millisecond), Stage: "DEV",
+			CreatedBy: "alice",
+		})},
+		"release-bundle-v2-promotion-failed": {relapi.ReleaseBundleV2PromotionFailed, raw(t, relapi.BundleV2Event{
+			RepositoryKey: "proj-release-bundles-v2", Name: "app", ReleaseVersion: "1.0.0", ProjectKey: "proj", Created: at, Stage: "DEV",
+			CreatedBy: "alice", Message: "already exists",
 		})},
 		"user": {accessapi.UserLocked, raw(t, accessapi.UserLockedEvent{
 			User: "bob", Account: &accessapi.EventUser{
@@ -153,9 +162,14 @@ func TestUnitDeliveryFactsValues(t *testing.T) {
 			`"edge_node_info_list":[{"edge_node_name":"edge-eu","edge_node_address":"jfrt@edge"}],"status_message":"In progress","transaction_id":7}`,
 		"destination": `{"release_bundle_name":"b","release_bundle_version":"1.0","status_message":"Release bundle received!"}`,
 		"release-bundle-v2": `{"repository_key":"release-bundles-v2","release_bundle_name":"app","release_bundle_version":"1.0.0",` +
-			`"created":"2026-12-17T10:00:00.000Z"}`,
+			`"created":"2026-12-17T10:00:00.000Z","created_by":"alice","project_key":"default","draft":false}`,
+		"release-bundle-v2-failed": `{"repository_key":"proj-release-bundles-v2","release_bundle_name":"app","release_bundle_version":"1.0.0",` +
+			`"created":"2026-12-17T10:00:00.000Z","created_by":"alice","project_key":"proj","draft":true,"message":"not found: none.txt"}`,
 		"release-bundle-v2-promotion": `{"repository_key":"release-bundles-v2","release_bundle_name":"app","release_bundle_version":"1.0.0",` +
-			`"environment":"DEV","created":"2026-12-17T10:00:00.091Z","created_millis":1797501600091}`,
+			`"environment":"DEV","created":"2026-12-17T10:00:00.091Z","created_millis":1797501600091,"created_by":"alice","project_key":"default"}`,
+		"release-bundle-v2-promotion-failed": `{"repository_key":"proj-release-bundles-v2","release_bundle_name":"app","release_bundle_version":"1.0.0",` +
+			`"environment":"DEV","created":"2026-12-17T10:00:00.000Z","created_millis":1797501600000,"created_by":"alice","project_key":"proj",` +
+			`"message":"already exists"}`,
 		"user": `{"admin":false,"disable_ui_access":false,"email":"bob@example.com","groups":["readers"],"internal_password_disabled":false,` +
 			`"last_logged_in":"2026-12-17T10:00:00Z","profile_updatable":true,"realm":"internal","status":"locked","username":"bob"}`,
 	} {

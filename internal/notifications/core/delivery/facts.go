@@ -445,21 +445,28 @@ func edgeBundleFacts(name string, payload []byte) (Facts, bool, error) {
 }
 
 // bundleV2Created is the layout of a v2 event's created, in UTC: the one
-// the Lifecycle API answers with [I], since the page's sample is cut off
-// inside the value.
+// the Lifecycle API answers with, as captured.
 const bundleV2Created = "2006-01-02T15:04:05.000Z"
 
-// bundleV2Data is the release_bundle_v2 domain's data object [D].
+// noProject is the project_key of a v2 event of no project, as captured.
+const noProject = "default"
+
+// bundleV2Data is the release_bundle_v2 domain's data object, as captured:
+// the documented members, and then the ones the page leaves out. Message
+// is in a failed event alone.
 type bundleV2Data struct {
 	RepositoryKey string `json:"repository_key"`
 	Name          string `json:"release_bundle_name"`
 	Version       string `json:"release_bundle_version"`
 	Created       string `json:"created"`
+	CreatedBy     string `json:"created_by"`
+	ProjectKey    string `json:"project_key"`
+	Draft         bool   `json:"draft"`
+	Message       string `json:"message,omitempty"`
 }
 
-// promotionData is the release_bundle_v2_promotion domain's data object
-// [D]. CreatedMillis is a number [I]: the sample's ":1665405448941" is
-// taken as a misprint.
+// promotionData is the release_bundle_v2_promotion domain's data object, as
+// bundleV2Data is the other's. CreatedMillis is a number, as captured.
 type promotionData struct {
 	RepositoryKey string `json:"repository_key"`
 	Name          string `json:"release_bundle_name"`
@@ -467,6 +474,9 @@ type promotionData struct {
 	Environment   string `json:"environment"`
 	Created       string `json:"created"`
 	CreatedMillis int64  `json:"created_millis"`
+	CreatedBy     string `json:"created_by"`
+	ProjectKey    string `json:"project_key"`
+	Message       string `json:"message,omitempty"`
 }
 
 // bundleV2Facts delivers a version's creation or a promotion, which is the
@@ -476,12 +486,19 @@ func bundleV2Facts(name string, payload []byte) (Facts, bool, error) {
 	if err := decode(name, payload, &e); err != nil {
 		return Facts{}, false, err
 	}
-	created := e.Created.UTC().Format(bundleV2Created)
-	data := encode(bundleV2Data{RepositoryKey: e.RepositoryKey, Name: e.Name, Version: e.ReleaseVersion, Created: created})
+	created, project := e.Created.UTC().Format(bundleV2Created), e.ProjectKey
+	if project == "" {
+		project = noProject
+	}
+	data := encode(bundleV2Data{
+		RepositoryKey: e.RepositoryKey, Name: e.Name, Version: e.ReleaseVersion, Created: created,
+		CreatedBy: e.CreatedBy, ProjectKey: project, Draft: e.Draft, Message: e.Message,
+	})
 	if e.Stage != "" {
 		data = encode(promotionData{
 			RepositoryKey: e.RepositoryKey, Name: e.Name, Version: e.ReleaseVersion, Environment: e.Stage,
 			Created: created, CreatedMillis: e.Created.UnixMilli(),
+			CreatedBy: e.CreatedBy, ProjectKey: project, Message: e.Message,
 		})
 	}
 	return Facts{

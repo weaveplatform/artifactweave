@@ -14,21 +14,34 @@ import (
 // repository is in it because two projects may hold one name and version.
 func VersionKey(k model.VersionKey) string { return key("release_bundle_v2:" + k.String()) }
 
-// EmitVersion stages a release_bundle_v2 event of v, which happened at at.
-// Work of the queue is reported as the version's creator's.
-func EmitVersion(ctx context.Context, s port.Store, topic string, v model.Version, at time.Time) error {
-	return Emit(ctx, s, topic, VersionKey(v.Key), at, releasesapi.BundleV2Event{
-		EventMetadata: Metadata(ctx, v.CreatedBy, at), RepositoryKey: v.Key.Repository, Name: v.Key.Name,
-		ReleaseVersion: v.Key.Version, ProjectKey: v.ProjectKey, Created: v.Created.UTC(),
+// VersionChange is what an event of a version says beside the version's
+// record: when it happened, the creation time it reports, whether the
+// version was a draft, and why it failed.
+type VersionChange struct {
+	At, Created time.Time
+	Draft       bool
+	Message     string
+}
+
+// EmitVersion stages a release_bundle_v2 event of v. Work of the queue is
+// reported as the version's creator's.
+func EmitVersion(ctx context.Context, s port.Store, topic string, v model.Version, c VersionChange) error {
+	return Emit(ctx, s, topic, VersionKey(v.Key), c.At, releasesapi.BundleV2Event{
+		EventMetadata: Metadata(ctx, v.CreatedBy, c.At), RepositoryKey: v.Key.Repository, Name: v.Key.Name,
+		ReleaseVersion: v.Key.Version, ProjectKey: v.ProjectKey, Created: c.Created.UTC(), CreatedBy: v.CreatedBy,
+		Draft: c.Draft, Message: c.Message,
 	})
 }
 
 // EmitPromotion stages a release_bundle_v2_promotion event of p, a
-// promotion of a version of project, which happened at at. Work of the
-// queue is reported as the promotion's creator's.
-func EmitPromotion(ctx context.Context, s port.Store, topic string, p model.Promotion, project string, at time.Time) error {
+// promotion of a version of project, which happened at at; message is why
+// it failed. Work of the queue is reported as the promotion's creator's.
+func EmitPromotion(
+	ctx context.Context, s port.Store, topic string, p model.Promotion, project, message string, at time.Time,
+) error {
 	return Emit(ctx, s, topic, VersionKey(p.Key), at, releasesapi.BundleV2Event{
 		EventMetadata: Metadata(ctx, p.CreatedBy, at), RepositoryKey: p.Key.Repository, Name: p.Key.Name,
-		ReleaseVersion: p.Key.Version, ProjectKey: project, Created: p.Created.UTC(), Stage: p.Stage,
+		ReleaseVersion: p.Key.Version, ProjectKey: project, Created: p.Created.UTC(), CreatedBy: p.CreatedBy,
+		Stage: p.Stage, Message: message,
 	})
 }

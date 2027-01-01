@@ -517,7 +517,9 @@ func (s Service) finalize(ctx context.Context, v model.Version, keyName string) 
 	if err := s.Store.Versions().Update(ctx, v); err != nil {
 		return model.Version{}, fmt.Errorf("update release bundle %s: %w", v.Key, err)
 	}
-	if err := events.EmitVersion(ctx, s.Store, releasesapi.ReleaseBundleV2Started, v, v.Updated); err != nil {
+	if err := events.EmitVersion(ctx, s.Store, releasesapi.ReleaseBundleV2Started, v, events.VersionChange{
+		At: v.Updated, Created: begun(v),
+	}); err != nil {
 		return model.Version{}, err //nolint:wrapcheck // names the event
 	}
 	return v, s.enqueue(ctx, v.Key)

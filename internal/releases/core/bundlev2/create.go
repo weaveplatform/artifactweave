@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strings"
 	"time"
 
 	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
@@ -286,9 +287,11 @@ func (s Service) findStoring(ctx context.Context, in CreateRequest) (repo.Config
 }
 
 // fail records the version FAILED with the failure's texts, and returns
-// the failure to answer. A version of the key recorded meanwhile answers
-// 409 instead, and nothing is written.
+// the failure to answer. It announces the start as well as the failure, as
+// captured. A version of the key recorded meanwhile answers 409 instead,
+// and nothing is written.
 func (s Service) fail(ctx context.Context, v model.Version, failure *SourceFailure) error {
+	change := events.VersionChange{At: v.Created, Created: v.Created, Draft: v.Draft()}
 	v.Status, v.Messages = model.VersionFailed, failure.Messages
 	exists := false
 	err := s.Store.Tx(ctx, func(ctx context.Context) error {
@@ -303,7 +306,11 @@ func (s Service) fail(ctx context.Context, v model.Version, failure *SourceFailu
 			exists = errors.Is(err, kernel.ErrConflict)
 			return err //nolint:wrapcheck // named below
 		}
-		return events.EmitVersion(ctx, s.Store, releasesapi.ReleaseBundleV2Failed, v, v.Created) //nolint:wrapcheck // names the event
+		if err := events.EmitVersion(ctx, s.Store, releasesapi.ReleaseBundleV2Started, v, change); err != nil {
+			return err //nolint:wrapcheck // names the event
+		}
+		change.Message = strings.Join(failure.Messages, "; ")
+		return events.EmitVersion(ctx, s.Store, releasesapi.ReleaseBundleV2Failed, v, change) //nolint:wrapcheck // as above
 	})
 	switch {
 	case exists:
@@ -363,11 +370,10 @@ func (s Service) record(ctx context.Context, v model.Version, files []model.Vers
 		}); err != nil {
 			return fmt.Errorf("statement of release bundle %s: %w", v.Key, err)
 		}
-		// A draft is silent until it is made final (ruling R27).
-		if !v.Draft() {
-			if err := events.EmitVersion(ctx, s.Store, releasesapi.ReleaseBundleV2Started, v, v.Created); err != nil {
-				return err //nolint:wrapcheck // names the event
-			}
+		if err := events.EmitVersion(ctx, s.Store, releasesapi.ReleaseBundleV2Started, v, events.VersionChange{
+			At: v.Created, Created: v.Created, Draft: v.Draft(),
+		}); err != nil {
+			return err //nolint:wrapcheck // names the event
 		}
 		return s.Work.Enqueue(ctx, SnapshotKind, v.Key.String(), payload) //nolint:wrapcheck // the queue names the item
 	})

@@ -315,16 +315,12 @@ func (s Service) record(
 	if err := s.Store.Promotions().Create(ctx, p); err != nil {
 		return p, nil, fmt.Errorf("record the promotion of release bundle %s: %w", k, err)
 	}
-	// A promotion the request itself fails never started [I].
-	topic := releasesapi.ReleaseBundleV2PromotionStarted
-	if failure != nil {
-		topic = releasesapi.ReleaseBundleV2PromotionFailed
-	}
-	if err := events.EmitPromotion(ctx, s.Store, topic, p, cur.ProjectKey, p.Created); err != nil {
+	if err := events.EmitPromotion(ctx, s.Store, releasesapi.ReleaseBundleV2PromotionStarted, p, cur.ProjectKey, "", p.Created); err != nil {
 		return p, nil, err //nolint:wrapcheck // names the event
 	}
 	if failure != nil {
-		return p, failure, nil
+		err := events.EmitPromotion(ctx, s.Store, releasesapi.ReleaseBundleV2PromotionFailed, p, cur.ProjectKey, failure.Error(), p.Created)
+		return p, failure, err //nolint:wrapcheck // as above
 	}
 	if err := s.Work.Enqueue(ctx, PromoteKind, Key(k, p.Created), nil); err != nil {
 		return p, nil, fmt.Errorf("queue the promotion of release bundle %s: %w", k, err)

@@ -138,10 +138,14 @@ type ArtifactoryBundleEvent struct {
 }
 
 // BundleV2Event reports the creation of a release bundle v2 version, or one
-// of its promotions. Created is the version's creation time, or the
-// promotion's, which is part of its address; Stage is the stage promoted
-// to, and empty in a version's event. ReleaseVersion is the version's name:
-// Version is the payload's, as in every event.
+// of its promotions. Created is the version's creation time, the time it
+// was made final for one that was a draft, or the promotion's, which is
+// part of its address; Stage is the stage promoted to, and empty in a
+// version's event. CreatedBy is who created the version or the promotion,
+// also where Actor is the system. Message says why a failed one failed: it
+// leaves the server, so it holds only what a client may be answered, never
+// a fault's own text. ReleaseVersion is the version's name: Version is the
+// payload's, as in every event.
 type BundleV2Event struct {
 	EventMetadata
 	RepositoryKey  string    `json:"repository_key"`
@@ -149,5 +153,8 @@ type BundleV2Event struct {
 	ReleaseVersion string    `json:"release_version"`
 	ProjectKey     string    `json:"project_key,omitempty"`
 	Created        time.Time `json:"created"`
+	CreatedBy      string    `json:"created_by,omitempty"`
+	Draft          bool      `json:"draft,omitempty"`
 	Stage          string    `json:"stage,omitempty"`
+	Message        string    `json:"message,omitempty"`
 }

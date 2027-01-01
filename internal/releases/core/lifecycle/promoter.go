@@ -32,10 +32,31 @@ var errSettled = errors.New("the promotion is no longer running")
 // queue tries again.
 var errNotReady = errors.New("the release bundle version is still being copied")
 
-// failure ends a promotion for good, with the message its record gets.
-type failure struct{ message string }
+// failure ends a promotion for good, with the message its record gets and,
+// where that may hold a fault's own text, the one it is announced with.
+type failure struct{ message, told string }
 
 func (f *failure) Error() string { return f.message }
+
+// told is what the failure of a promotion of k for err is announced with.
+// The announcement is sent to other systems, and an error may name a path
+// on disk or a statement of the database, so only what a client is answered
+// is repeated.
+func told(k model.VersionKey, err error) string {
+	var (
+		failed *failure
+		typed  *apierror.Error
+	)
+	switch {
+	case errors.As(err, &failed) && failed.told != "":
+		return failed.told
+	case errors.As(err, &failed):
+		return failed.message
+	case errors.As(err, &typed) && typed.Status < http.StatusInternalServerError:
+		return typed.Error()
+	}
+	return "Promotion of Release Bundle " + k.String() + " failed"
+}
 
 // Snapshot copies a version's files into its folder:
 // bundlev2.Snapshotter.Run.
@@ -91,7 +112,7 @@ func (p Promoter) Handle(ctx context.Context, item work.WorkItem) error {
 	}
 	// Run has read the key, so it is one.
 	k, created, _ := parseKey(item.Key)
-	if err := p.fail(ctx, k, created, runErr.Error()); err != nil {
+	if err := p.fail(ctx, k, created, runErr); err != nil {
 		// The promotion stays STARTED: the item is parked with both errors.
 		return errors.Join(runErr, err)
 	}
@@ -120,9 +141,9 @@ func (p Promoter) Run(ctx context.Context, key string) error {
 	case errors.Is(err, errSettled):
 		return nil
 	case errors.As(err, &failed):
-		return p.fail(ctx, k, created, failed.message)
+		return p.fail(ctx, k, created, failed)
 	case permanent(err):
-		return p.fail(ctx, k, created, err.Error())
+		return p.fail(ctx, k, created, err)
 	}
 	return err
 }
@@ -286,7 +307,7 @@ func (p Promoter) ready(ctx context.Context, rec model.Promotion) (model.Version
 	case v.Status == model.VersionStarted:
 		return v, errNotReady
 	case v.Status == model.VersionFailed && len(v.Messages) > 0:
-		return v, &failure{message: v.Messages[0]}
+		return v, &failure{message: v.Messages[0], told: notPromotable(v.Status).Error()}
 	}
 	return v, &failure{message: notPromotable(v.Status).Error()}
 }
@@ -548,7 +569,7 @@ func (p Promoter) finish(ctx context.Context, v model.Version, rec model.Promoti
 	if err := stage(ctx, p.Store, p.Stages, v); err != nil {
 		return err
 	}
-	return events.EmitPromotion(ctx, p.Store, releasesapi.ReleaseBundleV2PromotionCompleted, rec, v.ProjectKey, p.now()) //nolint:wrapcheck // names the event
+	return events.EmitPromotion(ctx, p.Store, releasesapi.ReleaseBundleV2PromotionCompleted, rec, v.ProjectKey, "", p.now()) //nolint:wrapcheck // names the event
 }
 
 // stage writes the stage fields of the version v from its newest COMPLETED
@@ -579,12 +600,13 @@ func stage(ctx context.Context, store port.Store, stages accessapi.Stages, v mod
 	return nil
 }
 
-// fail ends the promotion k created at created as FAILED with message: its
-// rows are dropped, then the files it placed are removed (rows before
-// files), and the version's stage stays as it was. Content an "all"
+// fail ends the promotion k created at created as FAILED with the text of
+// cause: its rows are dropped, then the files it placed are removed (rows
+// before files), and the version's stage stays as it was. Content an "all"
 // replacement overwrote is not put back. A promotion that is gone or has
 // ended is left as it is.
-func (p Promoter) fail(ctx context.Context, k model.VersionKey, created time.Time, message string) error {
+func (p Promoter) fail(ctx context.Context, k model.VersionKey, created time.Time, cause error) error {
+	message := cause.Error()
 	p.log().WarnContext(ctx, "a release bundle promotion failed",
 		"repository", k.Repository, "bundle", k.Name, "version", k.Version, "cause", message)
 	err := p.Store.Tx(ctx, func(ctx context.Context) error {
@@ -613,7 +635,7 @@ func (p Promoter) fail(ctx context.Context, k model.VersionKey, created time.Tim
 		if err := p.Store.Promotions().Update(ctx, rec); err != nil {
 			return fmt.Errorf("fail the promotion of release bundle %s: %w", k, err)
 		}
-		return events.EmitPromotion(ctx, p.Store, releasesapi.ReleaseBundleV2PromotionFailed, rec, v.ProjectKey, p.now()) //nolint:wrapcheck // names the event
+		return events.EmitPromotion(ctx, p.Store, releasesapi.ReleaseBundleV2PromotionFailed, rec, v.ProjectKey, told(k, cause), p.now()) //nolint:wrapcheck // names the event
 	})
 	if errors.Is(err, errSettled) {
 		return nil
