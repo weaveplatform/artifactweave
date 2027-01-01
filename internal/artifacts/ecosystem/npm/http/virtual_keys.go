@@ -52,30 +52,10 @@ func (h handler) virtualKeys(w http.ResponseWriter, r *http.Request) {
 		h.k.Error(w, r, err)
 		return
 	}
-	parts := []virtualKeysPart{}
-	// An upstream that refuses this server's credentials does not hide the
-	// other members' keys, as captured on JFrog 7.184.0. Where no member
-	// lists a key its 401 is the answer, not JFrog's 404, which npm reads as
-	// a registry that does not sign and passes the audit.
-	var unauthorized error
-	for _, mr := range members {
-		if !h.k.Can(mr, keysDocumentPath, api.ActionRead) {
-			continue
-		}
-		part, e := h.virtualKeysPart(mr)
-		if e != nil {
-			if keysMemberMiss(e) {
-				continue
-			}
-			if keysUpstreamUnauthorized(e) {
-				unauthorized = e
-				h.k.WarnPassedOver(mr, e)
-				continue
-			}
-			h.k.Error(w, r, e)
-			return
-		}
-		parts = append(parts, part)
+	parts, unauthorized, err := h.virtualKeysParts(members)
+	if err != nil {
+		h.k.Error(w, r, err)
+		return
 	}
 	// Re-read membership/patterns before disclosure. Remote delivery fences also
 	// retain current credentials, policy, source identity and transport revision.
@@ -161,6 +141,33 @@ func (h handler) virtualKeys(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
+}
+
+// virtualKeysParts reads the keys of each member the caller may read.
+//
+// An upstream that refuses this server's credentials does not hide the
+// other members' keys, as captured on JFrog 7.184.0; its 401 is returned as
+// unauthorized. Where no member lists a key that is the answer, not JFrog's
+// 404, which npm reads as a registry that does not sign and passes the
+// audit.
+func (h handler) virtualKeysParts(members []*http.Request) (parts []virtualKeysPart, unauthorized, err error) {
+	for _, mr := range members {
+		if !h.k.Can(mr, keysDocumentPath, api.ActionRead) {
+			continue
+		}
+		part, err := h.virtualKeysPart(mr)
+		switch {
+		case err == nil:
+			parts = append(parts, part)
+		case keysMemberMiss(err):
+		case keysUpstreamUnauthorized(err):
+			unauthorized = err
+			h.k.WarnPassedOver(mr, err)
+		default:
+			return nil, nil, err
+		}
+	}
+	return parts, unauthorized, nil
 }
 
 func (h handler) virtualKeysPart(mr *http.Request) (virtualKeysPart, error) {
