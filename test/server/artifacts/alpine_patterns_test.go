@@ -7,6 +7,7 @@ import (
 	"crypto/sha1" //nolint:gosec // apk v2's wire format.
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"net/http"
 	"slices"
@@ -16,6 +17,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/format"
 	alpinefmt "github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem/alpine"
+	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/test/server/support/harness"
 )
 
@@ -76,10 +78,8 @@ func TestAccAlpineIndexLeavesOutAnExcludedPackage(t *testing.T) {
 	}
 	listed := func() []string {
 		t.Helper()
-		for _, kind := range []string{format.KindReindex, alpinefmt.KindIndex} {
-			if err := w.Runtime.Work.EnsureFresh(t.Context(), kind, "apk-local"); err != nil {
-				t.Fatal(err)
-			}
+		if err := w.Runtime.Work.EnsureFresh(t.Context(), alpinefmt.KindIndex, "apk-local"); err != nil {
+			t.Fatal(err)
 		}
 		const index = folder + alpinefmt.IndexName
 		rec := w.Request(http.MethodGet, "/artifactory/apk-local/"+index, "admin", "")
@@ -105,6 +105,9 @@ func TestAccAlpineIndexLeavesOutAnExcludedPackage(t *testing.T) {
 	} {
 		wantStatus(t, w.Request(http.MethodPost, "/artifactory/api/repositories/apk-local", "admin",
 			`{"excludesPattern":"`+c.exclude+`"}`, "Content-Type", "application/json"), http.StatusOK)
+		if _, err := w.Runtime.Store.WorkQueue().Get(t.Context(), format.KindReindex, "apk-local"); !errors.Is(err, kernel.ErrNotFound) {
+			t.Errorf("a change of the patterns queued a full reindex: %v", err)
+		}
 		if got := listed(); !slices.Equal(got, c.want) {
 			t.Errorf("excluding %q the index lists %s, want %s", c.exclude,
 				strings.Join(got, ", "), strings.Join(c.want, ", "))

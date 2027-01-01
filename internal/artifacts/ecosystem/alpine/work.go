@@ -22,7 +22,7 @@ const maxIndexEntries = 100000
 // A single repository work key coalesces bursts of writes and restores, and
 // a rerun reads the committed tree afresh. A package the repository's
 // patterns reject is left out, as captured on JFrog 7.184.0; a change of
-// the patterns owes a reindex, which queues this (repos.OwesReindex).
+// the patterns owes this work alone (repos.OwedReindex).
 func (Handler) Work(ctx context.Context, env format.Env, work work.WorkItem) error {
 	if work.Kind != KindIndex {
 		return nil

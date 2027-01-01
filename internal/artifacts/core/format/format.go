@@ -383,6 +383,11 @@ const (
 	// path's request from taking the place of another's, as the payload of
 	// a coalesced request would.
 	KindReindexPath = "reindex.path"
+	// KindAlpineIndex writes an Alpine repository's indexes from its
+	// packages, keyed by the repository's key, without the property writes
+	// of a reindex. The Alpine format runs it. It is named here because a
+	// configuration change asks for it.
+	KindAlpineIndex = "alpine.index"
 )
 
 // WorkRequest is the payload of the work a JFrog operation queues: who
