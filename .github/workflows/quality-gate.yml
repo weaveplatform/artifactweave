@@ -305,7 +305,9 @@ jobs:
     # 40 minutes cancelled passing runs on slower runners (#2030), and so did
     # 60: the job takes 34 to 47 minutes on a normal runner and about twice
     # that on a slow one, where it reached the limit with every package passing.
-    timeout-minutes: 90
+    # 90 left six minutes on the slowest run since; each package's own deadline
+    # still ends a test that hangs.
+    timeout-minutes: 120
     steps:
       - name: Harden Runner
         uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
