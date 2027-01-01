@@ -151,6 +151,7 @@ func (s *Service) Keep(ctx context.Context, c repo.Config, by string) (map[strin
 			}
 			rec := model.TrashRecord{
 				Item: it, Properties: props, PackageType: string(c.PackageType),
+				RootProperties: model.Properties{},
 			}
 			if it.Path == kernel.RootPath {
 				rec.RootProperties = root
@@ -226,14 +227,24 @@ func (s *Service) Root(ctx context.Context, repoKey string) (model.TrashEntry, e
 }
 
 // latestRoot is the entry among cur and entries that records the root's
-// properties at the repository's latest delete; nil when none records any.
+// properties at the repository's latest delete, one that has some before one
+// of an item deeper down, which has none; nil when none records any.
 func latestRoot(cur *model.TrashEntry, entries []model.TrashEntry) *model.TrashEntry {
 	for _, e := range entries {
-		if e.Record.RootProperties != nil && (cur == nil || newer(e, *cur)) {
+		if e.Record.RootProperties != nil && (cur == nil || outranks(e, *cur)) {
 			cur = &e
 		}
 	}
 	return cur
+}
+
+// outranks reports whether latestRoot takes e rather than cur.
+func outranks(e, cur model.TrashEntry) bool {
+	some, had := len(e.Record.RootProperties) > 0, len(cur.Record.RootProperties) > 0
+	if e.DeletedAt.Equal(cur.DeletedAt) && some != had {
+		return some
+	}
+	return newer(e, cur)
 }
 
 // Newest keeps, for each original path, the most recently trashed entry,

@@ -508,6 +508,29 @@ func TestUnitRestoreRootProperties(t *testing.T) {
 		})
 	}
 
+	// A restore that stops after the batch that held the top of the
+	// repository, and is repeated, gives the root nothing of an older delete.
+	t.Run("a repeated restore", func(t *testing.T) {
+		w := trashed(t, model.Properties{"team": {"old"}}, model.Properties{"tier": {"new"}})
+		w.trash.Batch = 1
+		w.deploy(t, w.libs, "a/b/f.txt/in-the-way", "x", nil)
+		dst := trash.Destination{Repo: w.libs}
+		if n, err := w.trash.Restore(ctx, "other", "", dst, "bob", nil); err == nil || n == 0 {
+			t.Fatalf("restored %d, %v; want it to stop at a/b/f.txt", n, err)
+		}
+		w.remove(t, w.libs, "a/b/f.txt")
+		if root, err := w.trash.Root(ctx, "other"); err != nil || len(root.Record.Properties) != 0 {
+			t.Errorf("the root left in the trash can: %+v, %v", root, err)
+		}
+		if _, err := w.trash.Restore(ctx, "other", "", dst, "bob", nil); err != nil {
+			t.Fatal(err)
+		}
+		got := w.rootProps(t, w.libs, nil)
+		if len(got) != 1 || strings.Join(got["tier"], ",") != "new" {
+			t.Errorf("the root's properties %v, want the latest delete's alone", got)
+		}
+	})
+
 	// What an item's own delete trashed says nothing of a root.
 	w := newWorld(t)
 	w.deploy(t, w.libs, "f.txt", "f", nil)

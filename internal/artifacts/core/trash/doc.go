@@ -43,7 +43,8 @@
 //     references the entries hold per sha256, so that the repository's
 //     delete releases only the others.
 //   - Root: a deleted repository's root with its own properties, which Keep
-//     records in the entries of the items the root held directly.
+//     records in the entries of the items the root held directly; the
+//     entries deeper down record that there was such a delete.
 //   - Restore: how many items it brought back, each path's newest trashed
 //     copy with the sidecars its delete removed; ErrNothingTrashed,
 //     ErrNotPermitted, or the item service's error on a conflict.
