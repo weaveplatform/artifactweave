@@ -14,6 +14,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -70,7 +71,7 @@ func TestAccSinglePushTargetProcess(t *testing.T) {
 	}
 	t.Cleanup(func() {
 		if err := runtime.Close(context.Background()); err != nil {
-			t.Error("close target runtime")
+			t.Error("close target runtime", err)
 		}
 	})
 	for _, receiver := range []struct {
@@ -107,10 +108,10 @@ func TestAccSinglePushTargetProcess(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), pushTargetDrain)
 	defer cancel()
 	if err := server.Shutdown(ctx); err != nil {
-		t.Error("drain target server")
+		t.Error("drain target server", err)
 	}
 	if err := <-served; !errors.Is(err, http.ErrServerClosed) {
-		t.Error("target server terminated unexpectedly")
+		t.Error("target server terminated unexpectedly", err)
 	}
 }
 
@@ -192,6 +193,9 @@ func startPushTarget(t *testing.T, cfg config.Config) string {
 		args = append(args, "-test.gocoverdir="+f.Value.String())
 	}
 	command := exec.CommandContext(ctx, executable, args...)
+	// SIGQUIT makes the runtime write every goroutine's stack to the log, which
+	// a plain kill leaves empty; WaitDelay kills a target that ignores it.
+	command.Cancel = func() error { return command.Process.Signal(syscall.SIGQUIT) }
 	command.WaitDelay = 10 * time.Second
 	command.Env = append(os.Environ(), pushProcessConfig+"="+path)
 	logDir := os.Getenv("ARTIFACTWEAVE_TEST_PROCESS_LOG_DIR")
