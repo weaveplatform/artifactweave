@@ -278,7 +278,7 @@ func (s *Service) WriteState(
 		}) {
 			return fmt.Errorf("%w: %s", ErrWritten, tfbe.StateID(c.Key, name, ms))
 		}
-		if err := s.reviveDecrypt(ctx, c); err != nil {
+		if err := s.reviveConversion(ctx, c); err != nil {
 			return err
 		}
 		ctx = tfbe.Writing(ctx, &meta)
@@ -315,23 +315,25 @@ func created(by string, ms int64) model.Properties {
 	return props
 }
 
-// reviveDecrypt asks again for c's decryption (tfbe.KindDecrypt) when the
-// queue parked it after its retries ran out, so a write to a repository
-// whose encryptStates is off gives the states left sealed another run.
-func (s *Service) reviveDecrypt(ctx context.Context, c repo.Config) error {
+// reviveConversion asks again for c's encryption or decryption
+// (tfbe.KindEncrypt, tfbe.KindDecrypt), whichever its encryptStates calls
+// for, when the queue parked it after its retries ran out, so a write to
+// the repository gives the states left as they were another run.
+func (s *Service) reviveConversion(ctx context.Context, c repo.Config) error {
+	kind := tfbe.KindDecrypt
 	if tfbe.Encrypts(c) {
-		return nil
+		kind = tfbe.KindEncrypt
 	}
 	q := s.store().WorkQueue()
-	it, err := q.Get(ctx, tfbe.KindDecrypt, c.Key)
+	it, err := q.Get(ctx, kind, c.Key)
 	switch {
 	case errors.Is(err, kernel.ErrNotFound) || err == nil && it.State != work.WorkParked:
 		return nil
 	case err != nil:
-		return fmt.Errorf("terraformstate: the decryption of %s: %w", c.Key, err)
+		return fmt.Errorf("terraformstate: %s of %s: %w", kind, c.Key, err)
 	}
-	if err := q.Enqueue(ctx, tfbe.KindDecrypt, c.Key, nil, s.now()); err != nil {
-		return fmt.Errorf("terraformstate: queue the decryption of %s: %w", c.Key, err)
+	if err := q.Enqueue(ctx, kind, c.Key, nil, s.now()); err != nil {
+		return fmt.Errorf("terraformstate: queue %s of %s: %w", kind, c.Key, err)
 	}
 	return nil
 }

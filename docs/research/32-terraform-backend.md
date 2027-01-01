@@ -460,9 +460,9 @@ These go to the live-capture list ([#216](https://github.com/weaveplatform/artif
 12. The algorithm and mode `encryptStates` uses; what a download of an encrypted state
     through `/artifactory/<repo>/...` answers; the checksums the item shows.
 13. Whether 7.x decrypts at once or in the background when `encryptStates` is turned off,
-    and what it does with a state that will not open (section 3.5); what turning it on does
-    to states already stored, which the knowledge base's re-encryption check suggests but
-    does not state; and whether a REST update may change it.
+    and what it does with a state that will not open (section 3.5). Answered on JFrog
+    7.184.0: a REST update may change it, turning it off decrypts the states already stored,
+    earlier versions included, and turning it on encrypts them.
 14. Whether 7.x limits a state's size after the 7.68.11 fix, and the status above a limit.
 
 **Repository fields and cleanup**

@@ -25,8 +25,8 @@
 //     and accessapi.Keys and accessapi.Projects, for the key pair and
 //     environment checks; the P2 format (artifacts/ecosystem/p2), whose
 //     p2Urls rules PlanP2Virtual applies; and the Terraform backend format
-//     (artifacts/ecosystem/terraformbackend), whose OwesDecrypt names the
-//     update that queues the decryption of its stored states.
+//     (artifacts/ecosystem/terraformbackend), whose Owes names the update
+//     that queues the decryption or encryption of its stored states.
 //
 // # Outputs
 //

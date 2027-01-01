@@ -193,7 +193,7 @@ state version answers 404.
   starts with. `encryptStates` may therefore change on a repository update or a descriptor
   PATCH, and every read finds each file in whichever form it is in. It defaults to `true` at
   create, and an update that leaves it out keeps it. A change applies to later writes at
-  once.
+  once, and to the states already stored through queued work.
 - **Turning it off decrypts the stored states**, as JFrog's knowledge base says 7.x does
   **[KB]** ([#2513](https://github.com/weaveplatform/artifactweave/issues/2513)). The update
   (the repository API's or a descriptor PATCH's, through `Repositories.Update`) queues
@@ -215,10 +215,12 @@ state version answers 404.
   again on the next state write to the repository, which asks for it afresh, and states
   already plain are skipped, so a rerun redoes nothing. No source says what 7.x does here
   **[I]**; the product owner chose this rule (2026-12-17).
-- **Turning it on** applies to later writes only: states already stored keep their form
-  **[I]**. The knowledge base's post-rotation check that states are "re-encrypted with the
-  new master.key" suggests 7.x re-encrypts them too, and 7.161.26 marks a change either way
-  alike **[S]**, but neither says so; the live comparison (#216) settles it.
+- **Turning it on encrypts the stored states**, as captured on JFrog 7.184.0. The update
+  queues `terraformbackend.encrypt`, which works as the decryption does with the two forms
+  exchanged: one state per transaction, a state that fails stays plain and readable and is
+  logged, the work is retried, parked and revived alike, and it stops once `encryptStates`
+  is off again. Every stored version is sealed. The capture held one version, the latest;
+  the decryption it showed covered the earlier ones too, so the encryption does **[I]**.
 - Losing the master key loses every sealed state, as 7.x warns. A state sealed under an old
   key version stays readable while that version is kept; `artifactweave keys rotate`
   (decision 0017) reseals state blobs before an old version can be retired.
@@ -460,6 +462,8 @@ These assignments describe planned work, not current runtime support.
   `TestUnitFaults/Decrypt` (every store or content failure leaves a state sealed and
   fails the work), `TestAccEncryptStatesOffDecryptsStoredStates`
   and `terraform_backend_api.feature`.
+- `TestUnitEncryptSealsPlainStates` (on every store), `TestUnitEncryptWorkLeavesWhatFailsPlain`
+  and `TestUnitFaults/Encrypt` cover the encryption once it is turned on.
 - #558: `TestAccRemoteBackendSequence`, `TestAccUploadCapability`,
   `TestAccConcurrentLocksAndUploads` and `TestAccBodyLimitsAndDisconnect`; permanent
   `terraform_backend_api.feature`; status and route-by-principal rows for every route, `account/details` with a valid,

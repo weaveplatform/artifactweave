@@ -115,4 +115,26 @@ func TestAccEncryptStatesOffDecryptsStoredStates(t *testing.T) {
 	if !strings.Contains(info.Body.String(), sha256Hex(tfbeState(2))) {
 		t.Fatalf("the storage API describes the decrypted state as %s", info.Body)
 	}
+
+	// Turned on again, the states already stored are sealed anew, as
+	// captured on JFrog 7.184.0, and the backend API still reads them.
+	update = w.do(http.MethodPost, "/artifactory/api/repositories/tfbe-local", "admin",
+		`{"key":"tfbe-local","rclass":"local","packageType":"terraformbackend","encryptStates":true}`)
+	wantStatus(t, update, http.StatusOK)
+	if n, err := q.RunDue(context.Background(), tfbe.KindEncrypt); err != nil || n != 1 {
+		t.Fatalf("the encryption ran %d times: %v", n, err)
+	}
+	for _, p := range []string{latest, "/artifactory/tfbe-local/workspaces/app/state.1792576800000.json"} {
+		got := w.do(http.MethodGet, p, "admin", "")
+		wantStatus(t, got, http.StatusOK)
+		if !crypt.IsSealed(got.Body.Bytes()) {
+			t.Errorf("%s downloads as %q after encryptStates was turned on", p, got.Body)
+		}
+	}
+	current := w.do(http.MethodGet,
+		"/artifactory/api/terraform/remote/v2/workspaces/tfbe-local__app/current-state-version", "admin", "")
+	wantStatus(t, current, http.StatusOK)
+	if !strings.Contains(current.Body.String(), `"serial":2`) {
+		t.Fatalf("the current state after the encryption: %s", current.Body)
+	}
 }

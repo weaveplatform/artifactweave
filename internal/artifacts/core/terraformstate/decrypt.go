@@ -19,6 +19,9 @@ import (
 // ErrUndecrypted reports a decryption that left states sealed.
 var ErrUndecrypted = errors.New("terraformstate: states left sealed")
 
+// ErrUnencrypted reports an encryption that left states plain.
+var ErrUnencrypted = errors.New("terraformstate: states left plain")
+
 // DecryptReport is what Decrypt did.
 type DecryptReport struct {
 	// Decrypted counts the states now stored plain.
@@ -28,46 +31,88 @@ type DecryptReport struct {
 	Failed []string
 }
 
-// maxReported bounds the states a failed decryption names in its error,
-// which the work queue keeps and logs; each is logged on its own as well.
+// EncryptReport is what Encrypt did.
+type EncryptReport struct {
+	// Encrypted counts the states now stored sealed.
+	Encrypted int
+	// Failed lists the states that stay plain, by repository and path,
+	// each with why.
+	Failed []string
+}
+
+// maxReported bounds the states failed work names in its error, which the
+// work queue keeps and logs; each is logged on its own as well.
 const maxReported = 10
 
 // RegisterWork registers with q the decryption a repository owes once its
-// encryptStates is turned off (tfbe.KindDecrypt). Call it before q.Run.
+// encryptStates is turned off (tfbe.KindDecrypt), and the encryption it
+// owes once it is turned on (tfbe.KindEncrypt). Call it before q.Run.
 func (s *Service) RegisterWork(q *work.Queue) error {
-	if err := q.Handle(tfbe.KindDecrypt, s.decryptWork); err != nil {
-		return fmt.Errorf("terraformstate: register %s: %w", tfbe.KindDecrypt, err)
+	for kind, handle := range map[string]func(context.Context, work.WorkItem) error{
+		tfbe.KindDecrypt: s.decryptWork,
+		tfbe.KindEncrypt: s.encryptWork,
+	} {
+		if err := q.Handle(kind, handle); err != nil {
+			return fmt.Errorf("terraformstate: register %s: %w", kind, err)
+		}
 	}
 	return nil
 }
 
-// decryptWork runs a queued decryption. A repository that is gone, is no
-// longer a Terraform backend one, or has encryptStates on again owes
-// nothing. One that left states sealed fails, so the queue retries it and,
-// once its retries run out, parks it until the next state write asks again
-// (WriteState).
+// decryptWork runs a queued decryption, and encryptWork a queued
+// encryption. One that left states as they were fails, so the queue
+// retries it and, once its retries run out, parks it until the next state
+// write asks again (WriteState).
 func (s *Service) decryptWork(ctx context.Context, it work.WorkItem) error {
-	c, err := s.store().Repos().Get(ctx, it.Key)
-	switch {
-	case errors.Is(err, kernel.ErrNotFound):
-		return nil
-	case err != nil:
-		return fmt.Errorf("terraformstate: repository %s: %w", it.Key, err)
-	case !tfbe.Serves(c.PackageType) || c.Class != repo.Local || tfbe.Encrypts(c):
-		return nil
+	c, owes, err := s.owing(ctx, it.Key, false)
+	if err != nil || !owes {
+		return err
 	}
 	rep, err := s.Decrypt(ctx, c)
 	if err != nil {
 		return err
 	}
-	if len(rep.Failed) == 0 {
+	return leftOver(ErrUndecrypted, c, rep.Failed)
+}
+
+func (s *Service) encryptWork(ctx context.Context, it work.WorkItem) error {
+	c, owes, err := s.owing(ctx, it.Key, true)
+	if err != nil || !owes {
+		return err
+	}
+	rep, err := s.Encrypt(ctx, c)
+	if err != nil {
+		return err
+	}
+	return leftOver(ErrUnencrypted, c, rep.Failed)
+}
+
+// owing returns the repository key, and whether its states still have to
+// be made sealed, or plain. A repository that is gone, is no longer a
+// Terraform backend one, or has encryptStates the other way again owes
+// nothing.
+func (s *Service) owing(ctx context.Context, key string, sealed bool) (repo.Config, bool, error) {
+	c, err := s.store().Repos().Get(ctx, key)
+	switch {
+	case errors.Is(err, kernel.ErrNotFound):
+		return repo.Config{}, false, nil
+	case err != nil:
+		return repo.Config{}, false, fmt.Errorf("terraformstate: repository %s: %w", key, err)
+	}
+	return c, tfbe.Serves(c.PackageType) && c.Class == repo.Local && tfbe.Encrypts(c) == sealed, nil
+}
+
+// leftOver is the failure of work that left the states failed of c as they
+// were; nil when it left none.
+func leftOver(as error, c repo.Config, failed []string) error {
+	if len(failed) == 0 {
 		return nil
 	}
-	failed, more := rep.Failed, ""
+	more := ""
 	if n := len(failed) - maxReported; n > 0 {
 		failed, more = failed[:maxReported], fmt.Sprintf("; and %d more", n)
 	}
-	return fmt.Errorf("%w in %s: %s%s", ErrUndecrypted, c.Key, strings.Join(failed, "; "), more)
+	return fmt.Errorf("%w in %s: %s%s", as, c.Key, strings.Join(failed, "; "), more)
 }
 
 // Decrypt stores every sealed state of c plain, as 7.x does once
@@ -78,66 +123,92 @@ func (s *Service) decryptWork(ctx context.Context, it work.WorkItem) error {
 // is on again. Only a store failure outside one state's change is an
 // error.
 func (s *Service) Decrypt(ctx context.Context, c repo.Config) (DecryptReport, error) {
-	var rep DecryptReport
+	n, failed, err := s.convert(ctx, c, false)
+	return DecryptReport{Decrypted: n, Failed: failed}, err
+}
+
+// Encrypt stores every plain state of c sealed, its earlier versions too,
+// as captured on JFrog 7.184.0 once encryptStates is turned on. It works
+// as Decrypt does, and stops once c's encryptStates is off again.
+func (s *Service) Encrypt(ctx context.Context, c repo.Config) (EncryptReport, error) {
+	n, failed, err := s.convert(ctx, c, true)
+	return EncryptReport{Encrypted: n, Failed: failed}, err
+}
+
+// convert stores every state of c sealed, or plain, and returns how many it
+// changed and those it could not.
+func (s *Service) convert(ctx context.Context, c repo.Config, sealed bool) (int, []string, error) {
+	var (
+		changed int
+		failed  []string
+	)
 	hits, err := s.store().Items().Search(ctx, &aql.Query{Criteria: aql.And{
 		aql.RepoSet{Refs: []aql.RepoRef{{Key: c.Key}}},
 		&aql.FieldCriterion{Field: aql.FieldType, Op: aql.OpEq, Text: "file"},
 		&aql.FieldCriterion{Field: aql.FieldPath, Op: aql.OpMatch, Text: tfbe.Root + "/*"},
 	}}, aql.Options{})
 	if err != nil {
-		return rep, fmt.Errorf("terraformstate: states of %s: %w", c.Key, err)
+		return 0, nil, fmt.Errorf("terraformstate: states of %s: %w", c.Key, err)
 	}
-	stillOff := func(ctx context.Context) (bool, error) {
+	still := func(ctx context.Context) (bool, error) {
 		cur, err := s.store().Repos().Get(ctx, c.Key)
 		if err != nil {
 			return false, fmt.Errorf("terraformstate: repository %s: %w", c.Key, err)
 		}
-		return !tfbe.Encrypts(cur), nil
+		return tfbe.Encrypts(cur) == sealed, nil
 	}
 	for _, h := range hits {
 		f, ok := tfbe.FileOf(h.Item)
 		if !ok {
 			continue
 		}
-		if off, err := stillOff(ctx); err != nil || !off {
-			return rep, err
+		if ok, err := still(ctx); err != nil || !ok {
+			return changed, failed, err
 		}
-		done, err := s.decrypt(ctx, c, f.Workspace, h.Item, stillOff)
+		done, err := s.convertOne(ctx, c, f.Workspace, h.Item, sealed, still)
 		if err != nil {
-			p := c.Key + "/" + h.Item.FullPath()
-			s.log().WarnContext(ctx, "terraform state left sealed after encryptStates was turned off",
+			message := "terraform state left sealed after encryptStates was turned off"
+			if sealed {
+				message = "terraform state left plain after encryptStates was turned on"
+			}
+			s.log().WarnContext(ctx, message,
 				"repository", c.Key, "path", h.Item.FullPath(), "error", err)
-			rep.Failed = append(rep.Failed, p+": "+err.Error())
+			failed = append(failed, c.Key+"/"+h.Item.FullPath()+": "+err.Error())
 			continue
 		}
 		if done {
-			rep.Decrypted++
+			changed++
 		}
 	}
-	return rep, nil
+	return changed, failed, nil
 }
 
-// decrypt stores it, a state of workspace ws, plain when it is sealed, and
-// reports whether it did.
-func (s *Service) decrypt(
+// convertOne stores it, a state of workspace ws, sealed or plain unless it
+// is so already, and reports whether it did.
+func (s *Service) convertOne(
 	ctx context.Context,
 	c repo.Config,
 	ws string,
 	it model.Item,
+	sealed bool,
 	still func(context.Context) (bool, error),
 ) (bool, error) {
 	stored, err := tfbe.ReadStored(ctx, s.Items.Blobs, it.Actual.SHA256)
 	if err != nil {
 		return false, err //nolint:wrapcheck // the format names it
 	}
-	if !crypt.IsSealed(stored) {
+	if crypt.IsSealed(stored) == sealed {
 		return false, nil
 	}
-	plain, err := tfbe.Open(s.Keys, c.Key, ws, stored)
+	turn := tfbe.Open
+	if sealed {
+		turn = tfbe.Seal
+	}
+	content, err := turn(s.Keys, c.Key, ws, stored)
 	if err != nil {
 		return false, err //nolint:wrapcheck // the format names it
 	}
-	return s.replace(ctx, c, ws, it, plain, still)
+	return s.replace(ctx, c, ws, it, content, still)
 }
 
 func (s *Service) log() *slog.Logger {

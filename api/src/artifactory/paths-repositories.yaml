@@ -765,9 +765,9 @@ components:
           type: boolean
         encryptStates:
           description: Optional within this object. For a terraformbackend repository, whether each Terraform state
-            written while it is true is sealed under the master key before it is stored; a stored state keeps the form
-            it was written in, so a change applies to later writes, and the item download serves a sealed state as
-            stored. Defaults to true on a local repository of any package type. The v1 read gives a
+            written while it is true is sealed under the master key before it is stored; a change applies to later
+            writes at once, and queued work then seals or opens the states already stored. The item download serves a
+            sealed state as stored. Defaults to true on a local repository of any package type. The v1 read gives a
             terraformbackend repository what it set and any other true whatever was sent; the v2 read leaves it out
             but for a terraformbackend repository.
           type: boolean
