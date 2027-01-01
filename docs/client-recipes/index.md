@@ -13,16 +13,16 @@ Start with the [common setup](README.md). Each recipe names the tested client, e
 | [Ansible Galaxy collections](ansible.md) | ansible-core 2.22.0 on Python 3.15.3 | local, federated | local, remote, virtual, federated |
 | [Bazel Bzlmod registries](bazelmodules.md) | Bazel from the pinned linux/amd64 image (runtime version recorded by native CI) | local, federated | local, remote, virtual, federated |
 | [Bower with Artifactory resolver](bower.md) | Bower 1.8.14; bower-art-resolver 2.0.10; Node 26.15.1 | local, federated | local, remote, virtual, federated |
-| [Cargo sparse registry](cargo.md) | Cargo/Rust 1.100.1 | local, federated | local, remote, federated |
-| [Chef cookbooks](chef.md) | Chef 19.4.46, Knife 19.0.134, knife-art 1.0.2 (Ruby 4.0.10) | local, federated | local, remote, virtual, federated |
-| [CocoaPods CDN](cocoapods.md) | CocoaPods 1.17.0; Ruby 4.0.10 | local, federated | local, remote, virtual, federated |
+| [Cargo sparse registry](cargo.md) | Cargo/Rust 1.101.0 | local, federated | local, remote, federated |
+| [Chef cookbooks](chef.md) | Chef 19.4.46, Knife 19.0.134, knife-art 1.0.2 (Ruby 4.1.0) | local, federated | local, remote, virtual, federated |
+| [CocoaPods CDN](cocoapods.md) | CocoaPods 1.17.0; Ruby 4.1.0 | local, federated | local, remote, virtual, federated |
 | [Composer](composer.md) | Composer 2.11.1; Composer 1.10.28 local compatibility | local, federated | local, remote, virtual, federated |
 | [Conan revisions](conan.md) | Conan 2.34.0 primary; Conan 1.66.0 legacy | local, virtual, federated | local, remote, virtual, federated |
 | [Conda channels with micromamba](conda.md) | micromamba 2.10.0 (Conda package protocol) | local, federated | local, remote, virtual, federated |
 | [CRAN source repositories](cran.md) | R 4.6.2 | local, federated | local, remote, virtual, federated |
 | [Debian APT](debian.md) | APT bundled with Ubuntu 27.04 (immutable image) | local, federated | local, remote, virtual, federated |
 | [Docker images](docker.md) | Docker CLI/daemon supplied by the CI runner; crane 0.22.1 | local, virtual, federated | local, remote, virtual, federated |
-| [RubyGems and Bundler](gems.md) | RubyGems 4.0.23 and Bundler 4.0.23 on Ruby 4.0.10 | local, federated | local, remote, virtual, federated |
+| [RubyGems and Bundler](gems.md) | RubyGems 4.0.23 and Bundler 4.0.23 on Ruby 4.1.0 | local, federated | local, remote, virtual, federated |
 | [Generic files](generic.md) | JFrog CLI 2.131.0 | local, federated | local, remote, virtual, federated |
 | [Git LFS](gitlfs.md) | Git LFS 3.8.1 | local, federated | local, remote, virtual, federated |
 | [Go modules](go.md) | Go 1.27.5 (module toolchain); JFrog CLI 2.131.0 | local, virtual | local, virtual |
