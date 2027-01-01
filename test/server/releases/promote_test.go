@@ -1183,7 +1183,8 @@ func TestAccPromotionReads(t *testing.T) {
 // path whose content it replaces; Create on the bundle is not enough.
 // Without one the answer is 403 and nothing is placed. A caller without
 // Read gets the same 403 for a version that exists and one that does not,
-// on the promotion and on the four reads that name a bundle. The two reads
+// on the promotion and on the four reads that name a bundle, also while a
+// caller with Read asks for the same. The two reads
 // that name none refuse no signed-in caller: they list, and page over, the
 // bundles the caller may read.
 func TestAccPromotePermissions(t *testing.T) {
@@ -1242,14 +1243,36 @@ func TestAccPromotePermissions(t *testing.T) {
 				t.Fatalf("%s: %d promotions are recorded, want %d", step, got, promotions)
 			}
 		}
-		const noRead = "No permission to read a Release Bundle in path: release-bundles-v2/app"
+		const (
+			noRead       = "No permission to read a Release Bundle in path: release-bundles-v2/app"
+			noDistribute = "No permission to distribute a Release Bundle in path: release-bundles-v2/app"
+		)
+		// together sends, for the callers without and with Read at the same
+		// time, one request for the version that exists and then one for
+		// the version that does not: the answers by caller, in that order.
+		// What one caller may see must not reach the other's answer.
+		together := func(send func(user string, version model.VersionKey) *httptest.ResponseRecorder) map[string][]*httptest.ResponseRecorder {
+			var stranger, creator []*httptest.ResponseRecorder
+			var wg sync.WaitGroup
+			for user, answers := range map[string]*[]*httptest.ResponseRecorder{"stranger": &stranger, "creator": &creator} {
+				wg.Go(func() { *answers = append(*answers, send(user, k), send(user, missing)) })
+			}
+			wg.Wait()
+			return map[string][]*httptest.ResponseRecorder{"stranger": stranger, "creator": creator}
+		}
+		versions := []string{"a version that exists", "a version that does not"}
 		for _, mode := range []string{"async=false", ""} {
-			for name, version := range map[string]model.VersionKey{"a version that exists": k, "a version that does not": missing} {
-				w.refused("no Read, "+name, w.promote("stranger", version, mode, `{"stage":"DEV"}`), http.StatusForbidden, noRead)
-				w.refused("no distribute, "+name, w.promote("creator", version, mode, `{"stage":"DEV"}`), http.StatusForbidden,
-					"No permission to distribute a Release Bundle in path: release-bundles-v2/app")
-				w.refused("no Read, an unknown stage and key pair, "+name, w.promote("stranger", version, mode, `{"stage":"NOPE"}`,
-					"X-JFrog-Signing-Key-Name", "nope"), http.StatusForbidden, noRead)
+			answers := together(func(user string, version model.VersionKey) *httptest.ResponseRecorder {
+				return w.promote(user, version, mode, `{"stage":"DEV"}`)
+			})
+			unknown := together(func(user string, version model.VersionKey) *httptest.ResponseRecorder {
+				return w.promote(user, version, mode, `{"stage":"NOPE"}`, "X-JFrog-Signing-Key-Name", "nope")
+			})
+			for i, name := range versions {
+				w.refused("no Read, "+name, answers["stranger"][i], http.StatusForbidden, noRead)
+				w.refused("no distribute, "+name, answers["creator"][i], http.StatusForbidden, noDistribute)
+				w.refused("no Read, an unknown stage and key pair, "+name, unknown["stranger"][i], http.StatusForbidden, noRead)
+				w.refused("no distribute, an unknown stage and key pair, "+name, unknown["creator"][i], http.StatusForbidden, noDistribute)
 			}
 		}
 		if rec := w.promote("", k, "async=false", `{"stage":"DEV"}`); rec.Code != http.StatusUnauthorized {
@@ -1264,26 +1287,28 @@ func TestAccPromotePermissions(t *testing.T) {
 			"/records/app", "/records/app/%s", "/records/app/%s/" + millis, "/statuses/app/%s/" + millis,
 			"/records/app/%s/soon", "/statuses/app/%s/soon",
 		} {
-			var answers []string
-			for _, version := range []string{"1.0.0", "9.9.9"} {
-				path := promotionRoute + route
+			at := func(version model.VersionKey) string {
 				if strings.Contains(route, "%s") {
-					path = promotionRoute + fmt.Sprintf(route, version)
+					return promotionRoute + fmt.Sprintf(route, version.Version)
 				}
-				rec := w.get("stranger", path)
-				if rec.Code != http.StatusForbidden {
-					t.Fatalf("GET %s without Read: %d %s", path, rec.Code, rec.Body)
+				return promotionRoute + route
+			}
+			answers := together(func(user string, version model.VersionKey) *httptest.ResponseRecorder {
+				return w.get(user, at(version))
+			})
+			for i, version := range []model.VersionKey{k, missing} {
+				if rec := answers["stranger"][i]; rec.Code != http.StatusForbidden {
+					t.Fatalf("GET %s without Read: %d %s", at(version), rec.Code, rec.Body)
 				}
-				answers = append(answers, message(t, rec))
-				if rec := w.get("", path); rec.Code != http.StatusUnauthorized {
-					t.Fatalf("GET %s without credentials: %d %s", path, rec.Code, rec.Body)
+				if rec := answers["creator"][i]; rec.Code == http.StatusForbidden || rec.Code == http.StatusUnauthorized {
+					t.Fatalf("GET %s with Read: %d %s", at(version), rec.Code, rec.Body)
 				}
-				if rec := w.get("creator", path); rec.Code == http.StatusForbidden || rec.Code == http.StatusUnauthorized {
-					t.Fatalf("GET %s with Read: %d %s", path, rec.Code, rec.Body)
+				if rec := w.get("", at(version)); rec.Code != http.StatusUnauthorized {
+					t.Fatalf("GET %s without credentials: %d %s", at(version), rec.Code, rec.Body)
 				}
 			}
-			if answers[0] != answers[1] {
-				t.Fatalf("GET %s without Read tells a version that exists from one that does not: %q", route, answers)
+			if exists, not := message(t, answers["stranger"][0]), message(t, answers["stranger"][1]); exists != not {
+				t.Fatalf("GET %s without Read tells a version that exists from one that does not: %q and %q", route, exists, not)
 			}
 		}
 
