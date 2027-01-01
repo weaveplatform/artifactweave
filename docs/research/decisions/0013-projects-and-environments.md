@@ -50,12 +50,21 @@ a repository's `environments` field follows Artifactory's project rule.
     ([research 47](../47-release-lifecycle.md#promotion)). They give nobody a permission: a
     project's roles apply inside the project, and a repository of no project that is shared
     with a project is matched by that project's roles as one without environments **[I]**.
-  - Leaving a project, by a detach or an update that clears `projectKey`, keeps the global
-    environments and drops the project's own, which name nothing outside the project
-    **[I]**. JFrog shows an internal name in their place, a fault that is not copied.
-    Deleting the project, here or by another instance's change, does the same for each of
-    its repositories **[I]**. So does each start of the server for a repository whose
-    project no longer exists, with one line in the log.
+  - Leaving a project by a detach keeps the global environments, as captured on 7.184.0 for
+    a local, a remote and a virtual repository, and drops the project's own, which name
+    nothing outside the project. JFrog shows an internal name in their place, a fault that
+    is not copied. An update that clears `projectKey` does the same here; on 7.184.0 it
+    answers 200 and changes nothing.
+  - Deleting a project leaves its ordinary repositories as a detach does. 7.184.0 refuses to
+    delete a project that still holds one (400 `Project containing resources can't be
+    removed: [repo/<key>]`), so there each was detached first and kept its global
+    environments. Here the delete detaches them itself. Once the project is gone, the
+    internal name goes on JFrog too.
+  - A build-info or release bundle repository does not stop the delete on 7.184.0. It stays,
+    in no project and with no environments, `DEV` included, and the same holds here.
+  - A delete that another instance sends, and each start of the server for a repository whose
+    project no longer exists, follow these two rules **[I]**. A start logs one line for each
+    repository.
   - Repositories stored before this rule have none, so nothing is migrated.
 - **In a project:**
   - An empty list becomes `["DEV"]`, Artifactory's default on assignment. `repo.Validate`

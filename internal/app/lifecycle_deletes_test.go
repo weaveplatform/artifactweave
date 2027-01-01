@@ -257,6 +257,11 @@ func TestAccBundleV2ProjectDeletedByPeer(t *testing.T) {
 				wantProject("once created", project)
 				change(accessapi.IdentityDelete, accessapi.IdentityPayload{})
 				wantProject("once the project is deleted", "")
+				c, err := rt.Store.Repos().Get(ctx, project+"-release-bundles-v2")
+				if err != nil || c.ProjectKey != "" || len(c.Environments) != 0 {
+					t.Errorf("%s: its storing repository is in project %q with %v, %v; want neither",
+						project, c.ProjectKey, c.Environments, err)
+				}
 			}
 		})
 	}

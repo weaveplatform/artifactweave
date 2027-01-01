@@ -103,8 +103,7 @@ func TestAccProjectLifecycleAndEnvironmentBodies(t *testing.T) {
 	projectRequest(t, h, "DELETE", "/demo", "admin", "", 204)
 	projectRequest(t, h, "GET", "/demo", "admin", "", 404)
 	build, err = db.Repos().Get(ctx, "demo-build-info")
-	// DEV is global, which the repository keeps (decision 0013).
-	if err != nil || build.ProjectKey != "" || len(build.Environments) != 1 || build.Environments[0] != "DEV" {
+	if err != nil || build.ProjectKey != "" || len(build.Environments) != 0 {
 		t.Fatalf("project deletion did not retain and unassign build-info: %+v %v", build, err)
 	}
 }

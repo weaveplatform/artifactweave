@@ -55,6 +55,12 @@ func missingWorld(t *testing.T) *inmem.Store {
 		if owner != "" {
 			c.Environments = []string{owner + "-stage", "DEV"}
 		}
+		switch key {
+		case "gone-a":
+			c.PackageType = repo.ReleaseBundles
+		case "gone-c":
+			c.PackageType = repo.BuildInfo
+		}
 		must(t, db.Repos().Create(t.Context(), *repo.Defaults(&c)))
 	}
 	return db
@@ -68,10 +74,11 @@ func owners(t *testing.T, db *inmem.Store) map[string]string {
 		must(t, err)
 		want := []string{"DEV"}
 		switch {
-		case key == "shared":
-			want = nil
 		case c.ProjectKey != "":
 			want = []string{c.ProjectKey + "-stage", "DEV"}
+		case key != "gone-b":
+			// In no project from the start, or not of an ordinary type.
+			want = nil
 		}
 		if c.Description != "kept" || !slices.Equal(c.Environments, want) {
 			t.Errorf("%s: environments %v, want %v, in %+v", key, c.Environments, want, c)
@@ -82,9 +89,10 @@ func owners(t *testing.T, db *inmem.Store) map[string]string {
 }
 
 // A repository of a project that does not exist loses its project, that
-// project's environments and nothing else, with a line in the log for each;
-// one that cannot be updated keeps both and stops no other, and a second run
-// finds only that one.
+// project's environments and nothing else, a build-info or release bundle
+// repository every environment, with a line in the log for each; one that
+// cannot be updated keeps both and stops no other, and a second run finds only
+// that one.
 func TestUnitUnassignMissingProjects(t *testing.T) {
 	db := missingWorld(t)
 	var out bytes.Buffer

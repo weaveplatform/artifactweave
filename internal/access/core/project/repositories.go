@@ -66,11 +66,16 @@ func (s Service) DetachRepository(ctx context.Context, key string) error {
 	})
 }
 
-// leaveProject takes the owned repository c out of its project, whose own
-// environments the check drops as it does for DetachRepository. The caller
-// holds the project guard and the transaction.
+// leaveProject takes the owned repository c out of a project that goes, whose
+// own environments the check drops as it does for DetachRepository. A
+// build-info or release bundle repository loses the global ones too, as on
+// JFrog 7.184.0 (decision 0013). The caller holds the project guard and the
+// transaction.
 func (s Service) leaveProject(ctx context.Context, c repo.Config) error {
 	c.ProjectKey = ""
+	if c.PackageType == repo.BuildInfo || c.PackageType == repo.ReleaseBundles {
+		c.Environments = nil
+	}
 	if err := s.Repositories.CheckEnvironments(ctx, &c); err != nil {
 		return fmt.Errorf("project: environments of repository %q: %w", c.Key, err)
 	}

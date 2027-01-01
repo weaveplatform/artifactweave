@@ -12,9 +12,9 @@ import (
 
 // UnassignMissingProjects clears the project of every repository whose
 // project does not exist, as DeleteProject leaves them, so that a project
-// made later under the key does not own them. Their global environments, their
-// content, the rest of their configuration and their shares stay. It logs one
-// line for each and changes nothing on a second run.
+// made later under the key does not own them. The environments DeleteProject
+// leaves them, their content, the rest of their configuration and their shares
+// stay. It logs one line for each and changes nothing on a second run.
 //
 // Each repository has a transaction of its own, which takes the project guard
 // and reads the repository and the project again: an SQL store fails the whole

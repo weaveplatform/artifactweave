@@ -132,7 +132,8 @@ func (s Service) UpdateProject(ctx context.Context, key string, p model.Project)
 // DeleteProject removes administration state while retaining owned repositories
 // and their content. Configuration unassignment and access cleanup share the
 // project guard and the same transaction, so a failure leaves ownership intact.
-// The repositories keep their global environments, as detached ones do.
+// The repositories keep their global environments, as detached ones do, except
+// the build-info and release bundle ones (leaveProject).
 func (s Service) DeleteProject(ctx context.Context, key string) error {
 	if s.Repositories == nil {
 		return fmt.Errorf("project: repository binding is unavailable: %w", kernel.ErrStore)
