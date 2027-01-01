@@ -74,7 +74,8 @@ repository or a project has been deleted and created again, or the remote reads 
 `remote.cache-renewal` work empties the cache whatever its age, 128 items to a run, and keeps the evidence. Nobody can
 read the old files meanwhile. Reads that meet such a cache queue the work, and so do each start and the hourly scan.
 The update that gives the remote a URL queues the same work as `remote.cache-leaving`, in its own transaction, and the
-cache is withheld for as long as that item is there, parked too. A read or the hourly scan asks for a parked one again.
+cache is withheld for as long as that item is there, parked too. A read, a start or the hourly scan asks for a parked
+one again. The item names the repository's incarnation, so it does nothing to another repository created under the key.
 See [recreated sources](p19a-qualification.md#recreated-sources).
 
 ## Evidence

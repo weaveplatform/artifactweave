@@ -131,8 +131,8 @@ func (r repositories) Update(ctx context.Context, c repo.Config) error {
 		// and the cache it filled through the share without the work that is
 		// owed for it, by which readers know the cache is not its own.
 		if stored.ProjectScoped() && c.LeftProjectSource() {
-			if err := r.st.WorkQueue().Enqueue(ctx, item.KindCacheLeaving, c.Key, nil, time.Now().UTC()); err != nil {
-				return fmt.Errorf("queue the emptying of the cache of %s: %w", c.Key, err)
+			if err := item.QueueCacheLeaving(ctx, r.st, c.Key, time.Now().UTC()); err != nil {
+				return err //nolint:wrapcheck // item names the operation
 			}
 		}
 		// Queued, not run here: a state that does not open must not refuse

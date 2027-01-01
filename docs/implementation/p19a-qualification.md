@@ -212,8 +212,14 @@ for a file that does not exist.
 - **Another source, or a URL.** A remote set to read another repository drops the old files the same way. The update
   that gives a remote a URL of its own queues the emptying of its cache in the same transaction. Until that work has
   ended the cache is withheld, whether or not its source was ever recorded.
-- **Mixed versions.** A node of an older version can drop the recorded source when it writes the remote's state. The
-  cache is then withheld and emptied, never opened.
+  The work names the repository it was queued for, so a remote created later under the same key keeps its cache.
+- **Mixed versions.** A node of an older version can drop the recorded source when it writes the remote's state. A
+  project-scoped remote's cache is then withheld and emptied. A remote that was given a URL is withheld by the queued
+  work, for as long as its configuration says that it was project-scoped. An update through a node of an older version
+  that leaves `projectScopedReadUpstream` out removes that mark. The cache is then readable until the queued work has
+  emptied it. If the work failed for good, each start and the hourly scan of a node of this
+  version ask for it again. Finish a rolling upgrade before giving a project-scoped remote a URL, or empty the cache
+  by hand.
 - **Upgrade.** No schema change. A project-scoped remote from an earlier version has no recorded source, and nothing
   can tell where its files came from. Its cache is withheld and emptied after the first start, and then fills again.
   A remote that an earlier version gave a URL looks like any other remote, so this version cannot find it. An

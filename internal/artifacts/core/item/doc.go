@@ -53,8 +53,9 @@
 //     its runs: reindexes (Reindex, ReindexPath) and the remote cache
 //     cleanup (KindCacheCleanupSchedule, KindCacheCleanup) and renewal
 //     (KindCacheRenewal, and KindCacheLeaving for a remote given a URL, with
-//     CacheHolds, LeftCacheOwes, QueueCacheRenewal and AwaitCacheRenewal for
-//     the readers that meet a cache that owes one).
+//     QueueCacheLeaving for that update, and CacheHolds, LeftCacheOwes,
+//     QueueCacheRenewal and AwaitCacheRenewal for the readers that meet a
+//     cache that owes one).
 //   - Errors the HTTP layer maps onto statuses: ErrChecksumMismatch,
 //     ErrBadChecksum, ErrNoBlob, ErrConflict, ErrCollected, ErrBadArchive,
 //     ErrOverwriteDenied with OverwriteDeniedError (and ArtifactNotFound,

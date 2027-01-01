@@ -219,7 +219,7 @@ func (w *renewalWorld) leave(queued bool) {
 	if !queued {
 		return
 	}
-	if err := w.db.WorkQueue().Enqueue(w.t.Context(), item.KindCacheLeaving, w.config.Key, nil, item.At); err != nil {
+	if err := item.QueueCacheLeaving(w.t.Context(), w.db, w.config.Key, item.At); err != nil {
 		w.t.Fatal(err)
 	}
 }
@@ -315,6 +315,82 @@ func TestUnitCacheLeavingOutlivesTheConfiguration(t *testing.T) {
 		t.Fatal(err)
 	}
 	w.run(item.KindCacheLeaving)
+}
+
+// TestUnitCacheLeavingIsOfOneRepository: the work outlives the repository it
+// was queued for, here between two of its runs, and then neither empties nor
+// withholds the cache of an ordinary remote created under the same key.
+func TestUnitCacheLeavingIsOfOneRepository(t *testing.T) {
+	w := newRenewalWorld(t)
+	ctx := t.Context()
+	for n := range item.CacheCleanupBatch + 2 {
+		w.mustCache(fmt.Sprintf("many/%03d.txt", n), model.RemoteUnique)
+	}
+	w.leave(true)
+	if _, err := w.queue.RunDue(ctx, item.KindCacheLeaving); err != nil {
+		t.Fatal(err)
+	}
+	if _, holds := w.bound(); !holds {
+		t.Fatal("one run emptied the cache, so none is left to outlive the repository")
+	}
+	if _, err := w.svc.Delete(ctx, item.Target{Repo: w.config, Cached: true}, "admin"); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.db.Repos().Delete(ctx, w.config.Key); err != nil {
+		t.Fatal(err)
+	}
+
+	w.config.ProjectScopedReadUpstream = nil
+	if err := w.db.Repos().Create(ctx, w.config); err != nil {
+		t.Fatal(err)
+	}
+	w.mustCache("own.txt", model.RemoteUnique)
+	if _, err := w.db.WorkQueue().Get(ctx, item.KindCacheLeaving, w.config.Key); err != nil {
+		t.Fatalf("the former repository's work: %v", err)
+	}
+	state, err := w.db.RemoteCache().PeekState(ctx, w.config.Key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if owes, err := item.LeftCacheOwes(ctx, w.db, w.config.Key, state); err != nil || owes != "" {
+		t.Errorf("the new remote owes %q: %v", owes, err)
+	}
+	w.run(item.KindCacheLeaving)
+	if _, holds := w.bound(); !holds {
+		t.Error("the former repository's work emptied the new remote's cache")
+	}
+}
+
+// TestUnitCacheLeavingParkedIsAskedForAgain: the hourly scan finds parked work
+// by the work itself, for a remote whose configuration has lost that it was
+// project-scoped is one that no reader asks about.
+func TestUnitCacheLeavingParkedIsAskedForAgain(t *testing.T) {
+	w := newRenewalWorld(t)
+	ctx, q := t.Context(), w.db.WorkQueue()
+	w.mustCache("old.txt", model.RemoteUnique)
+	w.leave(true)
+	w.config.ProjectScopedReadUpstream = nil
+	if err := w.db.Repos().Update(ctx, w.config); err != nil {
+		t.Fatal(err)
+	}
+	it, ok, err := q.LeaseKey(ctx, item.KindCacheLeaving, w.config.Key, work.WorkLease{Holder: "w", Until: item.At.Add(time.Hour), Now: item.At})
+	if err != nil || !ok {
+		t.Fatalf("lease: %v %v", ok, err)
+	}
+	if err := q.Fail(ctx, it.Kind, it.Key, it.Generation, work.WorkFailure{Error: "no storage", Park: true, Now: item.At}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.queue.RunDue(ctx, item.KindCacheCleanupSchedule); err != nil {
+		t.Fatal(err)
+	}
+	after, err := q.Get(ctx, it.Kind, it.Key)
+	if err != nil || after.State != work.WorkPending || string(after.Payload) != string(it.Payload) {
+		t.Fatalf("after the scan: %+v, was %+v: %v", after, it, err)
+	}
+	w.run(item.KindCacheLeaving)
+	if origin, holds := w.bound(); origin != "" || holds {
+		t.Errorf("after the work: %q %v", origin, holds)
+	}
 }
 
 // TestUnitCacheOriginFailures: a source that cannot be read stops a fill and

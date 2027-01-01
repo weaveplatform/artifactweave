@@ -2,6 +2,7 @@ package item
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
@@ -28,7 +29,44 @@ const KindCacheRenewal = "remote.cache-renewal"
 // RemoteSourceState because a node of an older version, which writes that
 // document without the fields it does not know, must not be able to lose it
 // and so open the cache. The string is persisted, so it never changes.
+//
+// Deleting a repository leaves its items in the queue, and this one empties a
+// remote that no longer says it was project-scoped. So its payload names the
+// lifetime of the repository it was queued for, without which it would empty
+// another remote created under the same key. KindCacheRenewal needs no such
+// name: it acts only on a cache whose recorded origin is not the current one.
 const KindCacheLeaving = "remote.cache-leaving"
+
+// cacheLeaving is the payload of KindCacheLeaving.
+type cacheLeaving struct {
+	Incarnation model.RepositoryIncarnation `json:"incarnation"`
+}
+
+// leavingIsFor reports whether it, of KindCacheLeaving, was queued for the
+// repository whose state is given. A payload that does not say counts as its
+// own: files fetched again cost less than files of a share left open.
+func leavingIsFor(it work.WorkItem, state model.RemoteSourceState) bool {
+	var p cacheLeaving
+	return json.Unmarshal(it.Payload, &p) != nil || p.Incarnation == state.Source.Repository
+}
+
+// QueueCacheLeaving queues the emptying of the cache of key, a remote that
+// was project-scoped and is being given a URL. It belongs in the transaction
+// of that update.
+func QueueCacheLeaving(ctx context.Context, st CacheStore, key string, now time.Time) error {
+	state, err := st.RemoteCache().State(ctx, key)
+	if err != nil {
+		return fmt.Errorf("item: queue the emptying of the cache of %s: %w", key, err)
+	}
+	payload, err := json.Marshal(cacheLeaving{Incarnation: state.Source.Repository})
+	if err != nil {
+		return fmt.Errorf("item: encode the emptying of the cache of %s: %w", key, err)
+	}
+	if err := st.WorkQueue().Enqueue(ctx, KindCacheLeaving, key, payload, now); err != nil {
+		return fmt.Errorf("item: queue the emptying of the cache of %s: %w", key, err)
+	}
+	return nil
+}
 
 // CacheStore is what says whether a cache holds anything and owes a renewal.
 type CacheStore interface {
@@ -61,11 +99,11 @@ func (s *Service) cacheOrigin(ctx context.Context, c repo.Config) (string, error
 // recorded origin over held files says so too: an update by a node of an
 // older version queues nothing.
 func LeftCacheOwes(ctx context.Context, st CacheStore, key string, state model.RemoteSourceState) (string, error) {
-	_, err := st.WorkQueue().Get(ctx, KindCacheLeaving, key)
-	if err == nil {
+	it, err := st.WorkQueue().Get(ctx, KindCacheLeaving, key)
+	if err == nil && leavingIsFor(it, state) {
 		return KindCacheLeaving, nil
 	}
-	if !errors.Is(err, kernel.ErrNotFound) {
+	if err != nil && !errors.Is(err, kernel.ErrNotFound) {
 		return "", fmt.Errorf("item: cache renewal of %s: %w", key, err)
 	}
 	if state.CacheOrigin == "" {
@@ -187,7 +225,7 @@ func QueueCacheRenewal(ctx context.Context, q work.WorkQueue, kind, key string, 
 	if err != nil && kind == KindCacheLeaving {
 		return nil
 	}
-	if err := q.Enqueue(ctx, kind, key, nil, now); err != nil {
+	if err := q.Enqueue(ctx, kind, key, it.Payload, now); err != nil {
 		return fmt.Errorf("item: queue cache renewal of %s: %w", key, err)
 	}
 	return nil
@@ -196,9 +234,12 @@ func QueueCacheRenewal(ctx context.Context, q work.WorkQueue, kind, key string, 
 // queueOwedRenewal queues the renewal c's cache may owe; for a
 // project-scoped remote the run finds out whether it does. Readers queue
 // theirs as they meet such a cache, but one that reads only inside a
-// transaction, as pull replication does, cannot.
+// transaction, as pull replication does, cannot. Nor does any ask for the
+// parked work of a remote that lost the mark that it was project-scoped to an
+// update by a node of an older version, so every other remote is asked about
+// by that work itself.
 func (s *Service) queueOwedRenewal(ctx context.Context, c repo.Config) error {
-	kind := ""
+	kind := KindCacheLeaving
 	switch {
 	case c.ProjectScoped():
 		kind = KindCacheRenewal
@@ -270,9 +311,17 @@ func renewalUnderWay(it work.WorkItem) bool {
 // bound to the current source owes nothing, and neither does a remote that
 // reads nothing now: a share given back must find the files it had.
 func (s *Service) cacheRenewalWork(ctx context.Context, it work.WorkItem) error {
-	more := false
 	// The server's own delete, which no BEFORE_DELETE worker guards.
-	err := s.cacheMaintenanceTx(artifactevents.WithServerWrite(ctx), func(ctx context.Context) error {
+	return s.cacheMaintenanceTx(artifactevents.WithServerWrite(ctx), func(ctx context.Context) error {
+		// First, for its lock: the configuration read next is then the one of
+		// the same lifetime of the repository until the transaction ends.
+		state, err := s.Store.RemoteCache().State(ctx, it.Key)
+		if errors.Is(err, kernel.ErrNotFound) {
+			return nil
+		}
+		if err != nil {
+			return err //nolint:wrapcheck // cacheMaintenanceTx names the operation
+		}
 		c, err := s.Store.Repos().Get(ctx, it.Key)
 		if errors.Is(err, kernel.ErrNotFound) {
 			return nil
@@ -284,6 +333,8 @@ func (s *Service) cacheRenewalWork(ctx context.Context, it work.WorkItem) error 
 		switch {
 		case c.Class != repo.Remote, !leaving && !HasCacheOrigin(c):
 			return nil
+		case leaving && !leavingIsFor(it, state):
+			return nil // another repository's, deleted since
 		case leaving && c.ProjectScoped():
 			// Once more: the recorded origin decides. Any other remote is
 			// emptied whether or not it still says what it was, which an
@@ -295,12 +346,17 @@ func (s *Service) cacheRenewalWork(ctx context.Context, it work.WorkItem) error 
 				return err
 			}
 		}
-		state, err := s.Store.RemoteCache().State(ctx, c.Key)
-		if err != nil || !leaving && state.CacheOrigin == origin {
-			return err //nolint:wrapcheck // cacheMaintenanceTx names the operation
+		if !leaving && state.CacheOrigin == origin {
+			return nil
 		}
-		if more, err = s.dropCached(ctx, c); err != nil || more {
+		more, err := s.dropCached(ctx, c)
+		if err != nil {
 			return err
+		}
+		if more {
+			// Under the lock: after it, the payload could replace that of a
+			// repository created under the key meanwhile.
+			return s.Store.WorkQueue().Enqueue(ctx, it.Kind, it.Key, it.Payload, s.now()) //nolint:wrapcheck // cacheMaintenanceTx names the operation
 		}
 		// Of the root: what is left is the upstream documents, which are no
 		// items.
@@ -310,10 +366,6 @@ func (s *Service) cacheRenewalWork(ctx context.Context, it work.WorkItem) error 
 		state.CacheOrigin = origin
 		return s.Store.RemoteCache().PutState(ctx, c.Key, state) //nolint:wrapcheck // cacheMaintenanceTx names the operation
 	})
-	if err != nil || !more {
-		return err
-	}
-	return cacheMaintenanceError(s.Store.WorkQueue().Enqueue(ctx, it.Kind, it.Key, nil, s.now()))
 }
 
 const cacheRenewalActor = "remote-cache-renewal"

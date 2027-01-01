@@ -247,7 +247,7 @@ func TestUnitRepositoriesWithholdTheCacheOfARemoteThatLeft(t *testing.T) {
 			}
 			leave(t, st, "beta-npm")
 			if c.queued {
-				if err := st.WorkQueue().Enqueue(ctx, item.KindCacheLeaving, "beta-npm", nil, time.Now()); err != nil {
+				if err := item.QueueCacheLeaving(ctx, st, "beta-npm", time.Now()); err != nil {
 					t.Fatal(err)
 				}
 			}

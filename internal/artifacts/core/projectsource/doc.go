@@ -63,8 +63,9 @@
 //     recorded, is treated so too. A share taken away and given back is the
 //     same origin and keeps the cache. A remote that was given a URL drops
 //     what it read through its share the same way, by work the update queued
-//     (item.KindCacheLeaving). A recorded origin that is lost withholds the
-//     cache and never opens it.
+//     (item.KindCacheLeaving). A recorded origin that is lost withholds a
+//     project-scoped remote's cache and never opens it. A remote with a URL
+//     is asked about only while it says that it was project-scoped.
 //   - A list leaves out a remote deleted while it is decided.
 //   - Withheld is never stored, costs nothing for a repository that is not a
 //     project-scoped remote and never was one, and is decided once per
