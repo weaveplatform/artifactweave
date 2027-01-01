@@ -25,7 +25,9 @@ func TestUnitLinuxPackageAcceptancePartitions(t *testing.T) {
 		Jobs map[string]struct {
 			Steps []struct {
 				Name string            `yaml:"name"`
+				If   string            `yaml:"if"`
 				Run  string            `yaml:"run"`
+				Env  map[string]string `yaml:"env"`
 				With map[string]string `yaml:"with"`
 			} `yaml:"steps"`
 		} `yaml:"jobs"`
@@ -33,10 +35,13 @@ func TestUnitLinuxPackageAcceptancePartitions(t *testing.T) {
 	if err := yaml.Unmarshal(data, &workflow); err != nil {
 		t.Fatal(err)
 	}
-	var script, artifactPath string
+	var script, artifactPath, logDir, logPath string
 	for _, step := range workflow.Jobs["acceptance-go"].Steps {
 		if step.Name == "Package TestAcc suites (coverage)" {
-			script = step.Run
+			script, logDir = step.Run, step.Env["ARTIFACTWEAVE_TEST_PROCESS_LOG_DIR"]
+		}
+		if step.With["name"] == "accept-go-process-logs" && step.If == "failure()" {
+			logPath = step.With["path"]
 		}
 		if step.With["name"] == "cover-accept-go" {
 			artifactPath = step.With["path"]
@@ -44,6 +49,9 @@ func TestUnitLinuxPackageAcceptancePartitions(t *testing.T) {
 	}
 	if script == "" || artifactPath != "cover/accept-go" {
 		t.Fatal("package acceptance must produce the existing cover-accept-go artifact")
+	}
+	if logDir == "" || logPath != logDir {
+		t.Errorf("a failed package acceptance must upload its process logs: written to %q, uploaded from %q", logDir, logPath)
 	}
 
 	const app = "./internal/app"

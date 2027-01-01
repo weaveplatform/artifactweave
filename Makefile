@@ -67,8 +67,9 @@ test-names:
 # one shared directory, binaries finishing together rename onto the same
 # covmeta file, which Windows refuses (issue 368). The merge keeps cover/unit
 # the flat directory that make cover and the coverage job read.
-# The growing server route matrices exceed Go's default 10-minute package
-# deadline on Windows with race and coverage enabled; keep a bounded 15 minutes.
+# One package's deadline is 30 minutes: the largest takes about 500 s on a
+# normal hosted runner with race and coverage enabled, and on a slow one it
+# reached the former 15 minutes while its tests were still passing.
 # The package lists reach the recipe through the environment, never its text:
 # on Windows the command make runs is cut at 8,191 characters, and the unit
 # list that CI passes was already about 4,000 when that broke the lane
@@ -80,10 +81,10 @@ test: test-names
 	$(GO) build -o $(BIN_DIR)/coverexec$(GOEXE) ./tools/coverexec
 	@test -n "$$UNIT_PKGS_LIST$$FUZZ_PKGS_LIST" || { echo "Go unit lane selected zero tests and fuzz seeds" >&2; exit 1; }
 	@if [ -n "$$UNIT_PKGS_LIST" ]; then \
-		$(GO) test -timeout=15m -race -shuffle=on -count=1 -cover -coverpkg=$(COVERPKG) -run '$(UNIT_RUN)' -exec=$(CURDIR)/$(BIN_DIR)/coverexec$(GOEXE) $$UNIT_PKGS_LIST -args -test.gocoverdir=$(CURDIR)/$(COVER_DIR)/unit/parts; \
+		$(GO) test -timeout=30m -race -shuffle=on -count=1 -cover -coverpkg=$(COVERPKG) -run '$(UNIT_RUN)' -exec=$(CURDIR)/$(BIN_DIR)/coverexec$(GOEXE) $$UNIT_PKGS_LIST -args -test.gocoverdir=$(CURDIR)/$(COVER_DIR)/unit/parts; \
 	fi
 	@if [ -n "$$FUZZ_PKGS_LIST" ]; then \
-		$(GO) test -timeout=15m -race -shuffle=on -count=1 -cover -coverpkg=$(COVERPKG) -run '^Fuzz' -exec=$(CURDIR)/$(BIN_DIR)/coverexec$(GOEXE) $$FUZZ_PKGS_LIST -args -test.gocoverdir=$(CURDIR)/$(COVER_DIR)/unit/parts; \
+		$(GO) test -timeout=30m -race -shuffle=on -count=1 -cover -coverpkg=$(COVERPKG) -run '^Fuzz' -exec=$(CURDIR)/$(BIN_DIR)/coverexec$(GOEXE) $$FUZZ_PKGS_LIST -args -test.gocoverdir=$(CURDIR)/$(COVER_DIR)/unit/parts; \
 	fi
 	@parts=($(COVER_DIR)/unit/parts/*/); IFS=,; $(GO) tool covdata merge -i="$${parts[*]}" -o=$(COVER_DIR)/unit
 	@rm -rf $(COVER_DIR)/unit/parts
