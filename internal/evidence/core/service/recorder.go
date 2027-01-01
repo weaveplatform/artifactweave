@@ -78,6 +78,12 @@ func (r Recorder) Record(ctx context.Context, g evidenceapi.Generated) (evidence
 		return nil
 	})
 	switch {
+	case errors.Is(err, kernel.ErrConflict):
+		// The subject's lock, the file store and the record store report a
+		// conflict of their own with this sentinel. It has failed the
+		// caller's transaction, so it must not read as the name being
+		// taken; a retry meets the state the other writer left.
+		return evidenceapi.Evidence{}, fmt.Errorf("generated evidence %s: %w: %s", g.Name, kernel.ErrStore, err.Error())
 	case err != nil:
 		return evidenceapi.Evidence{}, err //nolint:wrapcheck // the callback names its failures
 	case taken:

@@ -38,20 +38,20 @@ func EntityRepository(scope, entityType string) string {
 // something else. The record's subject is read from the file's properties
 // and its path, and neither is signed. So a record of type entity exists
 // only at the path its own type and id give, and any other record only
-// outside the entities folder. A record of type release_bundle exists only
-// about a version's statement in a storing repository: its permissions are
-// the bundle's, which mean nothing for a file elsewhere. Where this does
-// not hold the file stays and has no record, and is indexed again when it
-// is moved back.
+// outside the entities folder. A record about a version's statement in a
+// storing repository, and no other, is of type release_bundle: the type
+// decides whose permissions are asked, the bundle's or the file's. Where
+// this does not hold the file stays and has no record, and is indexed again
+// when it is moved back.
 func Placed(s evidenceapi.Subject) bool {
-	switch s.Type {
-	case evidenceapi.SubjectEntity:
+	if s.Type == evidenceapi.SubjectEntity {
 		return s.EntityType != "" && s.EntityID != "" && s.Path == EntityPath(s.EntityType, s.EntityID)
-	case evidenceapi.SubjectReleaseBundle:
-		_, _, ok := artifactsapi.ManifestOf(s.Repository, s.Path)
-		return ok
 	}
-	return !InEntities(s.Path)
+	_, _, statement := artifactsapi.ManifestOf(s.Repository, s.Path)
+	if s.Type == evidenceapi.SubjectReleaseBundle {
+		return statement
+	}
+	return !statement && !InEntities(s.Path)
 }
 
 // Scoped returns s with its project and application kept only where the

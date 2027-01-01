@@ -40,6 +40,9 @@ func TestUnitEntityRule(t *testing.T) {
 		"a release bundle's statement":        {evidenceapi.Subject{Type: evidenceapi.SubjectReleaseBundle, Repository: "release-bundles-v2", Path: "app/1/release-bundle.json.evd"}, true},
 		"another file as a release bundle's":  {evidenceapi.Subject{Type: evidenceapi.SubjectReleaseBundle, Repository: "release-bundles-v2", Path: "app/1/a.txt"}, false},
 		"a statement elsewhere":               {evidenceapi.Subject{Type: evidenceapi.SubjectReleaseBundle, Repository: "libs-local", Path: "app/1/release-bundle.json.evd"}, false},
+		"a statement as a file":               {evidenceapi.Subject{Type: evidenceapi.SubjectArtifact, Repository: "release-bundles-v2", Path: "app/1/release-bundle.json.evd"}, false},
+		"a statement as a build":              {evidenceapi.Subject{Type: evidenceapi.SubjectBuild, Repository: "alpha-release-bundles-v2", Path: "app/1/release-bundle.json.evd"}, false},
+		"a file named like one elsewhere":     {evidenceapi.Subject{Type: evidenceapi.SubjectArtifact, Repository: "libs-local", Path: "app/1/release-bundle.json.evd"}, true},
 	} {
 		if got := Placed(tc.subject); got != tc.want {
 			t.Errorf("%s: Placed = %v, want %v", name, got, tc.want)

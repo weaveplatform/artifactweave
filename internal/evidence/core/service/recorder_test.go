@@ -3,6 +3,7 @@ package service_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"reflect"
 	"strings"
 	"testing"
@@ -210,6 +211,20 @@ func TestUnitRecorderFaults(t *testing.T) {
 			Envelope: w.envelope(statement(sha("the statement"), ""), "signer", ""),
 		}); !errors.Is(err, errBoom) {
 			t.Errorf("a fault as %s: %v", name, err)
+		}
+	}
+	// A conflict that is not the name's has failed the transaction, which a
+	// taken name has not, so it is a fault.
+	for _, at := range []string{"lock", "put"} {
+		w, _ := bundleWorld(t)
+		w.files.fail[at] = fmt.Errorf("changed meanwhile: %w", kernel.ErrConflict)
+		r := service.Recorder{Store: w.st, Files: removable{files: w.files}}
+		_, err := r.Record(t.Context(), evidenceapi.Generated{
+			Repository: bundleRepo, SubjectPath: statementPath, Name: "promotion-1.json",
+			Envelope: w.envelope(statement(sha("the statement"), ""), "signer", ""),
+		})
+		if errors.Is(err, kernel.ErrConflict) || !errors.Is(err, kernel.ErrStore) || !strings.Contains(err.Error(), "changed meanwhile") {
+			t.Errorf("a conflict of %s: %v, want a fault of the store that names it", at, err)
 		}
 	}
 

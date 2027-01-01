@@ -80,3 +80,39 @@ func TestUnitGeneratedEvidence(t *testing.T) {
 		t.Fatalf("a claim to be generated has a record (%v), and the queue was asked %d times", ok, len(b.q.asked))
 	}
 }
+
+// TestUnitGeneratedFollowsVerdict: whether a record is generated follows
+// from this member's verdict. A judged document whose properties then say
+// that a server generated it stays a judged one, and is queued to be judged
+// again once a revocation of it is undone; generated evidence whose
+// properties no longer say so stays generated.
+func TestUnitGeneratedFollowsVerdict(t *testing.T) {
+	b := newBench(t)
+	judged := b.received(evidence(), b.envelope(statement(map[string]string{"sha256": subjectSHA}), "signer"))
+	judged.Verdict = trusted()
+	claims := judged
+	claims.Generated = true
+	b.files.put(claims)
+	b.reconcile(judged)
+	b.wantRecord(judged)
+
+	revoked := claims
+	revoked.RevokedBy, revoked.RevokedAt = "bob", time.Date(2026, 3, 2, 9, 0, 0, 0, time.UTC)
+	b.files.put(revoked)
+	b.reconcile(judged)
+	revoked.Generated = false
+	b.wantRecord(revoked)
+	b.files.put(claims)
+	b.reconcile(judged)
+	b.wantRecord(revoked)
+	if len(b.q.asked) != 1 {
+		t.Fatalf("a revocation undone queued %d judgements, want one", len(b.q.asked))
+	}
+
+	e := b.received(generated(), b.envelope(statement(map[string]string{"sha256": subjectSHA}), "signer"))
+	silent := e
+	silent.Generated = false
+	b.files.put(silent)
+	b.reconcile(e)
+	b.wantRecord(e)
+}

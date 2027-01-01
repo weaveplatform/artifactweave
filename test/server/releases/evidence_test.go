@@ -474,6 +474,66 @@ func TestAccEvidenceReleaseBundlePermissions(t *testing.T) {
 	})
 }
 
+// TestAccEvidenceReleaseBundleProjectRoles: evidence about a version in a
+// project's storing repository is judged by the release bundle actions of
+// the project's roles. A Viewer reads, a Developer creates as well, a
+// Release Manager revokes as well, and a Contributor, whose role annotates
+// the project's files but not its bundles, only reads. A role in another
+// project gives nothing, and none of them anything on the version of the
+// same name that belongs to no project.
+func TestAccEvidenceReleaseBundleProjectRoles(t *testing.T) {
+	overStores(t, func(t *testing.T, st harness.Store) {
+		w := newWorld(t, st)
+		sign := w.signer()
+		w.project("alpha")
+		w.project("beta")
+		w.put("libs-local/app/a.txt", "a")
+		elsewhere := w.version("app", "1.0.0", "libs-local/app/a.txt")
+		w.must(w.create("admin", "project=alpha&async=false", fromArtifacts("app", "1.0.0", named("libs-local/app/a.txt")...)), http.StatusCreated)
+		k := model.VersionKey{Repository: "alpha-" + storing, Name: "app", Version: "1.0.0"}
+		for user, in := range map[string][2]string{
+			"viewer": {"alpha", "Viewer"}, "contributor": {"alpha", "Contributor"}, "developer": {"alpha", "Developer"},
+			"manager": {"alpha", "Release Manager"}, "outsider": {"beta", "Release Manager"},
+		} {
+			w.user(user)
+			w.must(w.send(http.MethodPut, "/access/api/v1/projects/"+in[0]+"/users/"+user, "admin", `{"roles":["`+in[1]+`"]}`), http.StatusOK)
+		}
+		body := func(k model.VersionKey, stage string) string {
+			return sign(approval(w.digest(k), `,"stage":"`+stage+`"`))
+		}
+
+		first := w.decoded("by subject", w.send(http.MethodPost, onVersion(k), "developer", body(k, "one")), http.StatusCreated)
+		w.decoded("by entity", w.send(http.MethodPost, asEntity(k), "manager", body(k, "two")), http.StatusCreated)
+		name, _ := first["name"].(string)
+		revoke := evidenceBase + "/evidence/" + k.Repository + "/" + k.ManifestPath() + "/" + name
+
+		for _, user := range []string{"viewer", "contributor", "outsider"} {
+			w.must(w.send(http.MethodPost, onVersion(k), user, body(k, "three")), http.StatusForbidden)
+			w.must(w.send(http.MethodPost, asEntity(k), user, body(k, "three")), http.StatusForbidden)
+		}
+		for _, user := range []string{"viewer", "contributor", "developer", "outsider"} {
+			w.must(w.send(http.MethodDelete, revoke, user, ""), http.StatusForbidden)
+		}
+		for _, user := range []string{"viewer", "contributor", "developer", "manager"} {
+			for _, path := range []string{onVersion(k), asEntity(k)} {
+				if got := w.evidenceAt(user, user, path); len(got) != 2 {
+					t.Fatalf("GET %s as %s lists %d records, want 2", path, user, len(got))
+				}
+			}
+			w.must(w.prepare(user, bundleSubject("app", "1.0.0"), `,"project_key":"alpha"`), http.StatusOK)
+			w.must(w.get(user, onVersion(elsewhere)), http.StatusForbidden)
+			w.must(w.send(http.MethodPost, onVersion(elsewhere), user, body(elsewhere, "one")), http.StatusForbidden)
+		}
+		for _, path := range []string{onVersion(k), asEntity(k)} {
+			w.must(w.get("outsider", path), http.StatusForbidden)
+		}
+		w.must(w.send(http.MethodDelete, revoke, "manager", ""), http.StatusNoContent)
+		if got := w.evidenceAt("after the revocation", "viewer", onVersion(k)); len(got) != 1 {
+			t.Fatalf("after the revocation %d records are listed, want 1", len(got))
+		}
+	})
+}
+
 // TestAccAQLFindsReleaseBundleManifest: the query jf evd verify sends finds
 // the signed statement with its SHA-256, and no evidence file is in the
 // answer of it or of a query for the whole repository.

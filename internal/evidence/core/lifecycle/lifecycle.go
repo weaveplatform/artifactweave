@@ -137,6 +137,9 @@ func (r Reconciler) index(ctx context.Context, f artifactsapi.EvidenceFile) erro
 			"repository", repository, "path", path, "error", err)
 		return nil
 	}
+	// From the verdict, which is this member's own, and not from the record
+	// property, which a member's change brings along.
+	want.Generated = want.Verdict.Reason == evidenceapi.ReasonGenerated
 	if !register.Placed(want.Subject) {
 		return r.drop(ctx, id)
 	}

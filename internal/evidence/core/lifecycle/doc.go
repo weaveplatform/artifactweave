@@ -102,7 +102,8 @@
 // and every fault; TestUnitJudgeJobOutcomes, a judged envelope, bundle and
 // entity and each way the job ends without a verdict; TestUnitJudgeSettles,
 // a file changed while it was judged; TestUnitJudgeReactivation.
-// generated_test.go: TestUnitGeneratedEvidence. Three
+// generated_test.go: TestUnitGeneratedEvidence and
+// TestUnitGeneratedFollowsVerdict. Three
 // members together: test/peers, TestAccFederatedEvidence*. The stores, the bus and the artifacts module
 // together: test/server/evidence, TestAccEvidenceFileEvents and
 // TestAccEvidenceLifecycle*.
