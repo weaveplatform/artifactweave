@@ -678,8 +678,17 @@ func TestAccManageResourcesRole(t *testing.T) {
 	mustStatus(t, whole, 200, "admin's read")
 	before := do(t, h, http.MethodGet, permAcc+"/Anything", admin, "")
 	mustStatus(t, before, 200, "the permission")
-	mustStatus(t, do(t, h, http.MethodGet, config, jsonHeaders(basic("una", "Una-pass-1")), ""), 403,
-		"a user without the role")
+	// Every new user joins readers, which reads perm-local: that alone gives
+	// the short view of its configuration, and without it there is none.
+	una := jsonHeaders(basic("una", "Una-pass-1"))
+	short := do(t, h, http.MethodGet, config, una, "")
+	mustStatus(t, short, 200, "a reader without the role")
+	if short.Body.String() == whole.Body.String() {
+		t.Fatalf("a reader without the role reads the whole configuration: %s", short.Body)
+	}
+	mustStatus(t, do(t, h, http.MethodPatch, "/access/api/v2/groups/readers/members", admin, `{"remove":["una"]}`),
+		200, "una leaves readers")
+	mustStatus(t, do(t, h, http.MethodGet, config, una, ""), 403, "a user without the role")
 	for user, pw := range map[string]string{"rita": "Rita-pass-1", "gil": "Gil-pass-1"} {
 		as := jsonHeaders(basic(user, pw))
 		for _, p := range []string{config, "/artifactory/api/v2/repositories/perm-local"} {

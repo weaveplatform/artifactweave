@@ -239,7 +239,8 @@ func tokenStatusRows() []statusCase {
 		{get, tokens + "/user-token", "user", "", 200},
 		{get, tokens + "/admin-token", "user", "", 403},
 		{get, tokens + "/missing", "admin", "", 404},
-		{get, tokens + "/me", "admin", "", 404},
+		// The Access API takes no password, so every caller has a token.
+		{get, tokens + "/me", "admin", "", 200},
 		{get, tokens + "/admin-token", "", "", 401},
 
 		// A token below the revocable threshold is revocable only when

@@ -564,8 +564,8 @@ func keypairStatusRows() []statusCase {
 		{create, kp, "admin", good, 201},
 		// The Terraform provider posts to the collection with a trailing slash.
 		{create, kp + "/", "admin", keypairBody("kp-slash", "slash", k.public), 201},
-		// A name in use is replaced, not refused (createkeypair).
-		{create, kp, "admin", keypairBody("kp-slash", "again", k.public), 201},
+		// A name in use is refused (captured on JFrog 7.184.0).
+		{create, kp, "admin", keypairBody("kp-slash", "again", k.public), 409},
 		{create, kp, "admin", keypairBody("kp-bad", "x", k.otherPublic), 400},
 		{create, kp, "admin", `{"pairName":"kp-empty"}`, 400},
 		{create, kp, "user", good, 403},

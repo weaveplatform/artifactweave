@@ -489,6 +489,7 @@
       "httpsso_login_test.go",
       "httpsso_test.go",
       "ignored_basic_test.go",
+      "keypair_in_use_test.go",
       "keypairs_privacy_test.go",
       "keypairs_test.go",
       "ldap_groups_test.go",
@@ -542,6 +543,7 @@
       "streamed_memory_test.go",
       "support_httpsso_test.go",
       "token_auth_test.go",
+      "token_refresh_test.go",
       "tokens_test.go",
       "trusted_keys_test.go",
       "username_case_test.go"
@@ -559,6 +561,7 @@
       "bundle_queries_sql_test.go",
       "cache_maintenance_test.go",
       "checksum_files_test.go",
+      "delete_root_test.go",
       "download_answers_test.go",
       "download_policy_test.go",
       "edge_test.go",
@@ -577,6 +580,7 @@
       "lead_file_test.go",
       "metadata_stats_test.go",
       "mirrors_test.go",
+      "move_root_test.go",
       "multipart_test.go",
       "overwrite_test.go",
       "project_quota_test.go",
@@ -776,6 +780,7 @@
       "test/server/artifacts/repositories_format_class_test.go"
     ],
     "alpine": [
+      "test/server/access/keypair_in_use_test.go",
       "test/server/artifacts/protocol_download_policy_test.go"
     ],
     "ansible": [
@@ -815,6 +820,7 @@
     ],
     "debian": [
       "test/server/access/gpg_instance_key_test.go",
+      "test/server/access/keypair_in_use_test.go",
       "test/server/artifacts/protocol_download_policy_test.go"
     ],
     "docker": [
@@ -874,6 +880,7 @@
     ],
     "opkg": [
       "test/server/access/gpg_instance_key_test.go",
+      "test/server/access/keypair_in_use_test.go",
       "test/server/artifacts/protocol_download_policy_test.go"
     ],
     "pub": [
@@ -891,6 +898,7 @@
     ],
     "rpm": [
       "test/server/access/gpg_instance_key_test.go",
+      "test/server/access/keypair_in_use_test.go",
       "test/server/artifacts/protocol_download_policy_test.go"
     ],
     "skills": [
@@ -900,6 +908,7 @@
       "test/server/artifacts/protocol_download_policy_test.go"
     ],
     "terraform": [
+      "test/server/access/keypair_in_use_test.go",
       "test/server/access/keypairs_test.go",
       "test/server/access/permissions_test.go",
       "test/server/artifacts/protocol_download_policy_test.go",

@@ -42,8 +42,10 @@ func TestAccOpkgVirtualFeedSignsOnlyWithConfiguredGPGKey(t *testing.T) {
 		{"opkg-signed", "Packages.sig", http.StatusOK},
 		{"opkg-signed", "Release", http.StatusOK},
 		{"opkg-no-key", "Packages.sig", http.StatusNotFound},
-		{"opkg-missing-key", "Packages", http.StatusInternalServerError},
-		{"opkg-missing-key", "Packages.sig", http.StatusInternalServerError},
+		// A pair that no longer exists counts as none named, as captured on
+		// JFrog 7.184.0.
+		{"opkg-missing-key", "Packages", http.StatusOK},
+		{"opkg-missing-key", "Packages.sig", http.StatusNotFound},
 	} {
 		url := "/artifactory/" + tc.key + "/feed/" + tc.name
 		res := w.do(http.MethodGet, url, "admin", "")

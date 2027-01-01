@@ -667,8 +667,13 @@ func TestAccAccessAPITakesNoBasic(t *testing.T) {
 		}
 	}
 
-	// A wrong password is the failed login it is on every other route.
-	rec := send(h, http.MethodGet, users, basic("user", "wrong"), "")
+	// A wrong password is the failed login it is on every other route. Only
+	// an enabled lock policy counts them.
+	rec := send(h, http.MethodPut, secLockPol, jsonAs(basic("admin", "pw")), `{"enabled":true,"loginAttempts":5}`)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("the lock policy: %d %s", rec.Code, rec.Body)
+	}
+	rec = send(h, http.MethodGet, users, basic("user", "wrong"), "")
 	if rec.Code != http.StatusUnauthorized || strings.TrimSpace(rec.Body.String()) == password {
 		t.Errorf("a wrong password: %d %s", rec.Code, rec.Body)
 	}
