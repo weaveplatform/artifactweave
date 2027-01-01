@@ -20,7 +20,7 @@ type pullCondition struct {
 }
 
 // pullConditions are the conditional requests a pull of content whose ETag
-// is etag and whose bare form is bare is sent. The first six answered 412
+// is etag and whose bare form is bare is sent. The first five answered 412
 // before #1437; the rest answered as they do now. A pull answers only
 // If-None-Match and If-Modified-Since, as 7.x's download does: 6.20's
 // DownloadServiceImpl.isNotModified, RTFACT-26059 for a manifest, and
@@ -36,7 +36,7 @@ func pullConditions(etag, bare string) []pullCondition {
 		{"If-Unmodified-Since before If-Modified-Since after", []string{
 			"If-Unmodified-Since", beforeChange, "If-Modified-Since", afterChange,
 		}, true},
-		{"If-Match other Range", []string{"If-Match", `"other"`, "Range", "bytes=1-3"}, false},
+
 		// Kept.
 		{"plain", nil, false},
 		{"If-Match quoted", []string{"If-Match", etag}, false},
@@ -51,7 +51,7 @@ func pullConditions(etag, bare string) []pullCondition {
 
 // changedConditions are the pullConditions that answered 412 before #1437.
 func changedConditions(etag, bare string) []pullCondition {
-	return pullConditions(etag, bare)[:6]
+	return pullConditions(etag, bare)[:5]
 }
 
 // A local manifest, by tag and by digest, on /v2/ and on

@@ -489,7 +489,9 @@ file" (R29 12). For remotes it rebuilds from the source's cached packages. A vir
   corrected (R29 16). Every 401 carries the Basic challenge.
 - **Other repositories.** Remote v3 discovery/retrieval is implemented by #628 as described
   below. Remote v2/symbol retrieval is implemented by #629. Virtual v2 and v3 reads aggregate members, including symbols. Package and symbol PUT use the deployment target.
-  Virtual v2 DELETE and POST relist return 404. Other unsupported virtual v2 methods return 501.
+  Virtual v2 DELETE deletes from the deployment target, and answers 400 without one, as
+  captured on JFrog 7.184.0; POST relist returns 404. Other unsupported virtual v2 methods
+  return 501.
 - **A repository keyed `v3`** is reached through its v3 tree only: `/api/nuget/v3/...` always
   routes to the v3 tree.
 - **Not served,** answering 404: the v2 queries under the v3 prefix
@@ -745,7 +747,9 @@ Read precedes policy. Virtual and nested patterns filter contributions before
 paging; each member retains its own read/source policy. Unreadable, blacked-out,
 offline and pattern-rejected members are hidden with a final `404` when no
 readable holder remains. Existing direct local/remote responses retain their
-metadata policy. NUG-03 below adds symbols and writes; the remaining deferred
+metadata policy, except that a local repository leaves a version whose `.nupkg`
+its patterns reject out of every answer, as captured on JFrog 7.184.0 (decision
+0032, R3). NUG-03 below adds symbols and writes; the remaining deferred
 operations retain the original virtual `501` before parsing/body admission.
 V2 reads are implemented by NUG-02 below.
 The common forced-auth challenge still runs first.
@@ -769,7 +773,7 @@ fresh client caches, byte comparisons and native signature verification.
 ### P10 virtual V2 reads (#1562)
 
 GET/HEAD V2 discovery, EDMX, Packages, FindPackagesById, Search, counts,
-individual entries and Download now aggregate readable real members. Package PUT uses the deployment target. DELETE and POST relist return 404. Other unsupported v2 methods return 501 after forced authentication and before body admission. V3 and direct local/remote responses retain controls.
+individual entries and Download now aggregate readable real members. Package PUT and DELETE use the deployment target. POST relist returns 404. Other unsupported v2 methods return 501 after forced authentication and before body admission. V3 and direct local/remote responses retain controls.
 
 The pure k-way merger reads sorted per-ID member cursors. Normal output retains
 only the requested page plus one lookahead, then writes 100 entries and a next
@@ -814,8 +818,11 @@ recorded with the other NUG-02 inferences for P19/#216.
 V2 package PUT and V3 symbol PUT use the configured local/federated deployment
 member. Deploy is checked on its real folder and canonical package path; the
 existing 201/409 behavior names that member while response URLs retain the
-addressed virtual. A missing/unusable DDR is R6's 405 with `Allow: GET`; virtual
-DELETE and POST relist are empty 404s without mutation **[I]**. Other unsupported
+addressed virtual. A missing/unusable DDR is R6's 405 with `Allow: GET`; POST relist is
+an empty 404 without mutation **[I]**. DELETE deletes the version from the same member and
+asks Delete there; without one it is 400 `This operation can only be performed on local
+repositories.`, as captured on JFrog 7.184.0. JFrog keeps the version's `.snupkg`, where
+artifactweave deletes it with the package, as on a local repository. Other unsupported
 V2 methods retain their previous 501 before parsing or body admission.
 
 A virtual symbol server selects the first readable local extracted PDB or remote

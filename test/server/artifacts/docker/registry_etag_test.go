@@ -151,16 +151,15 @@ func TestAccRegistryBlobHeadSendsTheGetHeaders(t *testing.T) {
 	}})
 	wantAnswer(t, "GET If-None-Match", w.do(http.MethodGet, target, "admin", "",
 		"If-None-Match", sum.sha1), answer{304, "", map[string]string{"ETag": sum.sha1}})
-	// The Docker API answers a range with the whole blob, as 7.71.4 does
-	// (RTFACT-30157, #1337).
+
 	wantAnswer(
 		t,
 		"GET Range",
 		w.do(http.MethodGet, target, "admin", "", "Range", "bytes=1-3"),
 		answer{
-			200,
-			layer,
-			map[string]string{"Content-Range": "", "Content-Length": strconv.Itoa(len(layer))},
+			206,
+			layer[1:4],
+			map[string]string{"Content-Range": "bytes 1-3/" + strconv.Itoa(len(layer)), "Content-Length": "3"},
 		},
 	)
 	// A redirecting repository still redirects the GET.
@@ -173,8 +172,9 @@ func TestAccRegistryBlobHeadSendsTheGetHeaders(t *testing.T) {
 // 7.55.8 answered a remote blob GET (RTFACT-29977), on its first fetch and
 // from the cache, stored or not, GET and HEAD alike. If-None-Match takes
 // it in the forms the item route takes; the digest, the ETag before, no
-// longer matches, nor does a list on one line (#1469). A range gets the
-// whole blob whatever If-Range names (#1337). A remote manifest keeps its
+// longer matches, nor does a list on one line (#1469). If-Range takes the
+// same SHA-1, and with any other value a range gets the whole blob. A
+// remote manifest keeps its
 // digest as ETag: no capture shows what 7.x sends for one (#1317).
 func TestAccRegistryRemoteBlobETagIsTheBareSHA1(t *testing.T) {
 	for _, store := range []bool{true, false} {
@@ -225,8 +225,10 @@ func TestAccRegistryRemoteBlobETagIsTheBareSHA1(t *testing.T) {
 				wantStatus(t, w.request(http.MethodGet, target, "reader", ""), http.StatusOK)
 				for _, method := range []string{http.MethodGet, http.MethodHead} {
 					whole := string(layer)
+					part := answer{206, string(layer[1:4]), map[string]string{"ETag": sum.sha1, "Content-Length": "3"}}
 					if method == http.MethodHead {
-						whole = ""
+						// A HEAD ignores Range (#1338).
+						whole, part = "", answer{200, "", file}
 					}
 					for _, c := range []struct {
 						label   string
@@ -240,11 +242,8 @@ func TestAccRegistryRemoteBlobETagIsTheBareSHA1(t *testing.T) {
 						// 7.x's download compares the line as a whole (#1469).
 						{"If-None-Match list", []string{"If-None-Match", `"x", ` + sum.sha1}, answer{200, whole, file}},
 						{"If-None-Match digest", []string{"If-None-Match", `"` + digest + `"`}, answer{200, whole, file}},
-						// The Docker API answers a range with the whole
-						// blob (RTFACT-30157, #1337), and a HEAD ignores
-						// Range (#1338), whatever If-Range names.
-						{"If-Range bare", []string{"Range", "bytes=1-3", "If-Range", sum.sha1}, answer{200, whole, file}},
-						{"If-Range quoted", []string{"Range", "bytes=1-3", "If-Range", `"` + sum.sha1 + `"`}, answer{200, whole, file}},
+						{"If-Range bare", []string{"Range", "bytes=1-3", "If-Range", sum.sha1}, part},
+						{"If-Range quoted", []string{"Range", "bytes=1-3", "If-Range", `"` + sum.sha1 + `"`}, part},
 						{"If-Range digest", []string{"Range", "bytes=1-3", "If-Range", `"` + digest + `"`}, answer{200, whole, file}},
 					} {
 						wantAnswer(t, method+" "+target+" "+c.label,
@@ -278,7 +277,8 @@ func TestAccRegistryRemoteBlobETagIsTheBareSHA1(t *testing.T) {
 // (RTFACT-27199), on GET and HEAD, by tag and by digest. If-None-Match
 // takes it in the forms the item route takes, a redirecting repository
 // answers it before it signs a URL, and the digest no longer matches
-// (#1317). A range gets the whole manifest whatever If-Range names (#1337).
+// (#1317). If-Range takes the same SHA-1, and with the digest a range gets
+// the whole manifest.
 func TestAccRegistryManifestETagIsTheBareSHA1(t *testing.T) {
 	w := newItemWorld(t, false)
 	ctx := t.Context()
@@ -326,8 +326,7 @@ func TestAccRegistryManifestETagIsTheBareSHA1(t *testing.T) {
 			}
 			wantAnswer(t, "GET If-None-Match digest", w.do(http.MethodGet, target, "admin", "",
 				"If-None-Match", `"`+digest+`"`), answer{200, body, stored})
-			// The Docker API answers a range with the whole manifest, as
-			// it does a blob's (RTFACT-30157, #1337).
+
 			wantAnswer(t, "GET If-Range bare", w.do(
 				http.MethodGet,
 				target,
@@ -337,7 +336,7 @@ func TestAccRegistryManifestETagIsTheBareSHA1(t *testing.T) {
 				"bytes=1-3",
 				"If-Range",
 				sum.sha1,
-			), answer{200, body, stored})
+			), answer{206, body[1:4], map[string]string{"ETag": sum.sha1, "Content-Length": "3"}})
 			wantAnswer(t, "GET If-Range digest", w.do(http.MethodGet, target, "admin", "",
 				"Range", "bytes=1-3", "If-Range", `"`+digest+`"`), answer{200, body, stored})
 		}

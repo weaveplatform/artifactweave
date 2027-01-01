@@ -37,7 +37,7 @@
 //     repository configurations, requesting a reindex, and the checks and
 //     merge rules that every entry point applies before it writes one
 //     (Protected, PrepareCreate, CheckMembers, CheckKeypairs,
-//     CheckEnvironments, Merge and OwesReindex). RepoFilter narrows a
+//     CheckEnvironments, Merge and OwedReindex). RepoFilter narrows a
 //     listing.
 //   - ErrChanged, MsgKeyExists and IsNull: the sentinel a delete returns when
 //     the content changed under it, the message of a create whose key is

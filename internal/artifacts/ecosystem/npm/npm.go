@@ -41,8 +41,8 @@ func Serves(t repo.PackageType) bool { return t == repo.NPM }
 
 // Handler is the npm format.
 type Handler struct {
-	// The generic format's hooks for what npm leaves alone. Admit adds the
-	// release and snapshot handling to its deploy policy (policy.go). A
+	// The generic format's hooks for what npm leaves alone. Admit adds
+	// npm.enforce_path to its deploy policy (policy.go). A
 	// republish's 403 belongs to the npm publish protocol: a REST deploy
 	// over a tarball is an overwrite, which needs Delete, as for any item
 	// (decision 0034).
@@ -140,7 +140,7 @@ func (h Handler) Deleted(
 			}
 			continue
 		}
-		name, _, ok := canonicalParts(it.FullPath())
+		name, ok := canonicalName(it.FullPath())
 		if it.Folder || it.Cached != stored || !ok || seen[name] {
 			continue
 		}

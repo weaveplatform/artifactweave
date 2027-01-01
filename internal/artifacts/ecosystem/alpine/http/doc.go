@@ -54,7 +54,10 @@
 //     download policy does not filter or refuse an index for the packages
 //     it lists: a package whose file the include and exclude patterns
 //     reject stays listed and only its GET is refused, as in 7.x's Debian
-//     and RPM indexes (RTFACT-30830, RTFACT-30656).
+//     and RPM indexes (RTFACT-30830, RTFACT-30656). A local or federated
+//     repository's own index is built without such a package
+//     (alpine.Handler.Work), so this concerns a remote's index, and the
+//     patterns of a virtual repository.
 //   - An index and a virtual package are read under the download policy at
 //     their own path, after the Read permission check (DV-057): a
 //     blacked-out repository, or patterns that reject the path, answer the

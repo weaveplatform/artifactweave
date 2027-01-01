@@ -115,10 +115,12 @@ func TestAccNPMVirtualKeysRealBackends(t *testing.T) {
 			virtualNPMConfig(t, w, "virtual", func(c *repo.Config) { c.ExcludesPattern = nil })
 			// Credential revisions cannot reuse the old warmed key document.
 			virtualNPMConfig(t, w, "remote", func(c *repo.Config) { c.Password = "wrong" })
+			// The refusing upstream hides no other member's keys (captured on
+			// JFrog 7.184.0).
 			bad := w.Request("GET", root+"-/npm/v1/keys", "admin", "")
-			harness.WantStatus(t, bad, 401)
-			if bad.Header().Get("WWW-Authenticate") != "" {
-				t.Fatal("upstream refusal challenged caller")
+			harness.WantStatus(t, bad, 200)
+			if strings.Contains(bad.Body.String(), remoteKey.KeyID) {
+				t.Fatal("the refused member's keys are listed", bad.Body.String())
 			}
 			virtualNPMConfig(t, w, "remote", func(c *repo.Config) { c.Password = "origin-secret" })
 			harness.WantStatus(t, w.Request("GET", root+"-/npm/v1/keys", "admin", ""), 200)
@@ -131,6 +133,13 @@ func TestAccNPMVirtualKeysRealBackends(t *testing.T) {
 			if err := json.Unmarshal(onlyRemote.Body.Bytes(), &document); err != nil || len(document.Keys) != 1 || document.Keys[0].KeyID != remoteKey.KeyID {
 				t.Fatal(onlyRemote.Body.String(), err)
 			}
+			virtualNPMConfig(t, w, "remote", func(c *repo.Config) { c.Password = "wrong" })
+			bad = w.Request("GET", root+"-/npm/v1/keys", "admin", "")
+			harness.WantStatus(t, bad, 401)
+			if bad.Header().Get("WWW-Authenticate") != "" {
+				t.Fatal("upstream refusal challenged caller")
+			}
+			virtualNPMConfig(t, w, "remote", func(c *repo.Config) { c.Password = "origin-secret" })
 			virtualNPMConfig(t, w, "remote", func(c *repo.Config) { c.RetrievalCachePeriodSecs = new(0); c.MissedRetrievalCachePeriodSecs = new(0) })
 			w.Upstream.Delete("/-/npm/v1/keys")
 			none := w.Request("GET", root+"-/npm/v1/keys", "admin", "")

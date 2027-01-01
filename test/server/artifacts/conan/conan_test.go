@@ -80,7 +80,7 @@ func TestAccConanSearchAndPackageDeletion(t *testing.T) {
 	if rec := w.do("GET", recipe+"/search", "admin", ""); rec.Code != http.StatusBadGateway {
 		t.Fatalf("oversized Conan package metadata disclosed: %d %s", rec.Code, rec.Body)
 	}
-	if rec := support.DoWithBody(t, w.h, http.MethodDelete, packagePath, support.Basic("admin", "pw"), support.UnreadBody(t)); rec.Code != http.StatusNoContent {
+	if rec := support.DoWithBody(t, w.h, http.MethodDelete, packagePath, support.Basic("admin", "pw"), support.UnreadBody(t)); rec.Code != http.StatusOK {
 		t.Fatalf("delete package revision: %d %s", rec.Code, rec.Body)
 	}
 	if rec := w.do(
@@ -91,7 +91,7 @@ func TestAccConanSearchAndPackageDeletion(t *testing.T) {
 	); rec.Code != http.StatusNotFound {
 		t.Fatalf("deleted package still visible: %d %s", rec.Code, rec.Body)
 	}
-	if rec := w.do("DELETE", recipe+"/packages", "admin", ""); rec.Code != http.StatusNoContent {
+	if rec := w.do("DELETE", recipe+"/packages", "admin", ""); rec.Code != http.StatusOK {
 		t.Fatalf("delete packages: %d %s", rec.Code, rec.Body)
 	}
 }
@@ -514,7 +514,7 @@ func TestAccConanManifestAndUploadRejections(t *testing.T) {
 		"/artifactory/api/conan/conan-local/v2/conans/hello/1.0/_/_/revisions/abc",
 		"admin",
 		"",
-	); rec.Code != 204 {
+	); rec.Code != 200 {
 		t.Fatalf("delete recipe with uncommitted package: %d %s", rec.Code, rec.Body)
 	}
 }
@@ -727,8 +727,8 @@ func TestAccConanNativeRevisionLifecycle(t *testing.T) {
 		t.Fatalf("unauthorized revision delete: %d %s", rec.Code, rec.Body)
 	}
 	virtualDelete := "/artifactory/api/conan/conan-virt/v2/conans/hello/1.0/_/_/revisions/abc"
-	if rec := w.do("DELETE", virtualDelete, "admin", ""); rec.Code != 405 {
-		t.Fatalf("virtual revision delete accepted: %d %s", rec.Code, rec.Body)
+	if rec := w.do("DELETE", virtualDelete, "user", ""); rec.Code != 403 {
+		t.Fatalf("unauthorized virtual revision delete: %d %s", rec.Code, rec.Body)
 	}
 	setTrashcan(t, w.db, true)
 	if rec := w.do(
@@ -736,7 +736,7 @@ func TestAccConanNativeRevisionLifecycle(t *testing.T) {
 		"/artifactory/api/conan/conan-local/v2/conans/hello/1.0/_/_/revisions/abc",
 		"admin",
 		"",
-	); rec.Code != 204 {
+	); rec.Code != 200 {
 		t.Fatalf("delete: %d %s", rec.Code, rec.Body)
 	}
 	if rec := w.do("GET", base+"conanfile.py", "admin", ""); rec.Code != http.StatusNotFound {
@@ -1547,7 +1547,7 @@ func TestAccConanVirtualCacheAndMemberGrants(t *testing.T) {
 	if rec := w.do("GET", base+"/revisions", "member", ""); rec.Code != 200 {
 		t.Fatal(rec.Code, rec.Body)
 	}
-	if rec := w.do("DELETE", "/artifactory/api/conan/data/v2/conans/hello/1.0/_/_/revisions/abc", "admin", ""); rec.Code != 204 {
+	if rec := w.do("DELETE", "/artifactory/api/conan/data/v2/conans/hello/1.0/_/_/revisions/abc", "admin", ""); rec.Code != 200 {
 		t.Fatal(rec.Code, rec.Body)
 	}
 	stale := w.do("GET", base+"/revisions", "member", "")

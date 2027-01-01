@@ -205,7 +205,7 @@ or authentication challenges as artifactweave credentials.
 |---|---|---|
 | HEAD 200, then GET 200 | GET headers, validators, length and bytes are authoritative if HEAD disagrees; commit only after EOF and validation | 200; normal client range/conditional processing then applies |
 | HEAD 405 or 501 | One GET fallback; remember no permanent capability from a single error | GET result |
-| HEAD 404 or GET 404 | For a currently complete repository-file resource, retain its bytes and validators, refresh its validation clock under current source/token fences and clear an expired historical negative; do not record a new miss. Artifact kind denotes a file; raw metadata needs trusted file-reader provenance. Protocol-owned API metadata keeps its existing 404/negative handling, independently of how its raw representation is persisted. | Serve the retained file, including to a Read-only caller; cold/changed content still needs Deploy/Cache. Existing strict HTTP rules remain RC-3. Without a permitted retained file, 404. See [#1645 research](../research/expired-remote-copy.md), including its clock correction and file/API boundary. |
+| HEAD 404 or GET 404 | For a currently complete repository-file resource, retain its bytes and validators, refresh its validation clock under current source/token fences and clear an expired historical negative; do not record a new miss. Artifact kind denotes a file; raw metadata needs trusted file-reader provenance, which the npm packument has too (captured on JFrog 7.184.0). Other protocol-owned API metadata keeps its existing 404/negative handling, independently of how its raw representation is persisted. | Serve the retained file, including to a Read-only caller; cold/changed content still needs Deploy/Cache. Existing strict HTTP rules remain RC-3. Without a permitted retained file, 404. See [#1645 research](../research/expired-remote-copy.md), including its clock correction and file/API boundary. |
 | HEAD/GET 304 | Requires a complete corresponding stored representation and matching upstream validator; update validation time, no blob write | Serve stored body or downstream 304; unexpected 304 without a usable entry is 502 |
 | HEAD/GET 401 or 403 | Never negative-cache or mark assumed-offline; preserve status, sanitize body/challenge | 401 or 403; no stale fallback even when `hardFail=false` |
 | 429 | No negative entry or connection-offline state; honor a bounded `Retry-After` cooldown | 429 with sanitized bounded `Retry-After` |
@@ -299,8 +299,12 @@ source first; Debian, RPM and Alpine do for a file the cache does not hold; CRAN
 fetch through their overlays; every other type asks the upstream once the cache lookup
 has not found the file, so a copy the cache holds, an overlay's answer and a format's own
 refusal keep their answers: a Nix remote's generic download (400), a Hugging Face Xet
-record, a Conda shard. A `-cache` key reads the cache alone (R8), and so does a path the
-format builds itself, such as Helm's `index.yaml` or RubyGems' `specs.4.8.gz`, which answers
+record, a Conda shard. Helm's `index.yaml` and RubyGems' index files other than `names` are
+read from the upstream too, as metadata that goes stale with the retrieval cache period, so
+a client given `/artifactory/<remote>` works on a cold cache, as captured on JFrog 7.184.0;
+a body that is no such index answers 502, where JFrog serves it. Such a cold index is the
+upstream's own file and holds the upstream's own URLs; the native route's is rewritten. A `-cache` key reads the
+cache alone (R8), and so does any other path the format builds itself, which answers
 a miss without asking the upstream [I]. A cold file an offline remote lacks (R9), or one its
 upstream does not have, answers 404 as on a generic remote, with 7.161.26's download text
 and the path `DownloadServiceImpl.respondResourceNotFound` appends (#1572): an offline

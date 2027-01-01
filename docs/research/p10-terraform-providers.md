@@ -87,15 +87,15 @@ explicitly as **[I]**, rather than as observed Artifactory behavior:
 
 | Operation | Inferred TFM-02 behavior |
 |---|---|
-| Registry `/versions` | Union eligible versions; a duplicate retains the first effective member's whole record, including protocols and platforms. |
+| Registry `/versions` | Union eligible versions; a duplicate has the platforms of every member (captured on JFrog 7.184.0, 2027-01-01) and the first effective member's protocols [I]. |
 | Registry exact download | Independently choose the first eligible member holding both the requested version and platform; all bundle fields and keys come from that member. |
-| Mirror | `index.json` unions versions; `<version>.json` retains the first eligible version owner's complete archive map and hashes, without filling platforms from later members. |
+| Mirror | `index.json` unions versions; `<version>.json` unions the members' archives (captured on JFrog 7.184.0), each platform with its first holder's URL and hashes. |
 
 For example, if A has version 1.0.0 for Linux and B has it for Darwin, the registry
-listing and mirror version document retain A's platforms; an exact Darwin registry
-download can select B. This distinction needs a dedicated complementary-platform
-case. Disjoint versions, conflicting bytes/keys/hashes, effective order, nesting
-and unreadable/blackout fall-through need separate cases.
+listing and mirror version document name both, and an exact Darwin registry download
+selects B. 7.184.0's download URL names the member repository, where artifactweave's
+signed URL names the virtual. Disjoint versions, conflicting bytes/keys/hashes,
+effective order, nesting and unreadable/blackout fall-through need separate cases.
 
 **[I]** A selected local/federated member supplies its primary/secondary public
 keys; a remote supplies its existing upstream keys. Never combine one member's

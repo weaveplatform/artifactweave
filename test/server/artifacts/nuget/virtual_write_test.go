@@ -58,15 +58,14 @@ func TestAccNuGetVirtualPushAndRefusedMutations(t *testing.T) {
 			}
 			harness.WantStatus(t, w.Request("GET", "/artifactory/api/nuget/v3/virtual/flatcontainer/virtual.push/1.0.0/virtual.push.1.0.0.nupkg", "admin", ""), 200)
 			harness.WantStatus(t, w.Request("GET", "/artifactory/api/nuget/virtual/Download/Virtual.Push/1.0.0", "admin", ""), 200)
-			for _, method := range []string{"DELETE", "POST"} {
-				r = w.Request(method, "/artifactory/api/nuget/virtual/Virtual.Push/1.0.0", "admin", `malformed body`)
-				harness.WantStatus(t, r, 404)
-				if r.Body.Len() != 0 {
-					t.Fatal("virtual mutation disclosed a body", method, r.Body.String())
-				}
+			r = w.Request("POST", "/artifactory/api/nuget/virtual/Virtual.Push/1.0.0", "admin", `malformed body`)
+			harness.WantStatus(t, r, 404)
+			if r.Body.Len() != 0 {
+				t.Fatal("virtual relist disclosed a body", r.Body.String())
 			}
-			if _, err := w.Runtime.Store.Items().Get(t.Context(), "local", false, "team/Virtual.Push.1.0.0.nupkg"); err != nil {
-				t.Fatal("virtual delete removed DDR package", err)
+			harness.WantStatus(t, w.Request("DELETE", "/artifactory/api/nuget/virtual/Virtual.Push/1.0.0", "admin", ""), 204)
+			if _, err := w.Runtime.Store.Items().Get(t.Context(), "local", false, "team/Virtual.Push.1.0.0.nupkg"); !errors.Is(err, kernel.ErrNotFound) {
+				t.Fatal("virtual delete kept the package of the deployment repository", err)
 			}
 			symbolCT, symbolBody := contentTypeOf(nugetForm(nugetSymbolsPackage("Wrong.Route", "1.0.0")))
 			r = w.Request("PUT", "/artifactory/api/nuget/virtual/", "admin", symbolBody, "Content-Type", symbolCT)
@@ -74,6 +73,35 @@ func TestAccNuGetVirtualPushAndRefusedMutations(t *testing.T) {
 				t.Fatal("symbol hint lost virtual address", r.Code, r.Body.String())
 			}
 		})
+	}
+}
+
+// A delete through a virtual repository needs a default deployment
+// repository and Delete in it, and touches no other member, as captured on
+// JFrog 7.184.0.
+func TestAccNuGetVirtualDeleteTarget(t *testing.T) {
+	w := nugetVirtualWorld(t)
+	nugetVirtualConfig(t, w, "virtual", func(c *repo.Config) { c.DefaultDeploymentRepo = "local" })
+	if got := nugetVirtualPush(t, w, "/artifactory/api/nuget/virtual/", "admin", nugetPackage("Kept", "1.0.0", "")); got != 201 {
+		t.Fatal("push", got)
+	}
+	if err := w.Runtime.Store.Users().Create(t.Context(), accesstest.User{Name: "pusher", PasswordHash: cheapHash}); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.Runtime.Store.Permissions().
+		Create(t.Context(), accesstest.Permission{Name: "pusher", Resources: map[accessapi.ResourceType]accesstest.Resource{accessapi.ResourceArtifact: {Actions: accesstest.Grants{Users: map[string]accessapi.Actions{"pusher": accessapi.ActionRead | accessapi.ActionWrite}}, Targets: map[string]accesstest.Target{"local": {Include: []string{"**"}}}}}}); err != nil {
+		t.Fatal(err)
+	}
+	const route = "/artifactory/api/nuget/virtual/Kept/1.0.0"
+	harness.WantStatus(t, w.Request("DELETE", route, "pusher", ""), 403)
+	nugetVirtualConfig(t, w, "virtual", func(c *repo.Config) { c.DefaultDeploymentRepo = "" })
+	r := w.Request("DELETE", route, "admin", "")
+	harness.WantStatus(t, r, 400)
+	if !strings.Contains(r.Body.String(), "This operation can only be performed on local repositories.") {
+		t.Fatal(r.Body.String())
+	}
+	if _, err := w.Runtime.Store.Items().Get(t.Context(), "local", false, "Kept.1.0.0.nupkg"); err != nil {
+		t.Fatal("a refused delete removed the package", err)
 	}
 }
 

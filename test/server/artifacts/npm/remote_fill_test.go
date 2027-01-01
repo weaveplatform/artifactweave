@@ -6,6 +6,7 @@ package npm_test
 
 import (
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/weaveplatform/artifactweave/internal/access/accesstest"
@@ -98,4 +99,39 @@ func TestAccNPMRemoteAssumedOfflineMisses(t *testing.T) {
 	if len(w.Upstream.Requests()) != asked {
 		t.Fatalf("an assumed-offline upstream was asked: %v", w.Upstream.Requests()[asked:])
 	}
+}
+
+// A package the upstream deletes stays installable from the copies the
+// remote holds, directly and through a virtual repository, and a package
+// the cache never held is not found, as captured on JFrog 7.184.0.
+func TestAccNPMRemoteKeepsADeletedPackage(t *testing.T) {
+	w := npmRemoteWorld(t)
+	w.Repo.RetrievalCachePeriodSecs = new(0)
+	w.Update()
+	if err := w.Runtime.Store.Repos().Create(t.Context(), *repo.Defaults(&repo.Config{
+		Key: "virtual", Class: repo.Virtual, PackageType: repo.NPM, Repositories: []string{"remote"},
+		VirtualRetrievalCachePeriodSecs: new(0),
+	})); err != nil {
+		t.Fatal(err)
+	}
+	doc := `{"name":"left","versions":{"1.0.0":{"name":"left","version":"1.0.0",` +
+		`"dist":{"tarball":"` + w.Upstream.URL + `/left/-/left-1.0.0.tgz"}}},"dist-tags":{"latest":"1.0.0"}}`
+	w.Upstream.Set("/left", fakeupstream.Resource{
+		Body: []byte(doc), Header: http.Header{"Content-Type": {"application/json"}},
+	})
+	keys := []string{"remote", "virtual"}
+	for _, key := range keys {
+		harness.WantStatus(t, w.Request("GET", npmBase+key+"/left", "admin", ""), http.StatusOK)
+	}
+	w.Upstream.Delete("/left")
+	for range 2 {
+		for _, key := range keys {
+			rec := w.Request("GET", npmBase+key+"/left", "admin", "")
+			harness.WantStatus(t, rec, http.StatusOK)
+			if !strings.Contains(rec.Body.String(), `"1.0.0"`) {
+				t.Fatalf("%s lost the version: %s", key, rec.Body)
+			}
+		}
+	}
+	harness.WantStatus(t, w.Request("GET", npmBase+"remote/right", "admin", ""), http.StatusNotFound)
 }

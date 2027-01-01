@@ -15,6 +15,7 @@ import (
 	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	artifactevents "github.com/weaveplatform/artifactweave/internal/artifacts/core/events"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/core/format"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/trash"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/apierror"
@@ -333,20 +334,42 @@ func CheckKeypairs(ctx context.Context, keys accessapi.Keys, c repo.Config) erro
 	return nil
 }
 
-// OwesReindex reports whether an update of stored to updated owes the
-// repository a reindex: one that gives a Terraform repository the
-// terraformType it lacked, so the files it stored before are indexed as
-// that type says (decision 0040), or one that changes the primary key pair
-// of an npm local or federated repository, so every version is signed with
-// the new pair, as 7.x reindexes a repository and signs all its packages
-// when its ECDSA key is saved (decision 0034, "Signatures").
-func OwesReindex(stored, updated repo.Config) bool {
-	if updated.PackageType == repo.NPM &&
-		(updated.Class == repo.Local || updated.Class == repo.Federated) {
-		return stored.PrimaryKeyPairRef != updated.PrimaryKeyPairRef
+// OwedReindex is the kind of work an update of stored to updated owes the
+// repository, "" when it owes none. It is a reindex (format.KindReindex) for
+// one that gives a Terraform repository the terraformType it lacked, so the
+// files it stored before are indexed as that type says (decision 0040), and
+// for one that changes the primary key pair of an npm local or federated
+// repository, so every version is signed with the new pair, as 7.x reindexes
+// a repository and signs all its packages when its ECDSA key is saved
+// (decision 0034, "Signatures"). It is the index alone
+// (format.KindAlpineIndex) for one that changes the include or exclude
+// patterns of an Alpine local or federated repository, whose index leaves out
+// what they reject (decision 0032, R3): its packages' properties do not change.
+func OwedReindex(stored, updated repo.Config) string {
+	derives := updated.Class == repo.Local || updated.Class == repo.Federated
+	switch {
+	case updated.PackageType == repo.NPM && derives &&
+		stored.PrimaryKeyPairRef != updated.PrimaryKeyPairRef,
+		updated.PackageType == repo.Terraform && stored.TerraformType == "" &&
+			updated.TerraformType != "":
+		return format.KindReindex
+	case updated.PackageType == repo.Alpine && derives &&
+		(!samePattern(stored.IncludesPattern, updated.IncludesPattern) ||
+			!samePattern(stored.ExcludesPattern, updated.ExcludesPattern)):
+		return format.KindAlpineIndex
 	}
-	return updated.PackageType == repo.Terraform && stored.TerraformType == "" &&
-		updated.TerraformType != ""
+	return ""
+}
+
+// samePattern reports whether two pattern settings are equal, an unset one
+// being the empty one.
+func samePattern(a, b *string) bool { return deref(a) == deref(b) }
+
+func deref(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
 }
 
 // noProject is how the captured refusal names the project of a repository

@@ -23,7 +23,8 @@ lands in its default deployment repository, local or federated, and needs
 deploy permission there only, as JFrog fixed in 6.12.0
 ([RTFACT-17787](https://jfrog.atlassian.net/browse/RTFACT-17787)); without a
 default deployment repository it answers 405 with `Allow: GET`. A yank
-through a virtual repository answers 405. The standard Artifactory item
+through a virtual repository yanks from that repository alone, and answers 400
+without one, as captured on JFrog 7.184.0. The standard Artifactory item
 `PUT /artifactory/<repo>/gems/<file>.gem` is also accepted. A local or
 one-node federated repository can rebuild its index with
 `POST /artifactory/api/gems/<repo>/reindex`. Deletion and restore through the

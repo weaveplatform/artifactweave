@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"slices"
 	"strings"
@@ -13,6 +14,7 @@ import (
 
 	"github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/adapters/http/pkgroute"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/core/item"
 	npmfmt "github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem/npm"
 	npmhttp "github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem/npm/http"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
@@ -24,7 +26,9 @@ import (
 //   - annotator reads and annotates all of npm-local;
 //   - blind deploys to and annotates all of npm-local and reads nothing;
 //   - tagone reads, deploys to and annotates only rich's 1.x tarballs;
-//   - pruner reads and deletes only rich's 1.x tarballs.
+//   - pruner reads and deletes only rich's 1.x tarballs;
+//   - tidier reads and deletes rich's tarballs and no other file of its
+//     folder.
 func grantLifecycle(grant func(user, include string, actions api.Actions)) {
 	read, annotate, write := api.ActionRead, api.ActionAnnotate, api.ActionWrite
 	grant("tagger", "**", read|annotate|write)
@@ -32,6 +36,7 @@ func grantLifecycle(grant func(user, include string, actions api.Actions)) {
 	grant("blind", "**", annotate|write)
 	grant("tagone", "rich/-/rich-1.*", read|annotate|write)
 	grant("pruner", "rich/-/rich-1.*", read|api.ActionDelete)
+	grant("tidier", "rich/-/**", read|api.ActionDelete)
 }
 
 const tags = registry + "-/package/"
@@ -345,17 +350,50 @@ func TestAccUnpublishVersion(t *testing.T) {
 	}
 }
 
-// npm unpublish --force removes every version of the package, scoped or
-// not, however the scope's slash arrives.
+// npm unpublish --force removes the package's folder with every file in it,
+// scoped or not, however the scope's slash arrives, and leaves a tarball of
+// the package kept elsewhere, as captured on JFrog 7.184.0. Every file
+// needs Delete, and nothing goes when one is refused.
 func TestAccUnpublishPackage(t *testing.T) {
 	f := newFixture(t)
 	f.deployRich(t)
+	ctx := context.Background()
+	c, err := f.db.Repos().Get(ctx, "npm-local")
+	if err != nil {
+		t.Fatal(err)
+	}
+	const extra, elsewhere = "rich/extra/readme.txt", "elsewhere/rich-9.0.0.tgz"
+	for p, body := range map[string][]byte{
+		extra:     []byte("read me"),
+		elsewhere: tarball(`{"name":"rich","version":"9.0.0"}`),
+	} {
+		if _, err := f.items.Deploy(ctx, item.Deploy{
+			Target: item.Target{Repo: c, Path: p}, Body: bytes.NewReader(body),
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	holds := func(p string) bool {
+		t.Helper()
+		_, err := f.db.Items().Get(ctx, "npm-local", false, p)
+		if err != nil && !errors.Is(err, kernel.ErrNotFound) {
+			t.Fatal(err)
+		}
+		return err == nil
+	}
+	wantStatus(t, f.do("DELETE", registry+"rich/-rev/1-0", "tidier"), http.StatusForbidden)
+	if !holds(extra) || !holds(npmfmt.CanonicalPath("rich", "1.0.0")) {
+		t.Fatal("a refused unpublish removed files")
+	}
 	f.deploy(t, "@acme/tool", "1.0.0", `{"name":"@acme/tool","version":"1.0.0"}`, nil)
 	f.deploy(t, "@acme/tool", "2.0.0", `{"name":"@acme/tool","version":"2.0.0"}`, nil)
 	wantStatus(t, f.do("DELETE", registry+"rich/-rev/1-0", "writer"), http.StatusOK)
 	wantStatus(t, f.do("GET", registry+"rich", "reader"), http.StatusNotFound)
 	if _, err := f.db.Packages().Find(context.Background(), "npm-local", "rich"); err == nil {
 		t.Fatal("rich is still indexed")
+	}
+	if holds("rich") || holds(extra) || !holds(elsewhere) {
+		t.Fatal("want rich's folder gone and the tarball elsewhere kept")
 	}
 	wantStatus(t, f.do("DELETE", registry+"@acme/tool/-/@acme/tool-2.0.0.tgz/-rev/1-0", "writer"),
 		http.StatusOK)

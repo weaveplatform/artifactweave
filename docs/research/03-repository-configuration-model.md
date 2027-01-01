@@ -715,7 +715,7 @@ of its own, in the order of 6.20's `RepositoryNameValidator` **[I]**.
 | Field | Default | Notes |
 |---|---|---|
 | `checksumPolicyType` | `client-checksums` | Maven family and npm. |
-| `handleReleases`, `handleSnapshots` | `true` | Maven family and npm, where a pre-release version counts as a snapshot (#481). |
+| `handleReleases`, `handleSnapshots` | `true` | Maven family. npm stores them and ignores them, as captured on JFrog 7.184.0. |
 | `maxUniqueSnapshots` | `0` | 0 means unlimited. JFrog's knowledge base is reported to give an effective minimum of 2; 6.20's cleanup has no floor ([research 27](27-maven.md#7-maxuniquesnapshots)). |
 | `snapshotVersionBehavior` | `unique` | |
 | `suppressPomConsistencyChecks` | `false` for `maven`; `true` for `gradle`, `ivy` and `sbt` | As the Terraform provider and the UI set them; 6.20's descriptor defaults to `true` and its REST model to `false` ([research 27](27-maven.md#6-pom-consistency-checks)). |
@@ -967,7 +967,7 @@ virtualRepositories:
 |---|---|---|---|
 | docker, oci, helmoci | `dockerApiVersion`, `maxUniqueTags`, `dockerTagRetention`, `blockPushingSchema1` | `enableTokenAuthentication`, `externalDependenciesEnabled`, `externalDependenciesPatterns`, `blockPushingSchema1`, `retrievalCachePeriodSecs` 21600, `dockerProjectId` | `resolveDockerTagsByTimestamp`, `dockerApiVersion`, `cachingLocalForeignLayersEnabled` |
 | nimmodel | — | URL `https://api.ngc.nvidia.com` **[D]**, which the UI fills and a REST create must send ("Remote fields", `url`), blank username and personal key password **[D]**, Bearer default **[I]**; remote only | — |
-| npm | `checksumPolicyType`, `handleReleases`, `handleSnapshots` (local and federated; acted on, but the v2 read leaves them out) | `bypassHeadRequests` `true` when created on `https://npm.pkg.github.com` ("Remote fields") | `externalDependenciesEnabled`, `externalDependenciesPatterns`, `externalDependenciesRemoteRepo`, `virtualRetrievalCachePeriodSecs` |
+| npm | `checksumPolicyType`, `handleReleases`, `handleSnapshots` (local and federated; the first is acted on and the other two are not, and the v2 read leaves all three out) | `bypassHeadRequests` `true` when created on `https://npm.pkg.github.com` ("Remote fields") | `externalDependenciesEnabled`, `externalDependenciesPatterns`, `externalDependenciesRemoteRepo`, `virtualRetrievalCachePeriodSecs` |
 | maven, gradle, ivy, sbt | `handleReleases`, `handleSnapshots`, `snapshotVersionBehavior`, `checksumPolicyType`, `maxUniqueSnapshots`, `suppressPomConsistencyChecks` | same plus `remoteRepoChecksumPolicyType`, `fetchJarsEagerly`, `fetchSourcesEagerly`, `rejectInvalidJars`, `listRemoteFolderItems` | `pomRepositoryReferencesCleanupPolicy`, `keyPair`, `forceMavenAuthentication` (stored only on gradle, ivy and sbt) |
 | pypi | none: enforce layout, name normalisation, the JSON index and PEP 658 are global in 7.x ([research 28](28-pypi.md#12-repository-configuration-and-the-terraform-provider)) | `pyPIRegistryUrl`, `pyPIRepositorySuffix` | |
 | nuget | `forceNugetAuthentication`, `maxUniqueSnapshots`, `enableNormalizedVersion` | `feedContextPath`, `downloadContextPath`, `v3FeedUrl`, `symbolServerUrl`, `forceNugetAuthentication`, `enableNormalizedVersion` | `forceNugetAuthentication`, `enableNormalizedVersion` |
@@ -998,11 +998,11 @@ the UI offers it on NuGet local repositories and the Terraform provider sends it
 Gradle, Ivy, SBT}, repoType = {LOCAL, FEDERATED})`, as 6.20's did.
 No source shows a JSON field for NuGet's Enforce Layout, which the UI sets only when the
 repository is created ([research 29 section 14](29-nuget.md#14-repository-configuration)).
-A local or federated npm repository applies the checksum policy and the release and
-snapshot handling to what is published to it ([KB] 000006800; [J]
-[RTFACT-14280](https://jfrog.atlassian.net/rest/api/2/issue/RTFACT-14280), the checksum policy
-for npm publishes, Done; [#481](https://github.com/weaveplatform/artifactweave/pull/481) for
-the npm format). That settles what the repository does, not what its v2 read writes: 7.161.26
+A local or federated npm repository applies the checksum policy to what is published to it
+([J] [RTFACT-14280](https://jfrog.atlassian.net/rest/api/2/issue/RTFACT-14280), the checksum
+policy for npm publishes, Done; [#481](https://github.com/weaveplatform/artifactweave/pull/481)
+for the npm format), and not the release and snapshot handling, as captured on a local one on
+JFrog 7.184.0. That settles what the repository does, not what its v2 read writes: 7.161.26
 marks `checksumPolicyType`, `handleReleases` and `handleSnapshots` for the Maven family
 alone, so the v2 read leaves them out of an npm repository's, as it does an npm remote or
 virtual repository's ([#457](https://github.com/weaveplatform/artifactweave/issues/457),
@@ -1105,8 +1105,8 @@ for every repository, and a remote's own fields for every remote unless an annot
 some types. The legacy type flags, which the model does not mark, are never kept. Among the
 rules:
 - `checksumPolicyType`, `handleReleases` and `handleSnapshots` for the Maven family alone, so
-  not for npm, though a local or federated npm repository applies them ("Per-ecosystem
-  summary").
+  not for npm, though a local or federated npm repository applies the checksum policy
+  ("Per-ecosystem summary").
 - `maxUniqueSnapshots` for local and federated Maven family and NuGet repositories and for
   Maven and VCS remotes; `forceMavenAuthentication` for a Maven virtual repository.
 - `enableTokenAuthentication` for Docker, OCI and Helm OCI remotes; `primaryKeyPairRef` and
@@ -1222,7 +1222,7 @@ Settled since the audit:
 - From #457 and #1494, on [#216](https://github.com/weaveplatform/artifactweave/issues/216):
   that a local or federated npm repository's v2 read leaves out `checksumPolicyType`,
   `handleReleases` and `handleSnapshots`, as the annotations say, though the repository
-  applies them.
+  applies the first.
 - From #492, on [#216](https://github.com/weaveplatform/artifactweave/issues/216): what 7.x
   answers to an update whose `rclass` or `packageType` differs from the stored value only in
   case; whether the batch read's entries carry the v1 or the v2 read's fields ("Field sets of

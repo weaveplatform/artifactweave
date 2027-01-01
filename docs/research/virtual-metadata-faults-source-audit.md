@@ -44,3 +44,20 @@ However, `RepoConfigCache.java:629–651` catches **all exceptions** in an optio
 | Exact checksum-sidecar status, late revalidation/authority fences, sanitized error text, log count, and all newer 7.x behavior | **Not established by this audit.** Existing Artifactweave contracts may govern these separately; they are not evidence that Artifactory's member-content tolerance changed. |
 
 Compatibility qualification should therefore separate initial statement/configuration resolution from tolerant member-content acquisition. A generic typed-own-storage rule does not, by itself, resolve this interceptor-specific contrary evidence.
+
+## hardFail in merged documents
+
+Captured on JFrog 7.184.0, on virtual repositories with an unreachable remote before a good
+local member. Without `hardFail` the remote is passed over and the local member answers. With
+`hardFail`, and no copy of the file in the remote's cache:
+
+| Request through the virtual | JFrog 7.184.0 |
+| --- | --- |
+| Debian `Packages`, npm packument, Composer metadata, LuaRocks manifest | 200 from the good member: `hardFail` is ignored |
+| RubyGems spec index, Docker manifest | 404: `hardFail` is ignored here too |
+| A plain file, a gem, `maven-metadata.xml` | 500 `Could not process download request: <remote>: Error in getting information for '<path>'.` |
+
+Only an unreachable upstream was captured, not one that answers 5xx. artifactweave answers the
+500 for every row. The shorter document of the first row does not show that a member is
+missing, so a client can resolve an older version or another member's package. The maintainer
+confirmed on 2027-01-01 that the rule stays ([DV-229](../implementation/deviations.md#api-behaviour)).

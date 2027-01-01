@@ -531,6 +531,9 @@ func (s *Service) storeFile(
 			return model.Item{}, err
 		}
 	}
+	if err := s.settleOwed(ctx, d.Repo, d.Cached, strings.Trim(d.Path, "/")); err != nil {
+		return model.Item{}, err
+	}
 	var stored model.Item
 	err = s.Store.Tx(ctx, func(ctx context.Context) error {
 		if d.CheckCurrent != nil && d.Reusable != nil {
