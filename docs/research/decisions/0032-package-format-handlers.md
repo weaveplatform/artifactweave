@@ -170,9 +170,12 @@ Where the policy applies:
   (`ArtifactResource.writeStreamingFileList` maps `BlackedOutException` to 404). The list
   also leaves out the files the repository's patterns reject and, through a virtual
   repository, the files that its own patterns reject and those of a blacked-out member, as
-  captured on JFrog 7.184.0, so it names only files a download serves. A nested virtual
-  repository's patterns apply to the files found through it [I], and folders are listed
-  whatever the patterns say or a member's blackout [I].
+  captured on JFrog 7.184.0, so it names only files a download serves. A folder whose own
+  path the patterns reject is left out with everything below it, also what they accept there
+  (captured too; #2883), and lists nothing when it is asked itself. JFrog then still lists its
+  accepted children when the repository is asked directly, and nothing through a virtual
+  repository; here both list nothing. A nested virtual repository's patterns apply to what is
+  found through it [I], and a blacked-out member's folders are listed [I].
 - The read paths of later formats, which find items through the same download lookup or call
   `generic.CheckDownload` themselves (#269).
 - Docker, OCI and Helm OCI pulls and listings under `/v2` (R11), and Maven's version tokens

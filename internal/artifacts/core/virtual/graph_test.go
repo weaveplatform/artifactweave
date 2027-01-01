@@ -22,6 +22,11 @@ func (c counting) Get(ctx context.Context, key string) (repo.Config, error) {
 	return c.Configs.Get(ctx, key)
 }
 
+// at asks patterns about a download of path.
+func at(path string) func(repo.RepoPatterns) bool {
+	return func(p repo.RepoPatterns) bool { return p.AcceptsRequest(path, false) }
+}
+
 func excluding(c repo.Config, pattern string) repo.Config {
 	c.ExcludesPattern = &pattern
 	return c
@@ -48,7 +53,7 @@ func TestUnitGraphReadsEachConfigurationOnce(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !g.Serves("leaf", "yes/f") || g.Serves("leaf", "no/f") {
+	if !g.Serves("leaf", at("yes/f")) || g.Serves("leaf", at("no/f")) {
 		t.Error("the leaf serves yes/f and not no/f")
 	}
 	ms, err := virtual.Members(t.Context(), g, rs["root"], virtual.Options{Order: virtual.Stored})
@@ -90,12 +95,12 @@ func TestUnitGraphServesAsMembers(t *testing.T) {
 		}
 		for _, key := range []string{"one", "two", "far", "left"} {
 			want := slices.ContainsFunc(ms, func(m virtual.Member) bool { return m.Repo.Key == key })
-			if got := g.Serves(key, path); got != want {
+			if got := g.Serves(key, at(path)); got != want {
 				t.Errorf("%s serves %s: %t, and Members says %t", key, path, got, want)
 			}
 		}
 	}
-	if g.Serves("one", "own/f") {
+	if g.Serves("one", at("own/f")) {
 		t.Error("the root's own patterns reject own/f")
 	}
 }

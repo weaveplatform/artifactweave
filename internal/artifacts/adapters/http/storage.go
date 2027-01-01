@@ -1082,7 +1082,7 @@ func (v storageView) list(
 	if err != nil {
 		return nil, err
 	}
-	keepServed(walk, graph)
+	walk.keepServed(graph)
 	walk.self, walk.root = f.Item, l.shouldIncludeRootPath
 	// A constant document, which always splits.
 	env, _ := httpkit.EnvelopeOf(map[string]any{
@@ -1131,16 +1131,37 @@ func (v storageView) mergedWalk(
 	return walk, nil
 }
 
-// keepServed keeps walk to the files a download serves: those the tree's own
-// patterns accept and, for a virtual repository, whose members graph holds,
-// that it looks for in the member, and none of a blacked-out member.
-func keepServed(walk *fileListWalk, graph *virtual.Graph) {
-	for _, t := range walk.trees {
+// keepServed keeps the walk to what the tree's own patterns let it reach
+// (reaches) and, for a virtual repository, whose members graph holds, those
+// of every virtual repository on a route to the member; and to no file of a
+// blacked-out member.
+func (m *fileListWalk) keepServed(graph *virtual.Graph) {
+	for _, t := range m.trees {
 		own := repo.PatternsOf(t.t.Repo)
 		isBlackedOut := generic.CheckBlackedOut(t.t.Repo, "") != nil
-		t.serves = func(path string) bool {
-			return !isBlackedOut && own.AcceptsRequest(path, false) &&
-				(graph == nil || graph.Serves(t.t.Repo.Key, path))
+		t.serves = func(path string, isFolder bool) bool {
+			reached := func(p repo.RepoPatterns) bool { return reaches(p, m.folder, path, isFolder) }
+			return (isFolder || !isBlackedOut) && reached(own) &&
+				(graph == nil || graph.Serves(t.t.Repo.Key, reached))
+		}
+	}
+}
+
+// reaches reports whether a walk down from folder comes to path under the
+// patterns p. As captured on JFrog 7.184.0 it does not enter a folder whose
+// own path they refuse, folder itself included, though they may accept what
+// lies below it.
+func reaches(p repo.RepoPatterns, folder, path string, isFolder bool) bool {
+	if !p.AcceptsRequest(folder, true) || !p.AcceptsRequest(path, isFolder) {
+		return false
+	}
+	for {
+		cut := strings.LastIndexByte(path, '/')
+		if cut <= len(folder) {
+			return true
+		}
+		if path = path[:cut]; !p.AcceptsRequest(path, true) {
+			return false
 		}
 	}
 }
@@ -1172,10 +1193,10 @@ type treeWalk struct {
 	pages *kernel.Pages[model.Item]
 	rows  []model.Item
 	done  bool
-	// serves leaves out the files it refuses, before a path that several
+	// serves leaves out the items it refuses, before a path that several
 	// trees hold picks its tree; nil, as for the last modified view, leaves
 	// out none.
-	serves func(path string) bool
+	serves func(path string, isFolder bool) bool
 }
 
 // head is the tree's next item, reading its next page when the current
@@ -1227,7 +1248,7 @@ func (m *fileListWalk) read(ctx context.Context, p kernel.Page) ([]fileListEntry
 			w.rows = w.rows[1:]
 			// What the caller may not see is left out; a folder shows when
 			// something below it is readable.
-			if !picked && (it.Folder || w.serves == nil || w.serves(least)) &&
+			if !picked && (w.serves == nil || w.serves(least, it.Folder)) &&
 				m.v.acc.Item(w.t.Repo, least, it.Folder, api.ActionRead) {
 				out, picked = append(
 					out,

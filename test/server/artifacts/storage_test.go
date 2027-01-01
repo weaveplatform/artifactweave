@@ -249,6 +249,31 @@ func TestAccStorageList(t *testing.T) {
 		t.Errorf("last modified %s, want %s", got, modified)
 	}
 
+	// A folder whose own path the patterns reject is left out with all
+	// below it, also what they accept there, and lists nothing itself.
+	for _, excluded := range []string{"dir/sub/**", "dir/sub"} {
+		w.patchRepo("libs-local", func(c *repo.Config) { c.ExcludesPattern = &excluded })
+		wantFiles("libs-local", "&deep=1&listFolders=1", "/dir:-1 /dir/a.txt:3 /top.txt:1")
+		wantFiles("libs-local/dir/sub", "&deep=1", "")
+		wantFiles("libs-local/dir/sub", "&includeRootPath=1", "/:-1")
+		wantFiles("virt", "&deep=1&listFolders=1", "/dir:-1 /dir/a.txt:5 /dir/c.txt:2 /top.txt:1")
+		wantFiles("virt/dir/sub", "&deep=1", "")
+		if got := info("libs-local/dir/sub"); got != folder {
+			t.Errorf("folder info %s, want %s", got, folder)
+		}
+	}
+	// Children only: the folder stays, a folder among them does not.
+	w.patchRepo("libs-local", func(c *repo.Config) { c.ExcludesPattern = ptr("dir/*") })
+	wantFiles("libs-local", "&deep=1&listFolders=1", "/dir:-1 /top.txt:1")
+	// An include for files keeps every folder on the way to one.
+	w.patchRepo("libs-local", func(c *repo.Config) {
+		c.IncludesPattern, c.ExcludesPattern = ptr("**/b.txt"), nil
+	})
+	wantFiles("libs-local", "&deep=1&listFolders=1", "/dir:-1 /dir/sub:-1 /dir/sub/b.txt:4")
+	w.patchRepo("libs-local", func(c *repo.Config) {
+		c.IncludesPattern, c.ExcludesPattern = ptr("**/*"), ptr("dir/sub/*")
+	})
+
 	// other-local comes first in virt: what it rejects, or holds while
 	// blacked out, is libs-local's to serve, and is listed once.
 	w.patchRepo("other-local", func(c *repo.Config) { c.ExcludesPattern = ptr("dir/a.txt") })
@@ -271,6 +296,12 @@ func TestAccStorageList(t *testing.T) {
 	}
 	wantFiles("list-outer", "&deep=1", "/dir/a.txt:3")
 	wantFiles("list-beside", "&deep=1", "/dir/a.txt:3 /top.txt:1")
+	// The same for a folder that the virtual repository's patterns reject.
+	w.patchRepo("virt", func(c *repo.Config) { c.ExcludesPattern = ptr("dir") })
+	wantFiles("virt", "&deep=1&listFolders=1", "/top.txt:1")
+	wantFiles("virt/dir", "&deep=1", "")
+	wantFiles("list-outer", "&deep=1&listFolders=1", "/top.txt:1")
+	wantFiles("list-beside", "&deep=1&listFolders=1", "/dir:-1 /dir/a.txt:3 /dir/sub:-1 /top.txt:1")
 }
 
 // grant gives user actions on a repository.

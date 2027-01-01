@@ -2224,15 +2224,15 @@ paths:
           type: boolean
       - description: Optional query parameter. Selects the file listing view for a folder; anonymous callers are
           refused. It leaves out files that the include and exclude patterns of the repository, or of the virtual
-          repository asked, reject, and those of a blacked-out member. The remaining listing parameters apply only
-          with it.
+          repository asked, reject, a folder that they reject with everything below it, and the files of a
+          blacked-out member. The remaining listing parameters apply only with it.
         in: query
         name: list
         required: false
         schema:
           description: Selects the file listing view for a folder; anonymous callers are refused. It leaves out files
-            that the include and exclude patterns of the repository, or of the virtual repository asked, reject, and
-            those of a blacked-out member. The remaining listing parameters apply only with it.
+            that the include and exclude patterns of the repository, or of the virtual repository asked, reject, a
+            folder that they reject with everything below it, and the files of a blacked-out member. The remaining listing parameters apply only with it.
           type: boolean
       - description: Optional query parameter. `1` lists the whole subtree; `0` lists direct children only. Default
           0.

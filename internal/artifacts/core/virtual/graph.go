@@ -68,16 +68,17 @@ func ReadGraph(ctx context.Context, rs Repos, v repo.Config) (*Graph, error) {
 	return g, nil
 }
 
-// Serves reports whether a file at path is looked for in the member key:
-// whether Members with Options.Path finds it, and the virtual repository's
-// own patterns, which Members leaves to its caller, accept the path. A
-// virtual repository whose patterns reject the path hides only what no
-// other route reaches. Each virtual repository is asked at most once.
-func (g *Graph) Serves(key, path string) bool {
+// Serves reports whether a route leads to the member key through virtual
+// repositories whose patterns accepts says yes to, the graph's own included:
+// for a path, whether Members with Options.Path finds the member, once the
+// virtual repository's own patterns, which Members leaves to its caller,
+// accept it. One that says no hides only what no other route reaches. Each
+// virtual repository is asked at most once.
+func (g *Graph) Serves(key string, accepts func(repo.RepoPatterns) bool) bool {
 	queue := []string{g.root}
 	for i := 0; i < len(queue); i++ {
 		n := g.nodes[queue[i]]
-		if !n.patterns.AcceptsRequest(path, false) {
+		if !accepts(n.patterns) {
 			continue
 		}
 		if n.members[key] {
