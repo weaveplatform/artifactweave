@@ -9,11 +9,13 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/weaveplatform/artifactweave/internal/access/accesstest"
 	"github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/item"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/multipart"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
+	"github.com/weaveplatform/artifactweave/test/server/support"
 )
 
 // skipsExisting reports whether Poetry's publish --skip-existing takes rec
@@ -148,6 +150,66 @@ func TestAccOverwriteRefusalText(t *testing.T) {
 	if got := artifactoryMessage(t, rec); rec.Code != http.StatusForbidden ||
 		got != refusedOverwrite("libs-local", "taken.txt", "deployer") {
 		t.Errorf("checked before the content: %d %q", rec.Code, got)
+	}
+}
+
+// Each entry of an extracted archive is a deploy of its own: it needs Deploy
+// at its path, and Delete for the file it replaces there, whatever the caller
+// holds at the archive's own path. One that may not go refuses the archive
+// before anything is stored, with the atomic header and without it.
+func TestAccArchiveEntriesAskTheirOwnPaths(t *testing.T) {
+	w := newItemWorld(t, false)
+	if err := w.db.Users().Create(t.Context(), accesstest.User{Name: "packer", PasswordHash: support.CheapHash}); err != nil {
+		t.Fatal(err)
+	}
+	for name, p := range map[string]struct {
+		actions api.Actions
+		target  accesstest.Target
+	}{
+		"deploys": {api.ActionRead | api.ActionWrite, accesstest.Target{
+			Include: []string{"up/**"}, Exclude: []string{"up/closed/**"},
+		}},
+		"deletes": {api.ActionDelete, accesstest.Target{Include: []string{"up/*.zip", "up/open/**"}}},
+	} {
+		if err := w.db.Permissions().Create(t.Context(), accesstest.Permission{
+			Name: name,
+			Resources: map[api.ResourceType]accesstest.Resource{api.ResourceArtifact: {
+				Actions: accesstest.Grants{Users: map[string]api.Actions{"packer": p.actions}},
+				Targets: map[string]accesstest.Target{"libs-local": p.target},
+			}},
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	w.put("/artifactory/libs-local/up/open/f.txt", "old")
+	w.put("/artifactory/libs-local/up/kept/f.txt", "old")
+	for _, header := range []string{"X-Explode-Archive", "X-Explode-Archive-Atomic"} {
+		explode := func(path string, files map[string]string) *httptest.ResponseRecorder {
+			return w.do(http.MethodPut, "/artifactory/libs-local/"+path, "packer", string(zipBytes(t, files)), header, "true")
+		}
+		holds := func(path, want string) {
+			t.Helper()
+			rec := w.do(http.MethodGet, "/artifactory/libs-local/"+path, "admin", "")
+			if want == "" && rec.Code != http.StatusNotFound || want != "" && rec.Body.String() != want {
+				t.Errorf("%s: %s is %d %q, want %q", header, path, rec.Code, rec.Body, want)
+			}
+		}
+		rec := explode("up/a.zip", map[string]string{"a-first.txt": "new", "kept/f.txt": "new"})
+		if got := artifactoryMessage(t, rec); rec.Code != http.StatusForbidden ||
+			got != refusedOverwrite("libs-local", "up/kept/f.txt", "packer") {
+			t.Errorf("%s without Delete: %d %q", header, rec.Code, got)
+		}
+		for _, entry := range []string{"closed/f.txt", "closed/folder/"} {
+			wantStatus(t, explode("up/a.zip", map[string]string{"a-first.txt": "new", entry: ""}), http.StatusForbidden)
+		}
+		for _, path := range []string{"up/a-first.txt", "up/closed/f.txt", "up/closed"} {
+			holds(path, "")
+		}
+		holds("up/kept/f.txt", "old")
+		wantStatus(t, explode("a.zip", map[string]string{"up/new.txt": "new"}), http.StatusForbidden)
+		wantStatus(t, explode("up/a.zip", map[string]string{"open/f.txt": header, "kept/" + header + ".txt": "new"}), http.StatusCreated)
+		holds("up/open/f.txt", header)
+		holds("up/kept/"+header+".txt", "new")
 	}
 }
 

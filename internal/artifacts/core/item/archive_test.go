@@ -95,7 +95,7 @@ func (w *world) explode(p string, body []byte, atomic bool) (model.Item, error) 
 			Target: Target{Repo: w.loc, Path: p}, Body: bytes.NewReader(body),
 			Properties: model.Properties{"from": {"archive"}}, By: "alice",
 		},
-		Atomic: atomic, CanOverwrite: true,
+		Atomic: atomic,
 	})
 }
 
@@ -287,7 +287,7 @@ func TestUnitExplodeReadFailures(t *testing.T) {
 		{"tar.gz", TarGz, tarOf(t, true, sample)},
 	} {
 		w := newWorld(t)
-		d := Explode{Deploy: Deploy{Target: Target{Repo: w.loc}}, CanOverwrite: true}
+		d := Explode{Deploy: Deploy{Target: Target{Repo: w.loc}}}
 		f, size, err := spool(bytes.NewReader(c.body), kernel.Checksums{}, false)
 		if err != nil {
 			t.Fatal(err)
