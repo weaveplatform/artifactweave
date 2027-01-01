@@ -17,6 +17,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/access/accesstest"
 	"github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/adapters/http/pkgroute"
+
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/format"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/item"
@@ -319,6 +320,115 @@ func TestAccVirtualProviderPlatformsOfEveryMember(t *testing.T) {
 	if providerURLClaim(t, f, doc["download_url"].(string)).Member != "provider" {
 		t.Fatal(doc)
 	}
+}
+
+// Listing the platforms a later remote member adds downloads no archive: one
+// the cache lacks has the zh hash of the verified SHA256SUMS alone, or a raw
+// mirror's own hashes, and the client's download fetches and checks it. A
+// cached archive has its h1 too. An offline remote lists only what it holds.
+func TestAccVirtualProviderMirrorDownloadsNoArchiveToList(t *testing.T) {
+	setup := func(t *testing.T) *remoteProviderFixture {
+		t.Helper()
+		f, key := virtualProviderFixture(t)
+		local := terraformtest.Release{Type: "null", Version: "1.0.0", Platforms: []string{"linux_amd64"}, Protocols: []string{"6.0"}}
+		for name, body := range local.Files(key) {
+			f.deploy("provider", "hosted/hashicorp/null/1.0.0/"+name, string(body))
+		}
+		return f
+	}
+	archives := func(t *testing.T, f *remoteProviderFixture, host string) map[string]remoteMirrorArchive {
+		t.Helper()
+		response := f.get("admin", prefix+"virtual/providers/"+host+"/hashicorp/null/1.0.0.json")
+		expect(t, response, 200)
+		var doc struct {
+			Archives map[string]remoteMirrorArchive `json:"archives"`
+		}
+		if err := json.Unmarshal(response.Body.Bytes(), &doc); err != nil {
+			t.Fatal(err)
+		}
+		if !strings.HasPrefix(doc.Archives["linux_amd64"].Hashes[0], "h1:") {
+			t.Fatal("the local member's archive", doc.Archives)
+		}
+		return doc.Archives
+	}
+	// download checks that no archive was asked for yet, then fetches target.
+	download := func(t *testing.T, f *remoteProviderFixture, target string) {
+		t.Helper()
+		if n := f.up.Count("", "/storage/provider.zip"); n != 0 {
+			t.Fatal("listing asked for the archive", f.up.Requests())
+		}
+		delivered := f.get("", target)
+		expect(t, delivered, 200)
+		if !bytes.Equal(delivered.Body.Bytes(), f.archive) {
+			t.Fatal("another archive was delivered")
+		}
+	}
+	t.Run("registry", func(t *testing.T) {
+		f := setup(t)
+		f.metadata["os"], f.metadata["arch"] = "darwin", "arm64"
+		filename := "terraform-provider-null_1.0.0_darwin_arm64.zip"
+		f.metadata["filename"] = filename
+		f.sums = []byte(f.metadata["shasum"].(string) + "  " + filename + "\n")
+		f.signature = f.key.Sign(f.sums)
+		f.publish()
+		f.json("/registry/providers/hashicorp/null/1.0.0/download/darwin/arm64", f.metadata)
+		f.json(
+			"/registry/providers/hashicorp/null/versions",
+			map[string]any{"versions": []remoteProviderVersion{{Version: "1.0.0", Protocols: []string{"5.0"}, Platforms: []remotePlatform{{OS: "darwin", Arch: "arm64"}}}}},
+		)
+		u, _ := url.Parse(f.up.URL)
+		zh := "zh:" + f.metadata["shasum"].(string)
+		entry := archives(t, f, u.Host)["darwin_arm64"]
+		if !slices.Equal(entry.Hashes, []string{zh}) {
+			t.Fatal(entry)
+		}
+		patchRepo(t, f.fixture, "remote", func(c *repo.Config) { c.Offline = new(true) })
+		if entry, ok := archives(t, f, u.Host)["darwin_arm64"]; ok {
+			t.Fatal("an offline remote listed an archive it does not hold", entry)
+		}
+		patchRepo(t, f.fixture, "remote", func(c *repo.Config) { c.Offline = new(false) })
+		download(t, f, archives(t, f, u.Host)["darwin_arm64"].URL)
+		h1, _, err := tf.H1(bytes.NewReader(f.archive), int64(len(f.archive)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if entry := archives(t, f, u.Host)["darwin_arm64"]; !slices.Equal(entry.Hashes, []string{h1, zh}) {
+			t.Fatal("the cached archive", entry)
+		}
+	})
+	rawMirror := func(t *testing.T, listed []byte) (*remoteProviderFixture, string) {
+		t.Helper()
+		f := setup(t)
+		patchRepo(t, f.fixture, "remote", func(c *repo.Config) { c.TerraformRegistryURL = f.up.URL + "/smart" })
+		if listed == nil {
+			listed = f.archive
+		}
+		h1, _, err := tf.H1(bytes.NewReader(listed), int64(len(listed)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		const host = "registry.terraform.io"
+		upstream := "/smart/providers/" + host + "/hashicorp/null/"
+		f.json(upstream+"index.json", map[string]any{"versions": map[string]any{"1.0.0": map[string]any{}}})
+		f.json(upstream+"1.0.0.json", map[string]any{"archives": map[string]remoteMirrorArchive{
+			"darwin_arm64": {URL: "/storage/provider.zip", Hashes: []string{h1}},
+		}})
+		entry := archives(t, f, host)["darwin_arm64"]
+		if !slices.Equal(entry.Hashes, []string{h1}) {
+			t.Fatal(entry)
+		}
+		return f, entry.URL
+	}
+	t.Run("raw mirror", func(t *testing.T) {
+		f, target := rawMirror(t, nil)
+		download(t, f, target)
+	})
+	t.Run("raw mirror with another archive's hash", func(t *testing.T) {
+		f, target := rawMirror(t, archiveZip(t, "another provider"))
+		if got := f.get("", target); got.Code == 200 {
+			t.Fatal("an archive that does not match its listed hash was delivered")
+		}
+	})
 }
 
 func TestAccVirtualModuleRemoteClaimCannotBecomeHosted(t *testing.T) {

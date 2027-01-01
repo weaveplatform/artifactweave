@@ -202,6 +202,40 @@ type providerBundle struct {
 	results  []source.Result
 	paths    []string
 	h1       string
+	// isDeferred says the archive was not read: it is not in the cache, and
+	// the signed download reads and checks it. results holds the identity
+	// of the metadata's read in its place.
+	isDeferred bool
+}
+
+// archiveDigest is the SHA-256 a signed URL holds the archive to. That of a
+// deferred archive is the one its verified SHA256SUMS gives; a raw mirror
+// gives none, and its listed hashes, which the URL pins with the document's
+// digest, are checked instead.
+func (b providerBundle) archiveDigest() string {
+	if b.isDeferred {
+		return strings.ToLower(b.metadata.Shasum)
+	}
+	return moduleDigest(b.results[b.resultIndex(0)])
+}
+
+// readArchive reads a bundle's archive. Under isCachedOnly an archive the
+// cache does not hold is left to the client's download, and deferred says
+// so: fetching every platform's archive to hash it would hold one document
+// for as long as they all take. A repository that may not ask its upstream
+// has no later download to leave it to.
+func (h handler) readArchive(r *http.Request, q providerOp, resource source.Resource, metadata source.Result) (result source.Result, deferred bool, err error) {
+	c := pkgroute.RequestFrom(r)
+	if !q.isCachedOnly || c.CacheOnly || c.Repo.Offline != nil && *c.Repo.Offline {
+		result, err = h.k.Read(r, resource)
+		return result, false, err //nolint:wrapcheck // the caller names the file
+	}
+	result, err = h.k.Read(pkgroute.CacheRequest(r), resource)
+	var answer *apierror.Error
+	if errors.Is(err, kernel.ErrNotFound) || errors.As(err, &answer) && answer.Status == http.StatusNotFound {
+		return source.Result{Identity: metadata.Identity}, true, nil
+	}
+	return result, false, err //nolint:wrapcheck // the caller names the file
 }
 
 // disclosed is each file of the bundle, covered by its own read.
@@ -297,7 +331,13 @@ func (h handler) providerBundle(
 		} else {
 			resource.Mutable = true
 		}
-		result, err := h.k.Read(r, resource)
+		var result source.Result
+		var err error
+		if index == 0 {
+			result, b.isDeferred, err = h.readArchive(r, q, resource, b.results[0])
+		} else {
+			result, err = h.k.Read(r, resource)
+		}
 		stages := []string{
 			"archive could not be retrieved or validated; check its SHA-256, ZIP contents and allowed destination",
 			"checksum document could not be retrieved or validated; check its archive entry, SHA-256 and allowed destination",
@@ -385,7 +425,7 @@ func (h handler) providerBundle(
 		return b, err
 	}
 	b.results = append(b.results, artifact)
-	if q.isMirror {
+	if q.isMirror && !b.isDeferred {
 		var reader io.ReadSeeker
 		var size int64
 		if artifact.Item != nil {

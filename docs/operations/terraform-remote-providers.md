@@ -56,6 +56,11 @@ bytes are never published; corrected upstream bytes can be retried immediately.
 A metadata/key or checksum-document revision changes the companion validation
 identity, preventing a mixed old/new bundle from being treated as valid.
 
+One listing is made without the ZIP: through a virtual repository, the mirror's
+version JSON names the platforms that only a later remote member holds from
+their verified checksum documents, with the `zh` hash alone until the archive is
+cached. The ZIP is fetched and checked when the client downloads it.
+
 Mirror archives are fully validated and checked using the strongest supported
 advertised hash (`h1` before `zh`); a weaker match cannot rescue a stronger
 mismatch. Multiple valid alternatives for that algorithm are allowed. Unknown-only

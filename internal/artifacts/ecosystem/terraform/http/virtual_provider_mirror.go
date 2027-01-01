@@ -11,8 +11,10 @@ import (
 )
 
 // virtualMirrorVersion is one member's archives of a version, without the
-// platforms an earlier member already supplied (have): a remote's archive is
-// downloaded to hash it, which a platform that is not listed does not need.
+// platforms an earlier member already supplied (have). The platforms a later
+// remote member adds are listed without downloading their archives: one the
+// cache does not hold has its zh hash alone, from the verified SHA256SUMS,
+// which Terraform takes as it takes h1.
 func (h handler) virtualMirrorVersion(
 	r *http.Request,
 	q providerOp,
@@ -22,6 +24,7 @@ func (h handler) virtualMirrorVersion(
 	if err := h.virtualProviderVersionFence(r, v); err != nil {
 		return nil, nil, nil, err
 	}
+	q.isCachedOnly = len(have) > 0
 	out := map[string]remoteMirrorArchive{}
 	reads := append([]source.Result(nil), v.reads...)
 	paths := []disclosed{}
@@ -81,7 +84,10 @@ func (h handler) virtualMirrorVersion(
 			if err != nil {
 				return nil, nil, nil, err
 			}
-			entry := remoteMirrorArchive{URL: target, Hashes: []string{bundle.h1, "zh:" + strings.ToLower(bundle.metadata.Shasum)}}
+			entry := remoteMirrorArchive{URL: target, Hashes: []string{"zh:" + strings.ToLower(bundle.metadata.Shasum)}}
+			if bundle.h1 != "" {
+				entry.Hashes = append([]string{bundle.h1}, entry.Hashes...)
+			}
 			if v.upstreamMirror {
 				entry = v.mirror[platform.OS+"_"+platform.Arch]
 				entry.URL = target
@@ -90,6 +96,13 @@ func (h handler) virtualMirrorVersion(
 				}
 			}
 			out[platform.OS+"_"+platform.Arch] = entry
+			if bundle.isDeferred {
+				// No read fences the archive, so its path is checked here.
+				member, files := v.member, bundle.paths
+				reads = append(reads, source.Result{Revalidate: func(ctx context.Context) error {
+					return h.virtualProviderFileFence(r.WithContext(ctx), member, files)
+				}})
+			}
 			reads = append(reads, bundle.results...)
 			paths = append(paths, bundle.disclosed()...)
 			if err := h.virtualProviderFileFence(r, v.member, bundle.paths); err != nil {

@@ -770,6 +770,16 @@ requested version and platform. All archive, SHA256SUMS, signature, filename and
 signing-key metadata of a platform come from that selected member. Raw mirror hash lists remain unchanged; a hashless mirror gets the
 existing computed `h1:` fallback without an invented signer.
 
+A platform a later remote member adds to the mirror's version JSON is listed without
+downloading its archive (2027-01-01): hashing every platform would hold the answer for as
+long as all the downloads take. Its `zh:` hash comes from the signature-verified SHA256SUMS,
+with `h1:` only when the cache holds the archive; a raw mirror's own hashes are passed on, and
+only a hashless one is still read. Terraform 1.13.0 takes a `zh:` entry alone for `init` and
+`providers lock`: `PreferredHashes` keeps both schemes, `installFromHTTPURL` checks the
+downloaded zip against either, and the lock file records the `h1:` Terraform computes itself.
+The signed URL's download reads the archive and checks it against the same digest or hashes.
+An offline member lists only archives it holds.
+
 Signed URLs last 90 seconds, name the requested virtual and carry the real member.
 Hosted provider claims distinguish provider delivery even when the virtual is
 configured as MODULE. Metadata construction revalidates the incoming principal

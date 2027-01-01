@@ -28,6 +28,9 @@ type providerOp struct {
 	isUpstreamMirror              bool
 	name, version, os, arch, host string
 	isMirror, isList              bool
+	// isCachedOnly leaves an archive the cache does not hold for the
+	// client's own download (readArchive).
+	isCachedOnly bool
 }
 
 func parseProvider(rest string) (providerOp, bool) {
