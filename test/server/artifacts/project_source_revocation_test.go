@@ -375,7 +375,17 @@ func TestAccProjectScopedRemoteWithholdsItsCacheWhenTheSourceChanges(t *testing.
 	w.unshare(c.producer())
 	w.want("POST", remote, "admin", `{"offline":true}`, 200)
 	w.withheld("offline", c)
-	w.want("POST", remote, "admin", `{"offline":false,"retrievalCachePeriodSecs":0}`, 200)
+	w.want("POST", remote, "admin", `{"offline":false}`, 200)
+	// The API refuses a period under 30 seconds, so the copy expires through
+	// the store.
+	expiring, err := w.store.Repos().Get(t.Context(), c.remote())
+	if err != nil {
+		t.Fatal(err)
+	}
+	expiring.RetrievalCachePeriodSecs = new(0)
+	if err = w.store.Repos().Update(t.Context(), expiring); err != nil {
+		t.Fatal(err)
+	}
 	w.withheld("expired", c)
 	w.want("POST", remote, "admin", `{"retrievalCachePeriodSecs":7200}`, 200)
 
