@@ -48,6 +48,10 @@
 //     Lifecycle partial over them; without the key pairs, the sources, the
 //     item writes, the storing repositories or the queue there is no
 //     Service, and the create and the status read answer 501.
+//     bind_promotions.go builds core/lifecycle's Service and Promoter over
+//     the same ports, the stages and the repositories, and registers the
+//     work that places a promotion's files; without one of them the
+//     promotion operations answer 501.
 //   - ScheduleHandlers: the bundle retention run, which app merges into the
 //     shared scheduler's handlers at start.
 //   - BundlesOf and Bundles: the releasesapi.BundleReader of the versions
@@ -119,7 +123,10 @@
 // is registered only with that port). RepositoryLifecycle is the module's
 // artifacts/api.RepositoryLifecycle: a storing repository that is deleted
 // takes its versions and deleted versions with it
-// (TestUnitBundlesV2DeleteBinding).
+// (TestUnitBundlesV2DeleteBinding). PRO-01 (#2845): the promotion of a
+// version to a stage and the promotion reads, with the work kind
+// releases.promote-bundle that bind_promotions.go registers
+// (TestUnitPromotionsBinding).
 //
 // P37 CLONE-01 (#2395): PrepareClone fails every source job that was not final
 // with GeneralCloned, "Instance was cloned" [I], through Distributor.Received

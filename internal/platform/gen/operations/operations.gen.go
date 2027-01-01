@@ -733,7 +733,7 @@ var Table = []Operation{
 	{Service: "lifecycle", Method: "POST", Pattern: "/lifecycle/api/v2/promotion/records/{name}/{version}", OperationID: "createPromotion", Cost: "expensive", Idempotency: "key"},
 	{Service: "lifecycle", Method: "DELETE", Pattern: "/lifecycle/api/v2/promotion/records/{name}/{version}/{created}", OperationID: "deletePromotion", Cost: "expensive", Idempotency: "natural"},
 	{Service: "lifecycle", Method: "GET", Pattern: "/lifecycle/api/v2/promotion/records/{name}/{version}/{created}", OperationID: "getPromotionDetails", Cost: "ordinary", Idempotency: "safe"},
-	{Service: "lifecycle", Method: "GET", Pattern: "/lifecycle/api/v2/promotion/release-bundles-by-environment/{environment}", OperationID: "getBundlesByEnvironment", Cost: "ordinary", Idempotency: "safe", Pagination: "complete"},
+	{Service: "lifecycle", Method: "GET", Pattern: "/lifecycle/api/v2/promotion/release-bundles-by-environment/{environment}", OperationID: "getBundlesByEnvironment", Cost: "ordinary", Idempotency: "safe", Pagination: "offset"},
 	{Service: "lifecycle", Method: "POST", Pattern: "/lifecycle/api/v2/promotion/rollback/{name}/{version}", OperationID: "rollbackPromotion", Cost: "expensive", Idempotency: "key"},
 	{Service: "lifecycle", Method: "GET", Pattern: "/lifecycle/api/v2/promotion/statuses/{name}/{version}/{created}", OperationID: "getPromotionStatus", Cost: "ordinary", Idempotency: "safe"},
 	{Service: "lifecycle", Method: "GET", Pattern: "/lifecycle/api/v2/promotion/{repositoryPath}", OperationID: "getPromotionsByArtifact", Handwritten: true, Cost: "ordinary", Idempotency: "safe", Pagination: "offset"},

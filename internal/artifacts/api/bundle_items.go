@@ -78,6 +78,18 @@ type BundleItems interface {
 	// when the repository does not exist, and for nothing or a folder at
 	// the path.
 	Properties(ctx context.Context, repository, path string) (map[string][]string, error)
+	// SHA256 returns the SHA-256 of the file at path of the repository: how
+	// a promotion tells a target path that is free from one that holds the
+	// content it brings, or other content. kernel.ErrNotFound when the
+	// repository does not exist, and for nothing or a folder at the path.
+	SHA256(ctx context.Context, repository, path string) (string, error)
+	// SetProperties makes properties the whole property set of the file at
+	// path of the repository, as Put does, without writing the file: what a
+	// promotion does to a target that already holds the content it brings.
+	// It is a change of properties and no deploy, so the protection of a
+	// promoted file does not refuse it. kernel.ErrNotFound when the
+	// repository does not exist, and for nothing or a folder at the path.
+	SetProperties(ctx context.Context, repository, path string, properties map[string][]string) error
 	// Delete removes the file at path of the repository, into the trash
 	// can when it is on. Nothing at path is not an error; a folder at path
 	// is kernel.ErrConflict.

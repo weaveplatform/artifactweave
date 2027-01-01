@@ -248,6 +248,7 @@ const (
 	GetPromotionsParamsOrderByCreatedMillis        GetPromotionsParamsOrderBy = "created_millis"
 	GetPromotionsParamsOrderByEnvironment          GetPromotionsParamsOrderBy = "environment"
 	GetPromotionsParamsOrderByReleaseBundleVersion GetPromotionsParamsOrderBy = "release_bundle_version"
+	GetPromotionsParamsOrderByStage                GetPromotionsParamsOrderBy = "stage"
 )
 
 // Valid indicates whether the value is a known member of the GetPromotionsParamsOrderBy enum.
@@ -263,6 +264,8 @@ func (e GetPromotionsParamsOrderBy) Valid() bool {
 		return true
 	case GetPromotionsParamsOrderByReleaseBundleVersion:
 		return true
+	case GetPromotionsParamsOrderByStage:
+		return true
 	default:
 		return false
 	}
@@ -274,6 +277,7 @@ const (
 	GetPromotionsByVersionParamsOrderByCreatedBy     GetPromotionsByVersionParamsOrderBy = "created_by"
 	GetPromotionsByVersionParamsOrderByCreatedMillis GetPromotionsByVersionParamsOrderBy = "created_millis"
 	GetPromotionsByVersionParamsOrderByEnvironment   GetPromotionsByVersionParamsOrderBy = "environment"
+	GetPromotionsByVersionParamsOrderByStage         GetPromotionsByVersionParamsOrderBy = "stage"
 )
 
 // Valid indicates whether the value is a known member of the GetPromotionsByVersionParamsOrderBy enum.
@@ -286,6 +290,8 @@ func (e GetPromotionsByVersionParamsOrderBy) Valid() bool {
 	case GetPromotionsByVersionParamsOrderByCreatedMillis:
 		return true
 	case GetPromotionsByVersionParamsOrderByEnvironment:
+		return true
+	case GetPromotionsByVersionParamsOrderByStage:
 		return true
 	default:
 		return false
@@ -1135,7 +1141,7 @@ type BundlesByArtifactList struct {
 
 // BundlesByEnvironmentList The versions whose latest promotion is to one stage.
 type BundlesByEnvironmentList struct {
-	// Offset Optional within this object. The number of entries returned.
+	// Offset Optional within this object. The request's offset plus the number of entries returned, the offset of the request for what follows.
 	Offset *int `json:"offset,omitempty"`
 
 	// Promotions Optional within this object. One entry per version, newest promotion first.
@@ -1216,29 +1222,29 @@ type CreatePromotionRequest struct {
 	// ExcludedRepositoryKeys Optional within this object. Repositories assigned to the stage that receive nothing.
 	ExcludedRepositoryKeys *[]string `json:"excluded_repository_keys,omitempty"`
 
-	// ExcludedSourcePaths Optional within this object. Wildcard patterns of files that are not promoted.
+	// ExcludedSourcePaths Optional within this object. Ant patterns of files that are not promoted, matched against each file's path inside its repository. An exclusion wins over an inclusion.
 	ExcludedSourcePaths *[]string `json:"excluded_source_paths,omitempty"`
 
 	// IncludedRepositoryKeys Optional within this object. The target repositories, each assigned to the stage. When omitted, every repository assigned to the stage that has a file's package type receives that file.
 	IncludedRepositoryKeys *[]string `json:"included_repository_keys,omitempty"`
 
-	// IncludedSourcePaths Optional within this object. Wildcard patterns of the files to promote. Every file is promoted when omitted.
+	// IncludedSourcePaths Optional within this object. Ant patterns of the files to promote, matched against each file's path inside its repository. Every file is promoted when omitted.
 	IncludedSourcePaths *[]string `json:"included_source_paths,omitempty"`
 
-	// OverwriteStrategy Optional within this object. What to do when a target path already holds other content: `disabled` and `latest` refuse with 409, `all` replaces the file. A target that holds the same content is accepted under each.
+	// OverwriteStrategy Optional within this object. What to do when a target path already holds other content: `disabled` and `latest` refuse with 409, `all` replaces the file and gives it the property `promotion.overwrittenBy`. A target that holds the same content is accepted under each, and its properties are replaced. Another value answers 400 and leaves a `FAILED` record.
 	OverwriteStrategy *CreatePromotionRequestOverwriteStrategy `json:"overwrite_strategy,omitempty"`
 
-	// PromotionAuthorizationType Optional within this object. `undefined` or absent for an ordinary promotion. `app_trust_authorized_promotion` is refused with 400.
+	// PromotionAuthorizationType Optional within this object. `undefined` or absent for an ordinary promotion. `app_trust_authorized_promotion` is refused with 400, as is any other value.
 	PromotionAuthorizationType *CreatePromotionRequestPromotionAuthorizationType `json:"promotion_authorization_type,omitempty"`
 
-	// Stage Optional within this object. The stage to promote to. It must belong to the lifecycle of the release bundle's project.
+	// Stage Optional within this object. The stage to promote to. It must belong to the lifecycle of the release bundle's project; stage names are compared with regard to case.
 	Stage *string `json:"stage,omitempty"`
 }
 
-// CreatePromotionRequestOverwriteStrategy Optional within this object. What to do when a target path already holds other content: `disabled` and `latest` refuse with 409, `all` replaces the file. A target that holds the same content is accepted under each.
+// CreatePromotionRequestOverwriteStrategy Optional within this object. What to do when a target path already holds other content: `disabled` and `latest` refuse with 409, `all` replaces the file and gives it the property `promotion.overwrittenBy`. A target that holds the same content is accepted under each, and its properties are replaced. Another value answers 400 and leaves a `FAILED` record.
 type CreatePromotionRequestOverwriteStrategy string
 
-// CreatePromotionRequestPromotionAuthorizationType Optional within this object. `undefined` or absent for an ordinary promotion. `app_trust_authorized_promotion` is refused with 400.
+// CreatePromotionRequestPromotionAuthorizationType Optional within this object. `undefined` or absent for an ordinary promotion. `app_trust_authorized_promotion` is refused with 400, as is any other value.
 type CreatePromotionRequestPromotionAuthorizationType string
 
 // CreateRollbackPromotionRequest Options of a rollback.
@@ -1615,7 +1621,7 @@ type PromoteBundleResponse struct {
 	// ExcludedRepositoryKeys Optional within this object. The repositories the request excluded.
 	ExcludedRepositoryKeys *[]string `json:"excluded_repository_keys,omitempty"`
 
-	// IncludedRepositoryKeys Optional within this object. The target repositories: those the request named, or those resolved from the stage when it named none.
+	// IncludedRepositoryKeys Optional within this object. The target repositories that receive a file.
 	IncludedRepositoryKeys *[]string `json:"included_repository_keys,omitempty"`
 
 	// ReleaseBundleName Optional within this object. The release bundle's name.
@@ -1636,7 +1642,7 @@ type PromoteBundleResponse struct {
 
 // PromotionDetailsResponse One promotion with the files it placed.
 type PromotionDetailsResponse struct {
-	// Artifacts Optional within this object. The files the promotion placed, each with its target path.
+	// Artifacts Optional within this object. The files the promotion lists, each with its target path. A promotion that failed, and one whose files a move took, lists none.
 	Artifacts *[]BundleItemDescriptorModel `json:"artifacts,omitempty"`
 
 	// Created Optional within this object. When it was created, as an ISO 8601 timestamp with milliseconds in UTC.
@@ -1732,7 +1738,7 @@ type PromotionSummary struct {
 	// Stage Optional within this object. The stage's name.
 	Stage *string `json:"stage,omitempty"`
 
-	// Status Optional within this object. `STARTED`, `COMPLETED` or `FAILED`.
+	// Status Optional within this object. `STARTED`, `COMPLETED`, `FAILED`, or `MOVED` for a promotion whose files a later move of the version took.
 	Status *string `json:"status,omitempty"`
 
 	// XrayRetrievalStatus Optional within this object. Not returned.
@@ -1741,7 +1747,7 @@ type PromotionSummary struct {
 
 // PromotionsByArtifactList The promotions that placed a file at a repository path.
 type PromotionsByArtifactList struct {
-	// Offset Optional within this object. The number of entries returned.
+	// Offset Optional within this object. The request's offset plus the number of entries returned, the offset of the request for what follows.
 	Offset *int `json:"offset,omitempty"`
 
 	// Promotions Optional within this object. The promotion records, newest first.
@@ -1999,19 +2005,19 @@ type GetPromotionsParams struct {
 	// RepositoryKey Optional query parameter. The storing repository, in place of `project`. It wins when both are sent.
 	RepositoryKey *string `form:"repository_key,omitempty" json:"repository_key,omitempty"`
 
-	// Include Optional query parameter. Extra members to return, comma separated: `messages` adds each entry's messages and `permissions` what the caller may do.
+	// Include Optional query parameter. Extra members to return, comma separated: `messages` adds each entry's messages.
 	Include *string `form:"include,omitempty" json:"include,omitempty"`
 
 	// Offset Optional query parameter. The number of entries to skip. Defaults to 0.
 	Offset *int `form:"offset,omitempty" json:"offset,omitempty"`
 
-	// Limit Optional query parameter. The largest number of records to return. Defaults to 1000.
+	// Limit Optional query parameter. The largest number of records to return. Defaults to 1000; a value below 1 or above 1000 is refused.
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
 
-	// FilterBy Optional query parameter. Keeps only entries whose text members contain this value.
+	// FilterBy Optional query parameter. Keeps only the promotions whose version, stage or creator starts with this value, with regard to case. A `*` at its end is accepted and says nothing more.
 	FilterBy *string `form:"filter_by,omitempty" json:"filter_by,omitempty"`
 
-	// OrderBy Optional query parameter. The member to order by.
+	// OrderBy Optional query parameter. The member to order by; `created_millis` orders as `created` does and `stage` as `environment`. Another value is refused.
 	OrderBy *GetPromotionsParamsOrderBy `form:"order_by,omitempty" json:"order_by,omitempty"`
 
 	// OrderAsc Optional query parameter. Whether to order ascending. Defaults to `false`.
@@ -2029,19 +2035,19 @@ type GetPromotionsByVersionParams struct {
 	// RepositoryKey Optional query parameter. The storing repository, in place of `project`. It wins when both are sent.
 	RepositoryKey *string `form:"repository_key,omitempty" json:"repository_key,omitempty"`
 
-	// Include Optional query parameter. Extra members to return, comma separated: `messages` adds each entry's messages and `permissions` what the caller may do.
+	// Include Optional query parameter. Extra members to return, comma separated: `messages` adds each entry's messages.
 	Include *string `form:"include,omitempty" json:"include,omitempty"`
 
 	// Offset Optional query parameter. The number of entries to skip. Defaults to 0.
 	Offset *int `form:"offset,omitempty" json:"offset,omitempty"`
 
-	// Limit Optional query parameter. The largest number of records to return. Defaults to 1000.
+	// Limit Optional query parameter. The largest number of records to return. Defaults to 1000; a value below 1 or above 1000 is refused.
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
 
-	// FilterBy Optional query parameter. Keeps only entries whose text members contain this value.
+	// FilterBy Optional query parameter. Keeps only the promotions whose version, stage or creator starts with this value, with regard to case. A `*` at its end is accepted and says nothing more.
 	FilterBy *string `form:"filter_by,omitempty" json:"filter_by,omitempty"`
 
-	// OrderBy Optional query parameter. The member to order by.
+	// OrderBy Optional query parameter. The member to order by; `created_millis` orders as `created` does and `stage` as `environment`. Another value is refused.
 	OrderBy *GetPromotionsByVersionParamsOrderBy `form:"order_by,omitempty" json:"order_by,omitempty"`
 
 	// OrderAsc Optional query parameter. Whether to order ascending. Defaults to `false`.
@@ -2056,7 +2062,7 @@ type CreatePromotionParams struct {
 	// Async Optional query parameter. When `true`, the default, the request is answered once accepted and the work continues; when `false` it is answered when the work is done.
 	Async *bool `form:"async,omitempty" json:"async,omitempty"`
 
-	// Operation Optional query parameter. `copy`, the default, leaves earlier promotions as they are; `move` also removes the files the version's previous promotion placed.
+	// Operation Optional query parameter. `copy`, the default, leaves earlier promotions as they are; `move` also removes the files the version's previous promotion placed and marks that promotion `MOVED`. Another value is refused.
 	Operation *CreatePromotionParamsOperation `form:"operation,omitempty" json:"operation,omitempty"`
 
 	// Project Optional query parameter. The project that owns the release bundle. It selects the storing repository `<project>-release-bundles-v2`; absent or `default` selects `release-bundles-v2`.
@@ -2098,13 +2104,16 @@ type GetBundlesByEnvironmentParams struct {
 	// Project Optional query parameter. The project that owns the release bundle. It selects the storing repository `<project>-release-bundles-v2`; absent or `default` selects `release-bundles-v2`.
 	Project *string `form:"project,omitempty" json:"project,omitempty"`
 
-	// OrderBy Optional query parameter. The member to order by.
+	// OrderBy Optional query parameter. Accepted and not read; the entries are ordered by the time of the promotion.
 	OrderBy *string `form:"order_by,omitempty" json:"order_by,omitempty"`
 
-	// OrderAsc Optional query parameter. Whether to order ascending.
+	// OrderAsc Optional query parameter. Whether to order ascending, oldest promotion first. Defaults to `false`.
 	OrderAsc *bool `form:"order_asc,omitempty" json:"order_asc,omitempty"`
 
-	// Limit Optional query parameter. The largest number of entries to return.
+	// Offset Optional query parameter. The number of entries to skip. Defaults to 0.
+	Offset *int `form:"offset,omitempty" json:"offset,omitempty"`
+
+	// Limit Optional query parameter. The largest number of entries to return. Defaults to 1000; a value below 1 is refused.
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
@@ -2882,21 +2891,21 @@ type ClientInterface interface {
 
 	// GetPromotions List the promotions of a release bundle
 	//
-	// Lists the promotion records of every version under one name, newest first. A name with no promotion answers an empty list. Needs Read on the release bundle. Not implemented; answers 501.
+	// Lists the promotion records of every version under one name, newest first. A name with no promotion answers an empty list. Needs Read on the release bundle.
 	//
 	// Corresponds with GET /api/v2/promotion/records/{name} (the `GetPromotions` operationId).
 	GetPromotions(ctx context.Context, name string, params *GetPromotionsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetPromotionsByVersion List the promotions of a version
 	//
-	// Lists the promotion records of one version, newest first. Needs Read on the release bundle. Not implemented; answers 501.
+	// Lists the promotion records of one version, newest first. A version with no promotion, recorded or not, answers an empty list. Needs Read on the release bundle.
 	//
 	// Corresponds with GET /api/v2/promotion/records/{name}/{version} (the `GetPromotionsByVersion` operationId).
 	GetPromotionsByVersion(ctx context.Context, name string, version string, params *GetPromotionsByVersionParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CreatePromotionWithBody Promote a release bundle version
 	//
-	// Copies the version's files into the repositories assigned to a stage and records the promotion. Stage order is not enforced, and promoting to one stage again adds a record. Promoting a draft finalizes it first. Needs Read and Create on the release bundle and deploy permission on every target path. Not implemented; answers 501.
+	// Copies the version's files into the repositories assigned to a stage and records the promotion. Stage order is not enforced, and promoting to one stage again adds a record. Promoting a draft finalizes it first, also when the promotion is then refused. Needs Read and distribute on the release bundle, write and annotate on every target path, and delete on a path whose other content is replaced. Not idempotent. A request that does not wait is answered 200 once the promotion is recorded; a target path that then refuses ends the record `FAILED`.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -2905,7 +2914,7 @@ type ClientInterface interface {
 
 	// CreatePromotion Promote a release bundle version
 	//
-	// Copies the version's files into the repositories assigned to a stage and records the promotion. Stage order is not enforced, and promoting to one stage again adds a record. Promoting a draft finalizes it first. Needs Read and Create on the release bundle and deploy permission on every target path. Not implemented; answers 501.
+	// Copies the version's files into the repositories assigned to a stage and records the promotion. Stage order is not enforced, and promoting to one stage again adds a record. Promoting a draft finalizes it first, also when the promotion is then refused. Needs Read and distribute on the release bundle, write and annotate on every target path, and delete on a path whose other content is replaced. Not idempotent. A request that does not wait is answered 200 once the promotion is recorded; a target path that then refuses ends the record `FAILED`.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -2921,14 +2930,14 @@ type ClientInterface interface {
 
 	// GetPromotionDetails Get a promotion with the files it placed
 	//
-	// Returns one promotion and the target path of each file it placed. Needs Read on the release bundle. Not implemented; answers 501.
+	// Returns one promotion and the target path of each file it lists. It takes no window. Needs Read on the release bundle.
 	//
 	// Corresponds with GET /api/v2/promotion/records/{name}/{version}/{created} (the `GetPromotionDetails` operationId).
-	GetPromotionDetails(ctx context.Context, name string, version string, created int64, params *GetPromotionDetailsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+	GetPromotionDetails(ctx context.Context, name string, version string, created string, params *GetPromotionDetailsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetBundlesByEnvironment List the versions promoted to a stage
 	//
-	// Lists the versions whose latest promotion is to the stage, leaving out those the caller may not read. The answer is an object whose `promotions` holds the entries and whose `offset` is the number of them, with no `total` or `limit`, as captured (research 47, "Promotion"); the reference documents a bare array. Not implemented; answers 501.
+	// Lists the versions whose current stage is the stage, each with the promotion that put it there, newest first. The answer is an object whose `promotions` holds the entries, with `offset` and no `total` or `limit`, as captured (research 47, "Promotion"); the reference documents a bare array. No signed-in caller is refused; the versions the caller may not read are left out before the page is cut. The stage's name is compared with regard to case, and a stage no version is at answers an empty list.
 	//
 	// Corresponds with GET /api/v2/promotion/release-bundles-by-environment/{environment} (the `GetBundlesByEnvironment` operationId).
 	GetBundlesByEnvironment(ctx context.Context, environment string, params *GetBundlesByEnvironmentParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -2953,10 +2962,10 @@ type ClientInterface interface {
 
 	// GetPromotionStatus Get the status of a promotion
 	//
-	// Returns the promotion's status, and what it reported when it failed. Needs Read on the release bundle. Not implemented; answers 501.
+	// Returns the promotion's status, and what it reported when it failed. Needs Read on the release bundle.
 	//
 	// Corresponds with GET /api/v2/promotion/statuses/{name}/{version}/{created} (the `GetPromotionStatus` operationId).
-	GetPromotionStatus(ctx context.Context, name string, version string, created int64, params *GetPromotionStatusParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+	GetPromotionStatus(ctx context.Context, name string, version string, created string, params *GetPromotionStatusParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// UpdateBundleVersionWithBody Add sources to a draft version
 	//
@@ -3396,7 +3405,7 @@ func (c *Client) GetDistributionDetails(ctx context.Context, releaseBundleName s
 
 // GetPromotions List the promotions of a release bundle
 //
-// Lists the promotion records of every version under one name, newest first. A name with no promotion answers an empty list. Needs Read on the release bundle. Not implemented; answers 501.
+// Lists the promotion records of every version under one name, newest first. A name with no promotion answers an empty list. Needs Read on the release bundle.
 //
 // Corresponds with GET /api/v2/promotion/records/{name} (the `GetPromotions` operationId).
 func (c *Client) GetPromotions(ctx context.Context, name string, params *GetPromotionsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -3413,7 +3422,7 @@ func (c *Client) GetPromotions(ctx context.Context, name string, params *GetProm
 
 // GetPromotionsByVersion List the promotions of a version
 //
-// Lists the promotion records of one version, newest first. Needs Read on the release bundle. Not implemented; answers 501.
+// Lists the promotion records of one version, newest first. A version with no promotion, recorded or not, answers an empty list. Needs Read on the release bundle.
 //
 // Corresponds with GET /api/v2/promotion/records/{name}/{version} (the `GetPromotionsByVersion` operationId).
 func (c *Client) GetPromotionsByVersion(ctx context.Context, name string, version string, params *GetPromotionsByVersionParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -3430,7 +3439,7 @@ func (c *Client) GetPromotionsByVersion(ctx context.Context, name string, versio
 
 // CreatePromotionWithBody Promote a release bundle version
 //
-// Copies the version's files into the repositories assigned to a stage and records the promotion. Stage order is not enforced, and promoting to one stage again adds a record. Promoting a draft finalizes it first. Needs Read and Create on the release bundle and deploy permission on every target path. Not implemented; answers 501.
+// Copies the version's files into the repositories assigned to a stage and records the promotion. Stage order is not enforced, and promoting to one stage again adds a record. Promoting a draft finalizes it first, also when the promotion is then refused. Needs Read and distribute on the release bundle, write and annotate on every target path, and delete on a path whose other content is replaced. Not idempotent. A request that does not wait is answered 200 once the promotion is recorded; a target path that then refuses ends the record `FAILED`.
 //
 // Takes any type of body and a specified content type.
 //
@@ -3449,7 +3458,7 @@ func (c *Client) CreatePromotionWithBody(ctx context.Context, name string, versi
 
 // CreatePromotion Promote a release bundle version
 //
-// Copies the version's files into the repositories assigned to a stage and records the promotion. Stage order is not enforced, and promoting to one stage again adds a record. Promoting a draft finalizes it first. Needs Read and Create on the release bundle and deploy permission on every target path. Not implemented; answers 501.
+// Copies the version's files into the repositories assigned to a stage and records the promotion. Stage order is not enforced, and promoting to one stage again adds a record. Promoting a draft finalizes it first, also when the promotion is then refused. Needs Read and distribute on the release bundle, write and annotate on every target path, and delete on a path whose other content is replaced. Not idempotent. A request that does not wait is answered 200 once the promotion is recorded; a target path that then refuses ends the record `FAILED`.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -3485,10 +3494,10 @@ func (c *Client) DeletePromotion(ctx context.Context, name string, version strin
 
 // GetPromotionDetails Get a promotion with the files it placed
 //
-// Returns one promotion and the target path of each file it placed. Needs Read on the release bundle. Not implemented; answers 501.
+// Returns one promotion and the target path of each file it lists. It takes no window. Needs Read on the release bundle.
 //
 // Corresponds with GET /api/v2/promotion/records/{name}/{version}/{created} (the `GetPromotionDetails` operationId).
-func (c *Client) GetPromotionDetails(ctx context.Context, name string, version string, created int64, params *GetPromotionDetailsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+func (c *Client) GetPromotionDetails(ctx context.Context, name string, version string, created string, params *GetPromotionDetailsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetPromotionDetailsRequest(c.Server, name, version, created, params)
 	if err != nil {
 		return nil, err
@@ -3502,7 +3511,7 @@ func (c *Client) GetPromotionDetails(ctx context.Context, name string, version s
 
 // GetBundlesByEnvironment List the versions promoted to a stage
 //
-// Lists the versions whose latest promotion is to the stage, leaving out those the caller may not read. The answer is an object whose `promotions` holds the entries and whose `offset` is the number of them, with no `total` or `limit`, as captured (research 47, "Promotion"); the reference documents a bare array. Not implemented; answers 501.
+// Lists the versions whose current stage is the stage, each with the promotion that put it there, newest first. The answer is an object whose `promotions` holds the entries, with `offset` and no `total` or `limit`, as captured (research 47, "Promotion"); the reference documents a bare array. No signed-in caller is refused; the versions the caller may not read are left out before the page is cut. The stage's name is compared with regard to case, and a stage no version is at answers an empty list.
 //
 // Corresponds with GET /api/v2/promotion/release-bundles-by-environment/{environment} (the `GetBundlesByEnvironment` operationId).
 func (c *Client) GetBundlesByEnvironment(ctx context.Context, environment string, params *GetBundlesByEnvironmentParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -3557,10 +3566,10 @@ func (c *Client) RollbackPromotion(ctx context.Context, name string, version str
 
 // GetPromotionStatus Get the status of a promotion
 //
-// Returns the promotion's status, and what it reported when it failed. Needs Read on the release bundle. Not implemented; answers 501.
+// Returns the promotion's status, and what it reported when it failed. Needs Read on the release bundle.
 //
 // Corresponds with GET /api/v2/promotion/statuses/{name}/{version}/{created} (the `GetPromotionStatus` operationId).
-func (c *Client) GetPromotionStatus(ctx context.Context, name string, version string, created int64, params *GetPromotionStatusParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+func (c *Client) GetPromotionStatus(ctx context.Context, name string, version string, created string, params *GetPromotionStatusParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetPromotionStatusRequest(c.Server, name, version, created, params)
 	if err != nil {
 		return nil, err
@@ -5330,7 +5339,7 @@ func NewDeletePromotionRequest(server string, name string, version string, creat
 }
 
 // NewGetPromotionDetailsRequest constructs an http.Request for the GetPromotionDetails method
-func NewGetPromotionDetailsRequest(server string, name string, version string, created int64, params *GetPromotionDetailsParams) (*http.Request, error) {
+func NewGetPromotionDetailsRequest(server string, name string, version string, created string, params *GetPromotionDetailsParams) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -5349,7 +5358,7 @@ func NewGetPromotionDetailsRequest(server string, name string, version string, c
 
 	var pathParam2 string
 
-	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "created", created, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: "int64"})
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "created", created, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
 	if err != nil {
 		return nil, err
 	}
@@ -5478,6 +5487,18 @@ func NewGetBundlesByEnvironmentRequest(server string, environment string, params
 		if params.OrderAsc != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "order_asc", *params.OrderAsc, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Offset != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "offset", *params.Offset, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -5627,7 +5648,7 @@ func NewRollbackPromotionRequestWithBody(server string, name string, version str
 }
 
 // NewGetPromotionStatusRequest constructs an http.Request for the GetPromotionStatus method
-func NewGetPromotionStatusRequest(server string, name string, version string, created int64, params *GetPromotionStatusParams) (*http.Request, error) {
+func NewGetPromotionStatusRequest(server string, name string, version string, created string, params *GetPromotionStatusParams) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -5646,7 +5667,7 @@ func NewGetPromotionStatusRequest(server string, name string, version string, cr
 
 	var pathParam2 string
 
-	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "created", created, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: "int64"})
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "created", created, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
 	if err != nil {
 		return nil, err
 	}
@@ -8565,7 +8586,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetPromotionsWithResponse List the promotions of a release bundle
 	//
-	// Lists the promotion records of every version under one name, newest first. A name with no promotion answers an empty list. Needs Read on the release bundle. Not implemented; answers 501.
+	// Lists the promotion records of every version under one name, newest first. A name with no promotion answers an empty list. Needs Read on the release bundle.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -8574,7 +8595,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetPromotionsByVersionWithResponse List the promotions of a version
 	//
-	// Lists the promotion records of one version, newest first. Needs Read on the release bundle. Not implemented; answers 501.
+	// Lists the promotion records of one version, newest first. A version with no promotion, recorded or not, answers an empty list. Needs Read on the release bundle.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -8583,7 +8604,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreatePromotionWithBodyWithResponse Promote a release bundle version
 	//
-	// Copies the version's files into the repositories assigned to a stage and records the promotion. Stage order is not enforced, and promoting to one stage again adds a record. Promoting a draft finalizes it first. Needs Read and Create on the release bundle and deploy permission on every target path. Not implemented; answers 501.
+	// Copies the version's files into the repositories assigned to a stage and records the promotion. Stage order is not enforced, and promoting to one stage again adds a record. Promoting a draft finalizes it first, also when the promotion is then refused. Needs Read and distribute on the release bundle, write and annotate on every target path, and delete on a path whose other content is replaced. Not idempotent. A request that does not wait is answered 200 once the promotion is recorded; a target path that then refuses ends the record `FAILED`.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -8592,7 +8613,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreatePromotionWithResponse Promote a release bundle version
 	//
-	// Copies the version's files into the repositories assigned to a stage and records the promotion. Stage order is not enforced, and promoting to one stage again adds a record. Promoting a draft finalizes it first. Needs Read and Create on the release bundle and deploy permission on every target path. Not implemented; answers 501.
+	// Copies the version's files into the repositories assigned to a stage and records the promotion. Stage order is not enforced, and promoting to one stage again adds a record. Promoting a draft finalizes it first, also when the promotion is then refused. Needs Read and distribute on the release bundle, write and annotate on every target path, and delete on a path whose other content is replaced. Not idempotent. A request that does not wait is answered 200 once the promotion is recorded; a target path that then refuses ends the record `FAILED`.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -8610,16 +8631,16 @@ type ClientWithResponsesInterface interface {
 
 	// GetPromotionDetailsWithResponse Get a promotion with the files it placed
 	//
-	// Returns one promotion and the target path of each file it placed. Needs Read on the release bundle. Not implemented; answers 501.
+	// Returns one promotion and the target path of each file it lists. It takes no window. Needs Read on the release bundle.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /api/v2/promotion/records/{name}/{version}/{created} (the `GetPromotionDetails` operationId).
-	GetPromotionDetailsWithResponse(ctx context.Context, name string, version string, created int64, params *GetPromotionDetailsParams, reqEditors ...RequestEditorFn) (*GetPromotionDetailsResponse, error)
+	GetPromotionDetailsWithResponse(ctx context.Context, name string, version string, created string, params *GetPromotionDetailsParams, reqEditors ...RequestEditorFn) (*GetPromotionDetailsResponse, error)
 
 	// GetBundlesByEnvironmentWithResponse List the versions promoted to a stage
 	//
-	// Lists the versions whose latest promotion is to the stage, leaving out those the caller may not read. The answer is an object whose `promotions` holds the entries and whose `offset` is the number of them, with no `total` or `limit`, as captured (research 47, "Promotion"); the reference documents a bare array. Not implemented; answers 501.
+	// Lists the versions whose current stage is the stage, each with the promotion that put it there, newest first. The answer is an object whose `promotions` holds the entries, with `offset` and no `total` or `limit`, as captured (research 47, "Promotion"); the reference documents a bare array. No signed-in caller is refused; the versions the caller may not read are left out before the page is cut. The stage's name is compared with regard to case, and a stage no version is at answers an empty list.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -8646,12 +8667,12 @@ type ClientWithResponsesInterface interface {
 
 	// GetPromotionStatusWithResponse Get the status of a promotion
 	//
-	// Returns the promotion's status, and what it reported when it failed. Needs Read on the release bundle. Not implemented; answers 501.
+	// Returns the promotion's status, and what it reported when it failed. Needs Read on the release bundle.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /api/v2/promotion/statuses/{name}/{version}/{created} (the `GetPromotionStatus` operationId).
-	GetPromotionStatusWithResponse(ctx context.Context, name string, version string, created int64, params *GetPromotionStatusParams, reqEditors ...RequestEditorFn) (*GetPromotionStatusResponse, error)
+	GetPromotionStatusWithResponse(ctx context.Context, name string, version string, created string, params *GetPromotionStatusParams, reqEditors ...RequestEditorFn) (*GetPromotionStatusResponse, error)
 
 	// UpdateBundleVersionWithBodyWithResponse Add sources to a draft version
 	//
@@ -9864,6 +9885,8 @@ type GetPromotionsResponse struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *PromotionList
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *ErrorResponse
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *ErrorResponse
 	// JSON403 the response for an HTTP 403 `application/json` response
@@ -9872,8 +9895,6 @@ type GetPromotionsResponse struct {
 	JSON404 *ErrorResponse
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
-	// JSON501 the response for an HTTP 501 `application/json` response
-	JSON501 *ErrorResponse
 	// JSON503 the response for an HTTP 503 `application/json` response
 	JSON503 *ServiceUnavailable
 	// Headers429 the parsed response headers for an HTTP 429 response
@@ -9885,6 +9906,11 @@ type GetPromotionsResponse struct {
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
 func (r GetPromotionsResponse) GetJSON200() *PromotionList {
 	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetPromotionsResponse) GetJSON400() *ErrorResponse {
+	return r.JSON400
 }
 
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
@@ -9905,11 +9931,6 @@ func (r GetPromotionsResponse) GetJSON404() *ErrorResponse {
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
 func (r GetPromotionsResponse) GetJSON429() *TooManyRequests {
 	return r.JSON429
-}
-
-// GetJSON501 returns the response for an HTTP 501 `application/json` response
-func (r GetPromotionsResponse) GetJSON501() *ErrorResponse {
-	return r.JSON501
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
@@ -9965,6 +9986,8 @@ type GetPromotionsByVersionResponse struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *PromotionList
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *ErrorResponse
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *ErrorResponse
 	// JSON403 the response for an HTTP 403 `application/json` response
@@ -9973,8 +9996,6 @@ type GetPromotionsByVersionResponse struct {
 	JSON404 *ErrorResponse
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
-	// JSON501 the response for an HTTP 501 `application/json` response
-	JSON501 *ErrorResponse
 	// JSON503 the response for an HTTP 503 `application/json` response
 	JSON503 *ServiceUnavailable
 	// Headers429 the parsed response headers for an HTTP 429 response
@@ -9986,6 +10007,11 @@ type GetPromotionsByVersionResponse struct {
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
 func (r GetPromotionsByVersionResponse) GetJSON200() *PromotionList {
 	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetPromotionsByVersionResponse) GetJSON400() *ErrorResponse {
+	return r.JSON400
 }
 
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
@@ -10006,11 +10032,6 @@ func (r GetPromotionsByVersionResponse) GetJSON404() *ErrorResponse {
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
 func (r GetPromotionsByVersionResponse) GetJSON429() *TooManyRequests {
 	return r.JSON429
-}
-
-// GetJSON501 returns the response for an HTTP 501 `application/json` response
-func (r GetPromotionsByVersionResponse) GetJSON501() *ErrorResponse {
-	return r.JSON501
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
@@ -10080,8 +10101,6 @@ type CreatePromotionResponse struct {
 	JSON409 *ErrorResponse
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
-	// JSON501 the response for an HTTP 501 `application/json` response
-	JSON501 *ErrorResponse
 	// JSON503 the response for an HTTP 503 `application/json` response
 	JSON503 *ServiceUnavailable
 	// Headers429 the parsed response headers for an HTTP 429 response
@@ -10128,11 +10147,6 @@ func (r CreatePromotionResponse) GetJSON409() *ErrorResponse {
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
 func (r CreatePromotionResponse) GetJSON429() *TooManyRequests {
 	return r.JSON429
-}
-
-// GetJSON501 returns the response for an HTTP 501 `application/json` response
-func (r CreatePromotionResponse) GetJSON501() *ErrorResponse {
-	return r.JSON501
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
@@ -10290,8 +10304,6 @@ type GetPromotionDetailsResponse struct {
 	JSON404 *ErrorResponse
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
-	// JSON501 the response for an HTTP 501 `application/json` response
-	JSON501 *ErrorResponse
 	// JSON503 the response for an HTTP 503 `application/json` response
 	JSON503 *ServiceUnavailable
 	// Headers429 the parsed response headers for an HTTP 429 response
@@ -10323,11 +10335,6 @@ func (r GetPromotionDetailsResponse) GetJSON404() *ErrorResponse {
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
 func (r GetPromotionDetailsResponse) GetJSON429() *TooManyRequests {
 	return r.JSON429
-}
-
-// GetJSON501 returns the response for an HTTP 501 `application/json` response
-func (r GetPromotionDetailsResponse) GetJSON501() *ErrorResponse {
-	return r.JSON501
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
@@ -10383,6 +10390,8 @@ type GetBundlesByEnvironmentResponse struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *BundlesByEnvironmentList
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *ErrorResponse
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *ErrorResponse
 	// JSON403 the response for an HTTP 403 `application/json` response
@@ -10391,8 +10400,6 @@ type GetBundlesByEnvironmentResponse struct {
 	JSON404 *ErrorResponse
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
-	// JSON501 the response for an HTTP 501 `application/json` response
-	JSON501 *ErrorResponse
 	// JSON503 the response for an HTTP 503 `application/json` response
 	JSON503 *ServiceUnavailable
 	// Headers429 the parsed response headers for an HTTP 429 response
@@ -10404,6 +10411,11 @@ type GetBundlesByEnvironmentResponse struct {
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
 func (r GetBundlesByEnvironmentResponse) GetJSON200() *BundlesByEnvironmentList {
 	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetBundlesByEnvironmentResponse) GetJSON400() *ErrorResponse {
+	return r.JSON400
 }
 
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
@@ -10424,11 +10436,6 @@ func (r GetBundlesByEnvironmentResponse) GetJSON404() *ErrorResponse {
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
 func (r GetBundlesByEnvironmentResponse) GetJSON429() *TooManyRequests {
 	return r.JSON429
-}
-
-// GetJSON501 returns the response for an HTTP 501 `application/json` response
-func (r GetBundlesByEnvironmentResponse) GetJSON501() *ErrorResponse {
-	return r.JSON501
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
@@ -10607,8 +10614,6 @@ type GetPromotionStatusResponse struct {
 	JSON404 *ErrorResponse
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
-	// JSON501 the response for an HTTP 501 `application/json` response
-	JSON501 *ErrorResponse
 	// JSON503 the response for an HTTP 503 `application/json` response
 	JSON503 *ServiceUnavailable
 	// Headers429 the parsed response headers for an HTTP 429 response
@@ -10640,11 +10645,6 @@ func (r GetPromotionStatusResponse) GetJSON404() *ErrorResponse {
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
 func (r GetPromotionStatusResponse) GetJSON429() *TooManyRequests {
 	return r.JSON429
-}
-
-// GetJSON501 returns the response for an HTTP 501 `application/json` response
-func (r GetPromotionStatusResponse) GetJSON501() *ErrorResponse {
-	return r.JSON501
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
@@ -13395,7 +13395,7 @@ func (c *ClientWithResponses) GetDistributionDetailsWithResponse(ctx context.Con
 
 // GetPromotionsWithResponse List the promotions of a release bundle
 //
-// Lists the promotion records of every version under one name, newest first. A name with no promotion answers an empty list. Needs Read on the release bundle. Not implemented; answers 501.
+// Lists the promotion records of every version under one name, newest first. A name with no promotion answers an empty list. Needs Read on the release bundle.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -13410,7 +13410,7 @@ func (c *ClientWithResponses) GetPromotionsWithResponse(ctx context.Context, nam
 
 // GetPromotionsByVersionWithResponse List the promotions of a version
 //
-// Lists the promotion records of one version, newest first. Needs Read on the release bundle. Not implemented; answers 501.
+// Lists the promotion records of one version, newest first. A version with no promotion, recorded or not, answers an empty list. Needs Read on the release bundle.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -13425,7 +13425,7 @@ func (c *ClientWithResponses) GetPromotionsByVersionWithResponse(ctx context.Con
 
 // CreatePromotionWithBodyWithResponse Promote a release bundle version
 //
-// Copies the version's files into the repositories assigned to a stage and records the promotion. Stage order is not enforced, and promoting to one stage again adds a record. Promoting a draft finalizes it first. Needs Read and Create on the release bundle and deploy permission on every target path. Not implemented; answers 501.
+// Copies the version's files into the repositories assigned to a stage and records the promotion. Stage order is not enforced, and promoting to one stage again adds a record. Promoting a draft finalizes it first, also when the promotion is then refused. Needs Read and distribute on the release bundle, write and annotate on every target path, and delete on a path whose other content is replaced. Not idempotent. A request that does not wait is answered 200 once the promotion is recorded; a target path that then refuses ends the record `FAILED`.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -13440,7 +13440,7 @@ func (c *ClientWithResponses) CreatePromotionWithBodyWithResponse(ctx context.Co
 
 // CreatePromotionWithResponse Promote a release bundle version
 //
-// Copies the version's files into the repositories assigned to a stage and records the promotion. Stage order is not enforced, and promoting to one stage again adds a record. Promoting a draft finalizes it first. Needs Read and Create on the release bundle and deploy permission on every target path. Not implemented; answers 501.
+// Copies the version's files into the repositories assigned to a stage and records the promotion. Stage order is not enforced, and promoting to one stage again adds a record. Promoting a draft finalizes it first, also when the promotion is then refused. Needs Read and distribute on the release bundle, write and annotate on every target path, and delete on a path whose other content is replaced. Not idempotent. A request that does not wait is answered 200 once the promotion is recorded; a target path that then refuses ends the record `FAILED`.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -13470,12 +13470,12 @@ func (c *ClientWithResponses) DeletePromotionWithResponse(ctx context.Context, n
 
 // GetPromotionDetailsWithResponse Get a promotion with the files it placed
 //
-// Returns one promotion and the target path of each file it placed. Needs Read on the release bundle. Not implemented; answers 501.
+// Returns one promotion and the target path of each file it lists. It takes no window. Needs Read on the release bundle.
 //
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with GET /api/v2/promotion/records/{name}/{version}/{created} (the `GetPromotionDetails` operationId).
-func (c *ClientWithResponses) GetPromotionDetailsWithResponse(ctx context.Context, name string, version string, created int64, params *GetPromotionDetailsParams, reqEditors ...RequestEditorFn) (*GetPromotionDetailsResponse, error) {
+func (c *ClientWithResponses) GetPromotionDetailsWithResponse(ctx context.Context, name string, version string, created string, params *GetPromotionDetailsParams, reqEditors ...RequestEditorFn) (*GetPromotionDetailsResponse, error) {
 	rsp, err := c.GetPromotionDetails(ctx, name, version, created, params, reqEditors...)
 	if err != nil {
 		return nil, err
@@ -13485,7 +13485,7 @@ func (c *ClientWithResponses) GetPromotionDetailsWithResponse(ctx context.Contex
 
 // GetBundlesByEnvironmentWithResponse List the versions promoted to a stage
 //
-// Lists the versions whose latest promotion is to the stage, leaving out those the caller may not read. The answer is an object whose `promotions` holds the entries and whose `offset` is the number of them, with no `total` or `limit`, as captured (research 47, "Promotion"); the reference documents a bare array. Not implemented; answers 501.
+// Lists the versions whose current stage is the stage, each with the promotion that put it there, newest first. The answer is an object whose `promotions` holds the entries, with `offset` and no `total` or `limit`, as captured (research 47, "Promotion"); the reference documents a bare array. No signed-in caller is refused; the versions the caller may not read are left out before the page is cut. The stage's name is compared with regard to case, and a stage no version is at answers an empty list.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -13530,12 +13530,12 @@ func (c *ClientWithResponses) RollbackPromotionWithResponse(ctx context.Context,
 
 // GetPromotionStatusWithResponse Get the status of a promotion
 //
-// Returns the promotion's status, and what it reported when it failed. Needs Read on the release bundle. Not implemented; answers 501.
+// Returns the promotion's status, and what it reported when it failed. Needs Read on the release bundle.
 //
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with GET /api/v2/promotion/statuses/{name}/{version}/{created} (the `GetPromotionStatus` operationId).
-func (c *ClientWithResponses) GetPromotionStatusWithResponse(ctx context.Context, name string, version string, created int64, params *GetPromotionStatusParams, reqEditors ...RequestEditorFn) (*GetPromotionStatusResponse, error) {
+func (c *ClientWithResponses) GetPromotionStatusWithResponse(ctx context.Context, name string, version string, created string, params *GetPromotionStatusParams, reqEditors ...RequestEditorFn) (*GetPromotionStatusResponse, error) {
 	rsp, err := c.GetPromotionStatus(ctx, name, version, created, params, reqEditors...)
 	if err != nil {
 		return nil, err
@@ -15100,6 +15100,13 @@ func ParseGetPromotionsResponse(rsp *http.Response) (*GetPromotionsResponse, err
 		}
 		response.JSON200 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest ErrorResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
 		var dest ErrorResponse
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
@@ -15127,13 +15134,6 @@ func ParseGetPromotionsResponse(rsp *http.Response) (*GetPromotionsResponse, err
 			return nil, err
 		}
 		response.JSON429 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
-		var dest ErrorResponse
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON501 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest ServiceUnavailable
@@ -15219,6 +15219,13 @@ func ParseGetPromotionsByVersionResponse(rsp *http.Response) (*GetPromotionsByVe
 		}
 		response.JSON200 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest ErrorResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
 		var dest ErrorResponse
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
@@ -15246,13 +15253,6 @@ func ParseGetPromotionsByVersionResponse(rsp *http.Response) (*GetPromotionsByVe
 			return nil, err
 		}
 		response.JSON429 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
-		var dest ErrorResponse
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON501 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest ServiceUnavailable
@@ -15386,13 +15386,6 @@ func ParseCreatePromotionResponse(rsp *http.Response) (*CreatePromotionResponse,
 			return nil, err
 		}
 		response.JSON429 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
-		var dest ErrorResponse
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON501 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest ServiceUnavailable
@@ -15621,13 +15614,6 @@ func ParseGetPromotionDetailsResponse(rsp *http.Response) (*GetPromotionDetailsR
 		}
 		response.JSON429 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
-		var dest ErrorResponse
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON501 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest ServiceUnavailable
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
@@ -15712,6 +15698,13 @@ func ParseGetBundlesByEnvironmentResponse(rsp *http.Response) (*GetBundlesByEnvi
 		}
 		response.JSON200 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest ErrorResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
 		var dest ErrorResponse
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
@@ -15739,13 +15732,6 @@ func ParseGetBundlesByEnvironmentResponse(rsp *http.Response) (*GetBundlesByEnvi
 			return nil, err
 		}
 		response.JSON429 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
-		var dest ErrorResponse
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON501 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest ServiceUnavailable
@@ -15991,13 +15977,6 @@ func ParseGetPromotionStatusResponse(rsp *http.Response) (*GetPromotionStatusRes
 			return nil, err
 		}
 		response.JSON429 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
-		var dest ErrorResponse
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON501 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest ServiceUnavailable

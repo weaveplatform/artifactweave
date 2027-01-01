@@ -20,7 +20,9 @@ const (
 	Read Operation = iota + 1
 	Annotate
 	Create
-	// Promote also covers rolling a promotion back and deleting one.
+	// Promote needs what Distribute needs: rolling a promotion back needs
+	// Delete as well, and deleting one needs Delete alone, so the lifecycle
+	// service asks for those itself.
 	Promote
 	Distribute
 	Delete
@@ -39,9 +41,11 @@ func (op Operation) actions() accessapi.Actions {
 		return accessapi.ActionRead | accessapi.ActionWrite
 	case Promote:
 		// JFrog names a "Promote" permission that no permission target or
-		// role has; the owner decided that the permission to create a
-		// bundle promotes it (decision 79).
-		return accessapi.ActionRead | accessapi.ActionWrite
+		// role has. Captured on JFrog 7.184.0, what promotes is the
+		// release bundle action EXECUTE, the one "distribute" names, and
+		// the permission to create a bundle does not (decision 79, as the
+		// owner replaced it).
+		return accessapi.ActionRead | accessapi.ActionExecute
 	case Distribute:
 		return accessapi.ActionRead | accessapi.ActionExecute
 	case Delete:
@@ -76,6 +80,16 @@ type Authority struct {
 func (Authority) Allow(ctx context.Context, k model.VersionKey, op Operation) error {
 	d, ok := accessapi.DeciderFrom(ctx)
 	if !ok {
+		return kernel.ErrForbidden
+	}
+	return allow(d, k, op)
+}
+
+// AllowBy judges op on the version k by the decider d: nil, or
+// kernel.ErrForbidden. A caller that has asked Current for the decider asks
+// it more than one question with this.
+func AllowBy(d accessapi.Decider, k model.VersionKey, op Operation) error {
+	if d == nil {
 		return kernel.ErrForbidden
 	}
 	return allow(d, k, op)
@@ -119,16 +133,29 @@ func (a Authority) Of(ctx context.Context, k model.VersionKey) model.Permissions
 // kernel.ErrUnauthenticated without a caller and kernel.ErrForbidden for a
 // missing permission.
 func (a Authority) AllowCurrent(ctx context.Context, k model.VersionKey, op Operation) error {
+	d, err := a.Current(ctx)
+	if err != nil {
+		return err
+	}
+	return allow(d, k, op)
+}
+
+// Current returns the decider of the caller's authority as it is now, by
+// the steps and with the refusals of AllowCurrent: what a write asks when
+// it has more than one question, such as a promotion, which judges the
+// bundle and then every path it places a file at. It answers
+// kernel.ErrForbidden when the caller has no decider.
+func (a Authority) Current(ctx context.Context) (accessapi.Decider, error) {
 	p, ok := kernel.FromContext(ctx)
 	if !ok {
-		return kernel.ErrUnauthenticated
+		return nil, kernel.ErrUnauthenticated
 	}
 	if a.Authenticator == nil || a.Authorizer == nil {
-		return apierror.ErrNotImplemented
+		return nil, apierror.ErrNotImplemented
 	}
 	if a.Projects != nil {
 		if err := a.Projects.Guard(ctx); err != nil {
-			return fmt.Errorf("guard current release bundle authority: %w", err)
+			return nil, fmt.Errorf("guard current release bundle authority: %w", err)
 		}
 	}
 	var err error
@@ -139,16 +166,16 @@ func (a Authority) AllowCurrent(ctx context.Context, k model.VersionKey, op Oper
 	}
 	if err != nil {
 		if errors.Is(err, kernel.ErrNotFound) {
-			return kernel.ErrBadCredentials
+			return nil, kernel.ErrBadCredentials
 		}
-		return fmt.Errorf("current release bundle credential: %w", err)
+		return nil, fmt.Errorf("current release bundle credential: %w", err)
 	}
 	d, err := a.Authorizer.For(ctx, p)
 	if err != nil {
-		return fmt.Errorf("current release bundle permissions: %w", err)
+		return nil, fmt.Errorf("current release bundle permissions: %w", err)
 	}
 	if d == nil {
-		return kernel.ErrForbidden
+		return nil, kernel.ErrForbidden
 	}
-	return allow(d, k, op)
+	return d, nil
 }

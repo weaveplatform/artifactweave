@@ -308,6 +308,27 @@ func (f *fakeItems) Properties(_ context.Context, repository, path string) (map[
 	return out, nil
 }
 
+// SHA256 is the SHA-256 a file was put by; the fake does not hash what was
+// put as bytes without one.
+func (f *fakeItems) SHA256(_ context.Context, repository, path string) (string, error) {
+	p, ok := f.put[repository+"/"+path]
+	if !ok {
+		return "", kernel.ErrNotFound
+	}
+	return p.SHA256, nil
+}
+
+// SetProperties replaces the property set a file was put with.
+func (f *fakeItems) SetProperties(_ context.Context, repository, path string, properties map[string][]string) error {
+	p, ok := f.put[repository+"/"+path]
+	if !ok {
+		return kernel.ErrNotFound
+	}
+	p.Properties = maps.Clone(properties)
+	f.put[repository+"/"+path] = p
+	return nil
+}
+
 // snapshot returns what puts the fake back as it is now: what the
 // transaction of a failed write does to the real port's writes.
 func (f *fakeItems) snapshot() func() {

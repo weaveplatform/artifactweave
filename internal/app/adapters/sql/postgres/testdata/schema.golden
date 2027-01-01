@@ -1251,6 +1251,8 @@ column release_bundle_v2_promoted_files.target_path text COLLATE "C" NOT NULL
 column release_bundle_v2_promoted_files.sha256 text NOT NULL DEFAULT ''::text
 column release_bundle_v2_promoted_files.package_type text NOT NULL DEFAULT ''::text
 column release_bundle_v2_promoted_files.placed boolean NOT NULL DEFAULT false
+column release_bundle_v2_promoted_files.moved_by_ms bigint
+column release_bundle_v2_promoted_files.overwritten boolean NOT NULL DEFAULT false
 constraint release_bundle_v2_promoted_files.release_bundle_v2_promoted_fi_repository_name_version_crea_fkey FOREIGN KEY (repository, name, version, created_ms) REFERENCES release_bundle_v2_promotions(repository, name, version, created_ms) ON DELETE CASCADE
 constraint release_bundle_v2_promoted_files.release_bundle_v2_promoted_files_pkey PRIMARY KEY (repository, name, version, created_ms, target_repository, target_path)
 index release_bundle_v2_promoted_files.release_bundle_v2_promoted_files_pkey CREATE UNIQUE INDEX release_bundle_v2_promoted_files_pkey ON release_bundle_v2_promoted_files USING btree (repository, name, version, created_ms, target_repository, target_path)
@@ -1271,6 +1273,10 @@ column release_bundle_v2_promotions.properties text
 column release_bundle_v2_promotions.key_name text NOT NULL DEFAULT ''::text
 column release_bundle_v2_promotions.service_id text NOT NULL DEFAULT ''::text
 column release_bundle_v2_promotions.created_by text COLLATE "C" NOT NULL DEFAULT ''::text
+column release_bundle_v2_promotions.overwrite_strategy text NOT NULL DEFAULT ''::text
+column release_bundle_v2_promotions.included_paths text
+column release_bundle_v2_promotions.excluded_paths text
+column release_bundle_v2_promotions.finalized_draft boolean NOT NULL DEFAULT false
 constraint release_bundle_v2_promotions.release_bundle_v2_promotions_pkey PRIMARY KEY (repository, name, version, created_ms)
 constraint release_bundle_v2_promotions.release_bundle_v2_promotions_repository_name_version_fkey FOREIGN KEY (repository, name, version) REFERENCES release_bundle_v2_versions(repository, name, version) ON DELETE CASCADE
 index release_bundle_v2_promotions.release_bundle_v2_promotions_pkey CREATE UNIQUE INDEX release_bundle_v2_promotions_pkey ON release_bundle_v2_promotions USING btree (repository, name, version, created_ms)

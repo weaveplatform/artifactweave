@@ -441,6 +441,7 @@
       "lifecycle_create_test.go",
       "lifecycle_delete_test.go",
       "lifecycle_draft_test.go",
+      "lifecycle_promotion_test.go",
       "lifecycle_query_test.go",
       "lifecycle_read_test.go",
       "lifecycle_signature_test.go",
@@ -720,6 +721,7 @@
       "delete_test.go",
       "draft_test.go",
       "foundation_test.go",
+      "promote_test.go",
       "read_test.go",
       "releases_test.go",
       "sources_test.go"

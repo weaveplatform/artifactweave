@@ -56,6 +56,7 @@ var statusParts = []statusPart{
 	pfedStatusPart,
 	accessFedStatusPart,
 	stagesStatusPart,
+	lifecyclePromotionStatusPart,
 	workersStatusPart,
 	workersCodeSamplesStatusPart,
 	workersChainsStatusPart,

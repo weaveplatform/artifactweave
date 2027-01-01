@@ -23,6 +23,10 @@
 // store write or to hold a request at a chosen point. The module deletes
 // and purges by the world's clock, which stands still until a test moves
 // it, and reads the retention from the artifacts module's storage policy.
+// The promotion suites add, through the stage, lifecycle and repository
+// APIs a user has, the global stage QA, a lifecycle of DEV, QA and the
+// release stage PROD, and the repositories assigned to them, and run the
+// promotion work on demand as they run a version's copy.
 //
 // # Outputs
 //
@@ -33,11 +37,15 @@
 // that a refusal leaves none of them, or exactly the FAILED record research
 // 47 captured. The delete suites also count the references of a version's
 // content in the blob index and run garbage collection passes, to show
-// that a deleted version's holds are what keeps its content.
+// that a deleted version's holds are what keeps its content. The promotion
+// suites assert what each target repository holds, file by file with its
+// properties, the promotion's record and rows, and the version's stage and
+// release status.
 //
 // # References
 //
 //   - api/src/lifecycle/paths-releasebundles.yaml.
+//   - api/src/lifecycle/paths-promotion.yaml.
 //   - docs/research/47-release-lifecycle.md.
 //   - Decision 0046: docs/research/decisions/0046-release-bundles-v2-and-lifecycle.md.
 //   - https://github.com/weaveplatform/artifactweave/issues/2840.
@@ -45,6 +53,7 @@
 //   - https://github.com/weaveplatform/artifactweave/issues/2842.
 //   - https://github.com/weaveplatform/artifactweave/issues/2843.
 //   - https://github.com/weaveplatform/artifactweave/issues/2844.
+//   - https://github.com/weaveplatform/artifactweave/issues/2845.
 //
 // # Status
 //
@@ -55,7 +64,9 @@
 // the properties of a version's signed statement. RB-05 (#2843): drafts,
 // their update and finalize, and filters. RB-06 (#2844): the delete, the
 // deleted list, the restore, the purge and a deleted storing repository.
-// PRO-01 adds its suites here.
+// PRO-01 (#2845): the promotion of a version to a stage, its refusals,
+// targets, overwrite strategies, move, permissions, failure and resumption,
+// the promotion of a draft, and the six promotion reads.
 //
 // # Testing
 //
@@ -99,7 +110,16 @@
 // TestAccBundleV2Latest and TestAccBundleV2NamesAndGroups. annotate_test.go:
 // TestAccBundleV2Existence, TestAccBundleV2SearchByArtifact,
 // TestAccBundleV2Tag, TestAccBundleV2Properties and
-// TestAccBundleV2ReadRights. The wiring of the module in
+// TestAccBundleV2ReadRights. promote_test.go: TestAccPromoteAnswers,
+// TestAccPromoteRefusals, TestAccPromoteTargets,
+// TestAccPromoteStagesAndReleaseStatus, TestAccPromoteConcurrent,
+// TestAccPromoteOverwriteStrategies, TestAccPromoteMove,
+// TestAccPromotionReads, TestAccPromotePermissions,
+// TestAccPromoteFailureAndResume, TestAccPromoteAfterSourceDeleted,
+// TestAccPromoteFinalizesDraft and TestAccPromoteDraftSnapshotFailure.
+// TestAccPromoteFailureAndResume and TestAccPromoteDraftSnapshotFailure
+// replace the module's BundleItems by one whose Put a test can fail. The
+// wiring of the module in
 // internal/app/modules.go is not covered here; internal/app's status and
 // permission tables send the same operations through the application's own
 // modules, and its TestAccBundleV2StoringRepositoryDeletedInApp deletes a

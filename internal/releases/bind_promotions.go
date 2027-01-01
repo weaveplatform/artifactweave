@@ -1,0 +1,50 @@
+package releases
+
+import (
+	"fmt"
+
+	"github.com/weaveplatform/artifactweave/internal/platform/work"
+	"github.com/weaveplatform/artifactweave/internal/releases/core/lifecycle"
+)
+
+// canPromote reports whether the module has what a promotion's work needs
+// beside BundleItems: the stages and the repositories assigned to them.
+func (m *Module) canPromote() bool {
+	return m.deps.Access.Stages != nil && m.deps.Repositories != nil && m.deps.BundleItems != nil
+}
+
+// promoter places the files of promotions.
+func (m *Module) promoter() lifecycle.Promoter {
+	d := m.deps
+	return lifecycle.Promoter{
+		Store: d.Store, Items: d.BundleItems, Stages: d.Access.Stages, Repositories: d.Repositories,
+		Snapshot: m.snapshotter(), Log: d.Log,
+	}
+}
+
+// promotions is the promotion service, nil without the release bundle v2
+// service, whose ports it shares, or without what canPromote asks for.
+func (m *Module) promotions() *lifecycle.Service {
+	bundles := m.bundlesV2()
+	if bundles == nil || !m.canPromote() {
+		return nil
+	}
+	d := m.deps
+	return &lifecycle.Service{
+		Store: d.Store, Items: d.BundleItems, Authority: m.authority(), Stages: d.Access.Stages,
+		Repositories: d.Repositories, Signer: m.signer(), Finalizer: bundles, Work: d.Work,
+		Promoter: m.promoter(), InstanceID: d.InstanceID, Now: d.Now,
+	}
+}
+
+// registerPromotionWork registers the handler that places a promotion's
+// files, when the module can promote.
+func (m *Module) registerPromotionWork(queue *work.Queue) error {
+	if !m.canPromote() {
+		return nil
+	}
+	if err := queue.Handle(lifecycle.PromoteKind, m.promoter().Handle); err != nil {
+		return fmt.Errorf("register release bundle v2 promotions: %w", err)
+	}
+	return nil
+}

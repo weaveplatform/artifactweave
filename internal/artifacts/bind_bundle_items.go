@@ -50,6 +50,22 @@ func (b bundleItems) Properties(ctx context.Context, repository, path string) (m
 	return props, err //nolint:wrapcheck // the item service names the item
 }
 
+func (b bundleItems) SHA256(ctx context.Context, repository, path string) (string, error) {
+	c, err := b.store.Repos().Get(ctx, repository)
+	if err != nil {
+		return "", fmt.Errorf("bundle repository %s: %w", repository, err)
+	}
+	return b.items.BundleSHA256(ctx, c, path) //nolint:wrapcheck // the item service names the item
+}
+
+func (b bundleItems) SetProperties(ctx context.Context, repository, path string, properties map[string][]string) error {
+	c, err := b.store.Repos().Get(ctx, repository)
+	if err != nil {
+		return fmt.Errorf("bundle repository %s: %w", repository, err)
+	}
+	return b.items.SetBundleProperties(ctx, c, path, properties) //nolint:wrapcheck // the item service names the item
+}
+
 func (b bundleItems) Delete(ctx context.Context, repository, path string) error {
 	c, err := b.store.Repos().Get(ctx, repository)
 	if err != nil {

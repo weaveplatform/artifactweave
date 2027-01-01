@@ -1155,6 +1155,7 @@ func NewRouter(cfg RouterConfig) http.Handler {
 	debianOps.RegisterDebianSnapshotRoutes(r)
 	artAPI.RegisterStorageRoutes(r)
 	evidenceAPI(cfg).RegisterRoutes(r)
+	lifecycleOps.RegisterRoutes(r)
 	artAPI.RegisterTrashRoutes(r)
 	artAPI.RegisterMultipartRoutes(r)
 	r.With(middleware.BodyLimit(managementLimit)).Group(accessHTTP.RegisterRoutes)
@@ -1346,8 +1347,8 @@ func NewRouter(cfg RouterConfig) http.Handler {
 		)
 		// The two operations a generated route cannot serve, the promotions by
 		// a repository path that spans segments and the multipart import, are
-		// hand-written; registerHandwrittenStubs mounts them until PRO-01 and
-		// DST-05 serve them.
+		// hand-written: LifecycleAPI.RegisterRoutes mounts the first, and
+		// registerHandwrittenStubs the second until DST-05 serves it.
 		// A create's refusal that happens while the request is bound, a
 		// body that is not JSON, answers with the captured text (research
 		// 47, "Create"); CreateBindingError leaves every other request to

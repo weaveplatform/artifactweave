@@ -55,5 +55,7 @@ func (m *Module) bundlesV2() *bundlev2.Service {
 // lifecycle is the Lifecycle partial over what the module holds. A port the
 // module was built without stays nil, and its operations answer 501.
 func (m *Module) lifecycle() *releaseshttp.LifecycleAPI {
-	return &releaseshttp.LifecycleAPI{Authority: m.authority(), Items: m.deps.BundleItems, Bundles: m.bundlesV2()}
+	return &releaseshttp.LifecycleAPI{
+		Authority: m.authority(), Items: m.deps.BundleItems, Bundles: m.bundlesV2(), Promotions: m.promotions(),
+	}
 }

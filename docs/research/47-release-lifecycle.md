@@ -501,23 +501,62 @@ answers 201, the default 200:
   `source_environment` is the previous stage.
 - `release_status` is `PRE_RELEASE` until the current stage is the release stage, then
   `RELEASED`, and `PRE_RELEASE` again after a promotion to an earlier stage.
-- The signing header is optional on promotion.
+- The signing header is optional on promotion. A name that is no key pair answers 404
+  `Key-pair <name> not found`.
+- Stage names are compared with regard to case: `dev` is not `DEV`, on the request and on the
+  read of the versions at a stage.
+- A bundle of a project goes to that project's repositories only, and a bundle of no project
+  only to repositories of no project.
+- `included_source_paths` and `excluded_source_paths` are matched against the path inside the
+  repository, without the repository, and an exclusion wins.
+- A key in `excluded_repository_keys` that is no target is ignored, and the answer echoes it.
+- `artifact_additional_properties` are echoed; a key the file already has takes the added
+  values.
+- Promotions of one version at the same time all complete: there is no refusal for a
+  promotion in progress.
+- A promotion makes a draft final before it looks at the stage, the targets and the
+  conflicts, so a draft whose promotion is then refused stays final.
+
+These refusals leave no record:
 
 | Case | Answer |
 |---|---|
+| Body that is not JSON | 400 `An error has occurred while attempting to parse the sent JSON` |
+| `operation` outside `copy` and `move` | 500 `Invalid promotion operation type: <value>` |
+| `promotion_authorization_type` outside its values | 400 ``Bad request: [`Supported value for 'promotionAuthorizationType' are: {undefined, app_trust_authorized_promotion}`]`` |
+| Version is `FAILED` | 400 `Invalid Release Bundle status: FAILED for promotion` |
+| A key both included and excluded | 400 `Invalid included repository key: <key>; not assigned to stage: <stage>` |
+| The source path patterns leave no file | 400 `Promotion needs at least 1 artifact to start -> Cannot promote with all contents excluded` |
 | Stage not in the project's lifecycle | 400 `Stage: <name> is not a part of project: <key> lifecycle` (`default` with no project) |
 | No stage | 400 `Parameter stage must be provided` |
 | Repository not assigned to the stage | 400 `Invalid included repository key: <key>; not assigned to stage: <stage>` |
 | Unknown version | 404 `Record not found, repository: release-bundles-v2, name: <name>, version: <version>` |
 | Only repositories of another package type are named or assigned | 400 `Invalid target stage: <stage>; no repositories assigned` |
+
+These leave a `FAILED` record with the text as its message. A request with `async=false` is
+answered with them; one that does not wait is answered 200 and the record then ends
+`FAILED`, except for the strategy, which is refused in both modes:
+
+| Case | Answer |
+|---|---|
+| `overwrite_strategy` outside its values | 400 `Invalid promotion overwrite strategy type was provided: <value>` |
 | Target holds other content at the path, `overwrite_strategy` absent, `disabled` or `latest` | 409 `Target artifact already exists, path: <repo>/<path>, can't be overwritten due to overwrite strategy: DISABLED` (or `LATEST`) |
+| Caller may not write a target path | 403 `No permission to write an artifact in path: <repo>/<path>` |
+| Caller may not annotate a target path that holds the file | 403 `Promotion blocked: user '<user>' lacks ANNOTATE permission on '<repo>/<path>'. Existing artifact properties would be cleared. Grant ANNOTATE permission or use an account with sufficient privileges.` |
 
 - With `overwrite_strategy: all` the target file is replaced (201). That held when the
-  replaced file had been placed by another version's promotion.
-- A target that already holds the same content is accepted (201) under every strategy. While
-  the promotion stands that file is protected like a placed one (409).
+  replaced file had been placed by another version's promotion. The replaced file gets the
+  property `promotion.overwrittenBy` with the value `<project key or default>/<name>:<version>`.
+  The earlier promotions keep their rows with the SHA-256 they placed: their details and the
+  read by path still list it.
+- A target that already holds the same content is accepted (201) under every strategy, and
+  its properties are replaced: afterwards it has the version's recorded properties and the
+  added ones only. While the promotion stands that file is protected like a placed one (409).
 - `?operation=move` copies to the new stage and removes the files the version's previous
-  promotion placed. The source repository's files are not touched.
+  promotion placed. The source repository's files are not touched. The earlier promotion's
+  record gets the status `MOVED`, in the lists and in its status read; its details list no
+  file, the read by path does not list it, and it does not count as the current stage. All
+  its files are taken, also when the source path patterns select fewer for the new stage.
 
 Reads:
 
@@ -525,17 +564,31 @@ Reads:
   first with `status`, `repository_key`, `release_bundle_name`, `release_bundle_version`,
   `environment`, `stage`, `source_environment`, `service_id`,
   `created_by`, `created`, `created_millis`, `xray_retrieval_status` (`RECEIVED`); `total`,
-  `limit` 1000, `offset`. Unknown name: 200, empty.
+  `limit` 1000, `offset`. Unknown name: 200, empty. `filter_by` is a prefix, with regard to
+  case, of the version, the stage or the creator, and a trailing `*` is accepted. `order_by`
+  takes `created`, `created_millis`, `created_by`, `environment`, `stage` and, on the list of
+  a name only, `release_bundle_version`; another value answers 400
+  ``Bad request: [`Supported values for the 'order_by' parameter include {created, created_millis, created_by, environment, stage, release_bundle_version}`]``,
+  without the last value on the list of a version. `limit` and `offset` are refused as on the
+  version lists.
 - `promotion/records/{name}/{version}/{created_millis}`: `environment`, `stage`, `created_by`,
   `created`, `created_millis`, `artifacts[]` with the target `path`, `checksum`,
-  `package_type`.
-- `promotion/statuses/{name}/{version}/{created_millis}`: `{"status":"COMPLETED"}`; unknown:
-  404 `No audit record was found`.
+  `package_type`. It takes no window, and a `FAILED` promotion lists no file. Unknown: 404
+  `Promotion record not found, repository: <repository>, name: <name>, version: <version>, created: <millis>`.
+- `promotion/statuses/{name}/{version}/{created_millis}`: `{"status":"COMPLETED"}`, and
+  `{"status":"FAILED","messages":[{"text":"<message>"}]}` for a failed one; unknown: 404
+  `No audit record was found`; unknown version: 404
+  `Record not found, repository: <repository>, name: <name>, version: <version>`.
+- On both of those a `created` that is not a number answers 404 `Not Found`.
 - `promotion/release-bundles-by-environment/{stage}` and `promotion/{repository path}`: an
   object with `promotions[]` (the reference describes an array), each entry holding
   `repository_key`, `release_bundle_name`, `release_bundle_version`, `environment`, `stage`,
   `created`, `created_millis`, `created_by` and `project_key` (`default` for a global
-  bundle), and `offset` equal to the number of entries returned; no `total` or `limit`.
+  bundle), and `offset` equal to the request's offset plus the number of entries returned; no
+  `total` or `limit`. A `limit` of 0 or less answers 400
+  ``Bad request: [`limit must be a positive number`]``. An unknown stage, and a path that is
+  unknown, a folder or a repository, answer 200 with no entry. A caller without Read on a
+  bundle does not get its entries, but JFrog's `offset` still counts them.
 
 ### Protection of promoted files
 
@@ -598,7 +651,8 @@ are in [46-evidence.md](46-evidence.md#storage-and-generated-evidence).
   that project's lifecycle, the built-in ones included.
 - Rename answers 200 `{"name":"<new>"}`; update answers 200 with the stage; delete 204.
 - A repository takes a stage through its `environments` field; an unknown one answers 400
-  `Undefined environment '<name>' in the project '<key>'`.
+  `Undefined environment '<name>' in the project '<key>'`. A repository of no project takes
+  global stages only, and `<key>` is `default` there (decision 0013).
 
 | Case | Answer |
 |---|---|
@@ -747,8 +801,18 @@ pages are `https://docs.jfrog.com/governance/reference/<page>.md`.
 **Documented**, `https://docs.jfrog.com/administration/docs/permissions`: the release bundle
 actions of a permission target are Read, Annotate, Create, Delete, Distribute, Manage Xray
 Data and Manage. There is no Promote action, although the promotion pages name one, and
-**Captured** `include=permissions` returns a `promote` member ("Reads"). Decision 79 settles
-what promoting needs.
+**Captured** `include=permissions` returns a `promote` member ("Reads"), which is true
+exactly when `distribute` is.
+
+**Captured**, on JFrog 7.184.0. Promoting needs Read and Distribute on the release bundle,
+not Create, both asked before the version is looked up: without Read 403
+`No permission to read a Release Bundle in path: <repository>/<name>`, without Distribute 403
+`No permission to distribute a Release Bundle in path: <repository>/<name>`. Each target path
+needs write and annotate (the two 403 texts are under "Promotion"), and replacing other
+content at one needs delete as well: 403
+`No permission to overwrite an artifact in path: <repository>/<path>`. Deleting a promotion
+needs Delete on the bundle. The owner replaced decision 79 with these rules, and added that a
+rollback needs Read, Distribute and Delete on the bundle.
 
 **Client.** `deletePromotion` and `getBundleVersionExistence` have no page, so no documented
 sentence: github.com/jfrog/jfrog-client-go `lifecycle/services/delete.go` and
@@ -913,7 +977,7 @@ Terraform: `artifactory_release_bundle_v2`, `artifactory_release_bundle_v2_promo
 | 76 | No qualification record: each task carries its proof in CI |
 | 77 | A promotion record omits `xray_retrieval_status` until P26; `promotion_authorization_type: app_trust_authorized_promotion` is refused with 400 naming P25 |
 | 78 | A path supplied by two sources is resolved as captured: the later-deployed file by default, 400 and a FAILED version with `conflict_resolution=manual` |
-| 79 | Promoting, rolling back and deleting a promotion need Read and Create on the release bundle, and deploy permission on each target path |
+| 79 | Promoting needs Read and Distribute on the release bundle, write and annotate on each target path, and delete on a target path to replace other content; rolling back needs Read, Distribute and Delete on the bundle, and deleting a promotion needs Delete on it (replaced after the capture on JFrog 7.184.0) |
 | 80 | A version delete that carries distribution rules removes the version from the matching edges and keeps the source's version **[I]** |
 | 81 | A deleted version is kept for the trash can's retention period, then purged **[I]** |
 | 82 | The five Distribution v1 key operations decision 0023 gave to P24 are not planned |
@@ -983,7 +1047,6 @@ come with the DST tickets that build them, and distribution evidence with DST-02
 | Retention of a deleted version | A deleted version is kept for the trash can's retention period (`TrashRetentionDays`, default 14), whether or not the trash can is enabled, then purged (decision 81). A pass every hour purges what is due, so a version goes within an hour of its retention running out, and a retention of zero purges at the next pass. A purged version answers the captured 404 to a restore, and its content is collected when nothing else refers to it. | [I] | [RB-06](https://github.com/weaveplatform/artifactweave/issues/2844) |
 | Known path, method it does not take | A known `/lifecycle` path sent a method it does not take answers the 404 `404 page not found` an unknown path does ("Reads"), not 405. | [I] | [FND-01](https://github.com/weaveplatform/artifactweave/issues/2833) |
 | Project of a `repository_key` | A request's project is its `project` parameter. It is never derived from `repository_key`, since a project key may hold a hyphen; a handler that needs the repository's project reads it from the repository. | [I] | [FND-01](https://github.com/weaveplatform/artifactweave/issues/2833) |
-| Permission to promote | Promoting, rolling a promotion back and deleting one need Read and the permission to create the bundle on its storing repository; the service adds Write on each target path. JFrog's createpromotion page names a "Promote" permission that no permission target or role has, so the owner decided it (decision 79). | [I] | [FND-02](https://github.com/weaveplatform/artifactweave/issues/2834) |
 | Class of a federated storing repository | A bundle's permissions are asked of its storing repository as a local repository, whatever its class: a federated storing repository is judged as a local one, so a target on any local repository covers it. | [I] | [FND-02](https://github.com/weaveplatform/artifactweave/issues/2834) |
 | Settings of the global storing repository | `release-bundles-v2`, created on first use, takes the settings captured for a project's: local, `releasebundles`, layout `simple-default`, not indexed by Xray; it has no project and no environment. | [I] | [FND-03](https://github.com/weaveplatform/artifactweave/issues/2835) |
 | First use of a storing repository by several callers | The storing repository is created in a transaction of its own, before the caller opens one. A caller whose create finds the key taken reads the winner's repository in a new transaction and uses it. | [I] | [FND-03](https://github.com/weaveplatform/artifactweave/issues/2835) |
@@ -1045,3 +1108,13 @@ come with the DST tickets that build them, and distribution evidence with DST-02
 | Caller of a delete and of a restore | Delete, and Create for a restore, are asked on the bundle before anything is looked up, and again inside the transaction, so a caller without the permission is refused with 403 for a version that is there and for one that is not alike. Both also need Read, as every operation on a bundle does. | [I] | [RB-06](https://github.com/weaveplatform/artifactweave/issues/2844) |
 | Restore that is interrupted | A restore records the version `STARTED`, puts its statement and documents back, copies its files as a create does and answers when the version is `COMPLETED`. The deleted version and its holds go in the transaction that completes it. If the request ends before that, the queue finishes the copy, and until then the version reads `STARTED` and is still listed as deleted. Content that was lost all the same fails the version as it fails a create. | [I] | [RB-06](https://github.com/weaveplatform/artifactweave/issues/2844) |
 | Deleted storing repository | Deleting a storing repository forgets, in the same transaction, its versions with their files, promotions and promoted-file rows and its deleted versions, whose holds are released. A file one of its promotions placed in another repository stays there, unprotected (ruling R38). A storing repository made again under the key starts empty. | [I] | [RB-06](https://github.com/weaveplatform/artifactweave/issues/2844) |
+| Promotion: refusals not captured | `operation` outside `copy` and `move` answers 400 with JFrog's text, where JFrog answers 500. A version that is `STARTED` or `DELETING` answers the 400 captured for `FAILED`, with its own status. `promotion_authorization_type: app_trust_authorized_promotion` answers 400 `AppTrust authorized promotions are not supported yet (planned for P25)` (decision 77). The signing key is checked before the stage, and a key of a type that cannot sign answers as on a create. | [I] | [PRO-01](https://github.com/weaveplatform/artifactweave/issues/2845) |
+| Promotion: targets | Repositories of package type `releasebundles` and `buildinfo` are never targets. A target repository that is gone when the files are placed fails the promotion with `Target repository <key> does not exist`. The rights on the target paths and the content there are looked at file by file in the order of the statement, and for each file repository by repository in the order of the keys, by the request and by the work alike, so the first refusal is the same in both. | [I] | [PRO-01](https://github.com/weaveplatform/artifactweave/issues/2845) |
+| Promotion: rights on a target path | Write and annotate are asked on every target path, also one that holds nothing, by the owner's replacement of decision 79; the capture left the empty path unsettled. They are asked of the caller when the request is made, in both modes, and the work that places the files asks nobody. | [I] | [PRO-01](https://github.com/weaveplatform/artifactweave/issues/2845) |
+| Promotion: same content at a target | The file is listed by the promotion as not placed, so that it outlives the promotion, unless a live promotion that placed it still holds it. | [I] | [PRO-01](https://github.com/weaveplatform/artifactweave/issues/2845) |
+| Promotion: failure | A promotion whose work fails for good ends `FAILED` with the cause as its message; its rows are dropped and the files it placed removed, the version's stage stays, and content an `all` replacement overwrote is not put back. A failure no retry clears (other content at a target, content the blob store no longer holds, a target that refuses the file) fails it at once; any other failure fails it after the last attempt of the work queue. A request that waits is answered 409 with the first message of a promotion that failed in the work, and a server error while the queue goes on when the work met a fault. | [I] | [PRO-01](https://github.com/weaveplatform/artifactweave/issues/2845) |
+| Promotion: move without an earlier promotion | A move of a version that has no `COMPLETED` promotion is a copy. | [I] | [PRO-01](https://github.com/weaveplatform/artifactweave/issues/2845) |
+| Promotion of a draft | The work of the promotion runs the copy of the draft's files itself, so a request that waits does not depend on the queue. A copy that fails leaves the version `FAILED`, fails the promotion with the version's message and places nothing. A version another request is still creating is refused as `STARTED`. The promotion's record names the key pair that signed the statement: the request's, or else the draft's own. | [I] | [PRO-01](https://github.com/weaveplatform/artifactweave/issues/2845) |
+| Promotion: creation time | Two promotions of one version in the same millisecond get creation times one millisecond apart, since the time names the record. | [I] | [PRO-01](https://github.com/weaveplatform/artifactweave/issues/2845) |
+| Promotion lists: what was not captured | An unknown version answers 200 with an empty list, as an unknown name does. `include` takes a comma separated list, of which `messages` adds the messages of a promotion that has any. | [I] | [PRO-01](https://github.com/weaveplatform/artifactweave/issues/2845) |
+| Reads that name no bundle | `promotion/release-bundles-by-environment/{stage}` and `promotion/{repository path}` take a `limit` of 1000 when none is sent and refuse none as too large. Their `offset` counts only entries the caller may read, where JFrog's also counts hidden ones and so tells how many there are. On the read by stage `order_by` is accepted and not read, and `order_asc` orders by the promotion's time. A path whose first segment is `records`, `statuses`, `rollback` or `release-bundles-by-environment` and that is none of those operations answers the router's 404, since no repository can be told from the word. | [I] | [PRO-01](https://github.com/weaveplatform/artifactweave/issues/2845) |

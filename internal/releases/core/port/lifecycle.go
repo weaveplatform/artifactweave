@@ -152,17 +152,20 @@ type VersionFileStore interface {
 }
 
 // OrderEnvironment orders a promotion list by stage. A promotion list
-// takes it, OrderCreated and OrderCreatedBy. Each sorts descending unless
-// the query asks for ascending, and ties fall back on the creation time, in
-// the same direction, and then on the version.
+// takes it, OrderCreated, OrderCreatedBy and OrderVersion. Each sorts
+// descending unless the query asks for ascending, and ties fall back on the
+// creation time, in the same direction, and then on the version.
 const OrderEnvironment = "environment"
 
 // PromotionQuery selects and orders the promotions of one bundle name.
 type PromotionQuery struct {
 	Repository, Name string // required
 	Version, Stage   string
-	OrderBy          string // OrderCreated when empty
-	Asc              bool
+	// Prefix keeps the promotions whose version, stage or creator starts
+	// with it, with regard to case, as captured.
+	Prefix  string
+	OrderBy string // OrderCreated when empty
+	Asc     bool
 	Window
 }
 
@@ -176,7 +179,7 @@ func (q PromotionQuery) Normalize() (PromotionQuery, error) {
 	switch q.OrderBy {
 	case "":
 		q.OrderBy = OrderCreated
-	case OrderCreated, OrderCreatedBy, OrderEnvironment:
+	case OrderCreated, OrderCreatedBy, OrderEnvironment, OrderVersion:
 	default:
 		return q, fmt.Errorf("promotion list order %q: %w", q.OrderBy, kernel.ErrInvalid)
 	}
@@ -211,13 +214,30 @@ type PromotionStore interface {
 	// given twice, and then nothing is added.
 	AddFiles(ctx context.Context, k model.VersionKey, created time.Time, files []model.PromotedFile) error
 	// Files returns one window of the promotion's files by repository and
-	// path, and how many it has; kernel.ErrNotFound when the promotion does
-	// not exist.
+	// path, and how many it has, the files a move took or a later promotion
+	// replaced included, each with its mark; kernel.ErrNotFound when the
+	// promotion does not exist.
 	Files(ctx context.Context, k model.VersionKey, created time.Time, w Window) ([]model.PromotedFile, int, error)
 	// Protecting returns, newest first, every promotion that has a file at
-	// path of repository, whatever its status and whether it placed the
-	// file or found it there; the caller filters by status.
+	// path of repository that no move took, whatever its status and whether
+	// it placed the file or found it there; the caller filters by status.
 	Protecting(ctx context.Context, repository, path string) ([]model.Promotion, error)
+	// At returns, newest first, every promotion that lists path of
+	// repository with the file it lists there, marked or not: what decides
+	// whether a file at the path is one promotion's to remove or replace.
+	At(ctx context.Context, repository, path string) ([]model.PromotionFile, error)
+	// DropFiles forgets every file of the promotion and keeps its record:
+	// what a promotion that failed lists. kernel.ErrNotFound when the
+	// promotion does not exist.
+	DropFiles(ctx context.Context, k model.VersionKey, created time.Time) error
+	// MarkMoved records that the move of the promotion created at by took
+	// every file of the promotion that no move had taken before;
+	// kernel.ErrNotFound when the promotion does not exist.
+	MarkMoved(ctx context.Context, k model.VersionKey, created, by time.Time) error
+	// MarkOverwritten records, on every other promotion's file at path of
+	// repository that no move took, that the promotion k created at created
+	// replaced the content there.
+	MarkOverwritten(ctx context.Context, repository, path string, k model.VersionKey, created time.Time) error
 	// ByStage returns one window of the promotions to stage in the storing
 	// repository, newest first, and how many there are; the caller reduces
 	// them to one per version.

@@ -393,3 +393,62 @@ Feature: Release bundle v2 versions
     And the server answered 200 to DELETE "/lifecycle/api/v2/release_bundle/records/gone/1.0.0" since the last command
     When I GET "/lifecycle/api/v2/release_bundle/statuses/gone/1.0.0" as admin until the response status is 404
     Then the response status is 404
+
+  Scenario: jf release-bundle-promote places a version's files in the repositories of a stage
+    Given I PUT "/artifactory/api/repositories/rb2-dev" as admin with body:
+      """
+      {"rclass": "local", "packageType": "generic", "environments": ["DEV"]}
+      """
+    And I PUT "/artifactory/api/repositories/rb2-prod" as admin with body:
+      """
+      {"rclass": "local", "packageType": "generic", "environments": ["PROD"]}
+      """
+    And a file "promote-spec.json" with content:
+      """
+      {"files": [{"pattern": "rb2-local/app/*.txt"}]}
+      """
+    When I run jf "release-bundle-create app 1.0.0 --spec {dir}/promote-spec.json --signing-key rb2-signer --sync=true --url {platform} --user admin --password {password}"
+    Then the command succeeds
+    # With --sync the CLI sends async=false and accepts only 201.
+    When I run jf "release-bundle-promote app 1.0.0 DEV --signing-key rb2-signer --sync=true --url {platform} --user admin --password {password}"
+    Then the command succeeds
+    And the server answered 201 to POST "/lifecycle/api/v2/promotion/records/app/1.0.0" since the last command
+    And the server answered no request with 500 since the last command
+    When I GET "/artifactory/rb2-dev/app/a.txt" as admin
+    Then the response status is 200
+    And the response body is "a"
+    When I GET "/artifactory/rb2-dev/app/b.txt" as admin
+    Then the response status is 200
+    And the response body is "b"
+    When I GET "/lifecycle/api/v2/promotion/records/app/1.0.0" as admin
+    Then the response status is 200
+    And the JSON field "promotions" has 1 entries
+    And the JSON field "promotions.0.status" equals "COMPLETED"
+    And the JSON field "promotions.0.stage" equals "DEV"
+    And the JSON field "promotions.0.created_by" equals "admin"
+    When I GET "/lifecycle/api/v2/release_bundle/records/app" as admin
+    Then the response status is 200
+    And the JSON field "release_bundles.0.current_stage" equals "DEV"
+    And the JSON field "release_bundles.0.release_status" equals "PRE_RELEASE"
+    # Without --sync=true the CLI accepts the 200 of a promotion that is not
+    # waited for; the version is released once its files are at the release
+    # stage.
+    When I run jf "release-bundle-promote app 1.0.0 PROD --signing-key rb2-signer --sync=false --url {platform} --user admin --password {password}"
+    Then the command succeeds
+    And the server answered 200 to POST "/lifecycle/api/v2/promotion/records/app/1.0.0" since the last command
+    When I GET "/lifecycle/api/v2/promotion/release-bundles-by-environment/PROD" as admin until the JSON field "promotions" has 1 entries
+    Then the response status is 200
+    And the JSON field "promotions.0.release_bundle_name" equals "app"
+    When I GET "/artifactory/rb2-prod/app/a.txt" as admin
+    Then the response status is 200
+    And the response body is "a"
+    When I GET "/lifecycle/api/v2/release_bundle/records/app" as admin
+    Then the response status is 200
+    And the JSON field "release_bundles.0.release_status" equals "RELEASED"
+    # A stage outside the lifecycle is refused, and the CLI reports it.
+    When I run jf "release-bundle-promote app 1.0.0 NOPE --signing-key rb2-signer --sync=true --url {platform} --user admin --password {password}"
+    Then the command fails
+    And the server answered 400 to POST "/lifecycle/api/v2/promotion/records/app/1.0.0" since the last command
+    When I GET "/lifecycle/api/v2/promotion/records/app/1.0.0" as admin
+    Then the response status is 200
+    And the JSON field "promotions" has 2 entries

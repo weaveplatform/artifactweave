@@ -2937,7 +2937,7 @@
     "state": "stub: 501",
     "contract": "Deletes one promotion record, removes the files it placed and lifts their protection. A file that was at the target with the same content before the promotion stays. Files a `move` removed from an earlier stage are not put back. Needs Read and Create on the release bundle and deploy permission on every target path. Not implemented; answers 501.",
     "handler": "internal/platform/gen/lifecycle/unimplemented.gen.go",
-    "review_family": "content-and-configuration",
+    "review_family": "release-bundle-v2-promotions",
     "effects": "no operation effect; middleware still authenticates/admit-limits",
     "retry": "501 is not transient; do not retry until support changes; intended natural on path:name, path:version, path:created, query:project, query:repository_key",
     "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
@@ -14857,151 +14857,235 @@
   },
   {
     "route": "GET /lifecycle/api/v2/promotion/*",
-    "state": "stub: 501",
-    "handler": "internal/app/router.go: handwrittenStub",
-    "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes",
+    "state": "partial: mounted handwritten dispatch; may refuse unsupported paths or modes",
+    "handler": "internal/app/router.go: internal/releases/adapters/http.LifecycleAPI.GetPromotionsByArtifact-fm",
+    "review_family": "release-bundle-v2-promotions",
+    "effects": "read; downloads may update cache, usage statistics or remote-fetch state",
+    "retry": "bounded read retry with deadline/backoff and Retry-After; do not send Idempotency-Key",
     "admission": "shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
-    "pagination_execution": "schema-only; no collection query executes",
+    "pagination_execution": "promote: one transaction that rechecks the caller, locks the version, checks every target path and records the promotion with its work item, then the files placed in transactions of 100, each under the version's lock, the last one completing the promotion and writing the version's stage; lists of a name or a version: filter and order in SQL with OFFSET and LIMIT plus a COUNT; record: one promotion and its placed files; status: one promotion; by stage: the version list's own filter, order and window, the caller's permissions deciding the window; by artifact: the promotions that list one path, read through its index, then permission and window in Go",
     "evidence": [
-      "internal/app/router.go: handwrittenStub",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/releases/adapters/http/lifecycle_promotion.go",
+      "internal/releases/core/lifecycle/service.go",
+      "internal/releases/core/lifecycle/promoter.go",
+      "internal/releases/core/lifecycle/reads.go",
+      "internal/releases/adapters/sql/lifecycle.go",
+      "internal/releases/adapters/storetest/lifecycle.go",
+      "test/server/releases/promote_test.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
     "route": "GET /lifecycle/api/v2/promotion/records/{name}",
     "spec": "lifecycle.openapi.yaml",
     "operation_id": "getPromotions",
-    "state": "stub: 501",
-    "contract": "Lists the promotion records of every version under one name, newest first. A name with no promotion answers an empty list. Needs Read on the release bundle. Not implemented; answers 501.",
-    "handler": "internal/platform/gen/lifecycle/unimplemented.gen.go",
-    "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended safe",
+    "state": "implemented",
+    "contract": "Lists the promotion records of every version under one name, newest first. A name with no promotion answers an empty list. Needs Read on the release bundle.",
+    "handler": "internal/releases/adapters/http/lifecycle_promotion.go: LifecycleAPI.GetPromotions",
+    "direct_calls": [
+      "a.promotions",
+      "a.scope",
+      "lifecyclegen.GetPromotions200JSONResponse"
+    ],
+    "review_family": "release-bundle-v2-promotions",
+    "effects": "read; downloads may update cache, usage statistics or remote-fetch state",
+    "retry": "safe: bounded read retry with deadline/backoff and Retry-After; do not send Idempotency-Key",
     "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
     "declared_page_controls": [
-      "query limit: Optional query parameter. The largest number of records to return. Defaults to 1000.",
+      "query limit: Optional query parameter. The largest number of records to return. Defaults to 1000; a value below 1 or above 1000 is refused.",
       "query offset: Optional query parameter. The number of entries to skip. Defaults to 0."
     ],
     "response_collections": [
       "200 application/json.promotions[]"
     ],
-    "pagination_execution": "schema-only; no collection query executes; declared offset",
+    "pagination_execution": "offset (position offset, size limit, next link); release-bundle-v2-promotions: promote: one transaction that rechecks the caller, locks the version, checks every target path and records the promotion with its work item, then the files placed in transactions of 100, each under the version's lock, the last one completing the promotion and writing the version's stage; lists of a name or a version: filter and order in SQL with OFFSET and LIMIT plus a COUNT; record: one promotion and its placed files; status: one promotion; by stage: the version list's own filter, order and window, the caller's permissions deciding the window; by artifact: the promotions that list one path, read through its index, then permission and window in Go",
     "evidence": [
-      "internal/platform/gen/lifecycle/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/releases/adapters/http/lifecycle_promotion.go",
+      "internal/releases/core/lifecycle/service.go",
+      "internal/releases/core/lifecycle/promoter.go",
+      "internal/releases/core/lifecycle/reads.go",
+      "internal/releases/adapters/sql/lifecycle.go",
+      "internal/releases/adapters/storetest/lifecycle.go",
+      "test/server/releases/promote_test.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
     "route": "GET /lifecycle/api/v2/promotion/records/{name}/{version}",
     "spec": "lifecycle.openapi.yaml",
     "operation_id": "getPromotionsByVersion",
-    "state": "stub: 501",
-    "contract": "Lists the promotion records of one version, newest first. Needs Read on the release bundle. Not implemented; answers 501.",
-    "handler": "internal/platform/gen/lifecycle/unimplemented.gen.go",
-    "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended safe",
+    "state": "implemented",
+    "contract": "Lists the promotion records of one version, newest first. A version with no promotion, recorded or not, answers an empty list. Needs Read on the release bundle.",
+    "handler": "internal/releases/adapters/http/lifecycle_promotion.go: LifecycleAPI.GetPromotionsByVersion",
+    "direct_calls": [
+      "a.promotions",
+      "a.scope",
+      "lifecyclegen.GetPromotionsByVersion200JSONResponse"
+    ],
+    "review_family": "release-bundle-v2-promotions",
+    "effects": "read; downloads may update cache, usage statistics or remote-fetch state",
+    "retry": "safe: bounded read retry with deadline/backoff and Retry-After; do not send Idempotency-Key",
     "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
     "declared_page_controls": [
-      "query limit: Optional query parameter. The largest number of records to return. Defaults to 1000.",
+      "query limit: Optional query parameter. The largest number of records to return. Defaults to 1000; a value below 1 or above 1000 is refused.",
       "query offset: Optional query parameter. The number of entries to skip. Defaults to 0."
     ],
     "response_collections": [
       "200 application/json.promotions[]"
     ],
-    "pagination_execution": "schema-only; no collection query executes; declared offset",
+    "pagination_execution": "offset (position offset, size limit, next link); release-bundle-v2-promotions: promote: one transaction that rechecks the caller, locks the version, checks every target path and records the promotion with its work item, then the files placed in transactions of 100, each under the version's lock, the last one completing the promotion and writing the version's stage; lists of a name or a version: filter and order in SQL with OFFSET and LIMIT plus a COUNT; record: one promotion and its placed files; status: one promotion; by stage: the version list's own filter, order and window, the caller's permissions deciding the window; by artifact: the promotions that list one path, read through its index, then permission and window in Go",
     "evidence": [
-      "internal/platform/gen/lifecycle/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/releases/adapters/http/lifecycle_promotion.go",
+      "internal/releases/core/lifecycle/service.go",
+      "internal/releases/core/lifecycle/promoter.go",
+      "internal/releases/core/lifecycle/reads.go",
+      "internal/releases/adapters/sql/lifecycle.go",
+      "internal/releases/adapters/storetest/lifecycle.go",
+      "test/server/releases/promote_test.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
     "route": "GET /lifecycle/api/v2/promotion/records/{name}/{version}/{created}",
     "spec": "lifecycle.openapi.yaml",
     "operation_id": "getPromotionDetails",
-    "state": "stub: 501",
-    "contract": "Returns one promotion and the target path of each file it placed. Needs Read on the release bundle. Not implemented; answers 501.",
-    "handler": "internal/platform/gen/lifecycle/unimplemented.gen.go",
-    "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended safe",
+    "state": "implemented",
+    "contract": "Returns one promotion and the target path of each file it lists. It takes no window. Needs Read on the release bundle.",
+    "handler": "internal/releases/adapters/http/lifecycle_promotion.go: LifecycleAPI.GetPromotionDetails",
+    "direct_calls": [
+      "a.Promotions.PromotedFiles",
+      "a.promotionOf",
+      "a.scope",
+      "httpkit.PtrTo",
+      "p.Created.UTC",
+      "p.Created.UTC().Format",
+      "p.Created.UnixMilli"
+    ],
+    "review_family": "release-bundle-v2-promotions",
+    "effects": "read; downloads may update cache, usage statistics or remote-fetch state",
+    "retry": "safe: bounded read retry with deadline/backoff and Retry-After; do not send Idempotency-Key",
     "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
     "response_collections": [
       "200 application/json.artifacts[]"
     ],
-    "pagination_execution": "schema-only; no collection query executes",
+    "pagination_execution": "not a collection",
     "evidence": [
-      "internal/platform/gen/lifecycle/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/releases/adapters/http/lifecycle_promotion.go",
+      "internal/releases/core/lifecycle/service.go",
+      "internal/releases/core/lifecycle/promoter.go",
+      "internal/releases/core/lifecycle/reads.go",
+      "internal/releases/adapters/sql/lifecycle.go",
+      "internal/releases/adapters/storetest/lifecycle.go",
+      "test/server/releases/promote_test.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
     "route": "GET /lifecycle/api/v2/promotion/release-bundles-by-environment/{environment}",
     "spec": "lifecycle.openapi.yaml",
     "operation_id": "getBundlesByEnvironment",
-    "state": "stub: 501",
-    "contract": "Lists the versions whose latest promotion is to the stage, leaving out those the caller may not read. The answer is an object whose `promotions` holds the entries and whose `offset` is the number of them, with no `total` or `limit`, as captured (research 47, \"Promotion\"); the reference documents a bare array. Not implemented; answers 501.",
-    "handler": "internal/platform/gen/lifecycle/unimplemented.gen.go",
-    "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended safe",
+    "state": "implemented",
+    "contract": "Lists the versions whose current stage is the stage, each with the promotion that put it there, newest first. The answer is an object whose `promotions` holds the entries, with `offset` and no `total` or `limit`, as captured (research 47, \"Promotion\"); the reference documents a bare array. No signed-in caller is refused; the versions the caller may not read are left out before the page is cut. The stage's name is compared with regard to case, and a stage no version is at answers an empty list.",
+    "handler": "internal/releases/adapters/http/lifecycle_promotion.go: LifecycleAPI.GetBundlesByEnvironment",
+    "direct_calls": [
+      "a.Promotions.ByStage",
+      "a.scope",
+      "httpkit.Deref",
+      "httpkit.PtrTo",
+      "kernel.RequireAuthenticated",
+      "pr.Created.UTC",
+      "pr.Created.UTC().Format",
+      "pr.Created.UnixMilli"
+    ],
+    "review_family": "release-bundle-v2-promotions",
+    "effects": "read; downloads may update cache, usage statistics or remote-fetch state",
+    "retry": "safe: bounded read retry with deadline/backoff and Retry-After; do not send Idempotency-Key",
     "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
     "declared_page_controls": [
-      "query limit: Optional query parameter. The largest number of entries to return."
+      "query limit: Optional query parameter. The largest number of entries to return. Defaults to 1000; a value below 1 is refused.",
+      "query offset: Optional query parameter. The number of entries to skip. Defaults to 0."
     ],
     "response_collections": [
       "200 application/json.promotions[]"
     ],
-    "pagination_execution": "schema-only; no collection query executes; declared complete",
+    "pagination_execution": "offset (position offset, size limit, next link); release-bundle-v2-promotions: promote: one transaction that rechecks the caller, locks the version, checks every target path and records the promotion with its work item, then the files placed in transactions of 100, each under the version's lock, the last one completing the promotion and writing the version's stage; lists of a name or a version: filter and order in SQL with OFFSET and LIMIT plus a COUNT; record: one promotion and its placed files; status: one promotion; by stage: the version list's own filter, order and window, the caller's permissions deciding the window; by artifact: the promotions that list one path, read through its index, then permission and window in Go",
     "evidence": [
-      "internal/platform/gen/lifecycle/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/releases/adapters/http/lifecycle_promotion.go",
+      "internal/releases/core/lifecycle/service.go",
+      "internal/releases/core/lifecycle/promoter.go",
+      "internal/releases/core/lifecycle/reads.go",
+      "internal/releases/adapters/sql/lifecycle.go",
+      "internal/releases/adapters/storetest/lifecycle.go",
+      "test/server/releases/promote_test.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
     "route": "GET /lifecycle/api/v2/promotion/statuses/{name}/{version}/{created}",
     "spec": "lifecycle.openapi.yaml",
     "operation_id": "getPromotionStatus",
-    "state": "stub: 501",
-    "contract": "Returns the promotion's status, and what it reported when it failed. Needs Read on the release bundle. Not implemented; answers 501.",
-    "handler": "internal/platform/gen/lifecycle/unimplemented.gen.go",
-    "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended safe",
+    "state": "implemented",
+    "contract": "Returns the promotion's status, and what it reported when it failed. Needs Read on the release bundle.",
+    "handler": "internal/releases/adapters/http/lifecycle_promotion.go: LifecycleAPI.GetPromotionStatus",
+    "direct_calls": [
+      "a.promotionOf",
+      "a.scope",
+      "lifecyclegen.GetPromotionStatus200JSONResponse"
+    ],
+    "review_family": "release-bundle-v2-promotions",
+    "effects": "read; downloads may update cache, usage statistics or remote-fetch state",
+    "retry": "safe: bounded read retry with deadline/backoff and Retry-After; do not send Idempotency-Key",
     "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
     "response_collections": [
       "200 application/json.messages[]"
     ],
-    "pagination_execution": "schema-only; no collection query executes",
+    "pagination_execution": "not a collection",
     "evidence": [
-      "internal/platform/gen/lifecycle/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/releases/adapters/http/lifecycle_promotion.go",
+      "internal/releases/core/lifecycle/service.go",
+      "internal/releases/core/lifecycle/promoter.go",
+      "internal/releases/core/lifecycle/reads.go",
+      "internal/releases/adapters/sql/lifecycle.go",
+      "internal/releases/adapters/storetest/lifecycle.go",
+      "test/server/releases/promote_test.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
     "route": "GET /lifecycle/api/v2/promotion/{repositoryPath}",
     "spec": "lifecycle.openapi.yaml",
     "operation_id": "getPromotionsByArtifact",
-    "state": "stub: 501",
-    "contract": "Lists the promotions that placed a file at a repository path. The answer holds `promotions` and `offset`, the number of entries returned, with no `total` or `limit`, as captured (research 47, \"Promotion\"); the reference documents `promotions` with `total`. Needs Read on each release bundle; others are left out. Not implemented; answers 501.",
-    "handler": "internal/app/router.go: handwrittenStub",
-    "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended safe",
+    "state": "partial: native dispatch; supported modes follow the contract",
+    "contract": "Lists the promotions that list a file at a repository path, newest first. The answer holds `promotions` and `offset`, with no `total` or `limit`, as captured (research 47, \"Promotion\"); the reference documents `promotions` with `total`. No signed-in caller is refused; the promotions of a release bundle the caller may not read are left out before the page is cut. A path no promotion lists answers an empty list.",
+    "handler": "internal/app/router.go: NewRouter -\u003e protocol/handwritten route",
+    "review_family": "release-bundle-v2-promotions",
+    "effects": "read; downloads may update cache, usage statistics or remote-fetch state",
+    "retry": "safe: bounded read retry with deadline/backoff and Retry-After; do not send Idempotency-Key",
     "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
     "declared_page_controls": [
-      "query limit: Optional query parameter. The largest number of entries to return.",
+      "query limit: Optional query parameter. The largest number of entries to return. Defaults to 1000; a value below 1 is refused.",
       "query offset: Optional query parameter. The number of entries to skip. Defaults to 0."
     ],
     "response_collections": [
       "200 application/json.promotions[]"
     ],
-    "pagination_execution": "schema-only; no collection query executes; declared offset",
+    "pagination_execution": "offset (position offset, size limit, next link); release-bundle-v2-promotions: promote: one transaction that rechecks the caller, locks the version, checks every target path and records the promotion with its work item, then the files placed in transactions of 100, each under the version's lock, the last one completing the promotion and writing the version's stage; lists of a name or a version: filter and order in SQL with OFFSET and LIMIT plus a COUNT; record: one promotion and its placed files; status: one promotion; by stage: the version list's own filter, order and window, the caller's permissions deciding the window; by artifact: the promotions that list one path, read through its index, then permission and window in Go",
     "evidence": [
-      "internal/app/router.go: handwrittenStub",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/releases/adapters/http/lifecycle_promotion.go",
+      "internal/releases/core/lifecycle/service.go",
+      "internal/releases/core/lifecycle/promoter.go",
+      "internal/releases/core/lifecycle/reads.go",
+      "internal/releases/adapters/sql/lifecycle.go",
+      "internal/releases/adapters/storetest/lifecycle.go",
+      "test/server/releases/promote_test.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
@@ -26433,12 +26517,19 @@
     "route": "POST /lifecycle/api/v2/promotion/records/{name}/{version}",
     "spec": "lifecycle.openapi.yaml",
     "operation_id": "createPromotion",
-    "state": "stub: 501",
-    "contract": "Copies the version's files into the repositories assigned to a stage and records the promotion. Stage order is not enforced, and promoting to one stage again adds a record. Promoting a draft finalizes it first. Needs Read and Create on the release bundle and deploy permission on every target path. Not implemented; answers 501.",
-    "handler": "internal/platform/gen/lifecycle/unimplemented.gen.go",
-    "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended key",
+    "state": "implemented",
+    "contract": "Copies the version's files into the repositories assigned to a stage and records the promotion. Stage order is not enforced, and promoting to one stage again adds a record. Promoting a draft finalizes it first, also when the promotion is then refused. Needs Read and distribute on the release bundle, write and annotate on every target path, and delete on a path whose other content is replaced. Not idempotent. A request that does not wait is answered 200 once the promotion is recorded; a target path that then refuses ends the record `FAILED`.",
+    "handler": "internal/releases/adapters/http/lifecycle_promotion.go: LifecycleAPI.CreatePromotion",
+    "direct_calls": [
+      "a.Promotions.Promote",
+      "a.promoteRequest",
+      "a.refused",
+      "lifecyclegen.CreatePromotion200JSONResponse",
+      "lifecyclegen.CreatePromotion201JSONResponse"
+    ],
+    "review_family": "release-bundle-v2-promotions",
+    "effects": "resource mutation/action; see served contract and handler calls",
+    "retry": "key: Idempotency-Key not accepted yet and answers 400; reconcile ambiguous completion before retrying",
     "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
     "response_collections": [
       "200 application/json.artifact_additional_properties[]",
@@ -26448,10 +26539,17 @@
       "201 application/json.excluded_repository_keys[]",
       "201 application/json.included_repository_keys[]"
     ],
-    "pagination_execution": "schema-only; no collection query executes",
+    "pagination_execution": "not a collection",
     "evidence": [
-      "internal/platform/gen/lifecycle/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/releases/adapters/http/lifecycle_promotion.go",
+      "internal/releases/core/lifecycle/service.go",
+      "internal/releases/core/lifecycle/promoter.go",
+      "internal/releases/core/lifecycle/reads.go",
+      "internal/releases/adapters/sql/lifecycle.go",
+      "internal/releases/adapters/storetest/lifecycle.go",
+      "test/server/releases/promote_test.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
@@ -26461,7 +26559,7 @@
     "state": "stub: 501",
     "contract": "Reverses the version's latest promotion: removes its record and the files it placed, and puts back the files a `move` took from the earlier stage. Needs Read and Create on the release bundle and deploy permission on every target path. Not implemented; answers 501.",
     "handler": "internal/platform/gen/lifecycle/unimplemented.gen.go",
-    "review_family": "content-and-configuration",
+    "review_family": "release-bundle-v2-promotions",
     "effects": "no operation effect; middleware still authenticates/admit-limits",
     "retry": "501 is not transient; do not retry until support changes; intended key",
     "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",

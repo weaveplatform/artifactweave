@@ -31,6 +31,7 @@ func runLifecycle(t *testing.T, newStore Factory) {
 			"PromotionList":               testV2PromotionList,
 			"PromotedFiles":               testV2PromotedFiles,
 			"Protecting":                  testV2Protecting,
+			"PromotionMarks":              testV2PromotionMarks,
 			"ByStage":                     testV2ByStage,
 			"DeleteVersionCascades":       testV2DeleteVersionCascades,
 			"DeletePromotionKeepsVersion": testV2DeletePromotionKeepsVersion,
@@ -45,6 +46,9 @@ func runLifecycle(t *testing.T, newStore Factory) {
 
 // everything is a window wider than any list of these tests.
 var everything = port.Window{Limit: 100}
+
+// errRollback ends a transaction whose writes a suite expects to be gone.
+var errRollback = errors.New("rolled back")
 
 // sameV2 stops the test when got differs from want. The v2 stores keep
 // times to the millisecond, coarser than storekit.Want's microsecond, so
@@ -94,6 +98,8 @@ func fxPromotion(k model.VersionKey, stage string, i int) model.Promotion {
 		IncludedRepositories: []string{"generic-qa"}, ExcludedRepositories: []string{"generic-tmp"},
 		Properties: []model.Property{{Key: "ticket", Values: []string{"T-1"}}},
 		KeyName:    model.DefaultKeyName, ServiceID: "jfrt@01", CreatedBy: "alice",
+		OverwriteStrategy: model.OverwriteAll, IncludedPaths: []string{"a/**"}, ExcludedPaths: []string{"**/*.tmp"},
+		FinalizedDraft: true,
 	}
 }
 
@@ -573,6 +579,15 @@ func testV2PromotionList(t *testing.T, s port.Store) {
 		{"created_by ascending", port.PromotionQuery{OrderBy: port.OrderCreatedBy, Asc: true}, []string{"app/2.0@2m0s", "app/1.0@4m0s", "app/1.0@1m0s", "app/2.0@1m0s"}},
 		{"stage", port.PromotionQuery{OrderBy: port.OrderEnvironment}, []string{"app/2.0@2m0s", "app/1.0@1m0s", "app/1.0@4m0s", "app/2.0@1m0s"}},
 		{"stage ascending", port.PromotionQuery{OrderBy: port.OrderEnvironment, Asc: true}, []string{"app/2.0@1m0s", "app/1.0@4m0s", "app/1.0@1m0s", "app/2.0@2m0s"}},
+		{"version", port.PromotionQuery{OrderBy: port.OrderVersion}, []string{"app/2.0@2m0s", "app/2.0@1m0s", "app/1.0@4m0s", "app/1.0@1m0s"}},
+		{"version ascending", port.PromotionQuery{OrderBy: port.OrderVersion, Asc: true}, []string{"app/1.0@1m0s", "app/1.0@4m0s", "app/2.0@1m0s", "app/2.0@2m0s"}},
+		{"a prefix of the version", port.PromotionQuery{Prefix: "2."}, []string{"app/2.0@2m0s", "app/2.0@1m0s"}},
+		{"a prefix of the stage", port.PromotionQuery{Prefix: "Q"}, []string{"app/2.0@2m0s", "app/1.0@1m0s"}},
+		{"a prefix of the creator", port.PromotionQuery{Prefix: "al"}, []string{"app/1.0@4m0s", "app/2.0@2m0s"}},
+		{"a prefix and a version", port.PromotionQuery{Prefix: "al", Version: "1.0"}, []string{"app/1.0@4m0s"}},
+		{"a prefix in another case", port.PromotionQuery{Prefix: "q"}, []string{}},
+		{"a prefix that is no pattern", port.PromotionQuery{Prefix: "%"}, []string{}},
+		{"text inside a member is no prefix", port.PromotionQuery{Prefix: "lice"}, []string{}},
 		{"one version", port.PromotionQuery{Version: "1.0"}, []string{"app/1.0@4m0s", "app/1.0@1m0s"}},
 		{"one stage", port.PromotionQuery{Stage: "QA"}, []string{"app/2.0@2m0s", "app/1.0@1m0s"}},
 		{"a version and a stage", port.PromotionQuery{Version: "2.0", Stage: "DEV"}, []string{"app/2.0@1m0s"}},
@@ -739,6 +754,121 @@ func testV2Protecting(t *testing.T, s port.Store) {
 	placed.Status = model.PromotionFailed
 	storekit.Must(t, ps.Update(ctx, placed))
 	sameV2(t, "Protecting after a status change", []model.Promotion{started, placed}, protecting("generic-qa", "a.bin"))
+}
+
+// testV2PromotionMarks proves the two marks a promoted file can carry, and
+// what reads a path's promotions with their files.
+func testV2PromotionMarks(t *testing.T, s port.Store) {
+	ctx := context.Background()
+	ps := s.Promotions()
+	const repo = "release-bundles-v2"
+	app1, app2 := v2Key(repo, "app", "1.0"), v2Key(repo, "app", "2.0")
+	for _, k := range []model.VersionKey{app1, app2} {
+		storekit.Must(t, s.Versions().Create(ctx, fxVersion(k, 0)))
+	}
+	put := func(k model.VersionKey, i int, files ...model.PromotedFile) model.Promotion {
+		t.Helper()
+		p := fxPromotion(k, "QA", i)
+		storekit.Must(t, ps.Create(ctx, p))
+		storekit.Must(t, ps.AddFiles(ctx, k, p.Created, files))
+		return p.Normal()
+	}
+	file := func(path, sha string) model.PromotedFile {
+		return model.PromotedFile{Repository: "generic-qa", Path: path, SHA256: sha, PackageType: "generic", Placed: true}
+	}
+	files := func(p model.Promotion) []model.PromotedFile {
+		t.Helper()
+		got, _, err := ps.Files(ctx, p.Key, p.Created, everything)
+		storekit.Must(t, err)
+		return got
+	}
+	at := func(path string) []model.PromotionFile {
+		t.Helper()
+		return storekit.Get[[]model.PromotionFile](t)(ps.At(ctx, "generic-qa", path))
+	}
+	protecting := func(path string) []string {
+		t.Helper()
+		return promotionIDs(storekit.Get[[]model.Promotion](t)(ps.Protecting(ctx, "generic-qa", path)))
+	}
+
+	first := put(app1, 1, file("a.bin", "aa"), file("b.bin", "bb"))
+	second := put(app1, 2, file("a.bin", "aa"))
+	other := put(app2, 3, file("a.bin", "cc"))
+	empty := put(app2, 4)
+
+	// A file added with its marks keeps them, the time to the millisecond.
+	marked := file("m.bin", "mm")
+	marked.MovedBy, marked.Overwritten = storekit.At(9), true
+	storekit.Must(t, ps.AddFiles(ctx, app2, empty.Created, []model.PromotedFile{marked}))
+	marked.MovedBy = model.Millis(marked.MovedBy)
+	sameV2(t, "a file added with marks", []model.PromotedFile{marked}, files(empty))
+
+	sameV2(t, "At, newest first, each promotion with its own file", []model.PromotionFile{
+		{Promotion: other, File: file("a.bin", "cc")},
+		{Promotion: second, File: file("a.bin", "aa")},
+		{Promotion: first, File: file("a.bin", "aa")},
+	}, at("a.bin"))
+	if got := at("none.bin"); len(got) != 0 {
+		t.Fatalf("At of a path no promotion lists = %v", got)
+	}
+
+	// MarkOverwritten marks every other promotion's file at the path and
+	// leaves the promotion's own, the files at other paths and the records.
+	storekit.Must(t, ps.MarkOverwritten(ctx, "generic-qa", "a.bin", other.Key, other.Created))
+	overwritten := file("a.bin", "aa")
+	overwritten.Overwritten = true
+	sameV2(t, "At after MarkOverwritten", []model.PromotionFile{
+		{Promotion: other, File: file("a.bin", "cc")},
+		{Promotion: second, File: overwritten},
+		{Promotion: first, File: overwritten},
+	}, at("a.bin"))
+	sameV2(t, "the other file of a promotion whose file was overwritten",
+		[]model.PromotedFile{overwritten, file("b.bin", "bb")}, files(first))
+	// A file that was overwritten is still listed for its path.
+	sameV2(t, "Protecting after MarkOverwritten", []string{"app/2.0@3m0s", "app/1.0@2m0s", "app/1.0@1m0s"}, protecting("a.bin"))
+	// A path nobody lists, and a second mark, change nothing.
+	storekit.Must(t, ps.MarkOverwritten(ctx, "generic-qa", "none.bin", other.Key, other.Created))
+	storekit.Must(t, ps.MarkOverwritten(ctx, "generic-qa", "a.bin", other.Key, other.Created))
+	sameV2(t, "the promotion's own file after a second mark", []model.PromotedFile{file("a.bin", "cc")}, files(other))
+
+	// MarkMoved marks every file of one promotion, to the millisecond, and
+	// a file that a move took no longer counts for Protecting.
+	storekit.Must(t, ps.MarkMoved(ctx, app1, first.Created, other.Created.Add(300*time.Microsecond)))
+	movedA, movedB := overwritten, file("b.bin", "bb")
+	movedA.MovedBy, movedB.MovedBy = other.Created, other.Created
+	sameV2(t, "the files after MarkMoved", []model.PromotedFile{movedA, movedB}, files(first))
+	sameV2(t, "Protecting after MarkMoved", []string{"app/2.0@3m0s", "app/1.0@2m0s"}, protecting("a.bin"))
+	if got := protecting("b.bin"); len(got) != 0 {
+		t.Fatalf("Protecting a moved file = %v, want none", got)
+	}
+	sameV2(t, "At still lists a moved file", []model.PromotionFile{{Promotion: first, File: movedB}}, at("b.bin"))
+	// A later move does not take what an earlier one took.
+	storekit.Must(t, ps.MarkMoved(ctx, app1, first.Created, storekit.At(8)))
+	sameV2(t, "the files after a second MarkMoved", []model.PromotedFile{movedA, movedB}, files(first))
+	// A file that a move took is not marked overwritten.
+	storekit.Must(t, ps.MarkOverwritten(ctx, "generic-qa", "b.bin", other.Key, other.Created))
+	sameV2(t, "a moved file after MarkOverwritten", []model.PromotedFile{movedA, movedB}, files(first))
+
+	// DropFiles forgets a promotion's files and keeps its record.
+	storekit.Must(t, ps.DropFiles(ctx, app1, second.Created))
+	if got := files(second); len(got) != 0 {
+		t.Fatalf("the files after DropFiles = %v", got)
+	}
+	sameV2(t, "the record after DropFiles", second, storekit.Get[model.Promotion](t)(ps.Get(ctx, app1, second.Created)))
+	sameV2(t, "the other promotions' files after DropFiles", []model.PromotedFile{movedA, movedB}, files(first))
+	storekit.Must(t, ps.DropFiles(ctx, app1, second.Created))
+
+	storekit.WantErr(t, ps.DropFiles(ctx, app1, storekit.At(7)), kernel.ErrNotFound)
+	storekit.WantErr(t, ps.MarkMoved(ctx, app1, storekit.At(7), storekit.At(8)), kernel.ErrNotFound)
+
+	// A mark that fails with its transaction is not kept.
+	err := s.Tx(ctx, func(ctx context.Context) error {
+		storekit.Must(t, ps.MarkMoved(ctx, app2, other.Created, storekit.At(8)))
+		storekit.Must(t, ps.MarkOverwritten(ctx, "generic-qa", "a.bin", app1, first.Created))
+		return errRollback
+	})
+	storekit.WantErr(t, err, errRollback)
+	sameV2(t, "the files after a failed transaction", []model.PromotedFile{file("a.bin", "cc")}, files(other))
 }
 
 func testV2ByStage(t *testing.T, s port.Store) {

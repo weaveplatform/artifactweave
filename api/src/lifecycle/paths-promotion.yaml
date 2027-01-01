@@ -1,7 +1,8 @@
 # Promotion of release bundle v2 versions: promote, the records, status, rollback and
 # the two reverse lookups (research 47, "Promotion"). getPromotionsByArtifact takes a
 # repository path that spans segments, which a generated route cannot match, so it is
-# x-handwritten (decision 0002). Every operation is a 501 stub until its P24 ticket.
+# x-handwritten (decision 0002). deletePromotion and rollbackPromotion are 501 stubs
+# until PRO-02.
 components:
   schemas:
     BundleByEnvironmentSummary:
@@ -46,7 +47,7 @@ components:
       description: The versions whose latest promotion is to one stage.
       properties:
         offset:
-          description: Optional within this object. The number of entries returned.
+          description: Optional within this object. The request's offset plus the number of entries returned, the offset of the request for what follows.
           type: integer
         promotions:
           description: Optional within this object. One entry per version, newest promotion first.
@@ -72,7 +73,7 @@ components:
             type: string
           type: array
         excluded_source_paths:
-          description: Optional within this object. Wildcard patterns of files that are not promoted.
+          description: Optional within this object. Ant patterns of files that are not promoted, matched against each file's path inside its repository. An exclusion wins over an inclusion.
           items:
             description: A path pattern.
             type: string
@@ -84,14 +85,14 @@ components:
             type: string
           type: array
         included_source_paths:
-          description: Optional within this object. Wildcard patterns of the files to promote. Every file is promoted when omitted.
+          description: Optional within this object. Ant patterns of the files to promote, matched against each file's path inside its repository. Every file is promoted when omitted.
           items:
             description: A path pattern.
             type: string
           type: array
         overwrite_strategy:
           default: disabled
-          description: 'Optional within this object. What to do when a target path already holds other content: `disabled` and `latest` refuse with 409, `all` replaces the file. A target that holds the same content is accepted under each.'
+          description: 'Optional within this object. What to do when a target path already holds other content: `disabled` and `latest` refuse with 409, `all` replaces the file and gives it the property `promotion.overwrittenBy`. A target that holds the same content is accepted under each, and its properties are replaced. Another value answers 400 and leaves a `FAILED` record.'
           enum:
             - latest
             - all
@@ -99,13 +100,13 @@ components:
           type: string
         promotion_authorization_type:
           default: undefined
-          description: Optional within this object. `undefined` or absent for an ordinary promotion. `app_trust_authorized_promotion` is refused with 400.
+          description: Optional within this object. `undefined` or absent for an ordinary promotion. `app_trust_authorized_promotion` is refused with 400, as is any other value.
           enum:
             - undefined
             - app_trust_authorized_promotion
           type: string
         stage:
-          description: Optional within this object. The stage to promote to. It must belong to the lifecycle of the release bundle's project.
+          description: Optional within this object. The stage to promote to. It must belong to the lifecycle of the release bundle's project; stage names are compared with regard to case.
           type: string
       type: object
     CreateRollbackPromotionRequest:
@@ -146,7 +147,7 @@ components:
             type: string
           type: array
         included_repository_keys:
-          description: 'Optional within this object. The target repositories: those the request named, or those resolved from the stage when it named none.'
+          description: Optional within this object. The target repositories that receive a file.
           items:
             description: A repository key.
             type: string
@@ -171,7 +172,7 @@ components:
       description: One promotion with the files it placed.
       properties:
         artifacts:
-          description: Optional within this object. The files the promotion placed, each with its target path.
+          description: Optional within this object. The files the promotion lists, each with its target path. A promotion that failed, and one whose files a move took, lists none.
           items:
             $ref: '#/components/schemas/BundleItemDescriptorModel'
           type: array
@@ -278,7 +279,7 @@ components:
           description: Optional within this object. The stage's name.
           type: string
         status:
-          description: Optional within this object. `STARTED`, `COMPLETED` or `FAILED`.
+          description: Optional within this object. `STARTED`, `COMPLETED`, `FAILED`, or `MOVED` for a promotion whose files a later move of the version took.
           type: string
         xray_retrieval_status:
           description: Optional within this object. Not returned.
@@ -288,7 +289,7 @@ components:
       description: The promotions that placed a file at a repository path.
       properties:
         offset:
-          description: Optional within this object. The number of entries returned.
+          description: Optional within this object. The request's offset plus the number of entries returned, the offset of the request for what follows.
           type: integer
         promotions:
           description: Optional within this object. The promotion records, newest first.
@@ -299,7 +300,7 @@ components:
 paths:
   /api/v2/promotion/{repositoryPath}:
     get:
-      description: Lists the promotions that placed a file at a repository path. The answer holds `promotions` and `offset`, the number of entries returned, with no `total` or `limit`, as captured (research 47, "Promotion"); the reference documents `promotions` with `total`. Needs Read on each release bundle; others are left out. Not implemented; answers 501.
+      description: Lists the promotions that list a file at a repository path, newest first. The answer holds `promotions` and `offset`, with no `total` or `limit`, as captured (research 47, "Promotion"); the reference documents `promotions` with `total`. No signed-in caller is refused; the promotions of a release bundle the caller may not read are left out before the page is cut. A path no promotion lists answers an empty list.
       operationId: getPromotionsByArtifact
       parameters:
         - description: Required path parameter. The file's path, starting with its repository key. It spans path segments.
@@ -323,11 +324,12 @@ paths:
             default: 0
             minimum: 0
             type: integer
-        - description: Optional query parameter. The largest number of entries to return.
+        - description: Optional query parameter. The largest number of entries to return. Defaults to 1000; a value below 1 is refused.
           in: query
           name: limit
           required: false
           schema:
+            default: 1000
             minimum: 1
             type: integer
       responses:
@@ -337,6 +339,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/PromotionsByArtifactList'
           description: Success.
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The request was malformed or failed validation; the message says which.
         "401":
           content:
             application/json:
@@ -354,13 +362,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: The release bundle, version or record does not exist.
-        "501":
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: Not implemented.
+          description: Not returned. A path no promotion lists answers an empty list.
       summary: List the promotions that placed a file
       tags:
         - management
@@ -375,10 +377,9 @@ paths:
         position: offset
         size: limit
       x-since: 7.63.2
-      x-tier: stub
   /api/v2/promotion/records/{name}:
     get:
-      description: Lists the promotion records of every version under one name, newest first. A name with no promotion answers an empty list. Needs Read on the release bundle. Not implemented; answers 501.
+      description: Lists the promotion records of every version under one name, newest first. A name with no promotion answers an empty list. Needs Read on the release bundle.
       operationId: getPromotions
       parameters:
         - description: Required path parameter. The release bundle's name.
@@ -401,7 +402,7 @@ paths:
           required: false
           schema:
             type: string
-        - description: 'Optional query parameter. Extra members to return, comma separated: `messages` adds each entry''s messages and `permissions` what the caller may do.'
+        - description: 'Optional query parameter. Extra members to return, comma separated: `messages` adds each entry''s messages.'
           in: query
           name: include
           required: false
@@ -415,20 +416,22 @@ paths:
             default: 0
             minimum: 0
             type: integer
-        - description: Optional query parameter. The largest number of records to return. Defaults to 1000.
+        - description: Optional query parameter. The largest number of records to return. Defaults to 1000; a value below 1 or above 1000 is refused.
           in: query
           name: limit
           required: false
           schema:
+            default: 1000
+            maximum: 1000
             minimum: 1
             type: integer
-        - description: Optional query parameter. Keeps only entries whose text members contain this value.
+        - description: Optional query parameter. Keeps only the promotions whose version, stage or creator starts with this value, with regard to case. A `*` at its end is accepted and says nothing more.
           in: query
           name: filter_by
           required: false
           schema:
             type: string
-        - description: Optional query parameter. The member to order by.
+        - description: Optional query parameter. The member to order by; `created_millis` orders as `created` does and `stage` as `environment`. Another value is refused.
           in: query
           name: order_by
           required: false
@@ -439,6 +442,7 @@ paths:
               - created_by
               - release_bundle_version
               - environment
+              - stage
             type: string
         - description: Optional query parameter. Whether to order ascending. Defaults to `false`.
           in: query
@@ -454,6 +458,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/PromotionList'
           description: Success.
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The request was malformed or failed validation; the message says which.
         "401":
           content:
             application/json:
@@ -471,13 +481,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: The release bundle, version or record does not exist.
-        "501":
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: Not implemented.
+          description: Not returned. A name without a promotion answers an empty list.
       summary: List the promotions of a release bundle
       tags:
         - management
@@ -490,10 +494,9 @@ paths:
         position: offset
         size: limit
       x-since: 7.63.2
-      x-tier: stub
   /api/v2/promotion/records/{name}/{version}:
     get:
-      description: Lists the promotion records of one version, newest first. Needs Read on the release bundle. Not implemented; answers 501.
+      description: Lists the promotion records of one version, newest first. A version with no promotion, recorded or not, answers an empty list. Needs Read on the release bundle.
       operationId: getPromotionsByVersion
       parameters:
         - description: Required path parameter. The release bundle's name.
@@ -524,7 +527,7 @@ paths:
           required: false
           schema:
             type: string
-        - description: 'Optional query parameter. Extra members to return, comma separated: `messages` adds each entry''s messages and `permissions` what the caller may do.'
+        - description: 'Optional query parameter. Extra members to return, comma separated: `messages` adds each entry''s messages.'
           in: query
           name: include
           required: false
@@ -538,20 +541,22 @@ paths:
             default: 0
             minimum: 0
             type: integer
-        - description: Optional query parameter. The largest number of records to return. Defaults to 1000.
+        - description: Optional query parameter. The largest number of records to return. Defaults to 1000; a value below 1 or above 1000 is refused.
           in: query
           name: limit
           required: false
           schema:
+            default: 1000
+            maximum: 1000
             minimum: 1
             type: integer
-        - description: Optional query parameter. Keeps only entries whose text members contain this value.
+        - description: Optional query parameter. Keeps only the promotions whose version, stage or creator starts with this value, with regard to case. A `*` at its end is accepted and says nothing more.
           in: query
           name: filter_by
           required: false
           schema:
             type: string
-        - description: Optional query parameter. The member to order by.
+        - description: Optional query parameter. The member to order by; `created_millis` orders as `created` does and `stage` as `environment`. Another value is refused.
           in: query
           name: order_by
           required: false
@@ -561,6 +566,7 @@ paths:
               - created_millis
               - created_by
               - environment
+              - stage
             type: string
         - description: Optional query parameter. Whether to order ascending. Defaults to `false`.
           in: query
@@ -576,6 +582,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/PromotionList'
           description: Success.
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The request was malformed or failed validation; the message says which.
         "401":
           content:
             application/json:
@@ -593,13 +605,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: The release bundle, version or record does not exist.
-        "501":
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: Not implemented.
+          description: Not returned. A version without a promotion answers an empty list.
       summary: List the promotions of a version
       tags:
         - management
@@ -612,9 +618,8 @@ paths:
         position: offset
         size: limit
       x-since: 7.63.2
-      x-tier: stub
     post:
-      description: Copies the version's files into the repositories assigned to a stage and records the promotion. Stage order is not enforced, and promoting to one stage again adds a record. Promoting a draft finalizes it first. Needs Read and Create on the release bundle and deploy permission on every target path. Not implemented; answers 501.
+      description: Copies the version's files into the repositories assigned to a stage and records the promotion. Stage order is not enforced, and promoting to one stage again adds a record. Promoting a draft finalizes it first, also when the promotion is then refused. Needs Read and distribute on the release bundle, write and annotate on every target path, and delete on a path whose other content is replaced. Not idempotent. A request that does not wait is answered 200 once the promotion is recorded; a target path that then refuses ends the record `FAILED`.
       operationId: createPromotion
       parameters:
         - description: Required path parameter. The release bundle's name.
@@ -640,7 +645,7 @@ paths:
           schema:
             default: true
             type: boolean
-        - description: Optional query parameter. `copy`, the default, leaves earlier promotions as they are; `move` also removes the files the version's previous promotion placed.
+        - description: Optional query parameter. `copy`, the default, leaves earlier promotions as they are; `move` also removes the files the version's previous promotion placed and marks that promotion `MOVED`. Another value is refused.
           in: query
           name: operation
           required: false
@@ -717,13 +722,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: A target path holds other content and the overwrite strategy does not replace it.
-        "501":
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: Not implemented.
+          description: A target path holds other content and the overwrite strategy does not replace it, or the promotion the request waited for failed.
       summary: Promote a release bundle version
       tags:
         - management
@@ -731,7 +730,6 @@ paths:
       x-idempotency: key
       x-oracle-source: https://docs.jfrog.com/governance/reference/createpromotion.md
       x-since: 7.63.2
-      x-tier: stub
   /api/v2/promotion/records/{name}/{version}/{created}:
     delete:
       description: Deletes one promotion record, removes the files it placed and lifts their protection. A file that was at the target with the same content before the promotion stays. Files a `move` removed from an earlier stage are not put back. Needs Read and Create on the release bundle and deploy permission on every target path. Not implemented; answers 501.
@@ -819,7 +817,7 @@ paths:
       x-oracle-source: github.com/jfrog/jfrog-client-go lifecycle/services/delete.go (DeleteReleaseBundleVersionPromotion); the reference has no page for it; captured in docs/research/47-release-lifecycle.md, "Delete promotion and rollback"
       x-tier: stub
     get:
-      description: Returns one promotion and the target path of each file it placed. Needs Read on the release bundle. Not implemented; answers 501.
+      description: Returns one promotion and the target path of each file it lists. It takes no window. Needs Read on the release bundle.
       operationId: getPromotionDetails
       parameters:
         - description: Required path parameter. The release bundle's name.
@@ -838,13 +836,12 @@ paths:
             minLength: 1
             pattern: ^\w[\w\-.+]*$
             type: string
-        - description: Required path parameter. The promotion's creation time in milliseconds since the Unix epoch, as its record gives it in `created_millis`.
+        - description: Required path parameter. The promotion's creation time in milliseconds since the Unix epoch, as its record gives it in `created_millis`. A value that is not a number names no promotion and answers 404.
           in: path
           name: created
           required: true
           schema:
-            format: int64
-            type: integer
+            type: string
         - description: Optional query parameter. The project that owns the release bundle. It selects the storing repository `<project>-release-bundles-v2`; absent or `default` selects `release-bundles-v2`.
           in: query
           name: project
@@ -882,12 +879,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: The release bundle, version or record does not exist.
-        "501":
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: Not implemented.
       summary: Get a promotion with the files it placed
       tags:
         - management
@@ -895,10 +886,9 @@ paths:
       x-idempotency: safe
       x-oracle-source: https://docs.jfrog.com/governance/reference/getpromotiondetails.md
       x-since: 7.63.2
-      x-tier: stub
   /api/v2/promotion/release-bundles-by-environment/{environment}:
     get:
-      description: Lists the versions whose latest promotion is to the stage, leaving out those the caller may not read. The answer is an object whose `promotions` holds the entries and whose `offset` is the number of them, with no `total` or `limit`, as captured (research 47, "Promotion"); the reference documents a bare array. Not implemented; answers 501.
+      description: Lists the versions whose current stage is the stage, each with the promotion that put it there, newest first. The answer is an object whose `promotions` holds the entries, with `offset` and no `total` or `limit`, as captured (research 47, "Promotion"); the reference documents a bare array. No signed-in caller is refused; the versions the caller may not read are left out before the page is cut. The stage's name is compared with regard to case, and a stage no version is at answers an empty list.
       operationId: getBundlesByEnvironment
       parameters:
         - description: Required path parameter. The stage's name.
@@ -914,23 +904,33 @@ paths:
           required: false
           schema:
             type: string
-        - description: Optional query parameter. The member to order by.
+        - description: Optional query parameter. Accepted and not read; the entries are ordered by the time of the promotion.
           in: query
           name: order_by
           required: false
           schema:
             type: string
-        - description: Optional query parameter. Whether to order ascending.
+        - description: Optional query parameter. Whether to order ascending, oldest promotion first. Defaults to `false`.
           in: query
           name: order_asc
           required: false
           schema:
+            default: false
             type: boolean
-        - description: Optional query parameter. The largest number of entries to return.
+        - description: Optional query parameter. The number of entries to skip. Defaults to 0.
+          in: query
+          name: offset
+          required: false
+          schema:
+            default: 0
+            minimum: 0
+            type: integer
+        - description: Optional query parameter. The largest number of entries to return. Defaults to 1000; a value below 1 is refused.
           in: query
           name: limit
           required: false
           schema:
+            default: 1000
             minimum: 1
             type: integer
       responses:
@@ -940,6 +940,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/BundlesByEnvironmentList'
           description: Success.
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The request was malformed or failed validation; the message says which.
         "401":
           content:
             application/json:
@@ -957,23 +963,19 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: The release bundle, version or record does not exist.
-        "501":
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: Not implemented.
+          description: Not returned. A stage no version is at answers an empty list.
       summary: List the versions promoted to a stage
       tags:
         - management
       x-cost: ordinary
       x-idempotency: safe
       x-oracle-source: https://docs.jfrog.com/governance/reference/getbundlesbyenvironment.md
-      x-pagination: complete
-      x-pagination-next: none
+      x-pagination: offset
+      x-pagination-next: link
+      x-pagination-parameters:
+        position: offset
+        size: limit
       x-since: 7.63.2
-      x-tier: stub
   /api/v2/promotion/rollback/{name}/{version}:
     post:
       description: 'Reverses the version''s latest promotion: removes its record and the files it placed, and puts back the files a `move` took from the earlier stage. Needs Read and Create on the release bundle and deploy permission on every target path. Not implemented; answers 501.'
@@ -1080,7 +1082,7 @@ paths:
       x-tier: stub
   /api/v2/promotion/statuses/{name}/{version}/{created}:
     get:
-      description: Returns the promotion's status, and what it reported when it failed. Needs Read on the release bundle. Not implemented; answers 501.
+      description: Returns the promotion's status, and what it reported when it failed. Needs Read on the release bundle.
       operationId: getPromotionStatus
       parameters:
         - description: Required path parameter. The release bundle's name.
@@ -1099,13 +1101,12 @@ paths:
             minLength: 1
             pattern: ^\w[\w\-.+]*$
             type: string
-        - description: Required path parameter. The promotion's creation time in milliseconds since the Unix epoch, as its record gives it in `created_millis`.
+        - description: Required path parameter. The promotion's creation time in milliseconds since the Unix epoch, as its record gives it in `created_millis`. A value that is not a number names no promotion and answers 404.
           in: path
           name: created
           required: true
           schema:
-            format: int64
-            type: integer
+            type: string
         - description: Optional query parameter. The project that owns the release bundle. It selects the storing repository `<project>-release-bundles-v2`; absent or `default` selects `release-bundles-v2`.
           in: query
           name: project
@@ -1143,12 +1144,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: The release bundle, version or record does not exist.
-        "501":
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: Not implemented.
       summary: Get the status of a promotion
       tags:
         - management
@@ -1156,4 +1151,3 @@ paths:
       x-idempotency: safe
       x-oracle-source: https://docs.jfrog.com/governance/reference/getpromotionstatus.md
       x-since: 7.63.2
-      x-tier: stub
