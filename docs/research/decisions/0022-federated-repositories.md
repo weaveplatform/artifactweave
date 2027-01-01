@@ -93,6 +93,10 @@ stream `repo:<key>`.
 When a federated repository is created or its member list changes, the instance sends the
 configuration to each member over the peer protocol and the member creates or updates its
 copy (`configSync`); a member that cannot be reached is reported as unavailable and retried.
+A repository without a project sends no project, so a member that has it in one keeps that
+project **[I]**. It sends the global environments it names
+([decision 0013](0013-projects-and-environments.md)); when it names none it sends no list, and
+the member keeps its own **[I]**.
 A member sends only its own changes. When it takes another member's configuration, the
 sends it still had queued for that repository end without sending, since what they would
 carry is now that member's configuration as it stood then.

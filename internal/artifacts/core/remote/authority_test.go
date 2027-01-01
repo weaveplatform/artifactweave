@@ -129,6 +129,7 @@ func TestUnitAuthorityRevalidateAsksTheResourcesPermissionPath(t *testing.T) {
 		want   error
 	}{
 		{name: "file", ctx: ctx, resource: source.Resource{Path: "a/b.txt"}, asked: "a/b.txt"},
+		{name: "holder", ctx: ctx, resource: source.Resource{Path: "a/b.txt", HolderPath: "c/m.json"}, asked: "c/m.json"},
 		{name: "root", ctx: ctx, resource: source.Resource{Path: "a/b.txt", PermissionRoot: true}},
 		{
 			name: "folder", ctx: ctx, asked: "a", folder: true,

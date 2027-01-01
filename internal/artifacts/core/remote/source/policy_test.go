@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 
@@ -79,6 +80,52 @@ func TestUnitPolicyPathSeparatesPolicyFromPermission(t *testing.T) {
 	}
 }
 
+// A read that names a holder asks Read at the holder and the policy at its own
+// path, and only pinned content may name one.
+func TestUnitHolderPathAdmitsPinnedContent(t *testing.T) {
+	svc := policyService()
+	pinned := func(scope string) source.Request {
+		q := request(t, scope)
+		q.Resource.Kind = source.ResourceKindArtifact
+		q.Resource.Path, q.Resource.EscapedPath = "app/_uploads/layer", "app/_uploads/layer"
+		q.Resource.Checksums.SHA256 = strings.Repeat("a", 64)
+		q.Resource.HolderPath = "app/1.0/manifest.json"
+		return q
+	}
+	const one = "applied-permissions/user artifact:up/app/1.0/**:r"
+	result, err := svc.Read(t.Context(), pinned(one))
+	if err != nil {
+		t.Fatalf("a readable holder: %v", err)
+	}
+	_ = result.Stream.Body.Close()
+	q := pinned(one)
+	q.Resource.HolderPath = ""
+	if _, err = svc.Read(t.Context(), q); !errors.Is(err, source.ErrDenied) {
+		t.Fatalf("no holder: %v", err)
+	}
+	q.Resource.HolderPath = "app/2.0/manifest.json"
+	if _, err = svc.Read(t.Context(), q); !errors.Is(err, source.ErrDenied) {
+		t.Fatalf("an unreadable holder: %v", err)
+	}
+	q = pinned(one)
+	q.Repo.ExcludesPattern = new("app/_uploads/**")
+	_, err = svc.Read(t.Context(), q)
+	wantRefused(t, err, "The repository 'up' rejected the artifact 'up:app/_uploads/layer' "+
+		"due to its include/exclude pattern settings.")
+	for name, change := range map[string]func(*source.Resource){
+		"unpinned": func(r *source.Resource) { r.Checksums.SHA256 = "" },
+		"metadata": func(r *source.Resource) { r.Kind = source.ResourceKindMetadata },
+		"absolute": func(r *source.Resource) { r.HolderPath = "/app/1.0/manifest.json" },
+		"escape":   func(r *source.Resource) { r.HolderPath = "app/../1.0/manifest.json" },
+	} {
+		q = pinned(one)
+		change(&q.Resource)
+		if _, err = svc.Read(t.Context(), q); !errors.Is(err, source.ErrInvalidRequest) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}
+
 // BlackoutOnly refuses only a blacked-out repository's read: the patterns
 // do not refuse a lookup a download makes on its way to its file.
 func TestUnitPolicyBlackoutOnly(t *testing.T) {
@@ -119,6 +166,38 @@ func TestUnitCheckPolicy(t *testing.T) {
 	folder.BlackoutOnly = true
 	if err := folder.CheckPolicy(c, "pkg"); err != nil {
 		t.Fatalf("a blackout-only check applied the patterns: %v", err)
+	}
+
+	// An exclude names a file by any of its paths, an include by the policy
+	// path alone.
+	file := source.Resource{PolicyPath: "a.1.0.0.nupkg", ExcludePaths: []string{"A.1.0.0.nupkg", "a/1.0.0/a.1.0.0.nupkg"}}
+	for pattern, refused := range map[string]bool{"a.1.*": true, "A.1.*": true, "a/**": true, "b/**": false} {
+		c := repo.Config{Key: "up", Class: repo.Remote, ExcludesPattern: &pattern}
+		if err := file.CheckPolicy(c, "a/1.0.0/a.1.0.0.nupkg"); (err != nil) != refused {
+			t.Errorf("exclude %s: %v", pattern, err)
+		}
+		c = repo.Config{Key: "up", Class: repo.Remote, IncludesPattern: &pattern}
+		if err := file.CheckPolicy(c, "a/1.0.0/a.1.0.0.nupkg"); (err == nil) != (pattern == "a.1.*") {
+			t.Errorf("include %s: %v", pattern, err)
+		}
+	}
+	file.BlackoutOnly = true
+	if err := file.CheckExcludes(repo.Config{Key: "up", Class: repo.Remote, ExcludesPattern: new("a/**")}); err != nil {
+		t.Errorf("a blackout-only check applied the excludes: %v", err)
+	}
+	if got := file.JudgedPaths(); got != nil {
+		t.Errorf("a blackout-only read judged at %q", got)
+	}
+	file.BlackoutOnly = false
+	if got := file.JudgedPaths(); !slices.Equal(got, []string{"a.1.0.0.nupkg", "A.1.0.0.nupkg", "a/1.0.0/a.1.0.0.nupkg"}) {
+		t.Errorf("judged at %q", got)
+	}
+	file.PolicyPath = ""
+	if got := file.JudgedPaths(); !slices.Equal(got, file.ExcludePaths) {
+		t.Errorf("judged without a policy path at %q", got)
+	}
+	if got := (source.Resource{PolicyPath: "a"}).JudgedPaths(); !slices.Equal(got, []string{"a"}) {
+		t.Errorf("judged by one path at %q", got)
 	}
 }
 

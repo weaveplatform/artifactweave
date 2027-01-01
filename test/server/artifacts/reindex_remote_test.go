@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"reflect"
 	"strings"
 	"sync"
 	"testing"
@@ -182,7 +183,7 @@ func TestAccCargoAndPubRemoteReindex(t *testing.T) {
 			if got.Code != http.StatusForbidden || got.Body.String() != forbidden {
 				t.Errorf("%s as a manager: %d %q, want 403 %q", path, got.Code, got.Body, forbidden)
 			}
-			if read("index/config.json") != before {
+			if !reflect.DeepEqual(read("index/config.json"), before) {
 				t.Errorf("%s: a refused reindex expired config.json", path)
 			}
 			wantText(t, w.do(http.MethodPost, path, "admin", ""),
@@ -193,7 +194,7 @@ func TestAccCargoAndPubRemoteReindex(t *testing.T) {
 			}
 		}
 	}
-	if read("index/he/ll/hello_cargo") != index {
+	if !reflect.DeepEqual(read("index/he/ll/hello_cargo"), index) {
 		t.Error("the remote reindex expired a cached index file")
 	}
 	for _, key := range []string{"pub-remote", "pub-remote-cache"} {

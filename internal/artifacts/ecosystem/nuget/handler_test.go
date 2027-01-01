@@ -225,7 +225,7 @@ func TestUnitDuplicates(t *testing.T) {
 			Target: item.Target{Repo: w.c, Path: "bundle/x.zip"},
 			Body:   bytes.NewReader(zipOf(zipFile{"Foo.1.0.0-Beta.nupkg", string(body)})),
 		},
-		Atomic: true, CanOverwrite: true,
+		Atomic: true,
 	})
 	refusedWith(t, err, "The repository 'nuget-local' already contains Foo 1.0.0-Beta")
 	// A copy within the repository, and a copy and a move from another.

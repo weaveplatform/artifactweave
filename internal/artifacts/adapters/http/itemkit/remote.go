@@ -238,6 +238,7 @@ func (s *Kit) readRemoteItem(r *http.Request, c repo.Config, req ItemRequest,
 		// over a miss (decision 0008, R3).
 		return failedRead(mismatched(c, req), kernel.ErrNotFound), true
 	}
+	resource.ExcludePaths = coldPaths(c, resource.Path)
 	query := source.Request{
 		Repo:         c,
 		Subject:      accessapi.SubjectOf(p),

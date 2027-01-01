@@ -148,11 +148,11 @@ func decodeRemote(r io.Reader) (remoteDoc, error) {
 
 // Each cached document is validated independently of the first reader's grants.
 // Rewritten documents exist only for this request, never in the shared cache.
-// Only the remote's blackout refuses a document: the patterns are the
-// .nupkg's to apply, so a pattern on a package's folder leaves its versions
-// listed and refuses their downloads, as 7.x does (RTFACT-6205,
-// RTFACT-8218), and a search goes upstream whatever they say
-// (RTFACT-30307).
+// Only the remote's blackout refuses a document here. A pattern on a .nupkg
+// leaves its version listed and refuses the download, as 7.x does
+// (RTFACT-6205, RTFACT-8218); one that names the package's registration
+// refuses it (packageRegistrations); and a search goes upstream whatever the
+// patterns say (RTFACT-30307), as 7.184.0 does.
 func (s *remoteSession) document(
 	target, path, folder, kind, id string,
 ) (remoteDoc, source.Result, error) {

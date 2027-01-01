@@ -786,7 +786,10 @@ coverage. A narrowed format run merges its native acceptance artifact, three
 unit artifacts when selected, the package acceptance artifact when selected, and
 the native Terraform artifact when its clients are selected.
 
-Each unit-test binary has an explicit 15-minute timeout. The growing server route
+Each unit-test binary has an explicit 30-minute timeout. It was 15 minutes until
+2027-01-01, when `internal/artifacts/ecosystem/maven` reached it with its tests still
+passing: that package takes about 500 s on a normal hosted runner, and every package
+of that job took about twice as long. The growing server route
 and permission matrices exhausted Go's default 10-minute package deadline on
 Windows with race detection and full-module coverage enabled, while individual
 tests continued making progress
@@ -803,9 +806,12 @@ second rename with "Access is denied", and that test binary fails
 ## Acceptance budget
 
 The Go package acceptance job, "Go acceptance tests (Linux packages)", has a
-**90-minute** job deadline. Each Go test package keeps its own 50-minute
+**120-minute** job deadline. Each Go test package keeps its own 50-minute
 watchdog (the `accept-go` target in the Makefile), so a hung package still fails fast.
-Both were raised on 2026-12-24, from 60 and 15 minutes: on slow hosted runners
+The job deadline was raised from 90 minutes on 2027-01-01, when runs on a newer
+hosted runner image took between 46 and 84 minutes, against about 43 on the image
+before it. The job deadline and the watchdog had both been raised on 2026-12-24, from
+60 and 15 minutes: on slow hosted runners
 every package took about twice as long, the job reached 60 minutes with all
 146 packages passing, and `test/server/access` ran for 871 s in one run and
 reached its 15-minute watchdog in another. The watchdog was raised again, from 25
@@ -816,6 +822,11 @@ inside normal runner variance: run
 was cancelled at 40 minutes with all 137 packages passing, at about 1.36 times
 main's package time, and a Dependabot base-image run passed at exactly 40
 minutes ([#2030](https://github.com/weaveplatform/artifactweave/issues/2030)).
+
+Some scenarios of this job start a second server process, whose output goes to a file
+of its own. When the job fails, it uploads those files as `accept-go-process-logs`.
+The scenarios of `test/server/federation` give that process a minute to stop, for the
+same slow runners.
 
 Each of the two full Linux native-client acceptance jobs has a **110-minute** deadline,
 including setup, client images, native scenarios and coverage upload. Client

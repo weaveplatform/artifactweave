@@ -69,7 +69,7 @@ func TestUnitVisibleReposDescribesIsRepoVisible(t *testing.T) {
 		{Name: "bob", Groups: []string{"devs"}},
 		{Name: "bob", Groups: []string{"devs", "readers"}},
 		{Name: "bob", Groups: []string{"admins"}},
-		{Name: "bob", Admin: true},
+		{Name: "bob", Admin: true, Groups: []string{"devs"}},
 		{Name: "carol"},
 		{Name: "dave", Groups: []string{"locals"}},
 		{Name: "erin"},

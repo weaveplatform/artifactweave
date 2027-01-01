@@ -4,7 +4,8 @@
 // token exchange that CI systems call (POST /access/api/v1/oidc/token).
 // Providers and mappings are configuration documents (configdoc.ConfigOIDC,
 // configdoc.ConfigOIDCMapping) stored in their wire form, so they read back
-// exactly as written.
+// exactly as written. A mapping's resource limit is stored under its earlier
+// name as well, for a node of an earlier release.
 //
 // # Role
 //
@@ -85,7 +86,8 @@
 //     its documents.
 //   - pattern_test.go: TestUnitPatterns, TestUnitGroupPatterns,
 //     TestUnitGroupsPatternsValidation, TestUnitGroupsPatternsExchange,
-//     TestUnitUserScope and TestUnitResourcePatterns.
+//     TestUnitUserScope, TestUnitResourcePatterns and
+//     TestUnitStoredResourceLimit.
 //
 // The tests run on the metadata store's in-memory store, with idtokentest
 // as the provider.

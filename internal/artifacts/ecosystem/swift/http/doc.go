@@ -86,7 +86,8 @@
 //     policy's own 404 and message, with no archive header. A virtual
 //     repository's own patterns refuse an archive with "No repository found
 //     to serve the request", and a member that refuses an archive, remote
-//     ones included, is passed over.
+//     ones included, is passed over. They refuse a publish of the archive
+//     too, with 404, to a caller who may publish it.
 //   - Statuses and error texts stay byte-identical.
 //
 // # References

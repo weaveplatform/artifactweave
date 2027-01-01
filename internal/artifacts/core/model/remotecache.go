@@ -54,16 +54,20 @@ type RemoteCacheEntry struct {
 	Token             RemoteCacheToken `json:"token"`
 	Kind              RemoteKind       `json:"kind"`
 	ItemID            int64            `json:"item_id"`
-	Blob              blob.Blob        `json:"blob"`
-	ETag              string           `json:"etag"`
-	LastModified      string           `json:"last_modified"`
-	ContentType       string           `json:"content_type"`
-	CacheControl      string           `json:"cache_control"`
-	Vary              string           `json:"vary"`
-	FetchedAt         time.Time        `json:"fetched_at"`
-	ValidatedAt       time.Time        `json:"validated_at"`
-	LastUsed          time.Time        `json:"last_used"`
-	NegativeUntil     time.Time        `json:"negative_until"`
+	// PolicyPaths are the paths the read that cached the item was judged by,
+	// where they are not the item's own, for a route that serves the item
+	// without its package's metadata.
+	PolicyPaths   []string  `json:"policy_paths,omitempty"`
+	Blob          blob.Blob `json:"blob"`
+	ETag          string    `json:"etag"`
+	LastModified  string    `json:"last_modified"`
+	ContentType   string    `json:"content_type"`
+	CacheControl  string    `json:"cache_control"`
+	Vary          string    `json:"vary"`
+	FetchedAt     time.Time `json:"fetched_at"`
+	ValidatedAt   time.Time `json:"validated_at"`
+	LastUsed      time.Time `json:"last_used"`
+	NegativeUntil time.Time `json:"negative_until"`
 }
 
 // RemoteSmartState is additive private cache state, persisted in the existing

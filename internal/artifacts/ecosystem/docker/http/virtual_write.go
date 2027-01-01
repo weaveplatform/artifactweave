@@ -129,7 +129,11 @@ func (g *Registry) virtualImportSource(r *http.Request, q Request) (virtualRead,
 	return g.virtualSource(r, q, q.Name)
 }
 
+// virtualSource finds the content a mount or an import copies from a member.
+// The caller reads the whole image there, which neither was captured to ask
+// less than.
 func (g *Registry) virtualSource(r *http.Request, q Request, path string) (virtualRead, error) {
+	q.wholeImage = true
 	if err := generic.CheckDownload(q.Repo, path, false); err != nil {
 		return virtualRead{}, err //nolint:wrapcheck // the download policy owns its refusal
 	}

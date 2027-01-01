@@ -91,20 +91,14 @@ func TestAccRegistryPermissionRefusals(t *testing.T) {
 			basic("denied", "pw"), "", pull("manifest", "docker-local:app/v1/manifest.json", "denied"),
 		},
 		{
-			"pull by digest without Read, under the prefix", http.MethodGet,
-			"/artifactory/api/docker/docker-local/v2/app/manifests/" + digest,
-			basic("denied", "pw"), "",
-			pull("manifest", "docker-local:app/"+digest+"/manifest.json", "denied"),
+			"anonymous pull by digest", http.MethodGet, "/v2/docker-local/app/manifests/" + digest,
+			tokenFor(t, w.h, "", "repository:docker-local/app:pull"), "",
+			pull("manifest", "docker-local:app/"+digest+"/manifest.json", "anonymous"),
 		},
 		{
 			"pull with a token, without Read", http.MethodGet, "/v2/docker-local/app/manifests/v1",
 			tokenFor(t, w.h, "denied", "repository:docker-local/app:pull"), "",
 			pull("manifest", "docker-local:app/v1/manifest.json", "denied"),
-		},
-		{
-			"blob read without Read", http.MethodGet, "/v2/docker-local/app/blobs/" + digest,
-			basic("denied", "pw"), "",
-			pull("blob", "docker-local:app/sha256__"+strings.Repeat("a", 64), "denied"),
 		},
 		{
 			"anonymous blob read", http.MethodGet, "/v2/docker-local/app/blobs/" + digest,
@@ -115,11 +109,6 @@ func TestAccRegistryPermissionRefusals(t *testing.T) {
 			"anonymous pull", http.MethodGet, "/v2/docker-local/app/manifests/v1",
 			tokenFor(t, w.h, "", "repository:docker-local/app:pull"), "",
 			pull("manifest", "docker-local:app/v1/manifest.json", "anonymous"),
-		},
-		{
-			"tags list without Read", http.MethodGet,
-			"/artifactory/api/docker/docker-local/v2/app/tags/list", basic("denied", "pw"), "",
-			pull("tags", "docker-local:app", "denied"),
 		},
 		{
 			"push without Deploy", http.MethodPost, "/v2/docker-local/app/blobs/uploads/",
@@ -143,10 +132,9 @@ func TestAccRegistryPermissionRefusals(t *testing.T) {
 				`to delete from the repository."}]}` + "\n",
 		},
 		{
-			"remote pull without Read", http.MethodGet, "/v2/remote/app/manifests/" + digest,
+			"remote pull without Read", http.MethodGet, "/v2/remote/app/manifests/v1",
 			basic("denied", "pw"), "",
-			pull("manifest", "remote-cache:app/sha256__"+strings.Repeat("a", 64)+"/manifest.json",
-				"denied"),
+			pull("manifest", "remote-cache:app/v1/manifest.json", "denied"),
 		},
 		{
 			"anonymous remote pull", http.MethodGet, "/v2/remote/app/manifests/v1",
@@ -165,6 +153,37 @@ func TestAccRegistryPermissionRefusals(t *testing.T) {
 				t.Fatalf("%d upstream requests for a refused caller", n)
 			}
 		})
+	}
+	// By digest a signed-in caller is told that the content is unknown, and no
+	// upstream is asked for it.
+	for path, code := range map[string]string{
+		"/v2/docker-local/app/manifests/" + digest:                        "MANIFEST_UNKNOWN",
+		"/artifactory/api/docker/docker-local/v2/app/manifests/" + digest: "MANIFEST_UNKNOWN",
+		"/v2/docker-local/app/blobs/" + digest:                            "BLOB_UNKNOWN",
+		"/v2/remote/app/manifests/" + digest:                              "MANIFEST_UNKNOWN",
+		"/v2/remote/app/blobs/" + digest:                                  "BLOB_UNKNOWN",
+	} {
+		before := len(w.up.Requests())
+		rec := do(t, w.h, http.MethodGet, path, basic("denied", "pw"), "")
+		if rec.Code != http.StatusNotFound || !strings.Contains(rec.Body.String(), `"code":"`+code+`"`) ||
+			rec.Header().Get("WWW-Authenticate") != "" {
+			t.Errorf("%s without Read: %d %v %s", path, rec.Code, rec.Header(), rec.Body)
+		}
+		if head := do(t, w.h, http.MethodHead, path, basic("denied", "pw"), ""); head.Code != http.StatusNotFound {
+			t.Errorf("HEAD %s without Read: %d", path, head.Code)
+		}
+		if n := len(w.up.Requests()) - before; n != 0 {
+			t.Errorf("%s: %d upstream requests for a refused caller", path, n)
+		}
+	}
+	// An image of which the caller may read no tag is unknown to them, the
+	// same answer as for an image that does not exist.
+	for _, name := range []string{"app", "absent"} {
+		rec := do(t, w.h, http.MethodGet, "/artifactory/api/docker/docker-local/v2/"+name+"/tags/list", basic("denied", "pw"), "")
+		if rec.Code != http.StatusNotFound || !strings.Contains(rec.Body.String(), `"code":"NAME_UNKNOWN"`) ||
+			!strings.Contains(rec.Body.String(), `"detail":{"name":"`+name+`"}`) {
+			t.Errorf("tags list of %s without Read: %d %s", name, rec.Code, rec.Body)
+		}
 	}
 	for name, c := range map[string]struct {
 		as        map[string]string
@@ -296,8 +315,8 @@ func TestAccRegistryRemoteUpstreamRefusal(t *testing.T) {
 // TestAccRegistryHiddenPullRefusals: with the stored
 // hideUnauthorizedResources on, a manifest or blob pull the permissions
 // refuse answers 404 MANIFEST_UNKNOWN or BLOB_UNKNOWN, a remote's and an
-// anonymous caller's too, as 7.161.26's download hides a read refusal; a
-// tags list keeps its 403 (#2498). Before, each answered 403.
+// anonymous caller's too, as 7.161.26's download hides a read refusal
+// (#2498); a tags list is 404 NAME_UNKNOWN with or without it.
 func TestAccRegistryHiddenPullRefusals(t *testing.T) {
 	w := refusalWorld(t)
 	if err := w.rt.Store.Settings().Put(t.Context(), settings.SettingHideUnauthorizedResources, true); err != nil {
@@ -317,7 +336,7 @@ func TestAccRegistryHiddenPullRefusals(t *testing.T) {
 			tokenFor(t, w.h, "", "repository:docker-local/app:pull"), http.StatusNotFound, "MANIFEST_UNKNOWN",
 		},
 		{"remote manifest", "/v2/remote/app/manifests/v1", basic("denied", "pw"), http.StatusNotFound, "MANIFEST_UNKNOWN"},
-		{"tags list", "/v2/docker-local/app/tags/list", basic("denied", "pw"), http.StatusForbidden, "UNAUTHORIZED"},
+		{"tags list", "/v2/docker-local/app/tags/list", basic("denied", "pw"), http.StatusNotFound, "NAME_UNKNOWN"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			rec := do(t, w.h, http.MethodGet, c.path, c.as, "")

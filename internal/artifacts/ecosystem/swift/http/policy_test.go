@@ -50,13 +50,18 @@ func excludes(patterns string) func(*repo.Config) {
 // detail is message, with none of an archive's headers (R7).
 func wantProblem(t *testing.T, rec *httptest.ResponseRecorder, status int, message string) {
 	t.Helper()
+	wantTitledProblem(t, rec, status, http.StatusText(status), message)
+}
+
+func wantTitledProblem(t *testing.T, rec *httptest.ResponseRecorder, status int, title, message string) {
+	t.Helper()
 	var body struct {
 		Title  string `json:"title"`
 		Status int    `json:"status"`
 		Detail string `json:"detail"`
 	}
 	if rec.Code != status || json.Unmarshal(rec.Body.Bytes(), &body) != nil ||
-		body.Status != status || body.Title != http.StatusText(status) ||
+		body.Status != status || body.Title != title ||
 		body.Detail != message {
 		t.Fatalf("%d %s, want %d %q", rec.Code, rec.Body, status, message)
 	}

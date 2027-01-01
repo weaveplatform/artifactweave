@@ -110,5 +110,13 @@ func CheckDownload(c repo.Config, path string, folder bool) error {
 	return format.PolicyRefusal(http.StatusNotFound, rejectedByPatterns, c.Key, path)
 }
 
+// CheckExcluded is CheckDownload of c's exclude patterns alone: for a second
+// path a file is known by, at which an include need not admit it and the
+// blackout has been asked already.
+func CheckExcluded(c repo.Config, path string) error {
+	c.BlackedOut, c.IncludesPattern = nil, nil
+	return CheckDownload(c, path, false)
+}
+
 // Classify reports every generic file as unique content.
 func (Handler) Classify(repo.Config, string) format.Class { return format.ClassUnique }

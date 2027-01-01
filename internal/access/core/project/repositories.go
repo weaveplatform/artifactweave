@@ -66,6 +66,25 @@ func (s Service) DetachRepository(ctx context.Context, key string) error {
 	})
 }
 
+// leaveProject takes the owned repository c out of a project that goes, whose
+// own environments the check drops as it does for DetachRepository. A
+// build-info or release bundle repository loses the global ones too, as on
+// JFrog 7.184.0 (decision 0013). The caller holds the project guard and the
+// transaction.
+func (s Service) leaveProject(ctx context.Context, c repo.Config) error {
+	c.ProjectKey = ""
+	if c.PackageType == repo.BuildInfo || c.PackageType == repo.ReleaseBundles {
+		c.Environments = nil
+	}
+	if err := s.Repositories.CheckEnvironments(ctx, &c); err != nil {
+		return fmt.Errorf("project: environments of repository %q: %w", c.Key, err)
+	}
+	if err := s.Repositories.Update(ctx, c); err != nil {
+		return fmt.Errorf("project: unassign repository %q: %w", c.Key, err)
+	}
+	return nil
+}
+
 // ShareMode is a repository sharing mode, as the mode query parameter and the
 // status API's share_permissions name it (Artifactory 7.174.0).
 type ShareMode string

@@ -86,6 +86,9 @@ type Decider struct {
 	webhookManager bool
 	tokenProject   string
 	anonymous      bool
+	// infoListsRepos: a system:info:r scope lists every repository, which it
+	// does only for a token of an administrator.
+	infoListsRepos bool
 }
 
 // New reads the permissions that apply to s and returns its Decider. An
@@ -168,6 +171,16 @@ func New(ctx context.Context, src Sources, s accessapi.Subject) (*Decider, error
 	if err := d.managementFlags(ctx, src); err != nil {
 		return nil, err
 	}
+	if !d.isAdmin && d.System("info", kernel.ScopeRead) {
+		// A system scope narrows d.groups away, so the subject's own groups
+		// tell whether it is an administrator.
+		d.infoListsRepos = s.Admin
+		if !s.Admin {
+			if d.infoListsRepos, err = groupAdmin(ctx, src.Groups, s.Groups); err != nil {
+				return nil, err
+			}
+		}
+	}
 	return d, nil
 }
 
@@ -181,8 +194,10 @@ func (d *Decider) Groups() []string { return slices.Clone(d.groups) }
 // IsRepoVisible reports whether the subject may see repo in a listing and read
 // its configuration (decision 0006). An administrator sees everything. A
 // token scope with repo entries sees exactly the repositories they name.
-// Otherwise the subject sees a repository it may read anywhere in, and every
-// repository through the system:info:r scope.
+// Otherwise the subject sees a repository it may read anywhere in, and an
+// administrator's token every repository through the system:info:r scope. The
+// same token of anyone else lists none, as on 7.184.0: the scope opens the
+// system's information and no repository.
 func (d *Decider) IsRepoVisible(repo accessapi.Repo) bool {
 	// Withheld files hide no repository: its configuration stays there to be
 	// listed and repaired, as VisibleRepos, which knows only keys and classes,
@@ -202,12 +217,12 @@ func (d *Decider) IsRepoVisible(repo accessapi.Repo) bool {
 		}
 	}
 	return d.AllowsFolder(accessapi.ResourceArtifact, repo, "", accessapi.ActionRead) ||
-		d.System("info", kernel.ScopeRead)
+		d.infoListsRepos
 }
 
 // VisibleRepos describes the repositories IsRepoVisible admits, step by step
 // as it decides, so a listing's store can filter by it: an administrator's
-// and a system:info:r scope's are every repository; repo entries' are the
+// and its system:info:r token's are every repository; repo entries' are the
 // keys they name with read; otherwise the repositories a read rule's target
 // covers at the root, narrowed by a token's artifact entries. Every rule
 // grants the same root folder in every repository it covers, because its
@@ -240,7 +255,7 @@ func (d *Decider) visibleRepos() accessapi.RepoVisibility {
 		}
 		return accessapi.RepoVisibility{compact(s)}
 	}
-	if d.System("info", kernel.ScopeRead) {
+	if d.infoListsRepos {
 		return nil
 	}
 	var out accessapi.RepoVisibility

@@ -1219,9 +1219,10 @@ paths:
         image does not hold yet, while a move removes every platform manifest nothing left in the source image
         names; no descriptive `<tag>-<os>-<architecture>` tags are written at the target, and a move removes
         the source tag's. Helm
-        charts in helmoci repositories are promoted the same way. Answers 200 on success. Needs Read on the source, and Delete there
-        too for a move; Deploy on the target, and Delete there too when the target tag already exists. A move by a
-        caller without Delete on the source answers 403 before anything is copied.
+        charts in helmoci repositories are promoted the same way. Answers 200 on success. Needs Read on the folder
+        of every tag and platform manifest it copies, and Delete on every one a move removes; Deploy on the target
+        image, Annotate on the target tag, and Delete on the folder of a target tag that holds a different manifest.
+        One folder without the right answers 403 and nothing is promoted, which holds for a promotion of every tag too.
       operationId: promoteDockerImage
       parameters:
       - description: Required path parameter. Key of the local or federated Docker, OCI or Helm OCI repository
@@ -1263,8 +1264,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: The caller lacks Read on the source, Deploy on the target, or the Delete that a move or an
-            overwritten target tag needs. Nothing is copied.
+          description: The caller lacks Read on the source, Deploy or Annotate on the target, or the Delete that a
+            move or an overwritten target tag needs. Nothing is copied.
         '404':
           content:
             application/json:

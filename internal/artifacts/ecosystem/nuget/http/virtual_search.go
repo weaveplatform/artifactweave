@@ -172,11 +172,14 @@ func (h handler) remoteSearch(r *http.Request, autocomplete bool, budget int, al
 		if !s.allowed(id, version, result) {
 			return false, nil
 		}
-		path := remotePackagePath(id, version)
-		if generic.CheckDownload(pkgroute.RequestFrom(r).Repo, path, false) != nil {
+		p, vkey := remotePackage{published: id}, version
+		if k, ok := versionKey(version); ok {
+			vkey = k
+		}
+		if p.check(pkgroute.RequestFrom(r).Repo, nugetfmt.PackageName(id), vkey) != nil {
 			return false, nil
 		}
-		return allowed(path, key)
+		return allowed(remotePackagePath(id, version), key)
 	}
 	for offset := 0; offset < budget; {
 		n := min(budget-offset, 100)
@@ -387,12 +390,13 @@ func (s *remoteSession) virtualQueryPage(d remoteDoc, result source.Result, n in
 	data := arrayField(d, "data")
 	received := len(data)
 	for _, entry := range data[:min(n, len(data))] {
-		name := nugetfmt.PackageName(stringField(entry, "id"))
+		published := stringField(entry, "id")
+		name := nugetfmt.PackageName(published)
 		version := stringField(entry, "version")
 		if !listedEntry(entry) || !s.searchShows(entry) {
 			continue
 		}
-		ok, err := admit(name, version, result)
+		ok, err := admit(published, version, result)
 		if err != nil {
 			return out, received, err
 		}
@@ -405,7 +409,7 @@ func (s *remoteSession) virtualQueryPage(d remoteDoc, result source.Result, n in
 			if !s.searchShows(v) {
 				continue
 			}
-			ok, err := admit(name, version, result)
+			ok, err := admit(published, version, result)
 			if err != nil {
 				return out, received, err
 			}

@@ -433,7 +433,43 @@ func FindManifest(
 	items port.ItemStore,
 	repoKey, name, hex string,
 ) (model.Item, error) {
-	q := aql.Query{Criteria: aql.And{
+	q := manifestCopies(repoKey, name, hex)
+	q.Limit, q.HasLimit = 1, true
+	hits, err := items.Search(ctx, &q, aql.Options{})
+	if err != nil {
+		return model.Item{}, fmt.Errorf("docker: find manifest %s in %s: %w", hex, name, err)
+	}
+	if len(hits) == 0 {
+		return model.Item{}, fmt.Errorf("docker: manifest %s in %s: %w",
+			hex, name, kernel.ErrNotFound)
+	}
+	return hits[0].Item, nil
+}
+
+// FindManifests returns every file FindManifest could return for the
+// manifest hex: a copy lies in each tag folder that holds it, and a pull by
+// digest may serve any copy the caller may read.
+func FindManifests(
+	ctx context.Context,
+	items port.ItemStore,
+	repoKey, name, hex string,
+) ([]model.Item, error) {
+	q := manifestCopies(repoKey, name, hex)
+	hits, err := items.Search(ctx, &q, aql.Options{})
+	if err != nil {
+		return nil, fmt.Errorf("docker: find copies of manifest %s in %s: %w", hex, name, err)
+	}
+	out := make([]model.Item, 0, len(hits))
+	for _, h := range hits {
+		out = append(out, h.Item)
+	}
+	return out, nil
+}
+
+// manifestCopies is the search for the files holding the manifest hex in the
+// image name's own folders.
+func manifestCopies(repoKey, name, hex string) aql.Query {
+	return aql.Query{Criteria: aql.And{
 		aql.RepoSet{Refs: []aql.RepoRef{{Key: repoKey}}},
 		&aql.FieldCriterion{Field: aql.FieldType, Op: aql.OpEq, Text: "file"},
 		&aql.FieldCriterion{Field: aql.FieldSHA256, Op: aql.OpEq, Text: hex},
@@ -445,14 +481,5 @@ func FindManifest(
 		&aql.FieldCriterion{
 			Field: aql.FieldDepth, Op: aql.OpEq, Number: int64(strings.Count(name, "/") + 3),
 		},
-	}, Limit: 1, HasLimit: true}
-	hits, err := items.Search(ctx, &q, aql.Options{})
-	if err != nil {
-		return model.Item{}, fmt.Errorf("docker: find manifest %s in %s: %w", hex, name, err)
-	}
-	if len(hits) == 0 {
-		return model.Item{}, fmt.Errorf("docker: manifest %s in %s: %w",
-			hex, name, kernel.ErrNotFound)
-	}
-	return hits[0].Item, nil
+	}}
 }
