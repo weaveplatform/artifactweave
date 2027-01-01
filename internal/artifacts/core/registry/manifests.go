@@ -90,7 +90,9 @@ func (s *Service) Replaces(ctx context.Context, o Owner, folder, hex string) (bo
 }
 
 // PushNeedsDelete reports whether pushing the manifest hex to folder of o's
-// image needs Delete as well as Deploy (DV-035). A tag that exists needs it
+// image, one the push names, needs Delete as well as Deploy (DV-035); a
+// descriptive tag a list push adds needs it where it Replaces. A tag that
+// exists needs it
 // whichever manifest it holds, as 7.184.0 refuses the same manifest too; a
 // digest folder only when it holds something else, so that a client may
 // repeat a push by digest with Deploy alone [I].

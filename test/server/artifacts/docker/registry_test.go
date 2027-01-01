@@ -1412,6 +1412,16 @@ func TestAccPromotionAsksTheTagFolder(t *testing.T) {
 		!strings.Contains(rec.Body.String(), want) {
 		t.Errorf("without Annotate on the target: %d %s, want %s", rec.Code, rec.Body, want)
 	}
+	// Without a tag in the request no refusal names one: the source's rights
+	// on every tag are asked before Annotate on any target.
+	pushImage(t, w.db, w.blobs, c, "app", "1.1", registryManifest("1.1"))
+	rec = w.do(http.MethodPost, "/artifactory/api/docker/images/v2/promote", "deployer",
+		`{"targetRepo":"images","dockerRepository":"app","targetDockerRepository":"copied","copy":true}`,
+		"Content-Type", "application/json")
+	if body := rec.Body.String(); rec.Code != http.StatusForbidden || strings.Contains(body, "1.1") ||
+		strings.Contains(body, "2.0") || strings.Contains(body, "annotate") {
+		t.Errorf("every tag, one unreadable: %d %s", rec.Code, body)
+	}
 	if w.item("images", false, "app/2.0/manifest.json").Name == "" {
 		t.Error("the refused tag is gone")
 	}

@@ -360,10 +360,19 @@ func TestAccListPushStrictOverwriteCoversPlatformTags(t *testing.T) {
 		http.StatusForbidden, CodeUnauthorized)
 	expect(t, w.do(http.MethodPut, "/v2/docker-local/app/manifests/v2", listBody, index),
 		http.StatusCreated, "")
+	// v3-linux-amd64 already holds the platform, which the list leaves as it
+	// is: pushing the platform's tag and then the list needs Deploy alone.
+	// Naming the tag again needs Delete, whatever it holds.
+	expect(t, send(deployer, http.MethodPut, "/v2/docker-local/app/manifests/v3-linux-amd64", amd,
+		ociManifest), http.StatusCreated, "")
+	expect(t, send(deployer, http.MethodPut, "/v2/docker-local/app/manifests/v3", listBody, index),
+		http.StatusCreated, "")
+	expect(t, send(deployer, http.MethodPut, "/v2/docker-local/app/manifests/v3-linux-amd64", amd,
+		ociManifest), http.StatusForbidden, CodeUnauthorized)
 	rec := w.do(http.MethodGet, "/v2/docker-local/app/tags/list", "", nil)
 	if got := list(t, rec).Tags; !slices.Equal(got, []string{
 		"v1", "v1-linux-amd64", "v2",
-		"v2-linux-amd64",
+		"v2-linux-amd64", "v3", "v3-linux-amd64",
 	}) {
 		t.Fatalf("tags %v", got)
 	}

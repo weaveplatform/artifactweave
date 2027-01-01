@@ -193,7 +193,8 @@ func holdsFolder(acc itemkit.Access, c repo.Config, name, folder string, want ap
 
 // promotesTag refuses a promotion of tag without Annotate on the tag it lands
 // as, asked first and in 7.184.0's words, or without the source's rights on
-// the tag itself.
+// the tag itself. The words name the tag, so a caller that did not name it is
+// asked the source's rights beforehand (promotionTags).
 func promotesTag(acc itemkit.Access, p kernel.Principal, from, to repo.Config, args promotion, tag string) error {
 	as := orDefault(args.toTag, tag)
 	if !p.Anonymous && !holdsFolder(acc, to, args.toName, as, api.ActionAnnotate) {
@@ -238,7 +239,8 @@ func promotionArgs(b *artgen.PromoteDockerImageJSONRequestBody) (promotion, erro
 // lands as, and refuses one the caller may not take from the source, or that
 // would replace a different manifest at the target without Delete on that tag,
 // which a push over it needs too (DV-035). A promotion of every tag is refused
-// whole when one is [I].
+// whole when one is [I], and first for the source's rights on any of them, in
+// words that name no tag, as the tags list hides one the caller may not read.
 func (s DockerAPI) promotionTags(
 	ctx context.Context,
 	svc *registry.Service,
@@ -257,6 +259,11 @@ func (s DockerAPI) promotionTags(
 			"Tag '%s' of image '%s' does not exist in '%s'", args.tag, args.name, pr.From.Repo.Key))
 	case err != nil:
 		return nil, s.InternalError(ctx, "docker promotion tags", err)
+	}
+	if args.tag == "" && slices.ContainsFunc(tags, func(t string) bool {
+		return !holdsFolder(acc, pr.From.Repo, args.name, t, args.sourceRights())
+	}) {
+		return nil, httpkit.Denied(p)
 	}
 	renames := make([]registry.Rename, 0, len(tags))
 	for _, t := range tags {

@@ -355,7 +355,9 @@ in these points:
 - A promotion needs Deploy on the target and Annotate on the target tag, and is refused
   without the latter with 403 "User doesn't have permissions to annotate/write in
   '<image>/<tag>'. Promotion aborted".
-- A push to a tag that exists needs Delete, the manifest it already holds included.
+- A push to a tag that exists needs Delete, the manifest it already holds included. This is
+  captured for the tag a push names. A descriptive platform tag that a list push adds needs
+  it only when it holds another manifest **[I]**.
 
 It keeps its own answer in these:
 

@@ -527,10 +527,10 @@ The following operations apply to local and federated repositories. A virtual re
 | Catalogs | Read on any path of the repository, which lists all of its images |
 | Upload a blob | Deploy on `<name>/` |
 | Push a manifest by digest or to a new tag | Read and Deploy on `<name>/`. Without Read the blob uploads succeed and the manifest is refused with 400 `MANIFEST_INVALID`, `Failed to copy blob <hex> to <name>/<tag>/sha256__<hex>`, directly and through a virtual repository, as captured on JFrog 7.184.0 |
-| Push a manifest to an existing tag | Read and Deploy on `<name>/`, and Delete on the tag's folder and its manifest, as deleting the tag asks, whether or not the tag holds that manifest; where an image replaces a list, Delete on the descriptive tags and platform folders that go with it too **[I]** |
+| Push a manifest to an existing tag | Read and Deploy on `<name>/`, and Delete on the tag's folder and its manifest, as deleting the tag asks, whether or not the tag holds that manifest. A descriptive tag the push adds needs Delete only when it holds another manifest **[I]**. Where an image replaces a list, Delete on the descriptive tags and platform folders that go with it too **[I]** |
 | Mount | Read on `<name>/` of the source and Deploy on the target |
 | Delete a tag, a manifest or a multi-architecture tag | Delete on every folder the delete removes, platform manifests included; one that is refused refuses the delete whole **[I]** |
-| Promote | Read on every tag and platform folder it copies, and Delete on every one a move removes, the list's descriptive tags included; Deploy on `<target>/`, Annotate on each target tag, and Delete on a target tag that holds a different manifest. One that is refused refuses the promotion whole, one of every tag included ([research 23](../23-docker-oci-registry.md#permissions-compared-with-71840)) |
+| Promote | Read on every tag and platform folder it copies, and Delete on every one a move removes, the list's descriptive tags included; Deploy on `<target>/`, Annotate on each target tag, and Delete on a target tag that holds a different manifest. One that is refused refuses the promotion whole, one of every tag included ([research 23](../23-docker-oci-registry.md#permissions-compared-with-71840)). A request that names no tag is asked the source's rights on every tag first, and that refusal names none **[I]** |
 
 The properties the registry sets on manifests need no Annotate. Anonymous callers act as
 the anonymous user.
