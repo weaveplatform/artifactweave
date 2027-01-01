@@ -133,7 +133,7 @@ func signVirtualRPM(
 	c repo.Config,
 	files map[string][]byte,
 ) error {
-	pair, signs, err := accessapi.MetadataSigningPair(ctx, keys, c.KeyPair)
+	pair, signs, err := accessapi.VirtualSigningPair(ctx, keys, c.KeyPair)
 	if err != nil {
 		return fmt.Errorf("rpm: virtual signing key: %w", err)
 	}

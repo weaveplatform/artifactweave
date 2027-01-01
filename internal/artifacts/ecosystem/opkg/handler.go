@@ -343,11 +343,11 @@ func signingKey(
 	keys accessapi.Keys,
 	c repo.Config,
 ) (accessapi.Keypair, error) {
-	ref := c.PrimaryKeyPairRef
+	named, ref := accessapi.MetadataSigningPair, c.PrimaryKeyPairRef
 	if c.Class == repo.Virtual {
-		ref = c.KeyPair
+		named, ref = accessapi.VirtualSigningPair, c.KeyPair
 	}
-	pair, signs, err := accessapi.MetadataSigningPair(ctx, keys, ref)
+	pair, signs, err := named(ctx, keys, ref)
 	if err != nil {
 		return pair, fmt.Errorf("opkg: signing key: %w", err)
 	}

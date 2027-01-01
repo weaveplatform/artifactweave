@@ -1300,8 +1300,9 @@ func keypairMatrix() []matrixRow {
 		at("POST "+kp, keypairBody("kp-new-{p}", "new-{p}", k.public), administrators, 201),
 		at("PUT "+kp, keypairBody("kp-{p}", "renamed-{p}", k.public), administrators, 200),
 		at("POST "+kp+"/verify", keypairBody("kp-{p}", "a-{p}", k.public), administrators, 200),
-		// Creating over a name in use replaces the pair (createkeypair).
-		at("POST "+kp, keypairBody("kp-{p}", "again-{p}", k.public), administrators, 201),
+		// Creating over a name in use is refused, and keeps the pair
+		// (captured on JFrog 7.184.0).
+		at("POST "+kp, keypairBody("kp-{p}", "again-{p}", k.public), administrators, 409),
 		// One pair's public projection, and the public key of a repository
 		// whether or not the caller reads it, answer any caller (getkeypair,
 		// getkeypairpublickeyperrepository).

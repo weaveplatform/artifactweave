@@ -7331,6 +7331,9 @@ type RegistryTooManyRequests = RegistryErrorResponse
 // SecurityBadRequest The error envelope used by every /artifactory response.
 type SecurityBadRequest = ErrorResponse
 
+// SecurityConflict The error envelope used by every /artifactory response.
+type SecurityConflict = ErrorResponse
+
 // SecurityForbidden The error envelope used by every /artifactory response.
 type SecurityForbidden = ErrorResponse
 
@@ -12697,7 +12700,7 @@ type ClientInterface interface {
 
 	// CreateKeyPairWithBody Create a key pair
 	//
-	// Stores a key pair, replacing any pair of the same name. Admin only. The private and public keys must match (400). Repositories that reference a replaced pair by name use its new material from the next request. Answers 201 with an empty object.
+	// Stores a key pair under a free name. Admin only. The private and public keys must match (400). A name that is taken answers 409 and keeps the stored pair; updateKeyPair replaces one. Answers 201 with an empty object.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -12706,7 +12709,7 @@ type ClientInterface interface {
 
 	// CreateKeyPair Create a key pair
 	//
-	// Stores a key pair, replacing any pair of the same name. Admin only. The private and public keys must match (400). Repositories that reference a replaced pair by name use its new material from the next request. Answers 201 with an empty object.
+	// Stores a key pair under a free name. Admin only. The private and public keys must match (400). A name that is taken answers 409 and keeps the stored pair; updateKeyPair replaces one. Answers 201 with an empty object.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -12758,7 +12761,7 @@ type ClientInterface interface {
 
 	// DeleteKeyPair Delete a key pair
 	//
-	// Removes the pair. Admin only. A pair that repositories still use is removed all the same, and each of those repositories loses its primaryKeyPairRef or secondaryKeyPairRef to it in the same change.
+	// Removes the pair. Admin only. A pair that repositories still use is removed all the same, and each of those repositories loses its primaryKeyPairRef, secondaryKeyPairRef or keyPair to it in the same change. A virtual repository that signed with it keeps serving its index, unsigned.
 	//
 	// Corresponds with DELETE /api/security/keypair/{keyPairName} (the `DeleteKeyPair` operationId).
 	DeleteKeyPair(ctx context.Context, keyPairName string, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -19752,7 +19755,7 @@ func (c *Client) GetAllKeyPairs(ctx context.Context, reqEditors ...RequestEditor
 
 // CreateKeyPairWithBody Create a key pair
 //
-// Stores a key pair, replacing any pair of the same name. Admin only. The private and public keys must match (400). Repositories that reference a replaced pair by name use its new material from the next request. Answers 201 with an empty object.
+// Stores a key pair under a free name. Admin only. The private and public keys must match (400). A name that is taken answers 409 and keeps the stored pair; updateKeyPair replaces one. Answers 201 with an empty object.
 //
 // Takes any type of body and a specified content type.
 //
@@ -19771,7 +19774,7 @@ func (c *Client) CreateKeyPairWithBody(ctx context.Context, contentType string, 
 
 // CreateKeyPair Create a key pair
 //
-// Stores a key pair, replacing any pair of the same name. Admin only. The private and public keys must match (400). Repositories that reference a replaced pair by name use its new material from the next request. Answers 201 with an empty object.
+// Stores a key pair under a free name. Admin only. The private and public keys must match (400). A name that is taken answers 409 and keeps the stored pair; updateKeyPair replaces one. Answers 201 with an empty object.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -19883,7 +19886,7 @@ func (c *Client) VerifyKeyPair(ctx context.Context, body VerifyKeyPairJSONReques
 
 // DeleteKeyPair Delete a key pair
 //
-// Removes the pair. Admin only. A pair that repositories still use is removed all the same, and each of those repositories loses its primaryKeyPairRef or secondaryKeyPairRef to it in the same change.
+// Removes the pair. Admin only. A pair that repositories still use is removed all the same, and each of those repositories loses its primaryKeyPairRef, secondaryKeyPairRef or keyPair to it in the same change. A virtual repository that signed with it keeps serving its index, unsigned.
 //
 // Corresponds with DELETE /api/security/keypair/{keyPairName} (the `DeleteKeyPair` operationId).
 func (c *Client) DeleteKeyPair(ctx context.Context, keyPairName string, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -43895,7 +43898,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateKeyPairWithBodyWithResponse Create a key pair
 	//
-	// Stores a key pair, replacing any pair of the same name. Admin only. The private and public keys must match (400). Repositories that reference a replaced pair by name use its new material from the next request. Answers 201 with an empty object.
+	// Stores a key pair under a free name. Admin only. The private and public keys must match (400). A name that is taken answers 409 and keeps the stored pair; updateKeyPair replaces one. Answers 201 with an empty object.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -43904,7 +43907,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateKeyPairWithResponse Create a key pair
 	//
-	// Stores a key pair, replacing any pair of the same name. Admin only. The private and public keys must match (400). Repositories that reference a replaced pair by name use its new material from the next request. Answers 201 with an empty object.
+	// Stores a key pair under a free name. Admin only. The private and public keys must match (400). A name that is taken answers 409 and keeps the stored pair; updateKeyPair replaces one. Answers 201 with an empty object.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -43958,7 +43961,7 @@ type ClientWithResponsesInterface interface {
 
 	// DeleteKeyPairWithResponse Delete a key pair
 	//
-	// Removes the pair. Admin only. A pair that repositories still use is removed all the same, and each of those repositories loses its primaryKeyPairRef or secondaryKeyPairRef to it in the same change.
+	// Removes the pair. Admin only. A pair that repositories still use is removed all the same, and each of those repositories loses its primaryKeyPairRef, secondaryKeyPairRef or keyPair to it in the same change. A virtual repository that signed with it keeps serving its index, unsigned.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -70058,6 +70061,8 @@ type CreateKeyPairResponse struct {
 	JSON401 *SecurityUnauthorized
 	// JSON403 the response for an HTTP 403 `application/json` response
 	JSON403 *SecurityForbidden
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *SecurityConflict
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
 	// JSON500 the response for an HTTP 500 `application/json` response
@@ -70088,6 +70093,11 @@ func (r CreateKeyPairResponse) GetJSON401() *SecurityUnauthorized {
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
 func (r CreateKeyPairResponse) GetJSON403() *SecurityForbidden {
 	return r.JSON403
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r CreateKeyPairResponse) GetJSON409() *SecurityConflict {
+	return r.JSON409
 }
 
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
@@ -88319,7 +88329,7 @@ func (c *ClientWithResponses) GetAllKeyPairsWithResponse(ctx context.Context, re
 
 // CreateKeyPairWithBodyWithResponse Create a key pair
 //
-// Stores a key pair, replacing any pair of the same name. Admin only. The private and public keys must match (400). Repositories that reference a replaced pair by name use its new material from the next request. Answers 201 with an empty object.
+// Stores a key pair under a free name. Admin only. The private and public keys must match (400). A name that is taken answers 409 and keeps the stored pair; updateKeyPair replaces one. Answers 201 with an empty object.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -88334,7 +88344,7 @@ func (c *ClientWithResponses) CreateKeyPairWithBodyWithResponse(ctx context.Cont
 
 // CreateKeyPairWithResponse Create a key pair
 //
-// Stores a key pair, replacing any pair of the same name. Admin only. The private and public keys must match (400). Repositories that reference a replaced pair by name use its new material from the next request. Answers 201 with an empty object.
+// Stores a key pair under a free name. Admin only. The private and public keys must match (400). A name that is taken answers 409 and keeps the stored pair; updateKeyPair replaces one. Answers 201 with an empty object.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -88424,7 +88434,7 @@ func (c *ClientWithResponses) VerifyKeyPairWithResponse(ctx context.Context, bod
 
 // DeleteKeyPairWithResponse Delete a key pair
 //
-// Removes the pair. Admin only. A pair that repositories still use is removed all the same, and each of those repositories loses its primaryKeyPairRef or secondaryKeyPairRef to it in the same change.
+// Removes the pair. Admin only. A pair that repositories still use is removed all the same, and each of those repositories loses its primaryKeyPairRef, secondaryKeyPairRef or keyPair to it in the same change. A virtual repository that signed with it keeps serving its index, unsigned.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -119944,6 +119954,13 @@ func ParseCreateKeyPairResponse(rsp *http.Response) (*CreateKeyPairResponse, err
 			return nil, err
 		}
 		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest SecurityConflict
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
 		var dest TooManyRequests

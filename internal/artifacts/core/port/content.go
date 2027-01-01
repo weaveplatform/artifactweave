@@ -101,8 +101,9 @@ type RepoPage struct {
 
 // RepoStore persists repository configurations. Remote passwords and sensitive
 // HTTP header values are sealed outside their documents; the virtual member
-// list and the key pair references are mirrored into tables so Including and
-// UsingKeypair are indexed lookups.
+// list and the primary and secondary key pair references are mirrored into
+// tables so Including is an indexed lookup and UsingKeypair reads the
+// documents of virtual repositories only.
 type RepoStore interface {
 	// ProjectRepositories projects current ownership/environment facts without
 	// secrets or row locks, ordered by key using the project ownership index.
@@ -135,7 +136,8 @@ type RepoStore interface {
 	// as a member, ordered.
 	Including(ctx context.Context, key string) ([]string, error)
 	// UsingKeypair returns the keys of repositories whose primary or
-	// secondary key pair is name, ordered.
+	// secondary key pair is name, and of virtual repositories whose keyPair
+	// is, ordered. An empty name matches nothing.
 	UsingKeypair(ctx context.Context, name string) ([]string, error)
 }
 

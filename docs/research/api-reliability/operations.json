@@ -1919,7 +1919,7 @@
     "spec": "artifactory.openapi.yaml",
     "operation_id": "deleteKeyPair",
     "state": "implemented",
-    "contract": "Removes the pair. Admin only. A pair that repositories still use is removed all the same, and each of those repositories loses its primaryKeyPairRef or secondaryKeyPairRef to it in the same change.",
+    "contract": "Removes the pair. Admin only. A pair that repositories still use is removed all the same, and each of those repositories loses its primaryKeyPairRef, secondaryKeyPairRef or keyPair to it in the same change. A virtual repository that signed with it keeps serving its index, unsigned.",
     "handler": "internal/access/adapters/http/keypairs.go: SecurityAPI.DeleteKeyPair",
     "direct_calls": [
       "artgen.DeleteKeyPair200TextResponse",
@@ -23576,12 +23576,16 @@
     "spec": "artifactory.openapi.yaml",
     "operation_id": "createKeyPair",
     "state": "implemented",
-    "contract": "Stores a key pair, replacing any pair of the same name. Admin only. The private and public keys must match (400). Repositories that reference a replaced pair by name use its new material from the next request. Answers 201 with an empty object.",
+    "contract": "Stores a key pair under a free name. Admin only. The private and public keys must match (400). A name that is taken answers 409 and keeps the stored pair; updateKeyPair replaces one. Answers 201 with an empty object.",
     "handler": "internal/access/adapters/http/keypairs.go: SecurityAPI.CreateKeyPair",
     "direct_calls": [
+      "apierror.New",
+      "errors.Is",
+      "fmt.Sprintf",
       "s.adminStore",
       "s.internalError",
-      "st.Keys"
+      "st.Keys",
+      "st.Keys().CreateKeypair"
     ],
     "review_family": "identity",
     "effects": "resource mutation/action; see served contract and handler calls",

@@ -103,12 +103,12 @@ and https://docs.jfrog.com/integrations/docs/deprecated-jfrog-apis.
 | POST | `/api/system/security/certificates/{alias}` | 200 | PEM body, `text/plain`; response `{status,message[]}` |
 | DELETE | `/api/system/security/certificates/{alias}` | 200 | |
 | PUT / GET | `/api/gpg/key/public`, `/api/gpg/key/private`, `/api/gpg/passphrase` | 200 | `text/plain`; passphrase via header `X-GPG-PASSPHRASE`. Each write is admin only and sets one field of the `default-gpg-key` pair, which signs Debian, RPM and Opkg metadata for repositories naming no pair; the read answers 404 until a public key is set ([instance-gpg-key.md](instance-gpg-key.md), #1654) |
-| POST | `/api/security/keypair` | **201** | `{pairName,pairType:"RSA"\|"GPG",alias,privateKey,publicKey,passphrase,vaultKey,vaultPublicKey{path,key}}`; admin only; creates the pair, or replaces a pair of the same name ([createkeypair](https://docs.jfrog.com/administration/reference/createkeypair)). Repositories refer to a pair by name, so those using a replaced pair sign with its new material **[I]** |
+| POST | `/api/security/keypair` | **201** | `{pairName,pairType:"RSA"\|"GPG",alias,privateKey,publicKey,passphrase,vaultKey,vaultPublicKey{path,key}}`; admin only; creates the pair. A name that is taken answers 409 `Key Pair <name> already exists` and keeps the stored pair, as captured on JFrog 7.184.0, although [createkeypair](https://docs.jfrog.com/administration/reference/createkeypair) describes a replacement |
 | GET | `/api/security/keypair` | 200 | list; admin only |
 | PUT | `/api/security/keypair` | 200 | admin only; replaces the pair named in the body |
 | POST | `/api/security/keypair/verify` | 200 | admin only; `text/plain` `Key was verified.` ([verifykeypair](https://docs.jfrog.com/administration/reference/verifykeypair)) |
 | GET | `/api/security/keypair/{name}` | 200 | only `{pairName,pairType,alias,publicKey}`, never the private key or passphrase; any authenticated user, or anonymous when anonymous access is on ([getkeypair](https://docs.jfrog.com/administration/reference/getkeypair)) |
-| DELETE | `/api/security/keypair/{name}` | 200 | admin only; `text/plain` `OK`; the page documents 200, 401, 403, 404 and 500 and no refusal of a pair a repository uses ([deletekeypair](https://docs.jfrog.com/administration/reference/deletekeypair)). artifactweave deletes such a pair and clears it from the repositories that name it, in one transaction **[I]** ([#473](https://github.com/weaveplatform/artifactweave/issues/473)) |
+| DELETE | `/api/security/keypair/{name}` | 200 | admin only; `text/plain` `OK`; the page documents 200, 401, 403, 404 and 500 and no refusal of a pair a repository uses ([deletekeypair](https://docs.jfrog.com/administration/reference/deletekeypair)). The references to it are cleared with the delete and a virtual Debian, RPM or Alpine repository keeps answering its index, captured on JFrog 7.184.0; artifactweave does both in one transaction ([#473](https://github.com/weaveplatform/artifactweave/issues/473)) |
 | GET | `/api/security/keypair/public/repositories/{repo}` | 200 | `text/plain` public key assigned to a repository, "a text/plain attachment" fetched with `curl -O -J`; any authenticated user, or anonymous when anonymous access is on, with no permission on the repository ([getkeypairpublickeyperrepository](https://docs.jfrog.com/administration/reference/getkeypairpublickeyperrepository)). `Content-Disposition: attachment; filename=<alias>.rsa.pub`, or `.gpg.pub` for a GPG pair **[I]**: the jfrog/artifactory provider documents the pair's `alias` as one that "Will be used as a filename when retrieving the public key via REST API" (`docs/resources/keypair.md` at `master`, read 2026-10-19), and the rest of the name is inferred ([#473](https://github.com/weaveplatform/artifactweave/issues/473)) |
 | GET | `/api/security/keypair/{name}/public` | 200 | `text/plain` public half of the named pair, as an attachment named as above; any authenticated user, or anonymous when anonymous access is on; 404 for a missing pair or one with no public half yet. Undocumented: `jf setup apt --import-key` fetches it for a Debian repository that names a `primaryKeyPairRef` and writes the body unchanged as an ASCII-armoured APT keyring (jfrog-cli-artifactory `artifactory/commands/apt/auth.go`, `FetchAndInstallPublicKey`), and JFrog's `TestAptSetup_ImportKey` (jfrog-cli `apt_test.go`) runs that against a live Artifactory, then installs a package the key verifies **[S]**. The REST resource is not in the 7.161.26 source; the callers and the attachment name follow its UI twin (`KeyPairsUIResource.getPublicKey`, which admits ROLE_USER, and `GetPublicKeyService`) and the 404s follow getkeypair **[I]** ([#2514](https://github.com/weaveplatform/artifactweave/issues/2514)) |
 | POST | `/api/v2/repositories/{repo}/keyPairs`, `.../primary`, `.../secondary` | 200 | body is the key-pair name, `text/plain`, without the white space around it; admin only; sets `primaryKeyPairRef` (`.../secondary`: `secondaryKeyPairRef`) as a configuration update does. `Key Pair '<pair>' of repo '<repo>' was set as primary.` or `... as secondary.` ([research 46](46-evidence.md#repository-key-pairs)). 400 for an unknown pair or repository, an empty body and a pair of a type the repository cannot use |
@@ -1586,9 +1586,8 @@ terraform-provider-artifactory v12.11.14 and terraform-provider-platform v2.2.11
 
 **Confirmed for 7.x:** the Access token routes, fields and scope grammar; the shapes and
 statuses of the legacy token, user, group, lock-policy and password-expiry APIs; key pair and
-certificate shapes; who may read one key pair or a repository's public key, a create that
-replaces a pair of the same name, and the verify and delete texts (the key pair rows of the
-legacy table, [#407](https://github.com/weaveplatform/artifactweave/issues/407)); Access v2
+certificate shapes; who may read one key pair or a repository's public key, and the verify
+and delete texts (the key pair rows of the legacy table, [#407](https://github.com/weaveplatform/artifactweave/issues/407)); Access v2
 users, groups and permissions; roles and environments; the basic authentication switch and
 the password policy. Every read path and status the two Terraform providers check is met.
 
@@ -1751,16 +1750,14 @@ records.
   configuration page says.
 - What the seeded `Any Remote` grants on a fresh 7.x instance, which the pages describe only
   as without `anonymous`.
-- The status of `POST /api/security/keypair` when it replaces a pair. **[I]** 201, as for a
-  new pair: [createkeypair](https://docs.jfrog.com/administration/reference/createkeypair)
-  documents no other success status.
-- What a replaced pair does to the repositories that use it. **[I]** They keep referring to
-  it by name and sign with the new material, as after `PUT /api/security/keypair`.
-- What deleting a pair a repository uses does. **[I]** It succeeds, as deletekeypair lists no
-  refusal, and the repositories lose their `primaryKeyPairRef` or `secondaryKeyPairRef` to it
-  in the same transaction, so none names a pair that does not exist. That old Artifactory
-  removed a pair from a repository only by deleting the pair (**[J]**
-  [RTFACT-2807](https://jfrog.atlassian.net/browse/RTFACT-2807)) points the same way.
+- What deleting a pair a repository uses does to signatures. Captured on JFrog 7.184.0: the
+  delete succeeds, the repositories' references to the pair become null, a virtual Debian or
+  RPM index keeps the signature the deleted pair made, and a virtual Alpine index is rebuilt
+  without one. artifactweave clears `primaryKeyPairRef`, `secondaryKeyPairRef` and a virtual
+  repository's `keyPair` in the same transaction. It signs a virtual index as it serves it and
+  stores no signature, so once the merged index's retrieval cache period ends it serves the
+  index unsigned, or signed with the instance GPG key. Local signatures stay until the next
+  reindex in both.
 - The file name of a repository's public key. **[I]** `<alias>.rsa.pub`, or `<alias>.gpg.pub`
   for a GPG pair, sent as `Content-Disposition: attachment; filename=...`.
 - What a live platform answers from the operations under

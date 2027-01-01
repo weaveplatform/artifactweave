@@ -18,6 +18,12 @@ components:
           schema:
             $ref: '#/components/schemas/ErrorResponse'
       description: The server failed while serving the request.
+    SecurityConflict:
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+      description: The name is taken. Nothing was changed.
     SecurityNotFound:
       content:
         application/json:
@@ -1412,9 +1418,9 @@ paths:
       x-pagination: complete
       x-pagination-next: none
     post:
-      description: Stores a key pair, replacing any pair of the same name. Admin only. The private and public keys
-        must match (400). Repositories that reference a replaced pair by name use its new material from the next
-        request. Answers 201 with an empty object.
+      description: Stores a key pair under a free name. Admin only. The private and public keys must match (400).
+        A name that is taken answers 409 and keeps the stored pair; updateKeyPair replaces one. Answers 201 with
+        an empty object.
       operationId: createKeyPair
       requestBody:
         content:
@@ -1437,6 +1443,8 @@ paths:
           $ref: '#/components/responses/SecurityUnauthorized'
         '403':
           $ref: '#/components/responses/SecurityForbidden'
+        '409':
+          $ref: '#/components/responses/SecurityConflict'
         '500':
           $ref: '#/components/responses/SecurityInternalServerError'
       summary: Create a key pair
@@ -1571,7 +1579,8 @@ paths:
   /api/security/keypair/{keyPairName}:
     delete:
       description: Removes the pair. Admin only. A pair that repositories still use is removed all the same, and
-        each of those repositories loses its primaryKeyPairRef or secondaryKeyPairRef to it in the same change.
+        each of those repositories loses its primaryKeyPairRef, secondaryKeyPairRef or keyPair to it in the same
+        change. A virtual repository that signed with it keeps serving its index, unsigned.
       operationId: deleteKeyPair
       parameters:
       - description: Required path parameter. The pair name.
