@@ -400,7 +400,7 @@ func (c *Cluster) copyData(in *Instance, source string) string {
 	return dir
 }
 
-// Restart starts a stopped instance with its original address, identity and
+// Restart starts a stopped instance with its original base URL, identity and
 // data. It reports the previous exit before another child can overwrite it.
 func (c *Cluster) Restart(i int) {
 	c.t.Helper()
@@ -413,17 +413,16 @@ func (c *Cluster) Restart(i int) {
 	if in.exit != nil {
 		c.t.Fatalf("peers: %s exited unsuccessfully: %v", in.Name, in.exit)
 	}
-	log, err := in.openLog()
-	if err != nil {
-		c.t.Fatal(err)
+	err := in.launch()
+	if errors.Is(err, errPortTaken) {
+		// Another process bound the port while the instance was stopped, and
+		// may keep it for the rest of its scenario. Only the ingress knows
+		// the port, so the instance can take another one.
+		if err = in.start(in.origins); err == nil {
+			in.ingress.lead(in.addr)
+		}
 	}
-	done := make(chan struct{})
-	stdin, kill, err := startProcess(log, in.instanceTest, in.config, done, &in.exit)
 	if err != nil {
-		c.t.Fatal(err)
-	}
-	in.stdin, in.done, in.kill = stdin, done, kill
-	if err := in.awaitReady(); err != nil {
 		c.t.Fatal(err)
 	}
 }
@@ -962,13 +961,19 @@ func (in *Instance) startOnce(origins []string) error {
 	if err := in.writeConfig(); err != nil {
 		return err
 	}
-	path := in.config
+	return in.launch()
+}
+
+// launch starts the instance's process over its current configuration and
+// waits until it is ready. It reports errPortTaken when another process holds
+// the port the configuration names.
+func (in *Instance) launch() error {
 	log, err := in.openLog()
 	if err != nil {
 		return err
 	}
 	done := make(chan struct{})
-	stdin, kill, err := startProcess(log, in.instanceTest, path, done, &in.exit)
+	stdin, kill, err := startProcess(log, in.instanceTest, in.config, done, &in.exit)
 	if err != nil {
 		return fmt.Errorf("%s: %w", in.Name, err)
 	}
