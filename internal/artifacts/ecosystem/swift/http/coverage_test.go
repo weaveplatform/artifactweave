@@ -79,6 +79,9 @@ func TestUnitSwiftPublicationRejectsInvalidFormsAndDeniedWriter(t *testing.T) {
 		{"invalid metadata", []publishPart{
 			{name: "source-archive", body: good}, {name: "metadata", body: []byte(`{"broken":`)},
 		}, 400},
+		{"two metadata documents", []publishPart{
+			{name: "source-archive", body: good}, {name: "metadata", body: []byte(`{} {}`)},
+		}, 400},
 		{"oversized metadata", []publishPart{
 			{name: "source-archive", body: good}, {name: "metadata", body: bytes.Repeat([]byte("a"), 64<<10+1)},
 		}, 413},

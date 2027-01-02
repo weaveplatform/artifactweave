@@ -2,7 +2,6 @@ package swifthttp
 
 import (
 	"encoding/base64"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -167,12 +166,9 @@ func (h handler) uploadRelease(w http.ResponseWriter, r *http.Request) (blob.Inf
 				)
 			}
 			if len(metadata) > 0 {
-				var value map[string]any
-				if err := json.Unmarshal(metadata, &value); err != nil || value == nil {
-					return blob.Info{}, nil, bad(
-						http.StatusBadRequest,
-						"invalid Swift metadata JSON",
-					)
+				value, err := parseMetadata(metadata)
+				if err != nil {
+					return blob.Info{}, nil, err
 				}
 				if metadata, err = storableMetadata(value); err != nil {
 					return blob.Info{}, nil, err

@@ -185,8 +185,8 @@ func (h handler) localReleaseInfo(
 		// Metadata stored before its length was bounded may be cut, and a
 		// client can set the property. Neither keeps the version from
 		// resolving: its archive and checksum are right (#2901) [I].
-		if err := json.Unmarshal([]byte(value[0]), &metadata); err != nil || metadata == nil {
-			metadata = map[string]any{}
+		if stored, err := parseMetadata([]byte(value[0])); err == nil {
+			metadata = stored
 		}
 	}
 	writeJSON(w, r, releaseInfo{

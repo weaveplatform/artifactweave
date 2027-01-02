@@ -278,6 +278,8 @@ func TestAccSwiftIdentifiersAfterBundlePromotion(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// The target derives the URL itself.
+	delete(props, swiftfmt.RepositoryURLProperty)
 	if _, err := f.items.PutBundle(t.Context(), item.BundlePut{
 		Repo: f.config("promoted"), Path: path, SHA256: source.Actual.SHA256, Properties: props,
 	}); err != nil {
