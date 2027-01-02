@@ -165,14 +165,6 @@ func (s ArtifactoryAPI) deployEscapedItem(
 	explode := strings.EqualFold(r.Header.Get("X-Explode-Archive"), "true") ||
 		strings.EqualFold(r.Header.Get("X-Explode-Archive-Atomic"), "true")
 	t.CheckCurrent = s.PublicationCheck(c)
-	if explode {
-		check := t.CheckCurrent
-		// Archive authorization is on the submitted archive operation, as
-		// its overwrite flag has always been; entries are server-expanded.
-		t.CheckCurrent = func(ctx context.Context, _ string, _ bool, want api.Actions) error {
-			return check(ctx, req.Path, false, want)
-		}
-	}
 	byChecksum := strings.EqualFold(r.Header.Get("X-Checksum-Deploy"), "true")
 	// Overwriting replaces content, which needs the right to delete it,
 	// except with the same content (item.Deploy.OverwriteIdentical). Only
@@ -202,11 +194,16 @@ func (s ArtifactoryAPI) deployEscapedItem(
 		it, err = svc.MakeFolder(ctx, t, props, p.Name)
 	case explode:
 		it, err = svc.Explode(ctx, item.Explode{
-			Deploy: s.deployRequest(r, t, req, p),
+			// Each entry is a deploy of its own: Deploy on its path, and
+			// Delete for a file it replaces, as 7.184.0 asks per entry.
+			Deploy: s.fileDeploy(r, t, req, p, acc),
 			Atomic: strings.EqualFold(r.Header.Get("X-Explode-Archive-Atomic"), "true"),
-			// Replacing files needs the right to delete them, as a deploy does;
-			// it is checked at the archive's path, not per entry.
-			CanOverwrite: acc.File(c, req.Path, api.ActionDelete),
+			CheckWrite: func(path string, folder bool) error {
+				if !acc.Item(c, path, folder, api.ActionWrite) {
+					return httpkit.Denied(p)
+				}
+				return nil
+			},
 		})
 	case byChecksum:
 		props, perr := s.deployProperties(ctx, acc, c, req, p)

@@ -57,7 +57,7 @@ func (g *Registry) registerManifests() {
 // decided as 7.x's download decides them, before the redirect
 // (notModified).
 func (g *Registry) getManifest(w http.ResponseWriter, r *http.Request, q Request) {
-	if err := q.Require(r, q.Name+"/", api.ActionRead); err != nil {
+	if err := q.requirePull(r); err != nil {
 		g.writeErr(w, r, err)
 		return
 	}
@@ -66,7 +66,10 @@ func (g *Registry) getManifest(w http.ResponseWriter, r *http.Request, q Request
 	}
 	it, err := g.findManifest(r, q)
 	if errors.Is(err, kernel.ErrNotFound) {
-		Write(w, manifestUnknown(q))
+		g.writeErr(w, r, q.absent(r))
+		return
+	}
+	if refuse(w, err) {
 		return
 	}
 	if err != nil {
@@ -142,7 +145,7 @@ func (g *Registry) serveManifest(w http.ResponseWriter, r *http.Request, q Reque
 
 // findManifest finds the manifest a read names: by tag, the manifest in
 // the tag folder; by digest, the manifest with that SHA-256 in any of the
-// image's own folders. A reference that is no valid tag or digest, a
+// image's own folders that the caller may read (readableCopy). A reference that is no valid tag or digest, a
 // reserved name and a digest under another algorithm are not found.
 func (g *Registry) findManifest(r *http.Request, q Request) (model.Item, error) {
 	ctx := r.Context()
@@ -152,7 +155,12 @@ func (g *Registry) findManifest(r *http.Request, q Request) (model.Item, error) 
 			return model.Item{}, kernel.ErrNotFound
 		}
 		it, err := layout.FindManifest(ctx, g.store.Items(), q.Repo.Key, q.Name, hex)
-		return it, err //nolint:wrapcheck // the layout names itself
+		if err != nil {
+			return model.Item{}, err //nolint:wrapcheck // the layout names itself
+		}
+		return q.readableCopy(ctx, it, func() ([]model.Item, error) {
+			return layout.FindManifests(ctx, g.store.Items(), q.Repo.Key, q.Name, hex)
+		})
 	}
 	if !layout.ValidTag(q.Reference) || layout.ReservedTag(q.Reference) {
 		return model.Item{}, kernel.ErrNotFound
@@ -277,10 +285,15 @@ func (g *Registry) putManifest(w http.ResponseWriter, r *http.Request, q Request
 	}
 	o := g.owner(r, q)
 	for _, f := range overwritten(m, folders, hexSum) {
-		replaces, err := g.uploads.Replaces(r.Context(), o, f.Tag, f.Hex)
-		if err == nil && replaces {
-			// Strict Tag Overwrite (DV-035).
-			err = q.Require(r, q.Name+"/"+f.Tag+"/", api.ActionDelete)
+		needed, err := g.needsDelete(r.Context(), o, folders, f)
+		if err == nil && needed {
+			// Strict Tag Overwrite (DV-035), asked where a delete of the tag
+			// is (requireDelete).
+			for _, path := range registry.FolderPaths(q.Name, f.Tag) {
+				if err = q.Require(r, path, api.ActionDelete); err != nil {
+					break
+				}
+			}
 		}
 		if err != nil {
 			g.writeErr(w, r, err)
@@ -306,12 +319,15 @@ func (g *Registry) putManifest(w http.ResponseWriter, r *http.Request, q Request
 				}
 			}
 			for _, f := range overwritten(m, folders, hexSum) {
-				replaces, err := g.uploads.Replaces(ctx, o, f.Tag, f.Hex)
+				needed, err := g.needsDelete(ctx, o, folders, f)
 				if err != nil {
 					return fmt.Errorf("read current tag replacement: %w", err)
 				}
-				if replaces && o.CheckCurrent != nil {
-					if err := o.CheckCurrent(ctx, q.Name+"/"+f.Tag+"/", api.ActionDelete); err != nil {
+				if !needed || o.CheckCurrent == nil {
+					continue
+				}
+				for _, path := range registry.FolderPaths(q.Name, f.Tag) {
+					if err := o.CheckCurrent(ctx, path, api.ActionDelete); err != nil {
 						return fmt.Errorf("current tag overwrite authority: %w", err)
 					}
 				}
@@ -362,7 +378,7 @@ func (q Request) pushReads(d api.Decider, m layout.Manifest, folder string) erro
 // overwritten lists every folder a push of m, whose SHA-256 is hex, writes
 // with the manifest it writes there: each of folders, and for a list each
 // descriptive platform tag it adds below a tag (registry.PlatformTags), so
-// that replacing any of them needs Delete.
+// that replacing any of them needs Delete (Registry.needsDelete).
 func overwritten(m layout.Manifest, folders []string, hex string) []registry.PlatformTag {
 	out := make([]registry.PlatformTag, 0, len(folders))
 	for _, f := range folders {
@@ -376,6 +392,25 @@ func overwritten(m layout.Manifest, folders []string, hex string) []registry.Pla
 		}
 	}
 	return out
+}
+
+// needsDelete reports whether a push that names folders needs Delete for f,
+// one of the folders it writes. A descriptive tag the push does not name is
+// left as it is when it holds its platform already, so it needs Delete only
+// when it is replaced; 7.184.0's rule for a repeated push is captured for
+// the tag a push names alone [I].
+func (g *Registry) needsDelete(
+	ctx context.Context, o registry.Owner, folders []string, f registry.PlatformTag,
+) (bool, error) {
+	ask := g.uploads.Replaces
+	if slices.Contains(folders, f.Tag) {
+		ask = g.uploads.PushNeedsDelete
+	}
+	needed, err := ask(ctx, o, f.Tag, f.Hex)
+	if err != nil {
+		return false, fmt.Errorf("tag overwrite: %w", err)
+	}
+	return needed, nil
 }
 
 // pushReference checks the reference a push names and reports whether it

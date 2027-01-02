@@ -67,7 +67,8 @@
 //     Tags, Manifests, Retained, ImageManifests and FindReferrers, with
 //     Compare and Fold, the specification's order of tags and names, and
 //     PushTime, a tag's place among its image's tags.
-//   - Pages over the item store's page reader: TagPages (TagsAfter), an
+//   - Pages over the item store's page reader: TagPages (TagsAfter, and
+//     ProbeTags for a reader who mostly needs the first), an
 //     image's tags in Compare's order, with Found; and ImagePages
 //     (ImagesAfter), a repository's images; each reads a batch at a time.
 //   - Handler: the hooks that index images and tags, classify a tag's

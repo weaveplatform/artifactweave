@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/weaveplatform/artifactweave/internal/artifacts/adapters/http/pkgroute"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/model"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/remote/source"
 	nugetfmt "github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem/nuget"
@@ -80,6 +81,27 @@ func (s *remoteSession) registrations(hv hive, id string) ([]remoteVersion, erro
 	return out, nil
 }
 
+// packageRegistrations is registrations for a request that shows them, which
+// the remote's excludes refuse by the package's name: in lower case before
+// the upstream is asked, and as published after.
+func (s *remoteSession) packageRegistrations(hv hive, id string) ([]remoteVersion, error) {
+	c := pkgroute.RequestFrom(s.r).Repo
+	id = nugetfmt.PackageName(id)
+	if err := checkRegistration(c, hv, id); err != nil {
+		return nil, err
+	}
+	vs, err := s.registrations(hv, id)
+	if err != nil {
+		return nil, err
+	}
+	if published := publishedID(vs); published != "" {
+		if err := checkRegistration(c, hv, published); err != nil {
+			return nil, err
+		}
+	}
+	return vs, nil
+}
+
 func (s *remoteSession) preferredHive() (hive, bool) {
 	for i := len(hives) - 1; i >= 0; i-- {
 		if _, err := s.endpoint(hives[i].path + "/"); err == nil {
@@ -104,7 +126,7 @@ func (s *remoteSession) registration(
 		return
 	}
 	id := nugetfmt.PackageName(parts[0])
-	vs, err := s.registrations(hv, id)
+	vs, err := s.packageRegistrations(hv, id)
 	if err != nil {
 		s.h.k.Error(w, s.r, err)
 		return

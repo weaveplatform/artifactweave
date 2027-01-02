@@ -22,7 +22,7 @@ var ErrPathRequired = errors.New("sqlite: path is required")
 // long as the pool that OpenDB returns for it.
 const Memory = ":memory:"
 
-// Dialect is SQLite's dialect.Dialect, with IsUniqueViolation: "?"
+// Dialect is SQLite's dialect.Dialect, with IsUniqueViolation and IsBusy: "?"
 // placeholders, and no row-lock suffix, because IMMEDIATE transactions
 // already serialise writers.
 var Dialect = dialect.Dialect{
@@ -31,6 +31,7 @@ var Dialect = dialect.Dialect{
 	// as a parameter.
 	Columns:           "SELECT name FROM pragma_table_info(?)",
 	IsUniqueViolation: IsUniqueViolation,
+	IsBusy:            IsBusy,
 }
 
 // IsUniqueViolation reports whether err is, or wraps, a SQLite unique or
@@ -44,6 +45,13 @@ func IsUniqueViolation(err error) bool {
 	}
 	return e.Code() == sqlite3.SQLITE_CONSTRAINT_UNIQUE ||
 		e.Code() == sqlite3.SQLITE_CONSTRAINT_PRIMARYKEY
+}
+
+// IsBusy reports whether err is, or wraps, SQLITE_BUSY in any of its extended
+// forms: a lock another connection held past the busy timeout.
+func IsBusy(err error) bool {
+	var e *msqlite.Error
+	return errors.As(err, &e) && e.Code()&0xff == sqlite3.SQLITE_BUSY
 }
 
 // Options configures DSN and OpenDB.

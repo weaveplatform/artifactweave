@@ -28,35 +28,46 @@ func (g *Registry) registerListings() {
 
 // listTags serves GET .../<name>/tags/list: the image's tags in the
 // specification's order, a page of them with n and last. A blacked-out
-// repository refuses it before the image is looked for (imageBlackedOut).
+// repository refuses it before the image is looked for (imageBlackedOut). It
+// lists the tags whose folder the caller may read, and answers NAME_UNKNOWN to
+// a caller who may read none, as 7.184.0 does (readsTag).
 func (g *Registry) listTags(w http.ResponseWriter, r *http.Request, q Request) {
-	if err := q.Require(r, q.Name+"/", api.ActionRead); err != nil {
-		Write(w, err)
+	if err := q.requireImage(r); err != nil {
+		if permissionRefused(err) {
+			err = nameUnknown(q)
+		}
+		g.writeErr(w, r, err)
 		return
 	}
 	if imageBlackedOut(w, q) {
 		return
 	}
 	pages := g.store.Items().DockerPages()
-	var first *layout.TagPages
-	open := func(ctx context.Context, last string, batch int) names {
+	d, _ := api.DeciderFrom(r.Context())
+	found := false
+	// The tags the caller may not read go before the page is cut, so that n
+	// and last count the readable ones alone.
+	open := func(_ context.Context, last string, batch int) names {
 		src := layout.TagsAfter(pages, q.Repo.Key, q.Name, last, batch)
-		if first == nil {
-			first = src
-		}
-		return src
+		return namedStream{next: func(ctx context.Context) (string, bool, error) {
+			for {
+				tag, ok, err := src.Next(ctx)
+				if err != nil || !ok {
+					return "", false, err //nolint:wrapcheck // the layout names itself
+				}
+				if readsPath(d, q.Repo, tagPath(q.Name, tag)) {
+					found = true
+					return tag, true, nil
+				}
+			}
+		}}
 	}
 	page, err := readPage(r, open)
-	if err != nil {
-		g.writeErr(w, r, err)
-		return
+	if err == nil && !found {
+		// Whether the image is known does not depend on the page asked for:
+		// n=0 and a last past the end read no tag.
+		found, err = g.readsTag(r.Context(), d, q.Repo, q.Name)
 	}
-	if first == nil {
-		// n=0 reads no page.
-		first = layout.TagsAfter(pages, q.Repo.Key, q.Name, "", 1)
-	}
-	// Whether the image exists does not depend on the page asked for.
-	found, err := first.Found(r.Context())
 	if err != nil {
 		g.writeErr(w, r, err)
 		return
@@ -67,6 +78,30 @@ func (g *Registry) listTags(w http.ResponseWriter, r *http.Request, q Request) {
 	}
 	name, _ := json.Marshal(q.addressed())
 	g.writePage(w, r, `{"name":`+string(name)+`,"tags":`, page)
+}
+
+// readsTag reports whether d may read a tag of the image name in c, which
+// makes the image known to a tags list. An image that holds manifests and no
+// tag is known to a caller who reads the image itself. A caller who reads the
+// first tag, as most do, costs one row.
+func (g *Registry) readsTag(ctx context.Context, d api.Decider, c repo.Config, name string) (bool, error) {
+	tags, tagged := layout.ProbeTags(g.store.Items().DockerPages(), c.Key, name, listBuffer), false
+	for {
+		tag, ok, err := tags.Next(ctx)
+		if err != nil {
+			return false, err //nolint:wrapcheck // the layout names itself
+		}
+		if !ok {
+			break
+		}
+		if tagged = true; readsPath(d, c, tagPath(name, tag)) {
+			return true, nil
+		}
+	}
+	if tagged || !readsImage(d, c, name) {
+		return false, nil
+	}
+	return tags.Found(ctx) //nolint:wrapcheck // the layout names itself
 }
 
 // catalog serves _catalog: the images of one repository by name, or with
@@ -103,7 +138,7 @@ func (g *Registry) catalog(w http.ResponseWriter, r *http.Request, q Request) {
 		}
 		cq := q
 		cq.Repo = c
-		walks = append(walks, &listingWalk{g: g, r: r, q: cq, members: members, docs: map[string]*listingDocument{}, locals: map[string]*layout.TagPages{}})
+		walks = append(walks, &listingWalk{g: g, r: r, q: cq, members: members, docs: map[string]*listingDocument{}})
 	}
 	open := func(ctx context.Context, last string, batch int) names {
 		streams := make([]layout.NameStream, 0, len(walks))

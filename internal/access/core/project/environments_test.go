@@ -114,9 +114,13 @@ func TestUnitProjectRenameAndDeletionRollBackRepositoryUpdates(t *testing.T) {
 	must(t, err)
 	c := repo.Config{
 		Key: "alpha-local", Class: repo.Local, PackageType: repo.Generic,
-		ProjectKey: "alpha", Environments: []string{"alpha-stage"},
+		ProjectKey: "alpha", Environments: []string{"alpha-stage", "PROD"},
 	}
 	must(t, db.Repos().Create(ctx, c))
+	must(t, db.Repos().Create(ctx, repo.Config{
+		Key: "alpha-release-bundles-v2", Class: repo.Local, PackageType: repo.ReleaseBundles,
+		ProjectKey: "alpha", Environments: []string{"DEV"},
+	}))
 	s.Repositories = lifecycleRepositories{db: db, failUpdate: c.Key}
 	if _, err := s.RenameEnvironment(ctx, "alpha", "alpha-stage", "alpha-new"); !errors.Is(err, errStoreFailure) {
 		t.Fatalf("rename repository failure: %v", err)
@@ -141,11 +145,15 @@ func TestUnitProjectRenameAndDeletionRollBackRepositoryUpdates(t *testing.T) {
 	if _, err := s.Project(ctx, "alpha"); !errors.Is(err, project.ErrNotFound) {
 		t.Fatalf("project survived deletion: %v", err)
 	}
-	for _, key := range []string{c.Key, "alpha-build-info"} {
+	// The global environments stay and the project's own go; a build-info or
+	// release bundle repository keeps none (decision 0013).
+	for key, want := range map[string][]string{
+		c.Key: {"PROD"}, "alpha-build-info": nil, "alpha-release-bundles-v2": nil,
+	} {
 		got, err := db.Repos().Get(ctx, key)
 		must(t, err)
-		if got.ProjectKey != "" || len(got.Environments) != 0 {
-			t.Fatalf("retained repository still assigned: %+v", got)
+		if got.ProjectKey != "" || !slices.Equal(got.Environments, want) {
+			t.Fatalf("retained repository still assigned, or not in %v: %+v", want, got)
 		}
 	}
 	if _, err := db.Projects().Authority(ctx, "alpha"); !errors.Is(err, kernel.ErrNotFound) {

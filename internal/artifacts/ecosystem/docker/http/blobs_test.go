@@ -560,7 +560,7 @@ func TestAccPermissions(t *testing.T) {
 		code                string
 	}{
 		{"reader", "GET", blobPath, 200, ""},
-		{"nobody", "GET", blobPath, 403, CodeUnauthorized},
+		{"nobody", "GET", blobPath, 404, CodeBlobUnknown},
 		{kernel.AnonymousUser, "HEAD", blobPath, 403, ""},
 		{"reader", "POST", uploads, 403, CodeUnauthorized},
 		{kernel.AnonymousUser, "POST", uploads, 403, CodeUnauthorized},

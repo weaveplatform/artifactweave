@@ -212,3 +212,20 @@ func TestUnitCheckDownload(t *testing.T) {
 		})
 	}
 }
+
+// Only the patterns' refusal is marked as theirs, under another key too: a
+// copy answers it with 403, and a blackout's or a snapshot rule's with 200.
+func TestUnitCheckPatternsMarksItsRefusal(t *testing.T) {
+	c := config(func(c *repo.Config) {
+		c.ExcludesPattern, c.BlackedOut = ptr("secret/**"), ptr(true)
+	})
+	var refused *format.RejectionError
+	if err := CheckPatterns(c, "secret/a.jar"); !errors.As(err, &refused) ||
+		!refused.Patterns || !refused.Policy || !refused.Named("virt").Patterns {
+		t.Errorf("patterns: %+v", refused)
+	}
+	if err := CheckBlackedOut(c, "a.jar"); !errors.As(err, &refused) ||
+		refused.Patterns || refused.Named("virt").Patterns {
+		t.Errorf("blackout: %+v", refused)
+	}
+}

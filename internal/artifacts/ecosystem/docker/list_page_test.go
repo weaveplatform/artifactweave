@@ -3,6 +3,7 @@ package docker_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 
@@ -109,6 +110,39 @@ func pagedListings(t *testing.T, db item.Store) {
 			}
 		}
 	}
+}
+
+// ProbeTags lists every tag in order, reading one folder first and then a
+// batch a query, so that the image's digest folders and the tags before the
+// wanted one do not cost a query each.
+func TestUnitProbeTagsReadsOneFolderFirst(t *testing.T) {
+	pages := &folderPages{folders: []string{
+		"sha256:" + strings.Repeat("a", 64), "sha256:" + strings.Repeat("b", 64), "v1", "v2", "v3",
+	}}
+	if got := drain(t, layout.ProbeTags(pages, "r", "app", 3)); !slices.Equal(got, []string{"v1", "v2", "v3"}) {
+		t.Errorf("tags %v", got)
+	}
+	if want := []int{1, 3, 3}; !slices.Equal(pages.limits, want) {
+		t.Errorf("the queries asked for %v folders, want %v", pages.limits, want)
+	}
+	pages = &folderPages{folders: []string{"v1"}}
+	tags := layout.ProbeTags(pages, "r", "app", 3)
+	if tag, ok, err := tags.Next(t.Context()); tag != "v1" || !ok || err != nil || len(pages.limits) != 1 {
+		t.Errorf("%q %v %v after %v", tag, ok, err, pages.limits)
+	}
+}
+
+// folderPages serves folders, in order, and keeps each query's limit.
+type folderPages struct {
+	port.DockerPageStore
+	folders []string
+	limits  []int
+}
+
+func (p *folderPages) ManifestFolders(_ context.Context, q port.DockerFolderQuery) ([]string, error) {
+	p.limits = append(p.limits, q.Limit)
+	from := slices.Index(p.folders, q.After) + 1
+	return p.folders[from:min(from+q.Limit, len(p.folders))], nil
 }
 
 // failingPages fails every page read.

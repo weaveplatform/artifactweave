@@ -181,7 +181,9 @@ are separate caches, not a claim of an R8 virtual merged-document cache.
 Storage file/folder views use stored local/federated/cache members, never a cold
 remote listing. File details come from the first readable stored item, with the
 virtual key in the response; folder children are a union. `?list` is supported,
-including `?list&deep=1` on a nested virtual.
+including `?list&deep=1` on a nested virtual, and names only files a download serves:
+it leaves out those the patterns of the member or of the virtual reject, and a
+blacked-out member's. A folder they reject is left out with everything below it.
 
 `?stats` checks Read on the virtual path and applies the storage refusal rules
 if the caller lacks Read. An authorized request returns HTTP 404

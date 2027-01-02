@@ -43,8 +43,8 @@ type Settings struct {
 	// signed-in non-admins too.
 	LimitInternalUsers bool
 	// AllowDuplicateBuildEntries is the negation of
-	// build.block_duplicate_entries: true accepts a build-info publish whose
-	// module lists one file twice.
+	// build.block_duplicate_entries: true, the setting's default, accepts a
+	// build-info publish whose module lists one file twice.
 	AllowDuplicateBuildEntries bool
 	// EnforceIdenticalChecksumDeploy is
 	// deploy.enforce_permission_check_on_identical_checksum_deploy: a

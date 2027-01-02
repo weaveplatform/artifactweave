@@ -185,6 +185,9 @@ unconditional download returns 500.
    pg_restore --exit-on-error --no-owner --dbname="$database" "$backup/metadata.dump"
    ```
 
+   Restore the whole database: starting the server on a copy without its projects
+   table's rows clears the project of every assigned repository.
+
 4. Restore the configuration and provision the recorded environment and
    referenced credentials. Supply the escrowed `ARTIFACTWEAVE_MASTER_KEY` and
    `ARTIFACTWEAVE_MASTER_KEY_PREVIOUS` if the recorded recovery point needs both.

@@ -25,11 +25,23 @@ type Dialect struct {
 	// primary-key constraint error, so the store returns kernel.ErrConflict
 	// instead of a driver error when two writers race for one key.
 	IsUniqueViolation func(error) bool
+	// IsBusy reports whether err is the engine refusing a statement that
+	// waited out its bound for a lock, so the store marks it
+	// kernel.ErrStoreBusy. Nil marks nothing.
+	IsBusy func(error) bool
 }
 
 // uniqueViolation recognises the engine's unique-constraint failure.
 func (d Dialect) uniqueViolation(err error) bool {
 	return err != nil && d.IsUniqueViolation != nil && d.IsUniqueViolation(err)
+}
+
+// markBusy marks err as kernel.ErrStoreBusy when the engine says it is.
+func (d Dialect) markBusy(err error) error {
+	if err == nil || d.IsBusy == nil || !d.IsBusy(err) {
+		return err
+	}
+	return storeBusy{err}
 }
 
 // Rebind converts "?" placeholders to the dialect's form. A "?" inside a

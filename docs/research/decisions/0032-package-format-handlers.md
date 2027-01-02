@@ -102,7 +102,8 @@ write:
 - a copy or move of the file takes each sidecar to its sidecar path beside the file's target,
   admitted and checked as the file is. When a sidecar cannot land, the file does not go either,
   and both are reported. A sidecar the operation names itself, as a folder's copy does, is
-  carried once;
+  carried once, and a folder's copy or move takes a file and its sidecars together or leaves
+  them all;
 - a trash restore of the file restores the sidecars the same delete removed, beside the
   file's destination, and asks the restore's permit about them too.
 
@@ -168,7 +169,17 @@ Where the policy applies:
   left out of the archive, as a folder listing leaves it out, and does not count towards the
   download limits [I].
 - The storage API's file list (`?list`) of a blacked-out repository
-  (`ArtifactResource.writeStreamingFileList` maps `BlackedOutException` to 404).
+  (`ArtifactResource.writeStreamingFileList` maps `BlackedOutException` to 404). The list
+  also leaves out the files the repository's patterns reject and, through a virtual
+  repository, the files that its own patterns reject and those of a blacked-out member, as
+  captured on JFrog 7.184.0, so it names only files a download serves. A folder whose own
+  path the patterns reject is left out with everything below it, also what they accept there
+  (captured too; #2883), and lists nothing when it is asked itself. JFrog then still lists its
+  accepted children when the repository is asked directly, and nothing through a virtual
+  repository; here both list nothing. Through a virtual repository JFrog also lists nothing for a
+  folder whose own path a member's includes do not match (`**/*.txt`), where here its accepted
+  files are listed. A nested virtual repository's patterns apply to what is
+  found through it [I], and a blacked-out member's folders are listed [I].
 - The read paths of later formats, which find items through the same download lookup or call
   `generic.CheckDownload` themselves (#269).
 - Docker, OCI and Helm OCI pulls and listings under `/v2` (R11), and Maven's version tokens
@@ -189,7 +200,8 @@ Where the policy applies:
   member out of a virtual merge (R5).
 
 Where it does not apply, as in 6.20:
-- The storage API's item info and its other views describe the item: `ArtifactResource`
+- The storage API's item info, a folder's children included, and its views other than the
+  file list describe the item: `ArtifactResource`
   checks read permission alone.
 - AQL and the search APIs do not hide a blacked-out repository's items: `AqlRestResult.canRead`
   and `SearcherBase.isResultAcceptable` check permissions and patterns only. Both already hide
@@ -793,9 +805,17 @@ Alpine repository's own patterns still hide nothing from its index, as captured.
 - **The policy path is apart from the permission path.** A remote read checks read permission
   where it always did, and the policy at the path 7.x caches the document or file at, the
   source boundary's `Resource.PolicyPath`: a metadata document at its R1 path, a file at its
-  7.x storage path. A PyPI file is checked at `packages/<a>/<b>/<hash>/<file>`, the hash path
-  of its upstream URL [I]; RTFACT-31147 suggests that 7.x may cache it without the
-  `packages/` prefix.
+  7.x storage path. A PyPI file is checked at the path of its upstream URL, which for
+  pypi.org's files is `<a>/<b>/<hash>/<file>`, without `packages/`, as 7.184.0 caches them.
+- **An exclude also judges a file at artifactweave's own path** (`Resource.ExcludePaths`): a
+  NuGet archive below `<id>/<v>/`, pypi.org's files with `packages/`, and a VCS archive or a
+  file within one below `refs/`. Patterns were judged there before 7.184.0's paths were
+  captured, and an exclude must not stop refusing without a word. An include is judged at
+  7.x's path alone. Deploy at any of the paths fills the cache, as it does at artifactweave's
+  own path for a file of any format [I]. The routes that read the
+  cache by path (the item route, a virtual repository's walk, a folder archive) take the
+  excludes at the same paths: those recorded with the copy, and for an older copy those its
+  path, its package id and its upstream URL give (`itemkit.CheckCached`) (DV-230).
 - **The lookups a remote file download makes on its way to the file** check the blackout alone
   (`Resource.BlackoutOnly`), so a pattern on a document does not refuse the files it lists.
 - **A refusal is the policy's own 404.** The boundary hands back its `*format.RejectionError`,
@@ -953,8 +973,8 @@ repository's (R3).
 | Protocol | Documents refused at their 7.x path (blackout and patterns) | Refused only when blacked out (the request's path) | Notes |
 |---|---|---|---|
 | npm | `.npm/<name>/package.json`: packument, version, dist-tags; local and remote | none | Search kept. A remote tarball's packument lookup checks the blackout alone. npm's envelope. |
-| PyPI | `.pypi/<p>.html`, `.pypi/simple.html` (local [I]); remote files at `packages/<a>/<b>/<hash>/<file>` [I] | `pypi/<p>/json`, `pypi/<p>/<v>/json` (local) | `<wheel>.metadata` takes the wheel's check. |
-| NuGet | none stored; `.nuspec` takes the `.nupkg`'s check; symbols at `.symbols/<file>/<key>/<file>`; remote `.nupkg` at `<id>/<v>/<id>.<v>.nupkg` | flat index; registration index, page, leaf; v2 `FindPackagesById()`, `$count`, `Packages(Id=,Version=)` | `query`, `autocomplete`, v2 `Packages()`, `Search()` and service documents kept. Every list of a local or federated repository leaves out a version whose `.nupkg` the patterns reject (R3). |
+| PyPI | `.pypi/<p>.html`, `.pypi/simple.html` (local [I]); remote files at their upstream URL's path, `<a>/<b>/<hash>/<file>` for pypi.org | `pypi/<p>/json`, `pypi/<p>/<v>/json` (local) | `<wheel>.metadata` takes the wheel's check. |
+| NuGet | none stored; `.nuspec` takes the `.nupkg`'s check; symbols at `.symbols/<file>/<key>/<file>`; remote `.nupkg` at `<id>.<v>.nupkg`, registration at `.nuGetV3/registration-semver2/<id>/index.json` and v2 package feed at `.nuget/<id>/<hash>/feed`, both by the excludes alone | flat index; registration index, page, leaf; v2 `FindPackagesById()`, `$count`, `Packages(Id=,Version=)` | `query`, `autocomplete`, v2 `Packages()`, `Search()` and service documents kept. Every list of a local or federated repository leaves out a version whose `.nupkg` the patterns reject (R3). |
 | RubyGems | `specs.4.8.gz`, `latest_specs.4.8.gz`, `prerelease_specs.4.8.gz`, `quick/Marshal.4.8/<g>-<v>.gemspec.rz` | `names`, `versions`, `info/<g>` | JSON API and `search.json` kept as search [I]. A virtual `.gem` asks each member for its own path. |
 | Go | `<m>/@v/<v>.info`, stored or made | `<m>/@v/list`, `<m>/@latest`, `<m>/@v/latest.info` | `@latest` of a version with no stored `.info` takes that `.info`'s patterns. Plain text. |
 | Pub | `.pub/<p>.json` | none | Archive checked at `<p>/<p>-<v>.tar.gz` before the reads that find it. |
@@ -974,7 +994,7 @@ repository's (R3).
 | Terraform | a remote repository's documents under `.terraform/modules/` and `.terraform/providers/` [I] | module `versions`; provider `versions`, package metadata, mirror `index.json` and `<v>.json` | A module's `<v>/download` answers as a GET of its archive would (R9): `<ns>/<name>/<system>/<v>.zip` in a local repository, its cache path in a remote. A remote caches a provider file at its URL path below the Providers URL, else at `external/<host>/<path>`, and a GitHub module at its VCS tag path (#1260, decision 0040). Signed files pass the policy's message on. |
 | Git LFS | none | none | A transfer is checked at `objects/<xx>/<yy>/<oid>`. A download batch answers a caller who may not read 403 per object. A virtual repository checks its own patterns first and passes over a member the caller may not read, so the object answers 404 (#1540). Locks are unchanged. |
 | Nix | `nix-cache-info`, `binary-cache/<hash>/<hash>.narinfo` (a remote cache's `<hash>.narinfo` [I]) | `channels/<name>`, a snapshot's page `channels/<name>/<flavor>/<snapshot>` [I] | A NAR is checked at its stored `binary-cache/<hash>/<file>` (a remote cache's at `nar/<file>`), so patterns on the NARs leave the narinfo served. A channel tarball is checked at `channels/<name>/<flavor>/<snapshot>/nixexprs.tar.xz` [I], whether asked for there or at `channels/<name>/nixexprs.tar.xz`, and the channel still names a snapshot whose tarball the patterns reject. |
-| VCS | a remote repository's refs at `<owner>/<name>/gitrefs` | none | Read permission stays on the project folder. `downloadCommit` reads no refs. |
+| VCS | a remote repository's refs at `<owner>/<name>/gitrefs`; an archive below `<owner>/<name>/` at `tags/<tag>/<name>-<tag>-<commit>.<ext>`, `branches/<branch>/<name>-<branch>-<commit>.<ext>`, `commits/<commit>/<name>-<commit>.<ext>` or `releases/<tag>/<name>-<tag>.<ext>`, a file within one at `tags/<tag>/<file>` or `branches/<branch>/<file>` | none | Read permission stays on the project folder. `downloadCommit` reads no refs. |
 | Puppet | a remote repository's `.puppet/<m>/releases.json` [I] | `v3/releases`, with or without `module`; `v3/releases/<slug>`; `v3/modules/<m>`; `v3/modules` without `query` | Module search (`v3/modules?query=`) kept (R2b). The lists of every release and module keep a release whose archive the patterns reject (R3); 7.x writes Puppet's listings as stored documents, an `all.json` among them (RTFACT-26143). A remote's module record, which it reads from its upstream's `v3/modules/<m>` (#1326), is checked with the release pages, at `.puppet/<m>/releases.json` for `v3/modules/<m>` and for the blackout alone for the search [I]. So is the upstream's `v3/releases/<slug>` record a remote reads for a release its pages leave out (#1344), at `.puppet/<m>/releases.json` after Read on the module folder [I]. Archive at `<m>/<m>-<v>.tar.gz`. Read on the repository comes before the lists' answers, as JFrog's fix of CVE-2026-66379 (7.146.35, 7.161.16: "An authenticated user may view private Puppet module metadata without repository read access") treats the other way as a defect. JFrog support says a remote serves the whole-repository lists (RTFACT-15072); the current REST reference (2026-12-01) drops the old note that they "work only on local and remote repositories", and a remote keeps its 400 (owner decision, #1286). |
 | Vagrant | none | the box catalog `<box>`, to a caller who could see one of its boxes | Other callers get "Vagrant box not found" as before. The catalog leaves out an entry whose box the patterns reject until P19 [I]. A box file is checked at its own `<path>.box` (#1259). |
 | Maven | `maven-metadata.xml` and files, through the item routes | none | A `[RELEASE]` or `[INTEGRATION]` whose newest file the patterns reject is refused, never an older one served; a remote's refused `maven-metadata.xml` counts as absent [I]. `.index/` files take the blackout alone. |

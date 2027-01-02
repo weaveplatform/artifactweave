@@ -216,7 +216,8 @@ what Artifactory 6.20's `AqlRelativeDateComparatorEnum` also parses).
 **Output.** The include, sort, offset and limit rules follow research 22 §1.2:
 - naming an item field replaces the defaults, and property or statistic fields add to them;
 - `property`, `property.*`, `@` and `@*` include every property of an item, and `@<key>`
-  one key, which also leaves out the items without it; `@` and `@*` leave out nothing;
+  one key. Key includes also leave out the items that have none of the named keys (captured
+  on JFrog 7.184.0); `@` and `@*` leave out nothing;
 - a statistics include adds `stats` only when the item's record holds one of the included
   values, as 6.20 drops a row without data (`InflatableRow.clean`);
 - naming fields of a related domain, or the properties or statistics of its rows, adds them
@@ -269,9 +270,10 @@ for every field of that domain, such as `artifact.module.build.name`,
     keys' properties only; any other form lists them all. The arrays nested in a row render
     after its fields, in the order of their keys.
   - **Filtering.** `<path>.@<key>`, and a builds query's `@<key>`, also requires the row the
-    path reaches to have that key, as an items query's own `@<key>` filters the items. The
-    filter shares the path's row with the include and the criteria, so a found row without
-    such a related row is left out, and only related rows with the key nest.
+    path reaches to have that key, as an items query's own `@<key>` filters the items. Of
+    several, each must hold, where an items query's own need only one. The filter
+    shares the path's row with the include and the criteria, so a found row without such a
+    related row is left out, and only related rows with the key nest.
   - **Folded rows.** Rows folded into one nested row list each property, and each statistics
     record, once by its values. An include of the whole property or statistic domain
     (`property`, `property.*`, `stat`, `stat.*`) keeps each row's apart, as Artifactory's
@@ -305,11 +307,13 @@ for every field of that domain, such as `artifact.module.build.name`,
 - **Restrictions on non-admins.**
   - Without a scoped token, a non-admin may query only `items`, and must include `repo`,
     `path` and `name`.
-  - A token scoped `build:<pattern>:r` may query `builds` and `build.promotions`, and a
-    `builds` query must include `name`, `number` and `repo`. The rows are the runs, or the
-    promotions of runs, the caller may read under the build permission on the run's
-    document path ([0014](0014-build-info.md)), narrowed by the token's pattern on that
-    path. A build scope reaches no artifact.
+  - A token scoped `build:<pattern>:r` may query `builds`, which must include `name`,
+    `number` and `repo`. The rows are the runs the caller may read under the build
+    permission on the run's document path ([0014](0014-build-info.md)), narrowed by the
+    token's pattern on that path. A build scope reaches no artifact.
+  - Its `build.promotions` query answers 200 with no rows, as 7.184.0 answers every caller
+    but an administrator, a token that covers the promoted run included (captured). The
+    promotions that a `builds` query includes come with each run the caller may read **[I]**.
   - Results honour each repository's include and exclude patterns.
 
 **Errors.**
@@ -721,9 +725,10 @@ Inferred, to verify against a live Artifactory
 - that 7.x nests a related row's properties and statistics, and a builds row's own
   properties, under the keys and with the field names of 6.20's `AqlRestResult.Row`;
 - that a related row's `@<key>` include filters the found rows, as 6.20's
-  `ParserToAqlAdapter` filters them, and that several `@<key>` includes must all hold, as an
-  items query's own do here, where 6.20 keeps a row that meets any of them (its
-  `AqlIncludeServiceTest.multipleResultFilter`);
+  `ParserToAqlAdapter` filters them, and that several `@<key>` includes of related rows or of
+  a run's own properties must all hold, where 6.20 keeps a row that meets any of them (its
+  `AqlIncludeServiceTest.multipleResultFilter`), as an items query's own do here and on
+  JFrog 7.184.0;
 - how folded rows list their properties and statistics: once by value, or once per row for
   a whole-domain include, read from 6.20's `InflatableRow` and the ids its
   `AqlPhysicalFieldEnum` selects;

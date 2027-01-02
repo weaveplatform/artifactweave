@@ -53,6 +53,19 @@ func refs(t *testing.T, db Store, sha string) int64 {
 	return b.Refs
 }
 
+// setRoot sets props on key's root.
+func (l *lifecycle) setRoot(t *testing.T, key string, props model.Properties) {
+	t.Helper()
+	ctx := context.Background()
+	root, err := l.db.Items().EnsureRoot(ctx, model.Item{RepoKey: key})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := l.db.Items().PatchProperties(ctx, root.ID, props, nil, l.clock); err != nil {
+		t.Fatal(err)
+	}
+}
+
 // lifecycle deploys, deletes, restores and collects content for real: a
 // store, a blob store, the item service writing to both, and the clock
 // garbage collection and the trash can's retention run on.
@@ -147,14 +160,7 @@ func TestUnitRemoveKeepsContentInTheTrashCan(t *testing.T) {
 	l.deploy(t, "libs", "a/two.txt", "one", nil)
 	three := l.deploy(t, "libs", "b/three.txt", "three", nil)
 	l.deploy(t, "other", "one.txt", "one", nil)
-	root, err := l.db.Items().EnsureRoot(ctx, model.Item{RepoKey: "libs"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := l.db.Items().
-		PatchProperties(ctx, root.ID, model.Properties{"team": {"x"}}, nil, l.clock); err != nil {
-		t.Fatal(err)
-	}
+	l.setRoot(t, "libs", model.Properties{"team": {"x"}})
 
 	files, found, err := Remove(ctx, l.db, "libs", "admin")
 	if err != nil || !found || files != 3 {
@@ -179,7 +185,7 @@ func TestUnitRemoveKeepsContentInTheTrashCan(t *testing.T) {
 			it.RepoKey != "libs" || it.IsRoot() {
 			t.Errorf("entry %+v", e)
 		}
-		// The root's properties went with the repository, onto no item.
+		// The root's properties are on no item.
 		if _, ok := e.Record.Properties["team"]; ok {
 			t.Errorf("%s carries the root's properties", it.FullPath())
 		}
@@ -191,6 +197,13 @@ func TestUnitRemoveKeepsContentInTheTrashCan(t *testing.T) {
 	if strings.Join(paths, " ") != "a a/one.txt a/two.txt b b/three.txt" {
 		t.Fatalf("trashed %v", paths)
 	}
+	// They stay on the repository's folder, which is no entry (#2883).
+	root, err := l.bin().Root(ctx, "libs")
+	if err != nil || len(root.Record.Properties) != 1 ||
+		strings.Join(root.Record.Properties["team"], ",") != "x" || root.DeletedBy != "admin" ||
+		!root.Record.Item.IsRoot() || root.Record.PackageType != string(repo.Generic) {
+		t.Fatalf("the trashed root: %+v, %v", root, err)
+	}
 
 	if rep := l.collect(t); rep.BlobsDeleted != 0 || rep.TrashPurged != 0 ||
 		!l.stored(t, one) || !l.stored(t, three) {
@@ -201,6 +214,9 @@ func TestUnitRemoveKeepsContentInTheTrashCan(t *testing.T) {
 	if rep.TrashPurged != 5 || rep.BlobsDeleted != 1 || l.stored(t, three) || !l.stored(t, one) {
 		t.Fatalf("expiry: %+v", rep)
 	}
+	if root, err := l.bin().Root(ctx, "libs"); !errors.Is(err, kernel.ErrNotFound) {
+		t.Fatalf("the trashed root outlived what was trashed: %+v, %v", root, err)
+	}
 	if n := refs(t, l.db, one); n != 1 {
 		t.Fatalf("one.txt's content has %d references, want other's 1", n)
 	}
@@ -209,12 +225,16 @@ func TestUnitRemoveKeepsContentInTheTrashCan(t *testing.T) {
 // A restore of a deleted repository's root brings its content back into a
 // repository that exists, as 7.x restores one (#504), taking over the
 // references the entries held: nothing is lost and nothing is counted
-// twice, so a later delete without the trash can frees the content.
+// twice, so a later delete without the trash can frees the content. The
+// root gets its own properties back, but those the destination's root has,
+// and no item below it gets them (#2883).
 func TestUnitRemoveThenRestore(t *testing.T) {
 	ctx := context.Background()
 	l := newLifecycle(t)
 	one := l.deploy(t, "libs", "a/one.txt", "one", model.Properties{"k": {"v"}})
 	three := l.deploy(t, "libs", "b/three.txt", "three", nil)
+	l.setRoot(t, "libs", model.Properties{"team": {"x", "y"}, "tier": {"old"}})
+	l.setRoot(t, "restored", model.Properties{"tier": {"new"}})
 	if _, _, err := Remove(ctx, l.db, "libs", "admin"); err != nil {
 		t.Fatal(err)
 	}
@@ -241,6 +261,24 @@ func TestUnitRemoveThenRestore(t *testing.T) {
 		strings.Join(props["trash.originalRepository"], ",") != "libs" {
 		t.Fatalf("restored properties %v", props)
 	}
+	root, err := l.db.Items().Root(ctx, "restored", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if props, err := l.db.Items().Properties(ctx, root.ID); err != nil || len(props) != 2 ||
+		strings.Join(props["team"], ",") != "x,y" || strings.Join(props["tier"], ",") != "new" {
+		t.Fatalf("the restored root's properties %v, %v", props, err)
+	}
+	below, _, err := l.db.Items().Descendants(ctx, "restored", false, "", kernel.Page{})
+	if err != nil || len(below) != 4 {
+		t.Fatalf("restored items %v, %v", below, err)
+	}
+	for _, it := range below {
+		props, err := l.db.Items().Properties(ctx, it.ID)
+		if err != nil || props["team"] != nil || props["tier"] != nil {
+			t.Errorf("%s has the root's properties: %v, %v", it.FullPath(), props, err)
+		}
+	}
 	if n := entries(t, l.db, "libs"); n != 0 {
 		t.Fatalf("%d entries left after the restore", n)
 	}
@@ -248,6 +286,9 @@ func TestUnitRemoveThenRestore(t *testing.T) {
 	trashcan(t, l.db, false)
 	if _, _, err := Remove(ctx, l.db, "restored", "admin"); err != nil {
 		t.Fatal(err)
+	}
+	if root, err := l.bin().Root(ctx, "restored"); !errors.Is(err, kernel.ErrNotFound) {
+		t.Fatalf("with the trash can off the root is kept: %+v, %v", root, err)
 	}
 	if n := entries(t, l.db, "restored"); n != 0 || refs(t, l.db, one) != 0 ||
 		refs(t, l.db, three) != 0 {

@@ -8,6 +8,7 @@ import (
 
 	"github.com/google/go-cmp/cmp"
 
+	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/item"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/model"
@@ -536,4 +537,78 @@ func TestAccPromoteStoreFailures(t *testing.T) {
 			}
 		})
 	}
+}
+
+// A promotion asks Read at each tag and platform folder it copies, Delete at
+// each that a move removes and at the target tag it replaces, the folder and
+// the manifest in it; one that is refused leaves both images as they were.
+func TestAccPromoteAsksEachFolder(t *testing.T) {
+	each(t, func(t *testing.T, w *world, _ func() registry.Store) {
+		ctx := context.Background()
+		prod := w.prod()
+		ma := w.multiArch(w.docker, "app")
+		w.pushList(w.docker, "app", ma.list, ma.hash, "v1")
+		other := w.multiArch(prod, "app")
+		held := other.bodies[0]
+		w.pushTo(prod, "app", held, sum(held), "old")
+		platform := layout.DigestFolder(sum(ma.bodies[0]))
+		var derived string
+		for _, f := range w.folders(w.docker, "app") {
+			if f != "v1" && !layout.IsDigestFolder(f) {
+				derived = f
+			}
+		}
+		if derived == "" {
+			t.Fatal("the list wrote no descriptive tag")
+		}
+		source, target := w.folders(w.docker, "app"), w.folders(prod, "app")
+		refused := errors.New("refused")
+		guard := func(o registry.Owner, path string, right accessapi.Actions) registry.Owner {
+			o.CheckCurrent = func(_ context.Context, at string, want accessapi.Actions) error {
+				if at == path && want.Has(right) {
+					return refused
+				}
+				return nil
+			}
+			return o
+		}
+		staging := w.repoOf(&repo.Config{Key: "docker-staging", Class: repo.Local, PackageType: repo.Docker})
+		for _, c := range []struct {
+			name     string
+			from, to string
+			right    accessapi.Actions
+			copies   bool
+			into     repo.Config
+		}{
+			{name: "read the tag", from: "app/v1/manifest.json", right: accessapi.ActionRead, copies: true, into: staging},
+			{name: "read a platform", from: "app/" + platform + "/", right: accessapi.ActionRead, copies: true, into: staging},
+			{name: "delete the tag", from: "app/v1/", right: accessapi.ActionDelete, into: staging},
+			{name: "delete a platform", from: "app/" + platform + "/manifest.json", right: accessapi.ActionDelete, into: staging},
+			{name: "delete a descriptive tag", from: "app/" + derived + "/", right: accessapi.ActionDelete, into: staging},
+			{name: "replace a tag", to: "app/old/manifest.json", right: accessapi.ActionDelete, copies: true, into: prod},
+			{name: "annotate the target tag", to: "app/old/", right: accessapi.ActionAnnotate, copies: true, into: staging},
+		} {
+			err := w.svc.Promote(ctx, registry.Promotion{
+				From: guard(w.owner("app"), c.from, c.right),
+				To:   guard(registry.Owner{Repo: c.into, Name: "app", By: "bob"}, c.to, c.right),
+				Tags: []registry.Rename{{From: "v1", To: "old"}}, Copy: c.copies,
+			})
+			if !errors.Is(err, refused) {
+				t.Errorf("%s: %v", c.name, err)
+			}
+			for key, want := range map[string][]string{"docker-local": source, "docker-prod": target, "docker-staging": nil} {
+				if got := w.folders(w.repo(key), "app"); len(got) != len(want) || cmp.Diff(want, got) != "" && len(want) > 0 {
+					t.Errorf("%s left %s with %v, want %v", c.name, key, got, want)
+				}
+			}
+		}
+		// A copy removes nothing, and asks no Delete.
+		if err := w.svc.Promote(ctx, registry.Promotion{
+			From: guard(w.owner("app"), "app/v1/", accessapi.ActionDelete),
+			To:   registry.Owner{Repo: staging, Name: "app", By: "bob"},
+			Tags: []registry.Rename{{From: "v1", To: "v1"}}, Copy: true,
+		}); err != nil {
+			t.Fatal(err)
+		}
+	})
 }

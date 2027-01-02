@@ -83,6 +83,9 @@ type Error struct {
 	Code    string
 	Message string
 	Detail  any
+	// Title replaces the status's text as the title of a problem document
+	// (ProfileAPM and ProfileSwiftRegistry); the other profiles ignore it.
+	Title string
 	// NoChallenge withholds the challenge, whatever the status. It
 	// distinguishes an upstream refusal from a request to authenticate
 	// against this server: never turn upstream credentials into a local
@@ -343,6 +346,9 @@ func envelope(s Profile, e *Error) any {
 	case ProfileAPM, ProfileSwiftRegistry:
 		body := map[string]any{
 			"title": http.StatusText(e.Status), "status": e.Status, "detail": e.Message,
+		}
+		if e.Title != "" {
+			body["title"] = e.Title
 		}
 		if e.Detail != nil {
 			body["extensions"] = map[string]any{"errors": e.Detail}

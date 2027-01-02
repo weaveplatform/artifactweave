@@ -43,7 +43,7 @@ Feature: Build-info
     When I GET "/artifactory/api/storage/artifactory-build-info/team%252Fservice" as admin
     Then the response status is 404
 
-  Scenario: A publish whose module lists one artifact twice is refused
+  Scenario: A publish whose module lists one artifact twice keeps both copies
     When I PUT "/artifactory/api/build" as admin with body:
       """
       {"name": "dup", "number": "1", "started": "2026-10-15T09:30:00.000+0000",
@@ -51,10 +51,12 @@ Feature: Build-info
          {"name": "a.bin", "path": "app/a.bin", "sha1": "2aae6c35c94fcfb415dbe95f408b9ce91ee846ed"},
          {"name": "a.bin", "path": "app/a.bin", "sha1": "2aae6c35c94fcfb415dbe95f408b9ce91ee846ed"}]}]}
       """
-    Then the response status is 400
-    And the JSON field "errors.0.message" equals "the build-info module 'm1' lists the artifact 'a.bin' more than once"
-    When I GET "/artifactory/api/build/dup" as admin
-    Then the response status is 404
+    Then the response status is 204
+    When I GET "/artifactory/api/build/dup/1" as admin
+    Then the response status is 200
+    And the JSON field "buildInfo.modules.0.artifacts" has 2 entries
+    And the JSON field "buildInfo.modules.0.artifacts.0.name" equals "a.bin"
+    And the JSON field "buildInfo.modules.0.artifacts.1.name" equals "a.bin"
 
   @jf
   Scenario: jf rt u with a build, jf rt bp, and jf rt bp --overwrite

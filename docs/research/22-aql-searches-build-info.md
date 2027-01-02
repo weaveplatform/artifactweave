@@ -112,7 +112,8 @@ Sources:
   naming only property or statistic fields keeps the defaults and adds them
   (`aql-query-output`).
 - **[D] Every property.** `property.*` includes every property of each item, and
-  `@<key>` one key's. The "Sorting in AQL" example includes `"@"` to find "the jars in
+  `@<key>` one key's. Captured on JFrog 7.184.0, `.include("@k1","@k2")` returns the items
+  that have any of the keys. The "Sorting in AQL" example includes `"@"` to find "the jars in
   artifactory and their properties" (`aql-query-output`, updated 2026-10-05).
   - **[S] 6.20 reads `@*` as `property.*`.**
     `AqlIncludeServiceTest.includePropertiesWithAtAndAsterisk` expects the rows
@@ -222,6 +223,8 @@ Sources:
     (`aql-query-execution`, quick reference).
   - **[S]** The 2022 open source edition predates build scopes: it drops every row of a
     domain other than items for a non-admin (`AqlRestResult.canRead`).
+  - Captured on 7.184.0: `build.promotions.find` answers a non-admin 200 with no rows,
+    with a password and with any `build:` scope. Only an administrator got the row.
 - **[D] Repository patterns.** AQL results honour each repository's include and exclude
   patterns.
 
@@ -610,9 +613,9 @@ artifactweave does for each.
   them, and whether it nests runs and items a non-admin may not read, with their
   properties and statistics (§1.2).
 - **[I] Nested properties and statistics in 7.x.** That 7.x nests them as 6.20 does, with
-  6.20's keys, folding and `@<key>` filter; whether several `@<key>` includes must all hold
-  or any of them; and whether `property.key` or `property.value` alone lists only that
-  part (§1.2).
+  6.20's keys, folding and `@<key>` filter; whether several `@<key>` includes of related rows
+  must all hold or any of them, where those of the found items need any; and whether
+  `property.key` or `property.value` alone lists only that part (§1.2).
 - **[I] `@` and `@*` in 7.x.** That 7.x reads `@` as every key, which only the "Sorting in
   AQL" example shows, and `@*` as 6.20 does; that the rows they nest fold by value; and that
   an item's `stats` row without data is left out, as 6.20 drops it (§1.2).
@@ -691,8 +694,10 @@ The search APIs' rate limiting ([7.125.4](https://docs.jfrog.com/releases/docs/a
   - **[S] The source's default differs.** 7.161.26 defines the setting with a default of
     false (`ConstantValues.buildBlockDuplicateEntries`, `build.block.duplicate.entries`,
     read by `BuildSysConfigService.isBuildBlockDuplicateEntries` in `BuildCreateCommand`),
-    where the known issue documents true. artifactweave follows the documented default
-    (decision 0014, #2496).
+    where the known issue documents true.
+  - **Captured on JFrog 7.184.0.** A publish whose module lists an artifact twice answers 204
+    and both copies are returned, so the check is off there. artifactweave's default follows
+    it (decision 0014, #2883).
   - **What the sources say.** The known issue describes the case as "the same artifact was
     used in the build more than once", and the [7.90.13 note](https://docs.jfrog.com/releases/docs/artifactory-self-managed-releases#artifactory-79013-self-managed) as "duplicate artifacts"
     making the publish fail "with an error". Neither defines a duplicate, or gives the status
@@ -711,7 +716,8 @@ The search APIs' rate limiting ([7.125.4](https://docs.jfrog.com/releases/docs/a
     different names, such as a `.nupkg` and its `.snupkg`, apart (its `RELEASE.md`).
   - **[I] artifactweave's rule** follows from these: within one module, two artifacts with
     the same name, path and checksums, or two dependencies with the same id and checksums,
-    are a duplicate, answered with 400 (decision 0014).
+    are a duplicate, answered with 400 when `build.block_duplicate_entries` is on
+    (decision 0014).
 - **Same-checksum dependencies.** Promotion finds every dependency, even when several share
   a SHA ([7.125.4](https://docs.jfrog.com/releases/docs/artifactory-self-managed-releases#artifactory-71254-self-managed)).
   In 7.161.26 each is chosen without regard to the others, so several may be one file.

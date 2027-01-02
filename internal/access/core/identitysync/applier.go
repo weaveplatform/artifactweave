@@ -13,6 +13,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/access/core/model"
 	"github.com/weaveplatform/artifactweave/internal/access/core/port"
 	"github.com/weaveplatform/artifactweave/internal/access/core/project"
+	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 )
 
@@ -25,6 +26,10 @@ var _ api.IdentityApplier = Applier{}
 // for it names the source.
 type Applier struct {
 	Store port.Store
+	// Repositories changes the repositories a deleted project owns, in the
+	// delete's transaction. Nil is an access-only embedding, which has no
+	// repositories: the project's own records are deleted alone.
+	Repositories artifactsapi.Repositories
 }
 
 // Apply applies a.Change (api.IdentityApplier.Apply).
@@ -251,7 +256,14 @@ func (ap Applier) remove(ctx context.Context, ref port.IdentityRef) error {
 	case api.IdentityTokens:
 		err = ap.Store.Tokens().Delete(ctx, ref.Key)
 	case api.IdentityProjects:
-		err = ap.Store.Projects().Delete(ctx, ref.Key)
+		if ap.Repositories == nil {
+			err = ap.Store.Projects().Delete(ctx, ref.Key)
+			break
+		}
+		// As an administrator's delete here: the repositories stay and leave
+		// the project. One that kept the key would belong to the next
+		// project that is given it, whose roles would then reach it.
+		err = project.Service{Store: ap.Store, Repositories: ap.Repositories}.DeleteProject(ctx, ref.Key)
 	case api.IdentityEnvironments:
 		role, name, _ := api.ParseEnvironmentsKey(ref.Key)
 		if role {

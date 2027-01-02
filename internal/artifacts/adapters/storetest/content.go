@@ -1014,6 +1014,18 @@ func testTrash(t *testing.T, s port.TrashStore) {
 	_, err = s.Get(ctx, 1<<40)
 	storekit.WantErr(t, err, kernel.ErrNotFound)
 
+	// The record of a deleted repository's root: a root that had no
+	// properties is not the same as no record of it.
+	for _, root := range []model.Properties{{}, {"team": {"x", "y"}}} {
+		e := trashEntry("r3", "top", 8, 1)
+		e.Record.RootProperties = root
+		kept := add(e)
+		if kept.Record.RootProperties == nil || c1.Record.RootProperties != nil {
+			t.Fatalf("root properties %v, and %v for an entry without", kept.Record.RootProperties, c1.Record.RootProperties)
+		}
+		storekit.Must(t, s.Delete(ctx, kept.ID))
+	}
+
 	entries := storekit.Get[[]model.TrashEntry](t)
 	storekit.Same(
 		t,

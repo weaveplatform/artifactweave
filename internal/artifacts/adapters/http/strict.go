@@ -101,8 +101,8 @@ type Deps struct {
 	// nothing.
 	Search SearchLimits
 	// AllowDuplicateBuildEntries accepts a build-info publish whose module
-	// lists one file twice (build.block_duplicate_entries false); the zero
-	// value refuses it, as Artifactory 7.x does by default.
+	// lists one file twice (build.block_duplicate_entries false, the
+	// default); the zero value refuses it.
 	AllowDuplicateBuildEntries bool
 	// FolderDownloadMaxConcurrent is how many folder archive downloads run
 	// at once (download.folder.max_concurrent_requests); zero means

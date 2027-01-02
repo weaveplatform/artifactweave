@@ -643,7 +643,8 @@ paths:
         tag folders that hold a manifest; digest folders are not tags. Tags are sorted case-insensitively, with ties
         broken by byte order. n limits the page and last continues after the given tag; when more tags follow, the
         response carries a Link header to the next page. An image with stored manifests but no tags answers an empty
-        list, and an unknown image answers 404. Needs Read on the image. Errors are registry errors with OCI codes.
+        list, and an unknown image answers 404. Lists the tags whose folder the caller may Read, and answers 404 when
+        there is none. Errors are registry errors with OCI codes.
         Remote and virtual repositories are refused with 405.
       operationId: listDockerTags
       parameters:
@@ -786,15 +787,16 @@ paths:
         module.property.value), build.properties (build.property.key, build.property.value) and stats of the
         row they belong to. An @key include returns only records whose related row has that key, and nests only
         such rows. An items query includes every property of each item with property, property.*, @ or @*, and
-        one key with @key, which also returns only items that have it; @ and @* include every key wherever @key
-        is accepted, and filter nothing. sort names only fields in the output. sort, offset and
+        one key with @key. With @key includes, only items that have at least one of the named keys are
+        returned; @ and @* include every key wherever @key is accepted, and filter nothing. sort names only fields in the output. sort, offset and
         limit apply to the result rows, one per found record whatever the include: the properties, statistics and
         related rows of an item are listed inside its row, so offset(n) skips n items and limit(n) returns at most
         n items, each with all of its properties. An empty query is rejected with 400.
         An authenticated user is required, and anonymous callers are refused with 403; a user without admin rights may query the items domain, must include repo, path and
         name, and receives only rows they may read that the include and exclude patterns of the repository accept.
-        With a token scoped build:<repository>/<path>:r such a user may also query builds and build.promotions;
-        a builds query must include name, number and repo, and returns only the runs they may read. Nested rows,
+        With a token scoped build:<repository>/<path>:r such a user may also query builds, which
+        must include name, number and repo, and returns only the runs they may read; its build.promotions query
+        returns no rows. Nested rows,
         with their properties and statistics, are likewise only those such a user may read. For
         such a user, a scan-factor header above 1 (by default the configured non-admin scan factor) multiplies the rows
         a limited query reads before that filtering, so the limit can still be met. Every query returns at most

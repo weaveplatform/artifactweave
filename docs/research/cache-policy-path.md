@@ -20,11 +20,11 @@ Exact main `088fca937275992da5ae0a3cdf680e43dffd7262`, real SQLite and PostgreSQ
 
 | Existing PolicyPath consumer | Admission disposition |
 | --- | --- |
-| PyPI distribution files | Artifact with full policy check: bind the advertised upstream path, retaining canonical item/cache identity. |
+| PyPI distribution files, NuGet archives, VCS archives and files within them | Artifact with full policy check: bind the path 7.184.0 caches the file at, retaining canonical item/cache identity. The excludes at the file's other paths (`Resource.ExcludePaths`) are judged when the source authorizes the read and are kept with the cache entry, so admission binds the one path. |
 | Conan internal manifest | Artifact with `BlackoutOnly=true`: no binding, since no pattern namespace was authorized. Preserve the canonical admission baseline. |
 | PyPI index/sidecar, npm, Cargo, CocoaPods, Conda, CRAN, Helm index, Ansible, Bower, Hex, LuaRocks, Pub, Puppet and Bazel metadata; VCS refs/version queries | Metadata or versions: no binding. Raw metadata and its existing policy/admission rules remain unchanged. |
 | Docker and NIM published metadata | Existing `PublishMetadata` opt-ins have no PolicyPath binding; keep their current item/index layouts and admission. |
-| Formats with their own pattern admission (Maven, npm, NuGet, agent/skill and Hugging Face formats) | No current full-pattern artifact PolicyPath consumer bypasses generic admission. Their canonical checks remain unchanged. |
+| Formats with their own pattern admission (Maven, npm, agent/skill and Hugging Face formats) | No current full-pattern artifact PolicyPath consumer bypasses generic admission. Their canonical checks remain unchanged. |
 
 An initially broader artifact-only minting rule changed Conan's blackout-only manifest lookup. Exact-main six-row controls showed why this was invalid: file-only includes give list/file 502/502; manifest-only includes give 200/404; unrestricted includes give 200/200. Requiring full pattern authorization restores all six answers. The baseline cold helper refusals are scoped controls, not a newly established vendor defect.
 

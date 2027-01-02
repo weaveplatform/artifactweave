@@ -72,6 +72,39 @@ Feature: Copy, move and archives
     When I GET "/artifactory/dst-local/mv/one.txt" as admin
     Then the response body is "one"
 
+  # A target whose patterns reject a file answers 403, as captured on JFrog
+  # 7.184.0, so that a script sees the failure; the other files are written.
+  @jf
+  Scenario: jf rt cp into a path the target rejects reports a failure
+    Given the JFrog CLI is available
+    When I PUT "/artifactory/api/repositories/picky-local" as admin with body:
+      """
+      {"rclass": "local", "packageType": "generic", "excludesPattern": "**/*.tmp"}
+      """
+    Then the response status is 200
+    When I PUT "/artifactory/src-local/mix/keep.txt" as admin with body:
+      """
+      keep
+      """
+    And I PUT "/artifactory/src-local/mix/drop.tmp" as admin with body:
+      """
+      drop
+      """
+    And I run jf "rt cp src-local/mix/drop.tmp picky-local/cp/ --flat --url {url} --user admin --password {password}"
+    Then the command fails
+    And the server answered no request with 500 since the last command
+    And the server answered 403 to POST "/artifactory/api/copy/src-local/mix/drop.tmp" since the last command
+    When I run jf "rt cp src-local/mix/keep.txt picky-local/cp/ --flat --url {url} --user admin --password {password}"
+    Then the command succeeds
+    When I POST "/artifactory/api/copy/src-local/mix?to=/picky-local/mix" as admin
+    Then the response status is 403
+    And the response header "Content-Type" contains "CopyOrMoveResult"
+    And the response body contains "The repository 'picky-local' rejected the resolution of artifact in path 'mix/drop.tmp'"
+    When I GET "/artifactory/picky-local/mix/keep.txt" as admin
+    Then the response body is "keep"
+    When I GET "/artifactory/api/storage/picky-local/mix/drop.tmp" as admin
+    Then the response status is 404
+
   Scenario: An archive deploy answers 201 in plain text and names the folder in Location
     Given a zip file "bundle.zip" holding "inner/readme.txt" with content "packed"
     And the next request has header "X-Explode-Archive" "true"

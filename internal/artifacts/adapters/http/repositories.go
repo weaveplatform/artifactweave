@@ -27,7 +27,8 @@ import (
 // The repositories API (research 02, decisions 0003 and 0013). Writes require
 // current platform or owning-project administrative privileges; reads show a caller the repositories the permission
 // evaluator lets them see (access.visible): those they may read anywhere in,
-// or those a token's repo or system:info scope names (decision 0006).
+// or those a token's repo scope names, and every one for an administrator and
+// its system:info token (decision 0006).
 
 const (
 	// repoBatchLimit bounds the v2 batch reads and writes. JFrog documents

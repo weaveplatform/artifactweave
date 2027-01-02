@@ -146,7 +146,7 @@ type (
 // memStore is the store New builds: the access module's in-memory stores and
 // the platform's over one memtx unit of work, so that every call joins the
 // transaction ctx carries, whichever store it reaches. Both stores embed the
-// unit of work, so the Tx and AfterCommit they promote would be ambiguous
+// unit of work, so the Tx, ReadTx and AfterCommit they promote would be ambiguous
 // selectors; memStore declares them itself.
 type memStore struct {
 	*accessStore
@@ -163,6 +163,12 @@ func newMemStore() *memStore {
 func (s *memStore) Tx(ctx context.Context, fn func(context.Context) error) error {
 	//nolint:wrapcheck // fn's own error, which the kit's callers match
 	return s.db.Tx(ctx, fn)
+}
+
+// ReadTx runs fn over one state of the store's unit of work.
+func (s *memStore) ReadTx(ctx context.Context, fn func(context.Context) error) error {
+	//nolint:wrapcheck // fn's own error, which the kit's callers match
+	return s.db.ReadTx(ctx, fn)
 }
 
 // AfterCommit defers fn until the transaction ctx carries commits.

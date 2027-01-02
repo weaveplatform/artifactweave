@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 
 	"github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/adapters/http/itemkit"
@@ -74,7 +75,7 @@ func (s DockerAPI) DeleteDockerTag(
 		return nil, httpkit.BadRequestf("invalid image name '%s'", name)
 	case !layout.ValidTag(tag):
 		return nil, httpkit.BadRequestf("invalid tag '%s'", tag)
-	case !acc.File(c, name+"/", api.ActionDelete):
+	case !holdsFolder(acc, c, name, tag, api.ActionDelete):
 		return nil, httpkit.Denied(p)
 	}
 	missing := apierror.New(http.StatusNotFound,
@@ -132,12 +133,16 @@ func (s DockerAPI) PromoteDockerImage(
 			to.PackageType,
 		)
 	}
-	read := api.ActionRead
-	if !args.shouldCopy {
-		read |= api.ActionDelete
-	}
-	if !acc.File(from, args.name+"/", read) || !acc.File(to, args.toName+"/", api.ActionWrite) {
+	// Each tag is asked at its own folder, a named one before it is looked
+	// for, so that a caller who may not read it is not told whether it exists.
+	// Promote asks for the platform folders a multi-architecture tag takes.
+	if !acc.Folder(from, args.name, api.ActionRead) || !acc.File(to, args.toName+"/", api.ActionWrite) {
 		return nil, httpkit.Denied(p)
+	}
+	if args.tag != "" {
+		if err := promotesTag(acc, p, from, to, args, args.tag); err != nil {
+			return nil, err
+		}
 	}
 	svc := s.registry(st)
 	promotion := registry.Promotion{
@@ -169,6 +174,40 @@ type promotion struct {
 	shouldCopy    bool
 }
 
+// sourceRights are what a promotion asks on each source tag: Read, and Delete
+// when it moves the tag.
+func (a promotion) sourceRights() api.Actions {
+	if a.shouldCopy {
+		return api.ActionRead
+	}
+	return api.ActionRead | api.ActionDelete
+}
+
+// holdsFolder reports whether acc gives want on folder of the image name
+// (registry.FolderPaths).
+func holdsFolder(acc itemkit.Access, c repo.Config, name, folder string, want api.Actions) bool {
+	return !slices.ContainsFunc(registry.FolderPaths(name, folder), func(path string) bool {
+		return !acc.File(c, path, want)
+	})
+}
+
+// promotesTag refuses a promotion of tag without Annotate on the tag it lands
+// as, asked first and in 7.184.0's words, or without the source's rights on
+// the tag itself. The words name the tag, so a caller that did not name it is
+// asked the source's rights beforehand (promotionTags).
+func promotesTag(acc itemkit.Access, p kernel.Principal, from, to repo.Config, args promotion, tag string) error {
+	as := orDefault(args.toTag, tag)
+	if !p.Anonymous && !holdsFolder(acc, to, args.toName, as, api.ActionAnnotate) {
+		return apierror.New(http.StatusForbidden, fmt.Sprintf(
+			"User doesn't have permissions to annotate/write in '%s/%s'. Promotion aborted", args.toName, as))
+	}
+	if !holdsFolder(acc, to, args.toName, as, api.ActionAnnotate) ||
+		!holdsFolder(acc, from, args.name, tag, args.sourceRights()) {
+		return httpkit.Denied(p)
+	}
+	return nil
+}
+
 // promotionArgs validates a promote request's body.
 func promotionArgs(b *artgen.PromoteDockerImageJSONRequestBody) (promotion, error) {
 	if b == nil || b.TargetRepo == "" || b.DockerRepository == "" {
@@ -197,8 +236,11 @@ func promotionArgs(b *artgen.PromoteDockerImageJSONRequestBody) (promotion, erro
 }
 
 // promotionTags lists the tags a promotion takes, each with the tag it
-// lands as, and refuses one that would replace a different manifest at the
-// target without Delete there, which a push over a tag needs too (DV-035).
+// lands as, and refuses one the caller may not take from the source, or that
+// would replace a different manifest at the target without Delete on that tag,
+// which a push over it needs too (DV-035). A promotion of every tag is refused
+// whole when one is [I], and first for the source's rights on any of them, in
+// words that name no tag, as the tags list hides one the caller may not read.
 func (s DockerAPI) promotionTags(
 	ctx context.Context,
 	svc *registry.Service,
@@ -218,8 +260,16 @@ func (s DockerAPI) promotionTags(
 	case err != nil:
 		return nil, s.InternalError(ctx, "docker promotion tags", err)
 	}
+	if args.tag == "" && slices.ContainsFunc(tags, func(t string) bool {
+		return !holdsFolder(acc, pr.From.Repo, args.name, t, args.sourceRights())
+	}) {
+		return nil, httpkit.Denied(p)
+	}
 	renames := make([]registry.Rename, 0, len(tags))
 	for _, t := range tags {
+		if err := promotesTag(acc, p, pr.From.Repo, pr.To.Repo, args, t); err != nil {
+			return nil, err
+		}
 		r := registry.Rename{From: t, To: orDefault(args.toTag, t)}
 		manifest, err := svc.TagManifest(ctx, pr.From, t)
 		if err != nil {
@@ -229,7 +279,7 @@ func (s DockerAPI) promotionTags(
 		if err != nil {
 			return nil, s.InternalError(ctx, "docker promotion target", err)
 		}
-		if replaces && !acc.File(pr.To.Repo, pr.To.Name+"/", api.ActionDelete) {
+		if replaces && !holdsFolder(acc, pr.To.Repo, pr.To.Name, r.To, api.ActionDelete) {
 			return nil, httpkit.Denied(p)
 		}
 		renames = append(renames, r)

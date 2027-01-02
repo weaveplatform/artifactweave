@@ -14,7 +14,9 @@ import (
 // guard serializes transactional project snapshots and mutations before they
 // take any project, assignment, role, environment or member row lock. The one
 // schema-owned row also covers an empty project set and concurrent creation.
-// SQLite's immediate transactions already serialize these operations.
+// On SQLite a mutation's immediate transaction already holds the one writer,
+// and a read transaction sees one state whatever commits beside it, which this
+// read, its first, fixes.
 //
 // Future project-aware publication must acquire this guard before artifact
 // repository/source lifetime and cache/item locks. Do not first take those

@@ -59,9 +59,9 @@
 //
 //   - A run's record and its document item change together or not at all,
 //     so the Builds API, the storage API and AQL agree (decision 0014).
-//   - A document whose module lists one file twice is refused, as 7.x does
-//     by default (build.block_duplicate_entries), unless the service allows
-//     it.
+//   - A document whose module lists one file twice is refused unless the
+//     service allows it, which a server does by default
+//     (build.block_duplicate_entries).
 //   - Error texts reach clients and stay byte-identical.
 //   - A run's artifacts and dependencies are never files of a repository's
 //     evidence folder, though one holds the same bytes and build

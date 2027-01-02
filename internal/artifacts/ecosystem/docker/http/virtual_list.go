@@ -41,8 +41,8 @@ type (
 		q       Request
 		members []listingMember
 		docs    map[string]*listingDocument
-		locals  map[string]*layout.TagPages
-		known   bool
+		// known is set once a tag the caller may read has been met.
+		known bool
 	}
 )
 
@@ -99,7 +99,7 @@ func (s *listingWalk) document(ctx context.Context, m listingMember) *listingDoc
 	}
 	q := s.q
 	q.Repo = m.c
-	result, err := s.g.readRegistry(s.r.WithContext(ctx), q, m.cached)
+	result, err := s.g.readRegistry(s.r.WithContext(ctx), q, "", m.cached)
 	if err != nil {
 		d.err = err
 		return d
@@ -124,9 +124,6 @@ func (s *listingWalk) document(ctx context.Context, m listingMember) *listingDoc
 		err = result.Revalidate(ctx)
 	}
 	d.err = err
-	if err == nil && s.q.Kind == KindTags {
-		s.known = true
-	}
 	return d
 }
 
@@ -175,7 +172,6 @@ func (s *listingWalk) open(ctx context.Context, prefix, last string, batch int) 
 		}
 		if s.q.Kind == KindTags {
 			src := layout.TagsAfter(s.g.store.Items().DockerPages(), m.c.Key, s.q.Name, last, batch)
-			s.locals[m.c.Key] = src
 			streams = append(streams, namedStream{next: func(ctx context.Context) (string, bool, error) {
 				for {
 					tag, ok, err := src.Next(ctx)
@@ -185,11 +181,12 @@ func (s *listingWalk) open(ctx context.Context, prefix, last string, batch int) 
 					if !ok {
 						return "", false, nil
 					}
+					path := tagPath(s.q.Name, tag)
+					if d, _ := accessapi.DeciderFrom(ctx); !readsPath(d, m.c, path) {
+						continue
+					}
 					s.known = true
-					path := s.q.Name + "/" + tag + "/" + layout.ManifestFile
-					d, _ := accessapi.DeciderFrom(ctx)
-					if !m.accepts(path, false) ||
-						d != nil && !d.Allows(accessapi.ResourceArtifact, port.Target(m.c), path, accessapi.ActionRead) {
+					if !m.accepts(path, false) {
 						continue
 					}
 					return tag, true, nil
@@ -230,27 +227,23 @@ func (s *listingWalk) found(ctx context.Context) (bool, error) {
 	if s.known {
 		return true, nil
 	}
-	// n=0 and an exhausted cursor need only one member to prove image existence.
+	// n=0 and an exhausted cursor need only one member with a readable tag.
+	d, _ := accessapi.DeciderFrom(ctx)
 	for _, m := range s.members {
 		if !s.eligible(ctx, m) || !m.accepts(s.q.Name, true) {
 			continue
 		}
 		if m.c.Class == repo.Remote {
-			d := s.document(ctx, m)
-			if d.err == nil && !d.disabled {
+			doc := s.document(ctx, m)
+			if doc.err == nil && !doc.disabled && readsRemoteTag(d, m.c, s.q.Name, doc.list) {
 				return true, nil
 			}
-			if d.err != nil && !listingPassedOver(d.err) {
-				return false, d.err
+			if doc.err != nil && !listingPassedOver(doc.err) {
+				return false, doc.err
 			}
 			continue
 		}
-		src, ok := s.locals[m.c.Key]
-		if !ok {
-			src = layout.TagsAfter(s.g.store.Items().DockerPages(), m.c.Key, s.q.Name, "", 1)
-			s.locals[m.c.Key] = src
-		}
-		found, err := src.Found(ctx)
+		found, err := s.g.readsTag(ctx, d, m.c, s.q.Name)
 		if err != nil {
 			return false, fmt.Errorf("registry virtual image existence: %w", err)
 		}
@@ -291,7 +284,11 @@ func (s *listingWalk) used(ctx context.Context) {
 }
 
 func (g *Registry) virtualTags(w http.ResponseWriter, r *http.Request, q Request) {
-	if err := g.requireVirtual(r, q); err != nil {
+	err := g.requireVirtualRead(r, q, func(d accessapi.Decider, c repo.Config) bool { return readsInImage(d, c, q.Name) })
+	if err != nil {
+		if permissionRefused(err) {
+			err = nameUnknown(q)
+		}
 		g.writeErr(w, r, err)
 		return
 	}
@@ -303,7 +300,7 @@ func (g *Registry) virtualTags(w http.ResponseWriter, r *http.Request, q Request
 		g.writeErr(w, r, err)
 		return
 	}
-	state := &listingWalk{g: g, r: r, q: q, members: members, docs: map[string]*listingDocument{}, locals: map[string]*layout.TagPages{}}
+	state := &listingWalk{g: g, r: r, q: q, members: members, docs: map[string]*listingDocument{}}
 	open := func(ctx context.Context, last string, batch int) names { return state.open(ctx, "", last, batch) }
 	for {
 		page, err := readPage(r, open)
@@ -431,7 +428,11 @@ func (s *listingWalk) remoteNames(m listingMember, prefix, last string) names {
 					continue
 				}
 			} else {
-				path := s.q.Name + "/" + name + "/" + layout.ManifestFile
+				path := tagPath(s.q.Name, name)
+				if caller, _ := accessapi.DeciderFrom(ctx); !readsPath(caller, m.c, path) {
+					continue
+				}
+				s.known = true
 				if !m.accepts(path, false) {
 					continue
 				}

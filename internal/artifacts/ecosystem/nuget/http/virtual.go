@@ -121,7 +121,7 @@ func (h handler) memberVersions(r *http.Request, id string, hv *hive) (virtualPa
 		return out, err
 	}
 	if hv != nil {
-		vs, err := s.registrations(*hv, id)
+		vs, err := s.packageRegistrations(*hv, id)
 		if err != nil {
 			return out, err
 		}
@@ -130,7 +130,8 @@ func (h handler) memberVersions(r *http.Request, id string, hv *hive) (virtualPa
 				continue
 			}
 			path := remotePackagePath(id, v.key)
-			if err := generic.CheckDownload(pkgroute.RequestFrom(r).Repo, path, false); err != nil {
+			p := remotePackage{published: stringField(objectField(v.entry, "catalogEntry"), "id")}
+			if err := p.check(pkgroute.RequestFrom(r).Repo, nugetfmt.PackageName(id), v.key); err != nil {
 				if nugetPassedOver(err) {
 					continue
 				}
@@ -149,7 +150,7 @@ func (h handler) memberVersions(r *http.Request, id string, hv *hive) (virtualPa
 			}
 			key, _ := versionKey(v)
 			path := remotePackagePath(id, key)
-			if err := generic.CheckDownload(pkgroute.RequestFrom(r).Repo, path, false); err != nil {
+			if err := (remotePackage{}).check(pkgroute.RequestFrom(r).Repo, nugetfmt.PackageName(id), key); err != nil {
 				if nugetPassedOver(err) {
 					continue
 				}
@@ -331,7 +332,7 @@ func (h handler) virtualDownload(w http.ResponseWriter, r *http.Request, id, key
 			}
 			if v.Value.session != nil {
 				s := v.Value.session
-				target, checks, err := s.packageTarget(id, key)
+				p, err := s.packageTarget(id, key)
 				if nugetPassedOver(err) {
 					h.k.WarnPassedOver(mr, err)
 					continue
@@ -340,7 +341,7 @@ func (h handler) virtualDownload(w http.ResponseWriter, r *http.Request, id, key
 					h.k.Error(w, r, err)
 					return
 				}
-				result, err := s.packageResult(r.Context(), id, key, target, checks, nuspec)
+				result, err := s.packageResult(r.Context(), id, key, p, nuspec)
 				if nugetPassedOver(err) {
 					h.k.WarnPassedOver(mr, err)
 					continue

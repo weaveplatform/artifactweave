@@ -332,9 +332,9 @@ func TestAccOIDCDynamicMappings(t *testing.T) {
 		`{"name":"named","claims":{"sub":"*"},"token_spec":{"username_pattern":"jf{{actor}}jf|$1",` +
 			`"scope":"applied-permissions/groups:ci-team"}}`,
 		`{"name":"narrowed","claims":{"sub":"*"},"token_spec":{"username_pattern":"{{actor}}",` +
-			`"scope":"applied-permissions/groups:ci-team","resource_pattern":"{{jfrog_scope}}"}}`,
+			`"scope":"applied-permissions/groups:ci-team","resource_scope_pattern":"{{jfrog_scope}}"}}`,
 		`{"name":"groups-narrowed","claims":{"sub":"*"},"token_spec":` +
-			`{"scope":"applied-permissions/groups:ci-team","resource_pattern":"{{jfrog_scope}}"}}`,
+			`{"scope":"applied-permissions/groups:ci-team","resource_scope_pattern":"{{jfrog_scope}}"}}`,
 	} {
 		w.call(t, http.MethodPost, "/access/api/v1/oidc/ci/identity_mappings", admin, m,
 			http.StatusOK)
@@ -408,14 +408,23 @@ func TestAccOIDCReadBack(t *testing.T) {
 		http.StatusOK,
 	)
 	dynamic := `{"name":"dynamic","token_spec":{"username":"dev","groups_pattern":"{{groups}} | $0-ci",` +
-		`"resource_pattern":"{{jfrog_scope}}"}}`
+		`"resource_scope_pattern":"{{jfrog_scope}}"}}`
 	w.call(t, http.MethodPost, "/access/api/v1/oidc/ci/identity_mappings", jsonAs(admin), dynamic,
 		http.StatusOK)
 	back := w.call(t, http.MethodGet, "/access/api/v1/oidc/ci/identity_mappings/dynamic", admin, "",
 		http.StatusOK)
-	if !strings.Contains(back, `"resource_pattern":"{{jfrog_scope}}"`) ||
+	if !strings.Contains(back, `"resource_scope_pattern":"{{jfrog_scope}}"`) ||
+		strings.Contains(back, `"resource_pattern"`) ||
 		!strings.Contains(back, `"groups_pattern":"{{groups}} | $0-ci"`) {
 		t.Fatalf("dynamic mapping = %s", back)
+	}
+	// The name this server used before JFrog's is refused, so the limit it
+	// carries is never dropped in silence.
+	refused := w.call(t, http.MethodPost, "/access/api/v1/oidc/ci/identity_mappings", jsonAs(admin),
+		strings.NewReplacer(`"dynamic"`, `"earlier"`, "resource_scope_pattern", "resource_pattern").Replace(dynamic),
+		http.StatusBadRequest)
+	if !strings.Contains(refused, "resource_scope_pattern") {
+		t.Fatalf("refusal = %s", refused)
 	}
 	one := w.call(
 		t,

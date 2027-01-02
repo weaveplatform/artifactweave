@@ -385,7 +385,7 @@ func TestUnitUserScope(t *testing.T) {
 // another kind fails the request.
 func TestUnitResourcePatterns(t *testing.T) {
 	resource := func(p string) oidc.TokenSpec {
-		return oidc.TokenSpec{Username: ptr("ci"), ResourcePattern: ptr(p)}
+		return oidc.TokenSpec{Username: ptr("ci"), ResourceScopePattern: ptr(p)}
 	}
 	const user = " applied-permissions/user"
 	runPatternCases(t, []patternCase{
@@ -435,8 +435,8 @@ func TestUnitResourcePatterns(t *testing.T) {
 		{
 			"groups and a synthetic subject",
 			oidc.TokenSpec{
-				Scope:           ptr("applied-permissions/groups:ci"),
-				ResourcePattern: ptr("{{jfrog_scope}}"),
+				Scope:                ptr("applied-permissions/groups:ci"),
+				ResourceScopePattern: ptr("{{jfrog_scope}}"),
 			},
 			"oidc-ci-p7",
 			"applied-permissions/groups:ci artifact:my-docker-repo/**:r",
@@ -453,4 +453,52 @@ func TestUnitResourcePatterns(t *testing.T) {
 		{"quote", resource("{{quote}}"), "", "", oidc.ErrInvalid},
 		{"missing claim", resource("{{nope}}"), "", "", oidc.ErrNoMatch},
 	})
+}
+
+// TestUnitStoredResourceLimit: a mapping stored with the limit's earlier name
+// alone still narrows its tokens and reads back under JFrog's name, a stored
+// mapping carries both names, and a request with the earlier one is refused.
+func TestUnitStoredResourceLimit(t *testing.T) {
+	w := newWorld(t)
+	ctx := t.Context()
+	spec := oidc.TokenSpec{Username: ptr("ci"), ResourceScopePattern: ptr("{{jfrog_scope}}")}
+	created, err := w.svc.CreateMapping(ctx, "ci", mapping("limited", spec, nil))
+	if err != nil || created.TokenSpec.OldResourcePattern != nil {
+		t.Fatalf("created = %+v, %v", created.TokenSpec, err)
+	}
+	docs := w.db.Configs()
+	doc, err := docs.Get(ctx, configdoc.ConfigOIDCMapping, "ci/limited")
+	if err != nil {
+		t.Fatal(err)
+	}
+	const jfrog, earlier = `"resource_scope_pattern":"{{jfrog_scope}}"`, `"resource_pattern":"{{jfrog_scope}}"`
+	if s := string(doc.Document); !strings.Contains(s, jfrog) || !strings.Contains(s, earlier) {
+		t.Fatalf("stored document = %s", s)
+	}
+	doc.Document = []byte(strings.Replace(string(doc.Document), jfrog+",", "", 1))
+	if strings.Contains(string(doc.Document), jfrog) {
+		t.Fatalf("earlier document = %s", doc.Document)
+	}
+	if err := docs.Put(ctx, doc); err != nil {
+		t.Fatal(err)
+	}
+	back, err := w.svc.Mapping(ctx, "ci", "limited")
+	if err != nil || back.TokenSpec.OldResourcePattern != nil ||
+		back.TokenSpec.ResourceScopePattern == nil ||
+		*back.TokenSpec.ResourceScopePattern != "{{jfrog_scope}}" {
+		t.Fatalf("read back = %+v, %v", back.TokenSpec, err)
+	}
+	got, err := w.exchange(w.mint(t, patternClaims()))
+	if want := "artifact:my-docker-repo/**:r applied-permissions/user"; err != nil ||
+		got.Record.Scope.String() != want {
+		t.Fatalf("scope = %s, %v; want %s", got.Record.Scope.String(), err, want)
+	}
+
+	old := oidc.TokenSpec{Username: ptr("ci"), OldResourcePattern: ptr("{{jfrog_scope}}")}
+	if _, err := w.svc.CreateMapping(ctx, "ci", mapping("old", old, nil)); !errors.Is(err, oidc.ErrInvalid) {
+		t.Errorf("create with the earlier name: %v", err)
+	}
+	if _, err := w.svc.UpdateMapping(ctx, "ci", "limited", mapping("limited", old, nil)); !errors.Is(err, oidc.ErrInvalid) {
+		t.Errorf("update with the earlier name: %v", err)
+	}
 }

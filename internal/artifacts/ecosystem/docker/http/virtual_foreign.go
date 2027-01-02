@@ -35,7 +35,7 @@ func (g *Registry) virtualForeign(r *http.Request, q Request, members []virtual.
 	p, _ := kernel.FromContext(r.Context())
 	d, _ := accessapi.DeciderFrom(r.Context())
 	for _, member := range members {
-		if member.Repo.Class != repo.Remote || !memberReadable(d, member.Repo, q.Name) || !layout.AllowsForeignLayer(member.Repo, resource.ExternalURL) {
+		if member.Repo.Class != repo.Remote || !readsImage(d, member.Repo, q.Name) || !layout.AllowsForeignLayer(member.Repo, resource.ExternalURL) {
 			continue
 		}
 		memberQ := q
@@ -66,7 +66,7 @@ func (g *Registry) virtualForeign(r *http.Request, q Request, members []virtual.
 func (g *Registry) virtualForeignDescriptor(r *http.Request, q Request, members []virtual.Member) (layout.Descriptor, bool, error) {
 	d, _ := accessapi.DeciderFrom(r.Context())
 	for _, member := range members {
-		if (member.Repo.Class != repo.Local && member.Repo.Class != repo.Federated) || !memberReadable(d, member.Repo, q.Name) {
+		if (member.Repo.Class != repo.Local && member.Repo.Class != repo.Federated) || !readsInImage(d, member.Repo, q.Name) {
 			continue
 		}
 		hits, err := layout.ImageManifests(r.Context(), g.store.Items(), member.Repo.Key, q.Name)
@@ -75,7 +75,7 @@ func (g *Registry) virtualForeignDescriptor(r *http.Request, q Request, members 
 		}
 		seen := map[string]bool{}
 		for _, hit := range hits {
-			if seen[hit.Item.Actual.SHA256] {
+			if seen[hit.Item.Actual.SHA256] || !readsPath(d, member.Repo, hit.Item.FullPath()) {
 				continue
 			}
 			if generic.CheckDownload(q.Repo, hit.Item.FullPath(), false) != nil || generic.CheckDownload(member.Repo, hit.Item.FullPath(), false) != nil {

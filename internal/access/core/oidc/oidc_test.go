@@ -293,7 +293,7 @@ func TestUnitMappings(t *testing.T) {
 		"two names":               mapping("x", oidc.TokenSpec{Username: ptr("u"), UsernamePattern: ptr("{{sub}}")}, nil),
 		"pattern without a claim": mapping("x", oidc.TokenSpec{UsernamePattern: ptr("plain")}, nil),
 		"bad pattern regex":       mapping("x", oidc.TokenSpec{UsernamePattern: ptr("{{sub}} | ( | $1")}, nil),
-		"bad resource pattern":    mapping("x", oidc.TokenSpec{Username: ptr("u"), ResourcePattern: ptr("plain")}, nil),
+		"bad resource pattern":    mapping("x", oidc.TokenSpec{Username: ptr("u"), ResourceScopePattern: ptr("plain")}, nil),
 		"expires_in 0":            mapping("x", oidc.TokenSpec{Username: ptr("u"), ExpiresIn: ptr(int64(0))}, nil),
 		"no scope, no user":       mapping("x", oidc.TokenSpec{}, nil),
 		"bad scope":               mapping("x", oidc.TokenSpec{Scope: ptr("nonsense")}, nil),
@@ -391,23 +391,23 @@ func TestUnitCombinations(t *testing.T) {
 		"user scope and groups pattern": {
 			oidc.TokenSpec{Username: ptr("u"), Scope: ptr(user), GroupsPattern: ptr("{{g}}")}, true,
 		},
-		"user and resource": {oidc.TokenSpec{Username: ptr("u"), ResourcePattern: ptr("{{r}}")}, true},
+		"user and resource": {oidc.TokenSpec{Username: ptr("u"), ResourceScopePattern: ptr("{{r}}")}, true},
 		"groups and user pattern": {
 			oidc.TokenSpec{Scope: ptr(groups), UsernamePattern: ptr("{{a}}")}, true,
 		},
-		"groups and resource": {oidc.TokenSpec{Scope: ptr(groups), ResourcePattern: ptr("{{r}}")}, true},
+		"groups and resource": {oidc.TokenSpec{Scope: ptr(groups), ResourceScopePattern: ptr("{{r}}")}, true},
 		"user pattern and groups pattern": {
 			oidc.TokenSpec{UsernamePattern: ptr("{{a}}"), GroupsPattern: ptr("{{g}}")}, true,
 		},
 		"every dynamic mapping": {
 			oidc.TokenSpec{
 				UsernamePattern: ptr("{{a}}"), GroupsPattern: ptr("{{g}}"),
-				ResourcePattern: ptr("{{r}}"),
+				ResourceScopePattern: ptr("{{r}}"),
 			},
 			true,
 		},
 		"groups pattern and resource": {
-			oidc.TokenSpec{GroupsPattern: ptr("{{g}}"), ResourcePattern: ptr("{{r}}")}, true,
+			oidc.TokenSpec{GroupsPattern: ptr("{{g}}"), ResourceScopePattern: ptr("{{r}}")}, true,
 		},
 		"admin with a user": {oidc.TokenSpec{Username: ptr("u"), Scope: ptr(admin)}, true},
 		"user and user pattern": {
@@ -428,15 +428,15 @@ func TestUnitCombinations(t *testing.T) {
 			oidc.TokenSpec{Username: ptr("u"), Scope: ptr(admin), GroupsPattern: ptr("{{g}}")}, false,
 		},
 		"admin and resource": {
-			oidc.TokenSpec{Username: ptr("u"), Scope: ptr(admin), ResourcePattern: ptr("{{r}}")}, false,
+			oidc.TokenSpec{Username: ptr("u"), Scope: ptr(admin), ResourceScopePattern: ptr("{{r}}")}, false,
 		},
 		"resource beside artifact entries": {
 			oidc.TokenSpec{
-				Username: ptr("u"), Scope: ptr("artifact:a/**:r"), ResourcePattern: ptr("{{r}}"),
+				Username: ptr("u"), Scope: ptr("artifact:a/**:r"), ResourceScopePattern: ptr("{{r}}"),
 			},
 			false,
 		},
-		"resource alone": {oidc.TokenSpec{ResourcePattern: ptr("{{r}}")}, false},
+		"resource alone": {oidc.TokenSpec{ResourceScopePattern: ptr("{{r}}")}, false},
 	} {
 		_, err := w.svc.CreateMapping(ctx, "ci", mapping("m", c.spec, nil))
 		if c.ok != (err == nil) || (!c.ok && !errors.Is(err, oidc.ErrInvalid)) {

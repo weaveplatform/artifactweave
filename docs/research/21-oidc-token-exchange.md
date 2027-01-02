@@ -229,8 +229,12 @@ Dynamic mappings, from the examples of section 3 (implemented for
   and the one before it is not an expression; the others are replacements. That reading fits
   every example on the page.
 - **[I]** The table's "User" is the `username` field or an `applied-permissions/user` scope.
-- **[I]** The Resource Scope pattern is `token_spec.resource_pattern`, after
-  `username_pattern` and `groups_pattern`.
+- The Resource Scope pattern is `token_spec.resource_scope_pattern`: of five candidate names sent
+  to 7.184.0 it is the only one that reads back, and the others, `resource_pattern` among them, are
+  dropped without an error. artifactweave answers 400 to `resource_pattern`, the name it used before,
+  so that a request cannot lose its limit unnoticed. 7.184.0 also accepts the pattern beside an
+  artifact scope and without a user, groups or roles; both are refused here
+  ([DV-092](../implementation/deviations.md#security)).
 - **[I]** With a `project_key`, another project's mappings are not tried; the page says only
   that the project's own come first.
 - **[I]** A create or update whose scope names project roles in two projects answers 400, the
@@ -283,8 +287,8 @@ token's user and groups and never grants on its own, where 7.x grants it without
 [#216](https://github.com/weaveplatform/artifactweave/issues/216):
 - `*` and `**` in claims (section 4);
 - the dynamic mapping details of section 4: the template as a regular expression, the
-  operators, `$1_$2`, which parts are expressions, the table's "User", the
-  `resource_pattern` field and another project's mappings;
+  operators, `$1_$2`, which parts are expressions, the table's "User" and
+  another project's mappings;
 - whether a `token_spec.expires_in` over 24 hours is refused or capped;
 - the status for a scope that names project roles in two projects (section 4);
 - the synthetic subject's form, for a project roles mapping without a `username` as for a

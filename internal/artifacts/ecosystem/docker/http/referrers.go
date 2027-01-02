@@ -40,13 +40,14 @@ type referrersIndex struct {
 // may not exist, is an empty index: the API answers no 404 (end-12a). A
 // reference that is no digest is refused with DIGEST_INVALID. A blacked-out
 // repository refuses the request first, as a blob pull checks blackout
-// before its digest (imageBlackedOut).
+// before its digest (imageBlackedOut). Only the manifests in a folder the
+// caller may read are listed [I].
 func (g *Registry) getReferrers(w http.ResponseWriter, r *http.Request, q Request) {
 	var err error
 	if q.Repo.Class == repo.Virtual {
-		err = g.requireVirtual(r, q)
+		err = g.requireVirtualRead(r, q, func(d api.Decider, c repo.Config) bool { return readsInImage(d, c, q.Name) })
 	} else {
-		err = q.Require(r, q.Name+"/", api.ActionRead)
+		err = q.requireImage(r)
 	}
 	if err != nil {
 		g.writeErr(w, r, err)
@@ -65,7 +66,7 @@ func (g *Registry) getReferrers(w http.ResponseWriter, r *http.Request, q Reques
 	if q.Repo.Class == repo.Virtual {
 		found, err = g.virtualReferrers(r, q, artifactType)
 	} else {
-		found, err = g.uploads.Referrers(r.Context(), g.owner(r, q), q.Reference, artifactType)
+		found, err = g.uploads.Referrers(r.Context(), g.owner(r, q), q.Reference, artifactType, referrerReadable(r, q.Repo))
 	}
 	if err != nil {
 		g.writeErr(w, r, err)
@@ -93,14 +94,21 @@ func (g *Registry) virtualReferrers(r *http.Request, q Request, artifactType str
 	d, _ := api.DeciderFrom(r.Context())
 	parts := []layout.VirtualReferrersPart{}
 	for _, member := range members {
-		if (member.Repo.Class != repo.Local && member.Repo.Class != repo.Federated) || !memberReadable(d, member.Repo, q.Name) {
+		if (member.Repo.Class != repo.Local && member.Repo.Class != repo.Federated) || !readsInImage(d, member.Repo, q.Name) {
 			continue
 		}
-		found, err := g.uploads.Referrers(r.Context(), registry.Owner{Repo: member.Repo, Name: q.Name}, q.Reference, artifactType)
+		found, err := g.uploads.Referrers(r.Context(), registry.Owner{Repo: member.Repo, Name: q.Name}, q.Reference, artifactType, referrerReadable(r, member.Repo))
 		if err != nil {
 			return nil, fmt.Errorf("virtual referrers in %s: %w", member.Repo.Key, err)
 		}
 		parts = append(parts, layout.VirtualReferrersPart{Member: member, Manifests: found})
 	}
 	return layout.MergeVirtualReferrers(parts), nil
+}
+
+// referrerReadable reports whether the caller of r may read a referrer at
+// path in c.
+func referrerReadable(r *http.Request, c repo.Config) func(path string) bool {
+	d, _ := api.DeciderFrom(r.Context())
+	return func(path string) bool { return readsPath(d, c, path) }
 }

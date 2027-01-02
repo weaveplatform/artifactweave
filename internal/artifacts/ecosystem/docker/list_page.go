@@ -17,9 +17,11 @@ type TagPages struct {
 	pages         port.DockerPageStore
 	repoKey, name string
 	batch         int
-	cursor        port.DockerFolderQuery
-	buf           []string
-	done          bool
+	// rest, when set, is the batch of every query after the first.
+	rest   int
+	cursor port.DockerFolderQuery
+	buf    []string
+	done   bool
 	// found is set once a folder holding a manifest, a tag or a digest
 	// folder, has been read: the image is known.
 	found bool
@@ -40,6 +42,15 @@ func TagsAfter(
 			RepoKey: repoKey, Image: name, AfterFold: Fold(last), After: last, Limit: batch,
 		},
 	}
+}
+
+// ProbeTags is TagsAfter from the image's first tag for a reader who mostly
+// needs no more than that: the first query reads one folder, and the ones
+// after it batch.
+func ProbeTags(pages port.DockerPageStore, repoKey, name string, batch int) *TagPages {
+	p := TagsAfter(pages, repoKey, name, "", 1)
+	p.rest = batch
+	return p
 }
 
 // Next returns the next tag, or false when there are no more.
@@ -66,6 +77,9 @@ func (p *TagPages) folder(ctx context.Context) (string, bool, error) {
 			return "", false, fmt.Errorf("docker: tags of %s: %w", p.name, err)
 		}
 		p.buf, p.done = page, len(page) < p.batch
+		if p.rest > 0 {
+			p.batch, p.cursor.Limit, p.rest = p.rest, p.rest, 0
+		}
 	}
 	folder := p.buf[0]
 	p.buf = p.buf[1:]

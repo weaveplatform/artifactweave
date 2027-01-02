@@ -65,7 +65,9 @@ func CheckPatterns(c repo.Config, path string) error {
 	if repo.PatternsOf(c).Accepts(path, false) {
 		return nil
 	}
-	return format.PolicyRefusal(http.StatusConflict, rejectedByPatterns, c.Key, path)
+	refused := format.PolicyRefusal(http.StatusConflict, rejectedByPatterns, c.Key, path)
+	refused.Patterns = true
+	return refused
 }
 
 // rejectedByPatterns is IncludeExcludeException's message, a
@@ -106,6 +108,14 @@ func CheckDownload(c repo.Config, path string, folder bool) error {
 			"No repository found to serve the request for %[1]s:%[2]s", c.Key, path)
 	}
 	return format.PolicyRefusal(http.StatusNotFound, rejectedByPatterns, c.Key, path)
+}
+
+// CheckExcluded is CheckDownload of c's exclude patterns alone: for a second
+// path a file is known by, at which an include need not admit it and the
+// blackout has been asked already.
+func CheckExcluded(c repo.Config, path string) error {
+	c.BlackedOut, c.IncludesPattern = nil, nil
+	return CheckDownload(c, path, false)
 }
 
 // Classify reports every generic file as unique content.

@@ -425,7 +425,11 @@ func TestAccRegistryVirtualPushOnlyPermissions(t *testing.T) {
 		for _, ref := range []string{"manifests/hidden", "manifests/new", "blobs/" + registryDigest(layer)} {
 			r := w.request("HEAD", "/v2/virtual/team/image/"+ref, auth.user, "", headers...)
 			remoteStatus(t, r, 404)
-			remoteStatus(t, w.request("GET", "/v2/virtual/team/image/"+ref, auth.user, "", headers...), 403)
+			status := 403
+			if strings.HasPrefix(ref, "blobs/") {
+				status = 404
+			}
+			remoteStatus(t, w.request("GET", "/v2/virtual/team/image/"+ref, auth.user, "", headers...), status)
 		}
 		remoteStatus(t, w.request("POST", "/v2/virtual/team/image/blobs/uploads/?digest="+registryDigest(layer), auth.user, string(layer), headers...), 201)
 	}

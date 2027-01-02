@@ -9,7 +9,6 @@ import (
 	"slices"
 	"strings"
 
-	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	artapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/aql"
 	artifactevents "github.com/weaveplatform/artifactweave/internal/artifacts/core/events"
@@ -24,11 +23,14 @@ import (
 // GET .../referrers/<digest> lists (decision 0031). Each manifest appears
 // once whichever folders hold it, sorted by digest, with the media type it
 // was pushed with, its size, its artifactType and its annotations. None is
-// an empty list, never an error: the referrers API answers no 404.
+// an empty list, never an error: the referrers API answers no 404. With
+// readable set, only a manifest in a folder it accepts, asked at the
+// manifest's file, is listed.
 func (s *Service) Referrers(
 	ctx context.Context,
 	o Owner,
 	subject, artifactType string,
+	readable func(path string) bool,
 ) ([]layout.Descriptor, error) {
 	hits, err := layout.FindReferrers(ctx, s.Store.Items(), o.Repo.Key, o.Name,
 		subject, artifactType)
@@ -39,7 +41,7 @@ func (s *Service) Referrers(
 	seen := map[string]bool{}
 	for _, h := range hits {
 		hex := h.Item.Actual.SHA256
-		if seen[hex] {
+		if seen[hex] || readable != nil && !readable(h.Item.FullPath()) {
 			continue
 		}
 		seen[hex] = true
@@ -136,8 +138,8 @@ func (s *Service) unreferenced(
 // names, in one transaction, sending them to the trash can when it is on
 // (decision 0010), by o.By: 7.x deletes the tag "with all of their
 // sub-architectures". It returns the folders removed, the tag first;
-// kernel.ErrNotFound when the image has no such tag. The caller has checked
-// Delete on the image, which covers its digest folders. DELETE
+// kernel.ErrNotFound when the image has no such tag. Delete is asked on every
+// one of those folders, and nothing is removed unless all allow it. DELETE
 // /artifactory/api/docker/<repo>/v2/delete (#226) calls it.
 func (s *Service) DeleteMultiArch(ctx context.Context, o Owner, tag string) ([]string, error) {
 	ctx = artifactevents.WithActor(ctx, o.By)
@@ -145,7 +147,7 @@ func (s *Service) DeleteMultiArch(ctx context.Context, o Owner, tag string) ([]s
 	// A registry's delete is its own operation (docker.deleted), whose
 	// items no delete worker guards [I] (HOOK-04).
 	err := s.Store.Tx(item.WithGatesSettled(ctx), func(ctx context.Context) error {
-		if err := o.checkCurrent(ctx, o.Name+"/", accessapi.ActionDelete); err != nil {
+		if err := o.checkDelete(ctx, tag); err != nil {
 			return err
 		}
 		dir := o.Name + "/" + tag
@@ -165,6 +167,9 @@ func (s *Service) DeleteMultiArch(ctx context.Context, o Owner, tag string) ([]s
 			return err
 		}
 		removed = slices.Concat([]string{tag}, tags, platforms)
+		if err := o.checkDelete(ctx, removed...); err != nil {
+			return err
+		}
 		if err := removeFolders(ctx, s.items(), o, removed); err != nil {
 			return err
 		}
@@ -174,6 +179,18 @@ func (s *Service) DeleteMultiArch(ctx context.Context, o Owner, tag string) ([]s
 		return nil, err //nolint:wrapcheck // the transaction returns ours
 	}
 	return removed, nil
+}
+
+// ListsBlob reports whether the manifest h found lists the blob hex as its
+// config or as a layer. An index lists manifests, not blobs.
+func (s *Service) ListsBlob(ctx context.Context, h aql.Hit, hex string) (bool, error) {
+	m, err := s.stored(ctx, h)
+	if err != nil {
+		return false, err
+	}
+	return slices.ContainsFunc(m.BlobDescriptors(), func(d layout.Descriptor) bool {
+		return d.Digest == "sha256:"+hex
+	}), nil
 }
 
 // stored parses the manifest a hit found, as it was pushed: with the media

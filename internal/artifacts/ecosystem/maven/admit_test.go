@@ -340,7 +340,7 @@ func TestUnitUploadedMetadata(t *testing.T) {
 				Target: item.Target{Repo: w.c, Path: "bundle.zip"},
 				Body:   bytes.NewReader(buf.Bytes()),
 			},
-			Atomic: atomic, CanOverwrite: true,
+			Atomic: atomic,
 		}); err != nil {
 			t.Fatalf("atomic %v: %v", atomic, err)
 		}

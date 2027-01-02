@@ -3080,8 +3080,8 @@ paths:
   /api/repositories:
     get:
       description: Returns minimal details for every repository the caller may see, optionally filtered by class,
-        package type and project. Admins, and tokens scoped artifact:*:r or system:info:r, see every repository;
-        other callers see the repositories they can read. The type value is lower case here but upper case in the
+        package type and project. Admins, their tokens scoped system:info:r, and tokens scoped artifact:*:r see every
+        repository; other callers see the repositories they can read. The type value is lower case here but upper case in the
         response. Remote caches are never listed. The list is ordered by key. limit and offset page it; without
         limit the whole list comes back with no paging headers.
       operationId: getRepositoriesByTypeAndProject

@@ -95,7 +95,7 @@ func (w *world) explode(p string, body []byte, atomic bool) (model.Item, error) 
 			Target: Target{Repo: w.loc, Path: p}, Body: bytes.NewReader(body),
 			Properties: model.Properties{"from": {"archive"}}, By: "alice",
 		},
-		Atomic: atomic, CanOverwrite: true,
+		Atomic: atomic,
 	})
 }
 
@@ -287,7 +287,7 @@ func TestUnitExplodeReadFailures(t *testing.T) {
 		{"tar.gz", TarGz, tarOf(t, true, sample)},
 	} {
 		w := newWorld(t)
-		d := Explode{Deploy: Deploy{Target: Target{Repo: w.loc}}, CanOverwrite: true}
+		d := Explode{Deploy: Deploy{Target: Target{Repo: w.loc}}}
 		f, size, err := spool(bytes.NewReader(c.body), kernel.Checksums{}, false)
 		if err != nil {
 			t.Fatal(err)
@@ -408,10 +408,11 @@ func TestUnitExplodeChecksumsAndConflicts(t *testing.T) {
 	}}); err != nil {
 		t.Fatalf("matching checksums: %v", err)
 	}
-	// Overwriting needs the right, and the refusal names the entry in the
-	// way; a folder in the way is a conflict.
+	// Overwriting needs the right at the entry's own path, and the refusal
+	// names the entry in the way; a folder in the way is a conflict.
 	_, err = w.svc.Explode(ctx, Explode{Deploy: Deploy{
 		Target: Target{Repo: w.loc, Path: "x.zip"}, Body: bytes.NewReader(body), By: "bob",
+		CanOverwritePath: func(p string) bool { return p != "a.txt" },
 	}})
 	var denied *OverwriteDeniedError
 	if !errors.As(err, &denied) ||

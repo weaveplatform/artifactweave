@@ -35,8 +35,8 @@ token scopes, which can only remove actions. `anonymous` is an ordinary principa
 grants only apply when anonymous access is enabled.
 
 Action mapping between formats is a fixed table in the research. Repository listing and
-configuration reads honour the `repo:<key>:r` and `system:info:r` scopes as Artifactory
-does; non-admin readers receive the partial configuration.
+configuration reads honour the `repo:<key>:r` scope, and for an administrator's token
+`system:info:r`, as Artifactory does; non-admin readers receive the partial configuration.
 
 ## Rationale
 
@@ -190,7 +190,7 @@ These are choices made where no source documents Artifactory's behaviour:
     predefined"
     ([create scoped token](https://docs.jfrog.com/administration/reference/create-scoped-token));
     here an entry never grants on its own, whether an administrator minted it or an OIDC
-    mapping's `resource_pattern` took it from a claim
+    mapping's `resource_scope_pattern` took it from a claim
     ([DV-092](../../implementation/deviations.md#security), #476).
   - A scope of resource entries only reaches artifacts through its artifact entries, and
     no other resource.
@@ -204,15 +204,16 @@ These are choices made where no source documents Artifactory's behaviour:
 - **Request authorization.** The authentication middleware uses the access module's authorizer to build an `authz.Decider` from the user's own admin flag, groups and token scope, and sets the principal's `Admin` and `Groups` to the evaluator's answers. A token scope can remove the admin flag, an admin-privilege group adds it, and `/groups` acts through the named groups. Handlers reuse the request decider. Operations that depend on current authority also recheck it at their guarded transaction boundary.
 - **Paths.**
   - Deploy, download, delete, properties, copy, move and multipart check the item's repository-relative path.
+  - An archive that is extracted on deploy needs Deploy at its own path, then Deploy at the path of every entry, and Delete for every file an entry replaces. 7.184.0 was seen to ask Delete per entry (404 naming the entry; ours is the 403 of a single deploy). Deploy per entry is **[I]**: no capture shows an entry outside the caller's paths. One refused entry refuses the archive before anything is stored.
   - A download or storage read first checks the requested path as a folder, so it allows anything at or below it. Once the item is found, which in a virtual repository means in a member, the exact right is checked.
   - Listings, folder archives and AQL rows leave out what the caller may not read. A folder shows when something below it is readable.
 - **Repository visibility** (listings and configuration reads):
   - an administrator sees every repository;
   - a token scope with `repo:` entries sees exactly those repositories;
-  - anyone else sees the repositories they may read anywhere in, and every repository under `system:info:r`.
+  - anyone else sees the repositories they may read anywhere in;
+  - a `system:info:r` token of an administrator sees every repository **[I]**. The same token of a user who is no administrator sees none, as captured on 7.184.0 (`GET /api/repositories` answered 200 with an empty list). It still reads the system's information.
 - **The `?permissions` storage view** reports grants whose target patterns admit the item's path.
 - **Known approximations:**
-  - Explode-on-deploy checks the right to overwrite at the archive's path, not at each entry.
   - A recursive property edit checks annotate at the folder, not at each item below it.
 
 ## Implementation notes (permission APIs, #82)

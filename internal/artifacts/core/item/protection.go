@@ -2,10 +2,13 @@ package item
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 
+	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	artapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	artifactevents "github.com/weaveplatform/artifactweave/internal/artifacts/core/events"
@@ -114,57 +117,112 @@ func (s *Service) protectRemoval(ctx context.Context, t Target, full string, fol
 	return nil
 }
 
-// protectTransfer refuses a transfer that would take or replace a
-// protected file: a move whose source is one or holds one, or takes a
-// sidecar that is one, and a copy or move that lands on one, identical
-// content included. The target is asked
-// file by file, never as a folder, so a transfer into a folder that holds
-// an untouched protected file passes, and so does a copy from one. A move
+// protectSource refuses a move that would take a protected file: one that
+// names it or a folder that holds it, or takes a sidecar that is one. A move
 // that names the protected file is refused with the sentence alone; every
 // other refusal names the transfer first, as captured.
-func (s *Service) protectTransfer(ctx context.Context, t Transfer, steps []step) error {
-	verb := "copy"
-	if t.Move {
-		verb = "move"
+//
+// held are the files of an API request that are refused for another reason.
+// They are asked about as if they went: JFrog 7.184.0 answers for the
+// promoted source before it asks the target's patterns or rights.
+//
+// The caller's Delete on the promoted file itself comes before its refusal:
+// the right on a folder says nothing of the files in it. A file that lacks
+// it is passed over, so what answers is what would without the promotion,
+// and the next one is asked about. A dry run asks that right here alone.
+func (s *Service) protectSource(ctx context.Context, t Transfer, steps, held []step) error {
+	if !t.Move || len(steps)+len(held) == 0 {
+		return nil
 	}
-	source, target := strings.Trim(t.From.Path, "/"), strings.Trim(t.To.Path, "/")
-	from, to := t.From.Repo.Key+"/"+source, t.To.Repo.Key+"/"+target
-	if t.Move {
-		refusal, err := s.protectedBelow(ctx, t.From.Repo.Key, t.From.Cached, source)
-		switch {
-		case err != nil:
+	source := strings.Trim(t.From.Path, "/")
+	refusal, err := s.protectedBelow(ctx, t.From.Repo.Key, t.From.Cached, source)
+	switch {
+	case err != nil:
+		return err
+	case refusal != nil:
+		if err := t.refuseSource(ctx, refusal, source); err != nil {
 			return err
-		case refusal != nil && refusal.Path == source:
-			return refused(refusal)
-		case refusal != nil:
-			return refused(refusal.Transfer(verb, from, to))
 		}
 	}
-	for _, st := range steps {
-		// A sidecar travels with its file from beside the source, where
-		// the read above did not look.
+	for _, st := range slices.Concat(steps, held) {
 		moved := st.src.FullPath()
-		if t.Move && !st.src.Folder && moved != source && !strings.HasPrefix(moved, source+"/") {
-			refusal, err := s.protectedFile(ctx, t.From.Repo.Key, t.From.Cached, moved)
-			switch {
-			case err != nil:
-				return err
-			case refusal != nil:
-				return refused(refusal.Transfer(verb, from, to))
-			}
+		inside := source == "" || moved == source || strings.HasPrefix(moved, source+"/")
+		// The read above found nothing at or below the source, or only the
+		// first of several. A sidecar travels with its file from beside the
+		// source, where it did not look.
+		if st.src.Folder || inside && refusal == nil {
+			continue
 		}
-		if st.src.Folder {
+		found, err := s.protectedFile(ctx, t.From.Repo.Key, t.From.Cached, moved)
+		if err != nil {
+			return err
+		}
+		if found == nil {
+			continue
+		}
+		if err := t.refuseSource(ctx, found, source); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// refuseSource is the refusal of a move from source that would take a
+// protected file, nil when the caller may not delete that file.
+func (t Transfer) refuseSource(ctx context.Context, refusal *artapi.ProtectedError, source string) error {
+	err := t.From.checkCurrent(ctx, refusal.Path, false, accessapi.ActionDelete)
+	switch {
+	case errors.Is(err, ErrPermissionDenied):
+		return nil
+	case err != nil:
+		return err
+	case refusal.Path == source:
+		return refused(refusal)
+	}
+	return t.refuseProtected(refusal)
+}
+
+// protectTarget refuses a copy or move that lands on a protected file,
+// identical content included. The target is asked file by file, never as a
+// folder, so a transfer into a folder that holds an untouched protected file
+// passes, and so does a copy from one.
+//
+// The caller's right to replace comes first, as on JFrog 7.184.0: a file
+// that lacks it is an ordinary refusal, which does not tell the caller of
+// the promotion. So of held, as in protectSource, those are left out.
+func (s *Service) protectTarget(ctx context.Context, t Transfer, steps, held []step) error {
+	for i, st := range slices.Concat(steps, held) {
+		if st.src.Folder || st.kept {
 			continue
 		}
 		// Asked also where the plan found nothing: it was made before the
 		// transaction, and a promotion may have placed a file there since.
 		refusal, err := s.protectedFile(ctx, t.To.Repo.Key, t.To.Cached, st.dst)
-		switch {
-		case err != nil:
+		if err != nil {
 			return err
-		case refusal != nil:
-			return refused(refusal.Transfer(verb, from, to))
 		}
+		if refusal == nil {
+			continue
+		}
+		if i >= len(steps) && !t.Dry {
+			// The plan asked this right before the transaction, which asks
+			// it again for the steps alone.
+			if err := t.To.checkCurrent(ctx, st.dst, false, accessapi.ActionDelete); err != nil {
+				return err
+			}
+		}
+		return t.refuseProtected(refusal)
 	}
 	return nil
+}
+
+// refuseProtected is refusal as a copy or move answers it, naming t first.
+func (t Transfer) refuseProtected(refusal *artapi.ProtectedError) error {
+	verb := "copy"
+	if t.Move {
+		verb = "move"
+	}
+	return refused(refusal.Transfer(verb,
+		t.From.Repo.Key+"/"+strings.Trim(t.From.Path, "/"),
+		t.To.Repo.Key+"/"+strings.Trim(t.To.Path, "/")))
 }

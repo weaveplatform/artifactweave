@@ -108,6 +108,14 @@ that member's image: with Deploy alone the layers upload and the manifest is
 refused. A caller with Deploy alone gets 404 for its unreadable HEAD probes; GET
 still requires Read.
 
+Permission patterns judge the folder of each tag, as JFrog does. Read on
+`team/app/1.0/**` pulls a single-platform tag. A multi-architecture tag's platform
+manifests and layers lie in `team/app/sha256:<hex>/`, so its pull needs
+`team/app/sha256:*/**` in the target too; without it the tag resolves and each
+platform answers 404. Pushing to a tag that exists needs Delete on its folder, and
+so does pushing the same image to it again. A digest the caller may not read answers
+404 as an absent one does; a tag answers 403.
+
 Blob HEAD can find base layers in other readable members. Manifest PUT imports
 missing layers/config and index children into the DDR before the normal presence
 and size checks. An uncached remote uses its own permissions/source policy; an

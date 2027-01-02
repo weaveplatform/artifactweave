@@ -79,7 +79,7 @@ Feature: OIDC token exchange
       """
       {"name":"dynamic","priority":1,"claims":{"repository":"dyn-org/*"},
        "token_spec":{"username_pattern":"jf{{actor}}jf|$1","scope":"applied-permissions/groups:ci-readers",
-         "resource_pattern":"{{jfrog_scope}}","audience":"*@*","expires_in":300}}
+         "resource_scope_pattern":"{{jfrog_scope}}","audience":"*@*","expires_in":300}}
       """
     Then the response status is 200
     Given the OIDC provider issues an ID token for audience "jfrog" kept as "narrowed" with claims:

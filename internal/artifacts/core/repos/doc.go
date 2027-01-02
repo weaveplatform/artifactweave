@@ -80,7 +80,7 @@
 //     published as api.Repositories) and rule 2 in "Summary".
 //   - RTDEV-84660, which Remove cites: 7.x fixed a restore of a deleted
 //     repository's root copying the root's properties onto what it
-//     restored, so those properties go with the repository.
+//     restored, so they are kept for the root alone.
 //   - Plan: docs/implementation/plan.md#p3-repositories-generic-artifacts-cli-aql-shape
 //     (the descriptor PATCH and config apply) and
 //     #p9d-modular-monolith-migration, epic ART

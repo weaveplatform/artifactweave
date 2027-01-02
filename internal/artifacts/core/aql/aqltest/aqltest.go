@@ -406,7 +406,15 @@ func Cases() []Case {
 		`items.find({"repo":"libs-local"}).include("stat")`+
 			`.sort({"$asc":["size"]}).offset(1).limit(2)`,
 		pom, jar)
-	q("two key includes need both keys", `items.find().include("@release","@owner")`, util)
+	// app-1.0.jar has release only; app-1.0.pom has neither key.
+	q("two key includes need one of the keys",
+		`items.find().include("@release","@owner")`, jar, util)
+	q("two key includes that no item shares",
+		`items.find().include("@owner","@license")`, util, aUnder, axb)
+	q("two key includes beside a criterion",
+		`items.find({"repo":"generic-local"}).include("@owner","@license")`, aUnder, axb)
+	q("two key includes of which one is missing",
+		`items.find().include("@release","@nothing")`, jar, util)
 	// $msp, research 22 §1.1: without it each criterion may be met by a
 	// different value of the key, with it by one value.
 	q("criteria without msp are independent",

@@ -280,21 +280,24 @@ func TestAccDescriptorSizeMismatch(t *testing.T) {
 	}
 }
 
-// MANIFEST_UNKNOWN carries 7.x's message and the image as the client named
-// it, without the reference, as detail.manifest: a missing tag or digest, a
-// delete of one, and a manifest the Accept header leaves out alike.
+// MANIFEST_UNKNOWN carries 7.x's message and, as detail.manifest, the image as
+// the client named it, without the tag: a missing tag, a delete of one, and a
+// manifest the Accept header leaves out alike. A missing digest is named
+// itself, read or deleted, as 7.184.0 answers.
 func TestAccManifestUnknownShape(t *testing.T) {
 	w := newBlobWorld(t)
 	w.uploadBlobs("team/app", imageConfig, "layer")
 	expect(t, w.do(http.MethodPut, "/v2/docker-local/team/app/manifests/v1", image("layer"),
 		ociManifest), http.StatusCreated, "")
 	for _, c := range []struct {
-		method, target, image string
+		method, target, named string
 		headers               map[string]string
 	}{
 		{http.MethodGet, "/v2/docker-local/team/app/manifests/v9", "docker-local/team/app", nil},
 		{http.MethodGet, "/artifactory/api/docker/docker-local/v2/team/app/manifests/" +
-			digestOf("absent"), "team/app", nil},
+			digestOf("absent"), digestOf("absent"), nil},
+		{http.MethodGet, "/v2/docker-local/team/app/manifests/" + digestOf("absent"), digestOf("absent"), nil},
+		{http.MethodDelete, "/v2/docker-local/team/app/manifests/" + digestOf("absent"), digestOf("absent"), nil},
 		{http.MethodDelete, "/v2/docker-local/team/app/manifests/v9", "docker-local/team/app", nil},
 		{
 			http.MethodGet, "/v2/docker-local/team/app/manifests/v1", "docker-local/team/app",
@@ -308,7 +311,7 @@ func TestAccManifestUnknownShape(t *testing.T) {
 		rec := w.do(c.method, c.target, "", c.headers)
 		want := `{"errors":[{"code":"MANIFEST_UNKNOWN",` +
 			`"message":"The named manifest is not known to the registry.",` +
-			`"detail":{"manifest":"` + c.image + `"}}]}`
+			`"detail":{"manifest":"` + c.named + `"}}]}`
 		if rec.Code != http.StatusNotFound {
 			t.Errorf("%s %s: %d", c.method, c.target, rec.Code)
 		}
@@ -360,10 +363,19 @@ func TestAccListPushStrictOverwriteCoversPlatformTags(t *testing.T) {
 		http.StatusForbidden, CodeUnauthorized)
 	expect(t, w.do(http.MethodPut, "/v2/docker-local/app/manifests/v2", listBody, index),
 		http.StatusCreated, "")
+	// v3-linux-amd64 already holds the platform, which the list leaves as it
+	// is: pushing the platform's tag and then the list needs Deploy alone.
+	// Naming the tag again needs Delete, whatever it holds.
+	expect(t, send(deployer, http.MethodPut, "/v2/docker-local/app/manifests/v3-linux-amd64", amd,
+		ociManifest), http.StatusCreated, "")
+	expect(t, send(deployer, http.MethodPut, "/v2/docker-local/app/manifests/v3", listBody, index),
+		http.StatusCreated, "")
+	expect(t, send(deployer, http.MethodPut, "/v2/docker-local/app/manifests/v3-linux-amd64", amd,
+		ociManifest), http.StatusForbidden, CodeUnauthorized)
 	rec := w.do(http.MethodGet, "/v2/docker-local/app/tags/list", "", nil)
 	if got := list(t, rec).Tags; !slices.Equal(got, []string{
 		"v1", "v1-linux-amd64", "v2",
-		"v2-linux-amd64",
+		"v2-linux-amd64", "v3", "v3-linux-amd64",
 	}) {
 		t.Fatalf("tags %v", got)
 	}
@@ -478,8 +490,9 @@ func TestAccAFileWhereTheTagGoes(t *testing.T) {
 	)
 }
 
-// Pulls need Read and pushes Deploy; pushing over a tag that holds another
-// manifest needs Delete too (DV-035), and repeating a push does not.
+// Pulls need Read and pushes Deploy; pushing over a tag needs Delete too,
+// whichever manifest it holds (DV-035), and repeating a push by digest does
+// not.
 func TestAccManifestPermissions(t *testing.T) {
 	w := newBlobWorld(t)
 	ctx := context.Background()
@@ -511,8 +524,11 @@ func TestAccManifestPermissions(t *testing.T) {
 		{kernel.AnonymousUser, "GET", v1, "", 403, CodeUnauthorized},
 		{"reader", "PUT", "/v2/docker-local/app/manifests/v2", first, 403, CodeUnauthorized},
 		{kernel.AnonymousUser, "PUT", "/v2/docker-local/app/manifests/v2", first, 403, CodeUnauthorized},
-		// Repeating the push changes nothing, so Deploy is enough.
-		{"writer", "PUT", v1, first, 201, ""},
+		{"writer", "PUT", v1, first, 403, CodeUnauthorized},
+		{"writer", "PUT", "/v2/docker-local/app/manifests/" + digestOf(first), first, 201, ""},
+		{"writer", "PUT", "/v2/docker-local/app/manifests/" + digestOf(first), first, 201, ""},
+		{"writer", "PUT", "/v2/docker-local/app/manifests/" + digestOf(first) + "?tag=v1", first, 403, CodeUnauthorized},
+		{"owner", "PUT", v1, first, 201, ""},
 		{"writer", "PUT", v1, second, 403, CodeUnauthorized},
 		{"writer", "PUT", "/v2/docker-local/app/manifests/" + digestOf(second) + "?tag=v1", second, 403, CodeUnauthorized},
 		{"owner", "PUT", v1, second, 201, ""},

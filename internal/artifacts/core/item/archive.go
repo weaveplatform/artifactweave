@@ -120,8 +120,11 @@ type Explode struct {
 	Deploy
 	// Atomic stores every entry or none.
 	Atomic bool
-	// CanOverwrite is the caller's right to replace existing files.
-	CanOverwrite bool
+	// CheckWrite, when set, refuses an entry the caller may not deploy: a
+	// file, or a folder the archive lists. The entries name their own paths,
+	// so a check of the archive's path does not cover them, as
+	// Deploy.CanOverwritePath, asked for each file in the way, does not.
+	CheckWrite func(path string, folder bool) error
 }
 
 // explodeFile is a validated entry to deploy, with the environment of its
@@ -191,8 +194,6 @@ func (s *Service) Explode(ctx context.Context, d Explode) (model.Item, error) {
 	write := func(ctx context.Context, fl explodeFile) error {
 		e := d.Deploy
 		e.Path = fl.path
-		// The plan checked each entry's own path; a format may rename it.
-		e.CanOverwritePath = func(string) bool { return d.CanOverwrite }
 		_, err := s.putFile(
 			ctx,
 			fl.env,
@@ -216,6 +217,9 @@ func (s *Service) Explode(ctx context.Context, d Explode) (model.Item, error) {
 				return err
 			}
 			for _, p := range folders {
+				if err := d.checkCurrent(ctx, p, true, accessapi.ActionWrite); err != nil {
+					return err
+				}
 				if err := s.ensureFolders(ctx, d.Target, p, d.By, now); err != nil {
 					return err
 				}
@@ -297,6 +301,11 @@ func (s *Service) validateEntries(
 		}
 		entry := d.Deploy
 		entry.Path = target
+		if d.CheckWrite != nil && (e.Dir || e.Regular) {
+			if err := d.CheckWrite(target, e.Dir); err != nil {
+				return err
+			}
+		}
 		if e.Dir {
 			folders = append(folders, target)
 			if !s.wants(ctx, artapi.ActionBeforeCreate, d.Repo, d.Cached, target) {
@@ -318,7 +327,7 @@ func (s *Service) validateEntries(
 		switch {
 		case err == nil && existing.Folder:
 			return fmt.Errorf("%w: %s is a folder", ErrConflict, target)
-		case err == nil && !d.CanOverwrite:
+		case err == nil && d.CanOverwritePath != nil && !d.CanOverwritePath(target):
 			return &OverwriteDeniedError{Repo: d.Repo.Key, Path: target, User: d.By}
 		case err != nil && !errors.Is(err, kernel.ErrNotFound):
 			return fmt.Errorf("item: get %s: %w", target, err)
