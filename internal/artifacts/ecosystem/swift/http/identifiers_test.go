@@ -1,6 +1,7 @@
 package swifthttp_test
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -220,8 +221,8 @@ func TestAccSwiftIdentifiersLocal(t *testing.T) {
 
 // The mapping follows the release's metadata, not the derived property: a
 // client's value for it does not stay, and a change of the metadata counts
-// from the next reindex. Metadata longer than a stored property value keeps
-// the URLs read from the whole of it.
+// from the next reindex. Metadata that is no JSON object declares no URL,
+// and lets no client's value through (#2885).
 func TestAccSwiftIdentifiersFollowTheMetadata(t *testing.T) {
 	f := newFixture(t, repo.Local)
 	const path, other = "acme/Widget/Widget-1.0.0.zip", "https://git.example/other.git"
@@ -243,17 +244,46 @@ func TestAccSwiftIdentifiersFollowTheMetadata(t *testing.T) {
 	f.reindex("packages")
 	wantIdentifiers(t, f.lookup("packages", other, "admin"), "acme.Widget")
 	wantNoMapping(t, f.lookup("packages", widgetURL, "admin"))
-	// A value that is no JSON object says nothing, and fails no reindex.
-	annotate(artmodel.Properties{swiftfmt.MetadataProperty: {`{"repositoryURLs":`}})
-	f.reindex("packages")
-	wantIdentifiers(t, f.lookup("packages", other, "admin"), "acme.Widget")
 
-	const long = "https://git.example/long.git"
-	f.release("packages", "acme/Long", "1.0.0", fmt.Sprintf(`{"description":%q,"repositoryURLs":[%q]}`,
-		strings.Repeat("d", artmodel.PropertyValueMax), long))
-	wantIdentifiers(t, f.lookup("packages", long, "admin"), "acme.Long")
+	broken := artmodel.Properties{
+		swiftfmt.MetadataProperty: {`{"repositoryURLs":`}, swiftfmt.RepositoryURLProperty: {other},
+	}
+	annotate(broken)
+	wantNoMapping(t, f.lookup("packages", other, "admin"))
 	f.reindex("packages")
-	wantIdentifiers(t, f.lookup("packages", long, "admin"), "acme.Long")
+	wantNoMapping(t, f.lookup("packages", other, "admin"))
+
+	// Nor does a deploy on the item route, with metadata it cannot read or
+	// with none.
+	for i, props := range []artmodel.Properties{broken, {swiftfmt.RepositoryURLProperty: {other}}} {
+		if _, err := f.items.Deploy(t.Context(), item.Deploy{
+			Target: item.Target{Repo: f.config("packages"), Path: fmt.Sprintf("acme/Forged/Forged-%d.0.0.zip", i)},
+			Body:   bytes.NewReader(archive(t, "Forged/")), Properties: props, By: "admin",
+		}); err != nil {
+			t.Fatal(err)
+		}
+		wantNoMapping(t, f.lookup("packages", other, "admin"))
+	}
+}
+
+// A release bundle promotion lands a file as a deploy by checksum, not as a
+// copy, and its release is found in the target repository too.
+func TestAccSwiftIdentifiersAfterBundlePromotion(t *testing.T) {
+	f := newFixture(t, repo.Local)
+	f.create(repo.Config{Key: "promoted", Class: repo.Local})
+	const path = "acme/Widget/Widget-1.0.0.zip"
+	f.release("packages", "acme/Widget", "1.0.0", declaresJSON)
+	source := f.stored("packages", path)
+	props, err := f.db.Items().Properties(t.Context(), source.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.items.PutBundle(t.Context(), item.BundlePut{
+		Repo: f.config("promoted"), Path: path, SHA256: source.Actual.SHA256, Properties: props,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	wantIdentifiers(t, f.lookup("promoted", widgetURL, "admin"), "acme.Widget")
 }
 
 // The lookup names only packages the caller may read, and answers one it may
@@ -387,6 +417,35 @@ func TestAccSwiftIdentifiersRemote(t *testing.T) {
 	f.patch("packages", func(c *repo.Config) { c.Offline = &offline })
 	wantIdentifiers(t, f.lookup("packages", widgetURL, "admin"), "acme.Secret", "acme.Widget")
 	wantNoMapping(t, f.lookup("packages", "https://git.example/never-asked.git", "admin"))
+}
+
+// Filling the cache asks Deploy/Cache at the path the lookup is cached at,
+// as for any remote document. A caller with rights on the package's scope
+// alone gets the one 404 until the answer is cached, and its package then;
+// with the right on the lookup's folder as well it fills the cache itself.
+func TestAccSwiftIdentifiersRemoteColdForAPartialReader(t *testing.T) {
+	f := newRemoteFixture(t)
+	for user, include := range map[string][]string{
+		"scoped": {"acme/**"}, "filler": {"acme/**", ".swift-identifiers/**"},
+	} {
+		if err := f.db.Permissions().Create(t.Context(), accesstest.Permission{
+			Name: user,
+			Resources: map[api.ResourceType]accesstest.Resource{api.ResourceArtifact: {
+				Actions: accesstest.Grants{Users: map[string]api.Actions{user: api.ActionRead | api.ActionWrite}},
+				Targets: map[string]accesstest.Target{"packages": {Include: include}},
+			}},
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	f.up.Set(upstreamIDs, upstreamResource("application/json",
+		[]byte(`{"identifiers":["acme.Widget","other.Gadget"]}`)))
+	wantNoMapping(t, f.lookup("packages", widgetURL, "scoped"))
+	if n := f.up.Count(http.MethodGet, upstreamIDs); n != 0 {
+		t.Fatalf("a caller who may not fill the cache fetched the answer %d times", n)
+	}
+	wantIdentifiers(t, f.lookup("packages", widgetURL, "filler"), "acme.Widget")
+	wantIdentifiers(t, f.lookup("packages", widgetURL, "scoped"), "acme.Widget")
 }
 
 // An upstream answer the registry cannot use is a 502, and an empty one the

@@ -62,9 +62,7 @@ func (Handler) Inspect(
 // path and content. A write of other content over a stored release is
 // refused (409); the same content, or a folder at the path, passes. A
 // remote's copy at any other path is kept as a plain file
-// (format.RemoteCopy). The write takes the repository URLs its metadata
-// declares as a property, from the whole of the metadata, which the store
-// may cut.
+// (format.RemoteCopy).
 func (h Handler) Admit(
 	ctx context.Context,
 	env format.Env,
@@ -99,7 +97,6 @@ func (h Handler) Admit(
 				"Invalid Swift source archive: %v", checkErr)
 		}
 	}
-	w.Properties = withRepositoryURLs(w.Properties)
 	old, err := env.Store.Items().Get(ctx, c.Key, w.Cached, w.Path)
 	switch {
 	case errors.Is(err, kernel.ErrNotFound):
@@ -116,8 +113,8 @@ func (h Handler) Admit(
 
 // Deployed links a stored release archive to its version in the package
 // index, creating the package and version when they are new, and derives the
-// repository URLs its metadata declares, which a copy, a restore or an older
-// peer may bring without them. Folders, files at other paths and items
+// repository URLs its metadata declares, whatever the write itself brought
+// as their property. Folders, files at other paths and items
 // outside the tree the index reads (a remote repository's cache, or a local
 // one's own items) change nothing.
 func (Handler) Deployed(ctx context.Context, env format.Env, c repo.Config, it model.Item) error {

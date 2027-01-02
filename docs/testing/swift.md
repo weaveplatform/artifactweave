@@ -52,7 +52,7 @@ Every error under `/artifactory/api/swift/<repository>/`, whether the registry, 
 
 ## Find a package by its repository URL
 
-`GET /identifiers?url=<repository URL>` answers the identifiers of the packages a repository URL stands for, as `{"identifiers":["acme.Widget"]}`. SwiftPM asks it for every Git dependency under `--replace-scm-with-registry`. To make a package findable, publish it with a metadata file that names its URLs, such as `{"repositoryURLs":["https://git.example/acme/widget.git"]}`:
+`GET /identifiers?url=<repository URL>` answers the identifiers of the packages a repository URL stands for, as `{"identifiers":["acme.Widget"]}`, as captured on JFrog 7.184.0. SwiftPM asks it for every Git dependency under `--replace-scm-with-registry`. To make a package findable, publish it with a metadata file that names its URLs, such as `{"repositoryURLs":["https://git.example/acme/widget.git"]}`:
 
 ```sh
 swift package-registry publish acme.Widget 1.0.0 \
@@ -64,9 +64,12 @@ swift package-registry publish acme.Widget 1.0.0 \
 - A URL is what the publisher declares. Neither artifactweave nor JFrog 7.184.0 checks that the publisher owns it [I], so give Write on a Swift repository only to people you trust with that.
 - Each identifier is answered once, sorted [I]. One answer names at most 100 packages, and a release is found under the first 100 URLs it declares, each of at most 2400 characters [I]. A lookup reads at most 10,000 releases that declare the URL.
 - You see only packages with a release you may read. Any other lookup answers 404, the same for an unknown URL as for a package you may not read. An anonymous caller who may read nothing in the repository gets 401, but 404 through a virtual repository.
-- The server keeps the URLs in the property `swift.repository.url` of the release's archive, so they go with the release when it is deleted, restored, copied or moved. Only the server decides that property: a value you set is replaced with what the metadata says. Editing `swift.metadata` changes the lookup at the next reindex.
-- Releases published before artifactweave kept the URLs are found after a reindex. A release deployed as a plain file has no metadata, so no URL finds it, unless the deploy sets `swift.metadata` itself.
-- A virtual repository joins its members' answers in their order. A remote repository asks its upstream and caches the answer, a 404 included, as it caches a release list. It drops anything that is no valid identifier, and names only packages whose folder you may read [I].
+- The server keeps the URLs in the property `swift.repository.url` of the release's archive, so they go with the release when it is deleted, restored, copied or moved. Only the server decides that property: a value you set is replaced with what the metadata says, or removed when the metadata is not readable JSON. Editing `swift.metadata` changes the lookup at the next reindex.
+- Releases published before artifactweave kept the URLs are found after a reindex. A release whose metadata was longer than 2400 characters is the exception: an earlier version stored it cut, so the URLs cannot be read from it, and a reindex, copy, move, restore, promotion or replication of that release does not bring them back. Publish a new version to have the package found. A release deployed as a plain file has no metadata, so no URL finds it, unless the deploy sets `swift.metadata` itself.
+- A virtual repository joins its members' answers in their order.
+- A remote repository asks its upstream and caches the answer, as JFrog 7.184.0 does, and drops anything that is no valid identifier [I]. It also remembers a 404 for the missed retrieval cache period, as it does for a release list, where JFrog asks again for an unknown URL.
+- The first lookup of a URL through a remote repository fills its cache, which needs Deploy/Cache on `.swift-identifiers/**`, the path where the lookups are kept. Without it you get 404 until someone who has it has looked the same URL up. Grant Deploy/Cache on that pattern, beside Read on the packages, to users whose builds replace Git dependencies. JFrog judges the lookup at a cache path of its own in the same way, but differs in two answers. It answers 403 where artifactweave answers 404, which does not tell whether the upstream knows the URL. And it asks for rights on that path alone, where artifactweave names only the packages whose folder you may read, so that a cached answer does not name a package you may not see.
+- The exclude patterns of a local or federated repository do not hide a package from the lookup, as they do not hide it from its release list [I]. Those of a remote repository do, when they exclude the package's folder [I].
 
 ## Evidence
 

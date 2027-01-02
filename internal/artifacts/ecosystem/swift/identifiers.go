@@ -29,8 +29,9 @@ const (
 	// MaxIdentifiers bounds the identifiers one lookup answers. SwiftPM uses
 	// one of them [I].
 	MaxIdentifiers = 100
-	// maxRepositoryURLs bounds the URLs one release is found under, since 64
-	// KiB of metadata could otherwise add thousands of property rows [I].
+	// maxRepositoryURLs bounds the URLs one release is found under, since
+	// metadata that a deploy sets as a property may have
+	// model.PropertyValueMax characters, hundreds of short URLs [I].
 	maxRepositoryURLs = 100
 	// A lookup reads the releases that declare a URL a page at a time, and
 	// gives up after maxLookupPages: a caller who may read none of them would
@@ -52,22 +53,19 @@ func searchable(url string) bool {
 
 // repositoryURLs reads the URLs that metadata, the values of
 // MetadataProperty, declares in the registry specification's repositoryURLs,
-// each as it is written, sorted and once. ok is false for a value that is no
-// JSON object, which says nothing about the release: the stores cut metadata
-// longer than model.PropertyValueMax, and the URLs read from the whole of it
-// at publication are still right.
-func repositoryURLs(metadata []string) (urls []string, ok bool) {
-	if len(metadata) == 0 {
-		return nil, true
-	}
+// each as it is written, sorted and once. Metadata that is no JSON object,
+// such as what an earlier version stored of a document longer than
+// model.PropertyValueMax, declares none.
+func repositoryURLs(metadata []string) []string {
 	var fields map[string]json.RawMessage
-	if len(metadata) != 1 || json.Unmarshal([]byte(metadata[0]), &fields) != nil || fields == nil {
-		return nil, false
+	if len(metadata) != 1 || json.Unmarshal([]byte(metadata[0]), &fields) != nil {
+		return nil
 	}
 	var declared []any
 	if json.Unmarshal(fields["repositoryURLs"], &declared) != nil {
-		return nil, true
+		return nil
 	}
+	var urls []string
 	for _, value := range declared {
 		url, isText := value.(string)
 		if !isText || !searchable(url) || slices.Contains(urls, url) {
@@ -78,23 +76,7 @@ func repositoryURLs(metadata []string) (urls []string, ok bool) {
 		}
 	}
 	slices.Sort(urls)
-	return urls, true
-}
-
-// withRepositoryURLs returns props with RepositoryURLProperty as its
-// metadata declares it, without changing props.
-func withRepositoryURLs(props model.Properties) model.Properties {
-	urls, ok := repositoryURLs(props[MetadataProperty])
-	_, present := props[RepositoryURLProperty]
-	if !ok || len(urls) == 0 && !present {
-		return props
-	}
-	out := props.Clone()
-	delete(out, RepositoryURLProperty)
-	if len(urls) > 0 {
-		out.Set(RepositoryURLProperty, urls...)
-	}
-	return out
+	return urls
 }
 
 // deriveRepositoryURLs makes RepositoryURLProperty of it, whose properties
@@ -103,9 +85,9 @@ func withRepositoryURLs(props model.Properties) model.Properties {
 func deriveRepositoryURLs(
 	ctx context.Context, env format.Env, it model.Item, props model.Properties, at time.Time,
 ) error {
-	urls, ok := repositoryURLs(props[MetadataProperty])
+	urls := repositoryURLs(props[MetadataProperty])
 	have := slices.Sorted(slices.Values(props[RepositoryURLProperty]))
-	if !ok || slices.Equal(have, urls) {
+	if slices.Equal(have, urls) {
 		return nil
 	}
 	return setRepositoryURLs(ctx, env, it, urls, at)

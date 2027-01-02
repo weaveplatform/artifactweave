@@ -67,8 +67,8 @@
 //   - Reindex omits an archive that no longer validates rather than
 //     advertising it.
 //   - RepositoryURLProperty says what the release's metadata declares:
-//     Admit, Deployed, Annotated and Reindex derive it, so a client's own
-//     value does not stay. It lives on the archive, so a delete, restore,
+//     Deployed, Annotated and Reindex derive it from the stored metadata,
+//     so a client's own value does not stay. It lives on the archive, so a delete, restore,
 //     copy, move or repository deletion needs no upkeep of its own. A change
 //     of the metadata alone counts from the next reindex.
 //

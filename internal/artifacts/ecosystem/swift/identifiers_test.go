@@ -33,49 +33,27 @@ func TestUnitSwiftRepositoryURLsOfMetadata(t *testing.T) {
 		name     string
 		metadata []string
 		want     []string
-		ok       bool
 	}{
-		{"none", nil, nil, true},
-		{"no URLs", []string{`{"description":"x"}`}, nil, true},
-		{"sorted, each once", []string{`{"repositoryURLs":["b","a","b"]}`}, []string{"a", "b"}, true},
-		{"another case of the field", []string{`{"repositoryurls":["a"]}`}, nil, true},
-		{"not a list", []string{`{"repositoryURLs":"a"}`}, nil, true},
+		{"none", nil, nil},
+		{"no URLs", []string{`{"description":"x"}`}, nil},
+		{"sorted, each once", []string{`{"repositoryURLs":["b","a","b"]}`}, []string{"a", "b"}},
+		{"another case of the field", []string{`{"repositoryurls":["a"]}`}, nil},
+		{"not a list", []string{`{"repositoryURLs":"a"}`}, nil},
 		{
 			"values no lookup can find",
 			[]string{`{"repositoryURLs":[7,null,{},""," ","*","a\u0000b","` + long + `","a"]}`},
 			[]string{"a"},
-			true,
 		},
-		{"more than a release keeps", []string{string(manyJSON)}, many[:maxRepositoryURLs], true},
-		{"malformed", []string{`{"repositoryURLs":["a"`}, nil, false},
-		{"null", []string{`null`}, nil, false},
-		{"two values", []string{`{}`, `{"repositoryURLs":["a"]}`}, nil, false},
+		{"more than a release keeps", []string{string(manyJSON)}, many[:maxRepositoryURLs]},
+		{"malformed", []string{`{"repositoryURLs":["a"`}, nil},
+		{"null", []string{`null`}, nil},
+		{"two values", []string{`{}`, `{"repositoryURLs":["a"]}`}, nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			got, ok := repositoryURLs(tc.metadata)
-			if ok != tc.ok || !slices.Equal(got, tc.want) {
-				t.Fatalf("repositoryURLs = %v, %v; want %v, %v", got, ok, tc.want, tc.ok)
+			if got := repositoryURLs(tc.metadata); !slices.Equal(got, tc.want) {
+				t.Fatalf("repositoryURLs = %v, want %v", got, tc.want)
 			}
 		})
-	}
-}
-
-// A write's own value for the derived property is replaced, and the
-// caller's map is not changed.
-func TestUnitSwiftWriteTakesRepositoryURLsFromItsMetadata(t *testing.T) {
-	sent := model.Properties{
-		MetadataProperty: {`{"repositoryURLs":["a"]}`}, RepositoryURLProperty: {"forged"}, "team": {"core"},
-	}
-	got := withRepositoryURLs(sent)
-	if !slices.Equal(got[RepositoryURLProperty], []string{"a"}) || !slices.Equal(got["team"], []string{"core"}) ||
-		!slices.Equal(sent[RepositoryURLProperty], []string{"forged"}) {
-		t.Fatalf("got %v from %v", got, sent)
-	}
-	if got := withRepositoryURLs(model.Properties{RepositoryURLProperty: {"forged"}}); len(got) != 0 {
-		t.Fatalf("a value without metadata was kept: %v", got)
-	}
-	if got := withRepositoryURLs(nil); got != nil {
-		t.Fatalf("no properties became %v", got)
 	}
 }
 
