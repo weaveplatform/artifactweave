@@ -67,8 +67,11 @@ func (s *Store) Dialect() Dialect { return s.d }
 // read committed, the others at their default level. Called with a context
 // that already carries a transaction on the pool, Tx runs fn in it at once,
 // and an error fn returns fails that transaction even if the outer function
-// drops it.
+// drops it. Inside ReadTx it refuses with platformtx.ErrReadOnly.
 func (s *Store) Tx(ctx context.Context, fn func(context.Context) error) error {
+	if isReadOnly(ctx, s.db) {
+		return fail(ctx, platformtx.ErrReadOnly)
+	}
 	if s.middleware == nil {
 		return runTx(ctx, s.db, s.d, fn)
 	}
@@ -126,7 +129,7 @@ func (s *Store) Wrap(op string, err error) error {
 	case s.d.uniqueViolation(err):
 		return fmt.Errorf("%s: %w", op, kernel.ErrConflict)
 	default:
-		return fmt.Errorf("%s: %s: %w", s.d.Name, op, markStore(err))
+		return fmt.Errorf("%s: %s: %w", s.d.Name, op, markStore(s.d.markBusy(err)))
 	}
 }
 
@@ -161,6 +164,9 @@ func (s *Store) ExecOne(ctx context.Context, op, q string, args ...any) error {
 // InsertID runs an INSERT written with "?" placeholders, adding RETURNING id,
 // and returns the new row's id. Errors come through Wrap.
 func (s *Store) InsertID(ctx context.Context, op, q string, args ...any) (int64, error) {
+	if isReadOnly(ctx, s.db) {
+		return 0, s.Wrap(op, platformtx.ErrReadOnly)
+	}
 	var id int64
 	if err := s.Q(ctx).
 		QueryRowContext(ctx, s.d.Rebind(q+" RETURNING id"), args...).

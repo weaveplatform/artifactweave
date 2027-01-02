@@ -31,7 +31,8 @@
 //     Roles, Environments, Lifecycles, ProjectMembers, Assignments,
 //     APIRestrictions,
 //     APIRestrictionConcurrentAudit and PermissionPages (PermissionStore.Page,
-//     the Access v2 permissions list's page, #1408).
+//     the Access v2 permissions list's page, #1408),
+//     and ReadTransaction (ReadTx sees commits, keeps no write and joins).
 //
 // # Invariants
 //

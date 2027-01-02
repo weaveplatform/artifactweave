@@ -631,8 +631,8 @@ func TestAccSCIMUsersDelete(t *testing.T) {
 // read: what at does then happens after the handler admitted the request
 // and inside the write's transaction.
 //
-// A request opens two transactions on the store: the authorizer's
-// snapshot, when the handler admits the caller, and then the write. The
+// A request opens two transactions on the store: the authorizer's read
+// transaction, when the handler admits the caller, and then the write. The
 // wrapper fires in the second after arm. The tests that use it check that
 // this was the write: the request is refused and what at changed is rolled
 // back with it, which neither an earlier nor a later transaction would do.
@@ -644,16 +644,36 @@ type scimGuardStore struct {
 	fired *atomic.Int32
 }
 
-// scimGuardTx carries the number, since arm, of the outermost transaction
-// a context is in.
+// scimGuardTx carries the outermost transaction a context is in.
 type scimGuardTx struct{}
 
+// scimGuardRoot is a transaction's number since arm, and its own context: the
+// guard may be taken in a read joined to it, which refuses at's writes.
+type scimGuardRoot struct {
+	n   int32
+	ctx context.Context //nolint:containedctx // the transaction at writes in
+}
+
 func (s scimGuardStore) Tx(ctx context.Context, fn func(context.Context) error) error {
+	return s.numbered(ctx, s.Store.Tx, fn)
+}
+
+func (s scimGuardStore) ReadTx(ctx context.Context, fn func(context.Context) error) error {
+	return s.numbered(ctx, s.Store.ReadTx, fn)
+}
+
+func (s scimGuardStore) numbered(
+	ctx context.Context,
+	run func(context.Context, func(context.Context) error) error,
+	fn func(context.Context) error,
+) error {
 	if ctx.Value(scimGuardTx{}) != nil {
-		return s.Store.Tx(ctx, fn)
+		return run(ctx, fn)
 	}
 	n := s.txs.Add(1)
-	return s.Store.Tx(ctx, func(ctx context.Context) error { return fn(context.WithValue(ctx, scimGuardTx{}, n)) })
+	return run(ctx, func(ctx context.Context) error {
+		return fn(context.WithValue(ctx, scimGuardTx{}, scimGuardRoot{n: n, ctx: ctx}))
+	})
 }
 
 func (s scimGuardStore) Projects() accesstest.ProjectStore {
@@ -669,11 +689,12 @@ func (p scimGuardProjects) Guard(ctx context.Context) error {
 	if err := p.ProjectStore.Guard(ctx); err != nil {
 		return err
 	}
-	if ctx.Value(scimGuardTx{}) != int32(2) || !p.s.armed.CompareAndSwap(true, false) {
+	root, _ := ctx.Value(scimGuardTx{}).(scimGuardRoot)
+	if root.n != 2 || !p.s.armed.CompareAndSwap(true, false) {
 		return nil
 	}
 	p.s.fired.Add(1)
-	return p.s.at(ctx, p.s.Store)
+	return p.s.at(root.ctx, p.s.Store)
 }
 
 // guarded is a router over w's runtime whose store runs at once, on the

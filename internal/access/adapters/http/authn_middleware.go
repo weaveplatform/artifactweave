@@ -601,7 +601,29 @@ func expiredRefresh(
 // decider as authn.Authorize does. A handler built without a store (tests of
 // the system endpoints) has nothing to evaluate, and p passes through
 // without a decider.
+//
+// A store that stayed busy for as long as it waits has decided nothing about
+// the caller, and the same request can succeed a moment later, so it answers
+// 503 with Retry-After, as admission does (decision 0043).
 func authorize(
+	ctx context.Context,
+	o AuthnOptions,
+	p kernel.Principal,
+	anonymous bool,
+) (kernel.Principal, accessapi.Decider, error) {
+	p, d, err := evaluate(ctx, o, p, anonymous)
+	if !errors.Is(err, kernel.ErrStoreBusy) {
+		return p, d, err
+	}
+	// A typed answer is not logged on its own.
+	httpkit.NoteCause(ctx, err)
+	busy := apierror.New(http.StatusServiceUnavailable, "Authorization is temporarily unavailable")
+	busy.RetryAfterSeconds = 1
+	return kernel.Principal{}, nil, busy
+}
+
+// evaluate is authorize before a busy store gets its answer.
+func evaluate(
 	ctx context.Context,
 	o AuthnOptions,
 	p kernel.Principal,
