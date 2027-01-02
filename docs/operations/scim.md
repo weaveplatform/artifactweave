@@ -102,8 +102,10 @@ server reads, so keep a mapping for each:
   with 400. The server ignores every other user attribute.
 - Groups: `displayName` (the name) and `members`. A member's `value` is a user name.
 
-Match users on `userName` and groups on `displayName`. The server does not store a user's
-`externalId`, so a lookup by it finds nobody.
+Match users on `userName` and groups on `displayName`. The server stores the `externalId` a client
+sends for a user or a group, returns it and finds it with a filter, compared with regard to case. It
+is the client's own key: a user is addressed by name, and no sign-in is linked by `externalId`. A user
+created before the server stored it has none until the client sends it in a PUT or a PATCH.
 
 Feature flag. Microsoft documents a flag, `aadOptscim062020`, that you put in the tenant URL. With it
 Entra sends the standard forms for disabling a user and removing a group member. Without it Entra

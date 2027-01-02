@@ -104,7 +104,9 @@
 // or member with issues 1432 and 1433. The descriptor's security policy
 // check and write (security_policy.go) moved here from the module root
 // (DRIFT-03f). P22 LIFE-02 (#2691) added the token deletion on
-// deactivation and the EndSessions field.
+// deactivation and the EndSessions field. P19 (#2880) added ProvisionUser,
+// SCIM's create of a user who may have no email, and the user's ExternalID,
+// which only a SCIM write sets and a legacy replacement keeps.
 //
 // # Testing
 //
@@ -112,6 +114,7 @@
 //     TestUnitDeactivateRevokesOnTransitionOnly (which writes delete
 //     tokens, and when EndSessions runs).
 //   - identity_test.go: TestUnitPutUser, TestUnitPatchUser,
+//     TestUnitUserWritesKeepExternalID,
 //     TestUnitLastAdminAndDeletion, TestUnitGroups, TestUnitLocksAndExpiry,
 //     TestUnitPolicies, TestUnitAccessLockPolicy,
 //     TestUnitEncryptedPasswordFollowsThePassword, TestUnitChangePassword

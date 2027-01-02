@@ -62,6 +62,7 @@ func userSchema() Schema {
 				Required: true, Mutability: MutabilityImmutable, Returned: ReturnedAlways, Uniqueness: UniquenessServer,
 			},
 			simple("active", AttributeBoolean, "Whether the user is enabled."),
+			exact("externalId", "Identifier the provisioning client gives the user."),
 			{
 				Name: "emails", Type: AttributeComplex, Description: "Email addresses of the user; one is stored.",
 				MultiValued: true, Mutability: MutabilityReadWrite, Returned: ReturnedDefault, Uniqueness: UniquenessNone,
@@ -87,11 +88,6 @@ func userSchema() Schema {
 }
 
 func groupSchema() Schema {
-	exact := func(name, description string) Attribute {
-		a := simple(name, AttributeString, description)
-		a.CaseExact = true
-		return a
-	}
 	return Schema{
 		ID: SchemaGroup, Name: "Group", Description: "Group",
 		Attributes: []Attribute{
@@ -119,6 +115,13 @@ func groupSchema() Schema {
 			},
 		},
 	}
+}
+
+// exact is a simple string attribute compared with regard to case.
+func exact(name, description string) Attribute {
+	a := simple(name, AttributeString, description)
+	a.CaseExact = true
+	return a
 }
 
 // simple is an optional, single-valued, read-write attribute returned by

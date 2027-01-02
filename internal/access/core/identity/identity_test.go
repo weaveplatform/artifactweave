@@ -205,6 +205,39 @@ func TestUnitUserWritesKeepSignInPending(t *testing.T) {
 	}
 }
 
+// TestUnitUserWritesKeepExternalID: the identifier a SCIM client gave a user
+// survives every write that does not name it, a legacy replacement included,
+// whose document has no such field.
+func TestUnitUserWritesKeepExternalID(t *testing.T) {
+	ctx := context.Background()
+	s, db := newService(t)
+	if err := s.ProvisionUser(ctx, model.User{Name: "ann", Email: "ann@example.com", ExternalID: "ext-1"}); err != nil {
+		t.Fatal(err)
+	}
+	check := func(after, want string) {
+		t.Helper()
+		if u, err := db.Users().Get(ctx, "ann"); err != nil || u.ExternalID != want {
+			t.Fatalf("after %s: %q, %v; want %q", after, u.ExternalID, err, want)
+		}
+	}
+	check("ProvisionUser", "ext-1")
+	repl := newUser("ann")
+	repl.InternalPasswordDisabled, repl.ExternalID = true, "another"
+	if created, err := s.PutUser(ctx, repl, ""); err != nil || created {
+		t.Fatal(created, err)
+	}
+	check("PutUser", "ext-1")
+	email, external := "new@example.com", "ext-2"
+	if err := s.PatchUser(ctx, "ann", identity.UserPatch{Email: &email}); err != nil {
+		t.Fatal(err)
+	}
+	check("PatchUser of the email", "ext-1")
+	if err := s.PatchUser(ctx, "ann", identity.UserPatch{ExternalID: &external}); err != nil {
+		t.Fatal(err)
+	}
+	check("PatchUser", "ext-2")
+}
+
 func TestUnitPatchUser(t *testing.T) {
 	ctx := context.Background()
 	s, _ := newService(t)

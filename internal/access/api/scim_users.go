@@ -18,8 +18,8 @@ type SCIMUsers interface {
 	// Users returns one window of the users the request's filter matches
 	// and the count of every match.
 	Users(ctx context.Context, q SCIMListRequest) (SCIMUserList, error)
-	// ReplaceUser changes the email and the status u carries, and nothing
-	// else. It never creates a user.
+	// ReplaceUser changes the email, the status and the externalId u
+	// carries, and nothing else. It never creates a user.
 	ReplaceUser(ctx context.Context, name string, u SCIMUser) (SCIMUser, error)
 	// PatchUser applies ops, all or none, and returns the user.
 	PatchUser(ctx context.Context, name string, ops []SCIMPatchOp) (SCIMUser, error)
@@ -44,6 +44,8 @@ type SCIMUser struct {
 	ID, UserName *string
 	Active       *bool
 	Emails       *[]SCIMEmail
+	// ExternalID is the provisioning client's own identifier of the user.
+	ExternalID *string
 	// Groups are the names of the user's groups, nil when the request
 	// excluded them or the user has none.
 	Groups []string

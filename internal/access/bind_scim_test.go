@@ -115,13 +115,13 @@ func TestUnitModuleSCIMUsersBinding(t *testing.T) {
 	flag := func(v bool) *bool { return &v }
 
 	created, err := s.CreateUser(ctx, accessapi.SCIMUser{
-		ID: str("ignored"), UserName: str("Eve"), Active: flag(true),
+		ID: str("ignored"), UserName: str("Eve"), Active: flag(true), ExternalID: str("ext-1"),
 		Emails: &[]accessapi.SCIMEmail{{Value: "home@example.com", Primary: true}, {Value: "eve@example.com", Type: "work"}},
 		Groups: []string{"readers"},
 	})
 	must(t, err)
 	want := accessapi.SCIMUser{
-		ID: str("eve"), UserName: str("eve"), Active: flag(true),
+		ID: str("eve"), UserName: str("eve"), Active: flag(true), ExternalID: str("ext-1"),
 		Emails: &[]accessapi.SCIMEmail{{Value: "eve@example.com", Primary: true}},
 	}
 	if !reflect.DeepEqual(created, want) {

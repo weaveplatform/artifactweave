@@ -1782,6 +1782,7 @@ column users.password_changed_at bigint
 column users.password_expired boolean NOT NULL DEFAULT false
 column users.search_name text COLLATE "C"
 column users.sign_in_pending boolean NOT NULL DEFAULT false
+column users.external_id text NOT NULL DEFAULT ''::text
 constraint users.users_pkey PRIMARY KEY (name)
 index users.users_pkey CREATE UNIQUE INDEX users_pkey ON users USING btree (name)
 index users.users_search_backfill CREATE INDEX users_search_backfill ON users USING btree (name) WHERE (search_name IS NULL)

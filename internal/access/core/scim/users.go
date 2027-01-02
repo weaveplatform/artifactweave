@@ -26,11 +26,11 @@ const (
 
 // userIgnored are the names a client may send for a user that are accepted
 // and never stored (research 45 SR-06): the password, which is dropped
-// before anything is stored or logged (owner decision 40), externalId (P22
-// ruling R13), the RFC 7643 section 4.1 attributes the model does not hold,
-// the enterprise extension, and the common attributes meta and schemas.
+// before anything is stored or logged (owner decision 40), the RFC 7643
+// section 4.1 attributes the model does not hold, the enterprise extension,
+// and the common attributes meta and schemas.
 var userIgnored = []string{
-	"password", "externalId", "name", "displayName", "nickName", "profileUrl", "title", "userType",
+	"password", "name", "displayName", "nickName", "profileUrl", "title", "userType",
 	"preferredLanguage", "locale", "timezone", "phoneNumbers", "ims", "photos", "addresses", "entitlements",
 	"roles", "x509Certificates", "meta", "schemas", enterpriseUser,
 }
@@ -116,6 +116,9 @@ type userInput struct {
 	// noEmail is an emails attribute with an empty list: no address on a
 	// create, and a refused clearing on an update of a user who has one.
 	noEmail bool
+	// externalID is the provisioning client's own key for the user. Only a
+	// list filter finds a user by it.
+	externalID *string
 }
 
 // readUser reads the attributes a POST or PUT body, or a patched resource,
@@ -129,6 +132,9 @@ func readUser(r Resource) (userInput, error) {
 		return in, err
 	}
 	if in.userName, err = text(r, attrUserName); err != nil {
+		return in, err
+	}
+	if in.externalID, err = text(r, attrExternalID); err != nil {
 		return in, err
 	}
 	if _, v, ok := field(r, attrActive); ok {
@@ -152,7 +158,9 @@ func wrongType(attr string) error {
 	return Refuse(http.StatusBadRequest, TypeInvalidValue, "the value of "+attr+" has the wrong type")
 }
 
-// text reads a string attribute; nil when r does not carry it.
+// text reads a string attribute; nil when r does not carry it. A NUL is
+// refused here: PostgreSQL stores none in a text column, so it would fail the
+// write as a server error there and be stored on SQLite.
 func text(r Resource, attr string) (*string, error) {
 	_, v, ok := field(r, attr)
 	if !ok {
@@ -161,6 +169,9 @@ func text(r Resource, attr string) (*string, error) {
 	s, isText := v.(string)
 	if !isText {
 		return nil, wrongType(attr)
+	}
+	if strings.ContainsRune(s, 0) {
+		return nil, Refuse(http.StatusBadRequest, TypeInvalidValue, "the value of "+attr+" holds a NUL character")
 	}
 	return &s, nil
 }
@@ -303,6 +314,9 @@ func (s Users) Create(ctx context.Context, r Resource) (Resource, error) {
 		// (P22 owner decision 47, SR-31). Without the mark any enabled
 		// provider that asserts the name would take the account.
 		u := model.User{Name: *in.userName, Email: email, SignInPending: true}
+		if in.externalID != nil {
+			u.ExternalID = *in.externalID
+		}
 		if err := s.Identity.ProvisionUser(ctx, u); err != nil {
 			return refusal(err, "a user named "+echo(*in.userName))
 		}
@@ -381,9 +395,9 @@ func (s Users) List(ctx context.Context, q ListRequest) (ListResult, error) {
 	}
 }
 
-// Replace is a PUT (research 45 SR-09): it changes the email and the
-// status, each only when the body carries it, and nothing else of the user.
-// It never creates: an unknown name is not found.
+// Replace is a PUT (research 45 SR-09): it changes the email, the status
+// and the externalId, each only when the body carries it, and nothing else
+// of the user. It never creates: an unknown name is not found.
 func (s Users) Replace(ctx context.Context, name string, r Resource) (Resource, error) {
 	return s.update(ctx, name, func(model.User) (userInput, error) { return readUser(r) })
 }
@@ -411,7 +425,16 @@ func (s Users) Patch(ctx context.Context, name string, ops []Operation) (Resourc
 				return userInput{}, Refuse(http.StatusBadRequest, TypeMutability, "attribute "+attr+" cannot be removed")
 			}
 		}
-		return readUser(after)
+		in, err := readUser(after)
+		if err != nil {
+			return userInput{}, err
+		}
+		// The patched resource is the whole user, so an externalId it lacks
+		// was removed or was never there: both store none.
+		if in.externalID == nil {
+			in.externalID = new(string)
+		}
+		return in, nil
 	})
 }
 
@@ -441,9 +464,16 @@ func (s Users) update(ctx context.Context, name string, wanted func(model.User) 
 		if in.email != nil && *in.email == "" || in.noEmail && u.Email != "" {
 			return errEmail()
 		}
+		var p identity.UserPatch
 		if in.email != nil && *in.email != u.Email {
-			if err := s.Identity.PatchUser(ctx, u.Name, identity.UserPatch{Email: in.email}); err != nil {
-				return refusal(err, "the email")
+			p.Email = in.email
+		}
+		if in.externalID != nil && *in.externalID != u.ExternalID {
+			p.ExternalID = in.externalID
+		}
+		if p.Email != nil || p.ExternalID != nil {
+			if err := s.Identity.PatchUser(ctx, u.Name, p); err != nil {
+				return refusal(err, "the user")
 			}
 		}
 		// A locked and an invited user read active, so true changes
@@ -489,9 +519,10 @@ func (s Users) Delete(ctx context.Context, name string) error {
 func active(u model.User) bool { return u.Status != model.UserDisabled }
 
 // toResource is the user as SCIM returns it (research 45 SR-06): the folded
-// name as id and userName, active, the one stored address, the group names,
-// and meta. It holds no password, hash, MFA secret or token. excluded is
-// the request's excludedAttributes, of which groups is honoured.
+// name as id and userName, active, the externalId and the one stored address
+// when there are any, the group names, and meta. It holds no password, hash,
+// MFA secret or token. excluded is the request's excludedAttributes, of which
+// groups is honoured.
 func toResource(u model.User, excluded []string) Resource {
 	r := Resource{
 		attrSchemas:  []any{SchemaUser},
@@ -499,6 +530,9 @@ func toResource(u model.User, excluded []string) Resource {
 		attrUserName: u.Name,
 		attrActive:   active(u),
 		attrMeta:     map[string]any{"resourceType": resourceTypeUser},
+	}
+	if u.ExternalID != "" {
+		r[attrExternalID] = u.ExternalID
 	}
 	if u.Email != "" {
 		r[attrEmails] = []any{map[string]any{subValue: u.Email, subPrimary: true}}

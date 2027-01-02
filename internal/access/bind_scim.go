@@ -156,6 +156,9 @@ func scimUserResource(u accessapi.SCIMUser) scim.Resource {
 	if u.Active != nil {
 		r["active"] = *u.Active
 	}
+	if u.ExternalID != nil {
+		r["externalId"] = *u.ExternalID
+	}
 	if u.Emails != nil {
 		emails := make([]any, 0, len(*u.Emails))
 		for _, e := range *u.Emails {
@@ -182,6 +185,9 @@ func scimUser(r scim.Resource) accessapi.SCIMUser {
 	}
 	if active, ok := r["active"].(bool); ok {
 		u.Active = &active
+	}
+	if external, ok := r["externalId"].(string); ok {
+		u.ExternalID = &external
 	}
 	if list, ok := r["emails"].([]any); ok {
 		emails := make([]accessapi.SCIMEmail, 0, len(list))

@@ -131,6 +131,11 @@ type User struct {
 	// sign-in clears the mark (P22 owner decision 47). No user write sets or
 	// clears it on a stored user, and no API response shows it.
 	SignInPending bool
+	// ExternalID is the identifier a provisioning client gave the user
+	// through SCIM, "" for none. Only SCIM shows or changes it, and it is the
+	// client's own key: nothing finds, links or signs in a user by it
+	// (research 45 SR-37).
+	ExternalID string
 }
 
 // Group is a set of users that permissions and roles can name.

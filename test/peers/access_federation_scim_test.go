@@ -57,14 +57,18 @@ func (w *scimLifecycle) scim(in *peers.Instance, method, path, body string, stat
 func (w *scimLifecycle) create(name string) {
 	w.t.Helper()
 	w.scim(w.a, http.MethodPost, scimUsersPath, `{"schemas":["urn:ietf:params:scim:schemas:core:2.0:User"],"userName":"`+name+
-		`","emails":[{"value":"`+name+`@scim.example","type":"work","primary":true}]}`, http.StatusCreated)
+		`","externalId":"Ext-`+name+`","emails":[{"value":"`+name+`@scim.example","type":"work","primary":true}]}`, http.StatusCreated)
 }
 
-// provision creates name through SCIM on A and waits for it on B.
+// provision creates name through SCIM on A and waits for it on B, which
+// takes the identifier the SCIM client gave the user.
 func (w *scimLifecycle) provision(name string) {
 	w.t.Helper()
 	w.create(name)
 	w.await(w.b, "/access/api/v2/users/"+name, http.StatusOK)
+	if u, _ := w.b.User(w.t, name); u.ExternalID != "Ext-"+name {
+		w.t.Fatalf("B stores %s with the externalId %q", name, u.ExternalID)
+	}
 }
 
 // setActive sends SCIM's active to A for name.

@@ -129,7 +129,7 @@ type users struct{ s *Store }
 
 const userCols = "name, email, password_hash, admin, profile_updatable, internal_password_disabled, " +
 	"disable_ui_access, realm, status, mfa, last_logged_in_at, created_at, roles, " +
-	"failed_logins, password_changed_at, password_expired, sign_in_pending"
+	"failed_logins, password_changed_at, password_expired, sign_in_pending, external_id"
 
 func userArgs(u model.User) []any {
 	var hash any
@@ -141,6 +141,7 @@ func userArgs(u model.User) []any {
 		u.DisableUIAccess, u.Realm, string(u.Status), string(u.MFA),
 		dialect.Micros(u.LastLoggedIn), dialect.Micros(u.Created), dialect.MustJSON(u.Roles),
 		u.FailedLogins, dialect.Micros(u.PasswordChanged), u.PasswordExpired, u.SignInPending,
+		u.ExternalID,
 	}
 }
 
@@ -154,7 +155,8 @@ func scanUser(row interface{ Scan(...any) error }) (model.User, error) {
 	)
 	if err := row.Scan(&u.Name, &u.Email, &u.PasswordHash, &u.Admin, &u.ProfileUpdatable,
 		&u.InternalPasswordDisabled, &u.DisableUIAccess, &u.Realm, &status, &mfa,
-		&lastLogin, &create, &roles, &u.FailedLogins, &changed, &u.PasswordExpired, &u.SignInPending); err != nil {
+		&lastLogin, &create, &roles, &u.FailedLogins, &changed, &u.PasswordExpired, &u.SignInPending,
+		&u.ExternalID); err != nil {
 		return u, err //nolint:wrapcheck // wrapped by the caller
 	}
 	u.Status, u.MFA = model.UserStatus(status), model.MFAStatus(mfa)

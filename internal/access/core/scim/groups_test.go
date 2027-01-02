@@ -129,18 +129,19 @@ func TestUnitSCIMGroupsCreate(t *testing.T) {
 		status   int
 		scimType string
 	}{
-		"no displayName":         {`{"members":[{"value":"ann"}]}`, http.StatusBadRequest, TypeInvalidValue},
-		"an empty displayName":   {`{"displayName":""}`, http.StatusBadRequest, TypeInvalidValue},
-		"a displayName not text": {`{"displayName":7}`, http.StatusBadRequest, TypeInvalidValue},
-		"an id not text":         {`{"displayName":"n","id":7}`, http.StatusBadRequest, TypeInvalidValue},
-		"a description not text": {`{"displayName":"n","description":7}`, http.StatusBadRequest, TypeInvalidValue},
-		"an externalId not text": {`{"displayName":"n","externalId":7}`, http.StatusBadRequest, TypeInvalidValue},
-		"a name with a slash":    {`{"displayName":"a/b"}`, http.StatusBadRequest, TypeInvalidValue},
-		"an unknown member":      {`{"displayName":"n","members":[{"value":"ann"},{"value":"ghost"}]}`, http.StatusBadRequest, TypeInvalidValue},
-		"a member without value": {`{"displayName":"n","members":[{"display":"ann"}]}`, http.StatusBadRequest, TypeInvalidValue},
-		"a blank member":         {`{"displayName":"n","members":[{"value":"  "}]}`, http.StatusBadRequest, TypeInvalidValue},
-		"a member not an object": {`{"displayName":"n","members":["ann"]}`, http.StatusBadRequest, TypeInvalidValue},
-		"members not a list":     {`{"displayName":"n","members":{"value":"ann"}}`, http.StatusBadRequest, TypeInvalidValue},
+		"no displayName":           {`{"members":[{"value":"ann"}]}`, http.StatusBadRequest, TypeInvalidValue},
+		"an empty displayName":     {`{"displayName":""}`, http.StatusBadRequest, TypeInvalidValue},
+		"a displayName not text":   {`{"displayName":7}`, http.StatusBadRequest, TypeInvalidValue},
+		"an id not text":           {`{"displayName":"n","id":7}`, http.StatusBadRequest, TypeInvalidValue},
+		"a description not text":   {`{"displayName":"n","description":7}`, http.StatusBadRequest, TypeInvalidValue},
+		"an externalId with a NUL": {`{"displayName":"n","externalId":"a\u0000b"}`, http.StatusBadRequest, TypeInvalidValue},
+		"an externalId not text":   {`{"displayName":"n","externalId":7}`, http.StatusBadRequest, TypeInvalidValue},
+		"a name with a slash":      {`{"displayName":"a/b"}`, http.StatusBadRequest, TypeInvalidValue},
+		"an unknown member":        {`{"displayName":"n","members":[{"value":"ann"},{"value":"ghost"}]}`, http.StatusBadRequest, TypeInvalidValue},
+		"a member without value":   {`{"displayName":"n","members":[{"display":"ann"}]}`, http.StatusBadRequest, TypeInvalidValue},
+		"a blank member":           {`{"displayName":"n","members":[{"value":"  "}]}`, http.StatusBadRequest, TypeInvalidValue},
+		"a member not an object":   {`{"displayName":"n","members":["ann"]}`, http.StatusBadRequest, TypeInvalidValue},
+		"members not a list":       {`{"displayName":"n","members":{"value":"ann"}}`, http.StatusBadRequest, TypeInvalidValue},
 	} {
 		_, err := w.groups.Create(w.ctx, body(t, c.src))
 		wantRefusal(t, name, err, c.status, c.scimType)

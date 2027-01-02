@@ -54,7 +54,7 @@ declare `complete`.
 The identity model the operations will read and write is
 `internal/access/core/model/principal.go`. A `User` has a folded `Name`, one `Email`, a
 `Realm`, a `Status` of `invited`, `enabled`, `disabled` or `locked`, its `Groups`, and
-`InternalPasswordDisabled`; it has no field for an external identifier. A `Group` has a
+`InternalPasswordDisabled`, and an `ExternalID` since #2880. A `Group` has a
 `Name`, a `Description`, an `ExternalID`, `Members`, `AutoJoin` and `AdminPrivileges`.
 `internal/kernel/page.go` holds the page values every list uses: a default of 100 and a
 maximum of 1000. `internal/access/core/scim` and `internal/access/adapters/http/scim`
@@ -176,11 +176,17 @@ the `id` a create returns and addresses the resource by it afterwards **(Client)
 the folded name is the casing it keeps. A group's `id` is its name exactly as stored,
 and a group name is matched exactly.
 
-**`externalId`.** No 7.x page shows `externalId` on a user or a group: the user list
+**`externalId`.** A user's `externalId` is stored in `model.User.ExternalID`, returned
+when it is not empty and found by a filter that compares it exactly, as captured on
+JFrog 7.184.0. This overturns P22 ruling R13, which had it accepted and ignored. JFrog
+7.184.0 refuses a PATCH of it with 400; this server stores the value instead, because a
+refusal would fail every other operation of the client's request. It need not be unique
+**[I]**, no Access or legacy view shows it, and it identifies nobody (SR-37).
+
+No 7.x page shows `externalId` on a user or a group: the user list
 example carries `id`, `userName`, `active`, `emails`, `groups`, `schemas` and
 `meta.resourceType` **(Vendor)**, and the provider decodes no such field **(Client)**.
-So nothing contradicts P22 ruling R13: a user's `externalId` is accepted, ignored and
-not returned **[I]**, and no column is added. A group's `externalId` is stored in
+A group's `externalId` is stored in
 `model.Group.ExternalID` and returned when it is not empty **[I]**; the field predates
 SCIM, and Entra reads back the value it sent **(Client)**.
 
@@ -217,15 +223,15 @@ accepted, because Okta sends the group's `displayName` with every membership upd
 | `groups` | ignored: read-only (RFC 7643 §4.1.2) | one `value` per group name | `Groups` |
 | `meta` | ignored | `resourceType: User` | none |
 | `password` | ignored and never stored (owner decision 40) | never returned | none |
-| `externalId` | ignored (P22 ruling R13) | not returned | none |
+| `externalId` | stored | returned when not empty | `ExternalID` |
 | `name`, `displayName`, `nickName`, `profileUrl`, `title`, `userType`, `preferredLanguage`, `locale`, `timezone`, `phoneNumbers`, `ims`, `photos`, `addresses`, `entitlements`, `roles`, `x509Certificates` | ignored | not returned | none |
 | any attribute under `urn:ietf:params:scim:schemas:extension:enterprise:2.0:User` | ignored | not returned | none |
 
 The stored and returned attributes are the ones the 7.x list example shows **(Vendor)**
-and the provider sends and decodes **(Client)**. Every other attribute of RFC 7643 §4.1,
+and the provider sends and decodes **(Client)**, and `externalId`. Every other attribute of RFC 7643 §4.1,
 and the enterprise extension Entra sends, is accepted and ignored **[I]**: Okta sends
-`name`, `displayName`, `locale`, `externalId`, `groups` and `password` on every create
-**(Client)**, and the model holds none of them. Okta states that the password it sends
+`name`, `displayName`, `locale`, `groups` and `password` on every create
+**(Client)**, and the model stores none of them from there. Okta states that the password it sends
 "acts as a placeholder" **(Client)**; it is dropped before anything is stored or logged
 (owner decision 40). In a POST or PUT body an attribute this table does not name is
 ignored as well. In a PATCH path or a filter, a name that is neither in this table nor
@@ -278,8 +284,8 @@ SR-30 to SR-34. `TestAccSCIMUsersCreate` and `TestAccSCIMUsersCreateConflict` pr
 
 **Replace (SR-09).** PUT answers 200 with the user resource, and 404 for a name that
 does not exist: it never creates **(Vendor: the reference page documents 404 and no
-201)**. A PUT changes the email (from `emails`, by SR-06's rule) and the status (from
-`active`, by SR-07). An attribute the body leaves out keeps its stored value **[I]**;
+201)**. A PUT changes the email (from `emails`, by SR-06's rule), the `externalId` and
+the status (from `active`, by SR-07). An attribute the body leaves out keeps its stored value **[I]**;
 RFC 7644 §3.5.1 lets a server keep or clear an omitted attribute, and an email cannot be
 cleared. A PUT never changes the administrator flag, a role flag, `profile_updatable`,
 `internal_password_disabled`, the realm, the groups or the password: none is a SCIM
@@ -372,7 +378,7 @@ providers send exactly those lookups **(Client)**, and Microsoft states that Ent
 only the operators `eq` and `and` **(Client)**. This server honours the grammar of RFC
 7644 §3.4.2.2 over the attributes it stores **[I]**:
 
-- Users: `id`, `userName`, `active`, `emails.value`, `emails.primary` and
+- Users: `id`, `userName`, `active`, `externalId`, `emails.value`, `emails.primary` and
   `groups.value`.
 - Groups: `id`, `displayName`, `description`, `externalId`, `members.value` and
   `members.display`.
@@ -380,11 +386,12 @@ only the operators `eq` and `and` **(Client)**. This server honours the grammar 
   `and`, `or` and `not`, with parentheses and value paths (`emails[value eq "x"]`). A
   boolean admits `eq`, `ne` and `pr` only.
 - Attribute names and operators are matched without regard to case **(RFC 7643 §2.1,
-  RFC 7644 §3.4.2.2)**. A user name, an email and a member compare folded; a group's
-  `id` and `displayName` compare exactly, as group names do.
+  RFC 7644 §3.4.2.2)**. A user name, an email and a member compare folded; an
+  `externalId` and a group's `id` and `displayName` compare exactly, as group names do.
 - An attribute SR-06 or SR-14 marks ignored, `meta` and `schemas` included, is accepted
   and matches no resource: the answer is 200 with an empty list. Entra can be configured
-  to look a user up by `externalId`, and reads zero results as "create it" **(Client)**.
+  to look a user up by `externalId`, and reads zero results as "create it" **(Client)**,
+  so a user stored without one is found by `userName` only.
 - Any other attribute, an operator the attribute's type does not admit, a value of the
   wrong type, a malformed filter and a filter over SR-20's bounds answer 400 with
   `scimType` `invalidFilter` **(RFC 7644 §3.4.2.2, §3.12)**.
@@ -452,8 +459,10 @@ providers send **(Client)**:
   `emails` with a list, or a pathless object holding either.
 - `replace` of `userName` or `id` with the user's own name in any letter case, which
   changes nothing; another name is the rename refusal of SR-05.
+- `add`, `replace` or `remove` of `externalId`, which stores or clears it. JFrog 7.184.0
+  answers 400; see "Resource identity".
 - Any operation on an attribute SR-06 marks ignored (`name.familyName`, `displayName`,
-  `externalId`, an enterprise extension attribute), which succeeds and changes nothing.
+  an enterprise extension attribute), which succeeds and changes nothing.
 
 These answer 400: a path that names an attribute SR-06 does not list (`invalidPath`); a
 target that is read-only, which is `groups` (`mutability`); a `remove` of `userName`,
@@ -559,6 +568,7 @@ ones of SR-06 and SR-14:
 |---|---|---|---|---|---|---|---|---|
 | User | `userName` | string | no | yes | no | immutable | always | server |
 | User | `active` | boolean | no | no | no | readWrite | default | none |
+| User | `externalId` | string | no | no | yes | readWrite | default | none |
 | User | `emails` | complex | yes | no | no | readWrite | default | none |
 | User | `emails.value` | string | no | yes | no | readWrite | default | none |
 | User | `emails.primary` | boolean | no | no | no | readWrite | default | none |
@@ -573,7 +583,7 @@ ones of SR-06 and SR-14:
 
 `id`, `meta` and `schemas` are the common attributes of RFC 7643 §3.1 and are not listed
 in a schema definition, as in the RFC's own definitions (§8.7.1). `externalId` is listed
-for a group because this server stores it there and does not store it for a user. `TestAccSCIMDiscovery`
+for both because this server stores it. `TestAccSCIMDiscovery`
 compares the four documents with the golden copies under
 `test/server/access/testdata/scim/`.
 
@@ -1095,15 +1105,15 @@ that carries the header answers 400 before it is authenticated and writes nothin
 | SR-02 | Authorization of the 16 operations | An administrator, or a token scoped `system:identities:r` for every GET (the four discovery reads included, which confirms P22 ruling R16 as documented), `:w` for POST, PUT and PATCH, `:d` for DELETE; research 05's scope row gains `d`; no enable switch exists (P22 ruling R1) | Vendor | https://docs.jfrog.com/administration/reference/getscimusers.md, https://docs.jfrog.com/administration/reference/deletescimuser.md, https://docs.jfrog.com/administration/reference/getscimschemas.md, https://docs.jfrog.com/administration/docs/scim | SCIM-02 |
 | SR-03 | Media types | Requests: `application/scim+json` and `application/json` accepted. Success answers: `application/scim+json`, except `Schemas` and `Schemas/{schemaId}`, which answer `application/json` as their pages declare | Vendor | https://docs.jfrog.com/administration/reference/getscimschemas.md, https://docs.jfrog.com/administration/reference/getscimschemabyid.md, RFC 7644 §3.1, internal/platform/httpkit/middleware/middleware.go | SCIM-02 |
 | SR-04 | The error body | SCIM error body on every status (R17): 400, 401, 403, 404, 409, 413, 429, 501 and 503 carry `schemas`, `status` as a string and `detail`, as `application/scim+json`; no 7.x source shows the Access envelope and the provider decodes the SCIM body. `scimType`: `invalidFilter`, `invalidPath`, `noTarget`, `invalidValue`, `invalidSyntax`, `mutability` and `tooMany` on 400, `uniqueness` on 409; none on any other status | Choice | P22 ruling R17 (https://github.com/weaveplatform/artifactweave/issues/2679); RFC 7644 §3.12; https://github.com/jfrog/terraform-provider-platform/blob/1dd3a35263a3c7e42fde86c0f14c55acc6b4b7f3/pkg/platform/resource_scim_user.go | SCIM-02, SCIM-03 |
-| SR-05 | Resource identity, `externalId`, `meta` and renaming | `id` is the folded user name or the exact group name; a create returns the folded name and any casing addresses the same user. A user's `externalId` is accepted, ignored and not returned (no 7.x source returns one); a group's is stored in `model.Group.ExternalID` and returned. `meta` holds `resourceType` only. A PUT or PATCH naming another `userName`, `displayName` or `id` than the path answers 400 `mutability`; the same value is accepted | Choice | P22 ruling R13 (https://github.com/weaveplatform/artifactweave/issues/2679); https://docs.jfrog.com/administration/docs/scim; https://docs.jfrog.com/administration/reference/getscimusers.md; RFC 7644 §3.5.2 | SCIM-04, SCIM-05, LIFE-01b |
-| SR-06 | User attributes | Stored and returned: `userName` and `id` (`Name`), `active` (`Status`), one `emails` element (`Email`; the `work` element, else the primary, else the first), `groups` (`Groups`, read-only), `meta.resourceType`. Ignored: `password` (never stored), `externalId`, every other RFC 7643 §4.1 attribute and the enterprise extension. A create without an email answers 201 and stores none (captured on JFrog 7.184.0); an `emails` element without an address answers 400 `invalidValue` | Choice | owner decision 40 (https://github.com/weaveplatform/artifactweave/issues/2679); https://docs.jfrog.com/administration/reference/getscimusers.md; internal/access/core/identity/identity.go | SCIM-04, QUA-02 |
+| SR-05 | Resource identity, `externalId`, `meta` and renaming | `id` is the folded user name or the exact group name; a create returns the folded name and any casing addresses the same user. A user's `externalId` is stored in `model.User.ExternalID`, returned and filtered (captured on JFrog 7.184.0), which overturns P22 ruling R13, and a PATCH of it is stored where JFrog answers 400; a group's is stored in `model.Group.ExternalID` and returned. `meta` holds `resourceType` only. A PUT or PATCH naming another `userName`, `displayName` or `id` than the path answers 400 `mutability`; the same value is accepted | Choice | P22 ruling R13 (https://github.com/weaveplatform/artifactweave/issues/2679); https://docs.jfrog.com/administration/docs/scim; https://docs.jfrog.com/administration/reference/getscimusers.md; RFC 7644 §3.5.2 | SCIM-04, SCIM-05, LIFE-01b |
+| SR-06 | User attributes | Stored and returned: `userName` and `id` (`Name`), `active` (`Status`), one `emails` element (`Email`; the `work` element, else the primary, else the first), `externalId` (`ExternalID`), `groups` (`Groups`, read-only), `meta.resourceType`. Ignored: `password` (never stored), every other RFC 7643 §4.1 attribute and the enterprise extension. A create without an email answers 201 and stores none (captured on JFrog 7.184.0); an `emails` element without an address answers 400 `invalidValue` | Choice | owner decision 40 (https://github.com/weaveplatform/artifactweave/issues/2679); https://docs.jfrog.com/administration/reference/getscimusers.md; internal/access/core/identity/identity.go | SCIM-04, QUA-02 |
 | SR-07 | `active` and the four statuses | `active` reads false only for `disabled`; `invited`, `enabled` and `locked` read true. `true` re-enables a disabled user, never unlocks a locked one and changes no other status. `false` disables any user who is not protected, whatever the status | Choice | owner decision 50 (https://github.com/weaveplatform/artifactweave/issues/2679) | SCIM-04, LIFE-02 |
 | SR-08 | User create | 201 with the user resource; realm `internal`; no password and `internal_password_disabled` on; not an administrator; joins the auto-join groups; 409 `uniqueness` for an existing name in any letter case and any realm; the first sign-in is gated by owner decision 47, recorded in rows SR-30 to SR-34 | Choice | owner decision 40, owner decision 41, owner decision 47, P22 ruling R10 (https://github.com/weaveplatform/artifactweave/issues/2679); https://docs.jfrog.com/administration/reference/createscimuser.md; RFC 7644 §3.3 | SCIM-04, LIFE-01a, LIFE-01b, LIFE-04 |
-| SR-09 | User replace (PUT) | 200 with the user resource; 404 for an unknown name, never an upsert. Changes the email and the status only, each only when the body carries it; never the administrator flag, a role flag, `profile_updatable`, `internal_password_disabled`, the realm, the groups or the password | RFC | RFC 7644 §3.5.1, RFC 7643 §4.1.2, https://docs.jfrog.com/administration/reference/updatescimuser.md | SCIM-04, QUA-02 |
-| SR-10 | User PATCH | Accepted: `add` or `replace` of `active` with a path or pathless with a value object; of the email by `emails`, by `emails[type eq "work"].value` or pathless; of `userName` or `id` with the same name; of any ignored attribute (no change). Refused with 400: an unknown path (`invalidPath`), `groups` (`mutability`), a `remove` of `userName`, `active` or a stored address (`mutability`), a pathless `remove` (`noTarget`), a wrong-typed value (`invalidValue`). Answers 200 with the user resource | Client | https://developer.okta.com/docs/api/openapi/okta-scim/guides/scim-20/, https://learn.microsoft.com/en-us/entra/identity/app-provisioning/use-scim-to-provision-users-and-groups, https://docs.jfrog.com/administration/reference/patchscimuser.md, RFC 7644 §3.5.2 | SCIM-03, SCIM-04 |
+| SR-09 | User replace (PUT) | 200 with the user resource; 404 for an unknown name, never an upsert. Changes the email, the `externalId` and the status only, each only when the body carries it; never the administrator flag, a role flag, `profile_updatable`, `internal_password_disabled`, the realm, the groups or the password | RFC | RFC 7644 §3.5.1, RFC 7643 §4.1.2, https://docs.jfrog.com/administration/reference/updatescimuser.md | SCIM-04, QUA-02 |
+| SR-10 | User PATCH | Accepted: `add` or `replace` of `active` with a path or pathless with a value object; of the email by `emails`, by `emails[type eq "work"].value` or pathless; of `externalId`, which a `remove` clears; of `userName` or `id` with the same name; of any ignored attribute (no change). Refused with 400: an unknown path (`invalidPath`), `groups` (`mutability`), a `remove` of `userName`, `active` or a stored address (`mutability`), a pathless `remove` (`noTarget`), a wrong-typed value (`invalidValue`). Answers 200 with the user resource | Client | https://developer.okta.com/docs/api/openapi/okta-scim/guides/scim-20/, https://learn.microsoft.com/en-us/entra/identity/app-provisioning/use-scim-to-provision-users-and-groups, https://docs.jfrog.com/administration/reference/patchscimuser.md, RFC 7644 §3.5.2 | SCIM-03, SCIM-04 |
 | SR-11 | User delete | 204 without a body; 404 for an unknown name; the stored effect is `identity.Service.DeleteUser`: the user, its memberships and its tokens, in one transaction | Vendor | https://docs.jfrog.com/administration/reference/deletescimuser.md, internal/access/core/identity/identity.go | SCIM-04, LIFE-02 |
 | SR-12 | Protected principals and administrator groups | A PUT, PATCH or DELETE on an administrator, on an effective administrator through a group, or on the built-in `admin` or `anonymous` answers 403 without a `scimType` and changes nothing; a GET of each answers 200. Every SCIM write to a group with administrator privileges (a member change, a `description` change alone, any other PUT or PATCH, a DELETE) answers 403 without a `scimType`, and no SCIM body sets that privilege. A write to an ordinary group may add or remove an administrator as a member | Choice | owner decision 41, owner decision 46, owner decision 49, P22 ruling R27 (https://github.com/weaveplatform/artifactweave/issues/2679) | SCIM-04, SCIM-05, LIFE-01b |
-| SR-13 | Lists, filters and paging | Filters: the RFC 7644 grammar over the stored attributes (users: `id`, `userName`, `active`, `emails.value`, `emails.primary`, `groups.value`; groups: `id`, `displayName`, `description`, `externalId`, `members.value`, `members.display`); an ignored attribute matches nothing; anything else answers 400 `invalidFilter`. A filter other than the `userName eq` or `displayName eq` lookup reads every user or group. `startIndex` below 1 is 1; `count` absent is 100, 0 or negative answers no resources, above 1000 answers 1000; ascending order of name; `totalResults` counts every match, `itemsPerPage` the resources returned. `excludedAttributes` accepts `groups` and `members`. The class stays `offset` with `x-pagination-next: link` | Choice | P22 ruling R4, P22 ruling R18 (https://github.com/weaveplatform/artifactweave/issues/2679); RFC 7644 §3.4.2; internal/kernel/page.go; docs/research/decisions/0043-api-reliability.md | SCIM-03, SCIM-04, SCIM-05 |
+| SR-13 | Lists, filters and paging | Filters: the RFC 7644 grammar over the stored attributes (users: `id`, `userName`, `active`, `externalId`, `emails.value`, `emails.primary`, `groups.value`; groups: `id`, `displayName`, `description`, `externalId`, `members.value`, `members.display`); an ignored attribute matches nothing; anything else answers 400 `invalidFilter`. A filter other than the `userName eq` or `displayName eq` lookup reads every user or group. `startIndex` below 1 is 1; `count` absent is 100, 0 or negative answers no resources, above 1000 answers 1000; ascending order of name; `totalResults` counts every match, `itemsPerPage` the resources returned. `excludedAttributes` accepts `groups` and `members`. The class stays `offset` with `x-pagination-next: link` | Choice | P22 ruling R4, P22 ruling R18 (https://github.com/weaveplatform/artifactweave/issues/2679); RFC 7644 §3.4.2; internal/kernel/page.go; docs/research/decisions/0043-api-reliability.md | SCIM-03, SCIM-04, SCIM-05 |
 | SR-14 | Group attributes | `id` and `displayName` (`Name`, exact), `members[value, display]` (`Members`; `value` a user name matched folded, `display` returned equal to it), `description` (`Description`), `externalId` (`ExternalID`), `meta.resourceType`. A member that names no stored user answers 400 `invalidValue` and nothing is stored | Vendor | https://docs.jfrog.com/administration/reference/getscimgroups.md, https://github.com/jfrog/terraform-provider-platform/blob/1dd3a35263a3c7e42fde86c0f14c55acc6b4b7f3/pkg/platform/resource_scim_group.go, internal/access/core/model/principal.go | SCIM-05, QUA-02 |
 | SR-15 | Group writes | Create: 201 with the resource, 409 `uniqueness` for an existing name. PUT: 200 with the resource; the member list is set exactly; `description` and `externalId` change only when sent; `auto_join`, `admin_privileges`, role flags and the realm never change. PATCH: 204 without a body on every success, never 200. A membership change deletes no token. DELETE: 204; the effect of `identity.Service.DeleteGroup`, grants included | Choice | owner decision 42, owner decision 45, P22 ruling R3 (https://github.com/weaveplatform/artifactweave/issues/2679); https://docs.jfrog.com/administration/reference/patchscimgroup.md; https://learn.microsoft.com/en-us/entra/identity/app-provisioning/use-scim-to-provision-users-and-groups | SCIM-05, LIFE-04 |
 | SR-16 | Discovery documents | `ServiceProviderConfig`: `patch.supported` true; `bulk.supported` false with `maxOperations` and `maxPayloadSize` 0; `filter.supported` true with `maxResults` 1000; `changePassword`, `sort` and `etag` false; one `authenticationSchemes` entry of type `oauthbearertoken`. `ResourceTypes`: `User` at `/Users` and `Group` at `/Groups`, no extension. `Schemas`: the core User and Group schema ids; `Schemas/{schemaId}` answers either and 404 for any other id | Choice | P22 ruling R2 (https://github.com/weaveplatform/artifactweave/issues/2679); RFC 7643 §5, §6, §7; https://docs.jfrog.com/administration/reference/getscimschemabyid.md | SCIM-02 |
@@ -1167,7 +1177,7 @@ These are cases, not runs: each consumer proves its own with named tests.
 ## Open facts versus decisions
 
 Nothing on this page was captured from a running Artifactory, Okta or Entra (owner
-decision 38). Each fact below would need a live capture before parity with 7.x can be
+decision 38), except where it says "captured on JFrog 7.184.0". Each fact below would need a live capture before parity with 7.x can be
 claimed on that point; until then the decision named stands. They are listed in
 [research 12](12-open-questions.md#captures-still-needed-against-a-live-artifactory).
 
@@ -1176,7 +1186,7 @@ claimed on that point; until then the decision named stands. They are listed in
 | The error body 7.x sends on each status, and whether its `status` member is a JSON number (the provider declares an integer) or a string | The RFC 7644 §3.12 body with `status` as a string | SR-04 |
 | The media type 7.x sends on `Schemas` and `Schemas/{schemaId}` | `application/json`, as the reference pages declare | SR-03 |
 | The values of 7.x's `ServiceProviderConfig`, `ResourceTypes` and `Schemas` | The documents of SR-16 | SR-16 |
-| Whether 7.x returns `externalId` or `meta` members beyond `resourceType`, and whether a group really carries `"meta": null` with a top-level `resourceType` | `meta.resourceType` only; no user `externalId` | SR-05 |
+| Whether 7.x returns `meta` members beyond `resourceType`, and whether a group really carries `"meta": null` with a top-level `resourceType` | `meta.resourceType` only | SR-05 |
 | What `active` reads on 7.x for a locked or an invited user | Owner decision 50 | SR-07 |
 | When 7.x answers 200 and when 204 to a group PATCH | 204 always | SR-15 |
 | 7.x's default and maximum `count` (its list examples show `itemsPerPage` 20) and its result order | 100 and 1000, ascending by name | SR-13 |

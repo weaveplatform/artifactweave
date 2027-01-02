@@ -52,8 +52,8 @@
 //     SR-05 to SR-13). A created user is internal, enabled and has no
 //     password, marked as pending its first sign-in (research 45, "First
 //     sign-in of a provisioned user"). A replace or a patch changes the
-//     email and the status and nothing else, the status through
-//     identity.Service.SetUserActive. No
+//     email, the externalId and the status and nothing else, the status
+//     through identity.Service.SetUserActive. No
 //     write changes an administrator, an effective administrator, admin or
 //     anonymous (SR-12); that is decided inside the write's transaction,
 //     after the caller is admitted again.

@@ -115,6 +115,8 @@ type UserPatch struct {
 	ResourcesManager *bool
 	ManageWebhook    *bool
 	PlatformAuditor  *bool
+	// ExternalID only SCIM sets.
+	ExternalID *string
 }
 
 // PutUser creates u, or replaces every field an existing user's document
@@ -159,6 +161,9 @@ func (s *Service) PutUser(ctx context.Context, u model.User, password string) (b
 			// releases a user SCIM created to every provider nor marks
 			// another one (P22 owner decisions 47 and 54).
 			next.SignInPending = old.SignInPending
+			// The document has no such field, so a replacement through it
+			// must not take the provisioning client's key away.
+			next.ExternalID = old.ExternalID
 			next.FailedLogins = old.FailedLogins
 			next.PasswordHash, next.PasswordChanged = old.PasswordHash, old.PasswordChanged
 			next.PasswordExpired = old.PasswordExpired
@@ -271,6 +276,7 @@ func (s *Service) PatchUser(ctx context.Context, name string, p UserPatch) error
 		set(&next.Roles.ResourcesManager, p.ResourcesManager)
 		set(&next.Roles.ManageWebhook, p.ManageWebhook)
 		set(&next.Roles.PlatformAuditor, p.PlatformAuditor)
+		set(&next.ExternalID, p.ExternalID)
 		if p.Groups != nil {
 			next.Groups = slices.Clone(*p.Groups)
 		}

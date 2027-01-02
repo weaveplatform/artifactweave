@@ -70,6 +70,7 @@ func TestUnitSCIMSchemas(t *testing.T) {
 	}{
 		{user, "userName", Attribute{Type: AttributeString, Required: true, Mutability: MutabilityImmutable, Returned: ReturnedAlways, Uniqueness: UniquenessServer}},
 		{user, "active", Attribute{Type: AttributeBoolean, Mutability: MutabilityReadWrite, Returned: ReturnedDefault, Uniqueness: UniquenessNone}},
+		{user, "externalId", Attribute{Type: AttributeString, CaseExact: true, Mutability: MutabilityReadWrite, Returned: ReturnedDefault, Uniqueness: UniquenessNone}},
 		{user, "emails", Attribute{Type: AttributeComplex, MultiValued: true, Mutability: MutabilityReadWrite, Returned: ReturnedDefault, Uniqueness: UniquenessNone}},
 		{user, "groups", Attribute{Type: AttributeComplex, MultiValued: true, Mutability: MutabilityReadOnly, Returned: ReturnedDefault, Uniqueness: UniquenessNone}},
 		{group, "displayName", Attribute{Type: AttributeString, Required: true, CaseExact: true, Mutability: MutabilityImmutable, Returned: ReturnedAlways, Uniqueness: UniquenessServer}},
@@ -89,8 +90,8 @@ func TestUnitSCIMSchemas(t *testing.T) {
 			t.Errorf("%s.%s = %+v, want %+v", c.schema.Name, c.name, got, c.want)
 		}
 	}
-	if n := len(user.Attributes); n != 4 {
-		t.Errorf("User has %d attributes, want the four the server stores or returns", n)
+	if n := len(user.Attributes); n != 5 {
+		t.Errorf("User has %d attributes, want the five the server stores or returns", n)
 	}
 	if n := len(group.Attributes); n != 4 {
 		t.Errorf("Group has %d attributes, want four", n)

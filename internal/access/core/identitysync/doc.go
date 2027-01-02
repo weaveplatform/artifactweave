@@ -102,7 +102,8 @@
 //   - applier_test.go: snapshot copies, updates that keep the target's
 //     bookkeeping, conflicts and override, held changes, malformed changes,
 //     project and token sync, and reconcile;
-//     TestUnitApplyKeepsClearedSignInPending.
+//     TestUnitApplyKeepsClearedSignInPending and
+//     TestUnitApplyUserExternalID.
 //   - faults_test.go: TestUnitApplierSurfacesEveryStoreFailure.
 //
 // The tests run on the composite in-memory store; the composite store suite

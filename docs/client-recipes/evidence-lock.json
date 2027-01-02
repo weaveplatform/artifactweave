@@ -8,7 +8,7 @@
   "deploy/check.sh": "5fa0317146e921d1551e63cac7111142c8f979a530be11617e7b56f1a7d19576",
   "docs/research/39-vcs-legacy.md": "a9e3360f764be13eaf0a27b97f1343108048085b19a8d2ee7a9ae5a946b86136",
   "go.mod": "0e817c824e2d6c17f6a935aee37d30f6ed4fb3b572ca7c8a2b708b09a87d2f87",
-  "internal/access/adapters/http/authn_middleware.go": "fe2d2badc32a80e82e9c9e2239ed5ef07c15f61e30a5a8d606aba13ba123623e",
+  "internal/access/adapters/http/authn_middleware.go": "d4334676a0b6fe0e78e8f0f59138aa8490b2f9aff775038acf7a6b6a80f29262",
   "internal/access/core/authn/token.go": "73d1917148fa3fe2a29ccc397572e668e83a64d29a4d476591fbcd6b4719b186",
   "internal/access/core/authn/token_test.go": "f938bc246161c84e57e91880fe75d7edfa84e1652ab48e61fa8afa04a7ad6cb2",
   "internal/artifacts/ecosystem/bazelmodules/http/bazelmodules_test.go": "0452494712fe3f7156ec69bda9c5ad825f584b09e4537b35238bbfb8e52dab1a",

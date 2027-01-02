@@ -152,6 +152,24 @@ func testUsers(t *testing.T, s port.Store) {
 	}
 	storekit.Must(t, us.Delete(ctx, "pending"))
 
+	// A SCIM client's identifier is stored as given, need not be unique, and
+	// is no name to read a user by.
+	external := user(5, "external")
+	external.ExternalID = "Ext-1"
+	storekit.Must(t, us.Create(ctx, external))
+	storekit.Same(t, "Get external", external, storekit.Get[model.User](t)(us.Get(ctx, "external")))
+	storekit.Same(t, "Create leaves the other's identifier", alice, storekit.Get[model.User](t)(us.Get(ctx, "alice")))
+	_, err = us.Get(ctx, "Ext-1")
+	storekit.WantErr(t, err, kernel.ErrNotFound)
+	twin := user(7, "twin")
+	twin.ExternalID = external.ExternalID
+	storekit.Must(t, us.Create(ctx, twin))
+	storekit.Must(t, us.Delete(ctx, "twin"))
+	external.ExternalID = ""
+	storekit.Must(t, us.Update(ctx, external))
+	storekit.Same(t, "Update clears the identifier", external, storekit.Get[model.User](t)(us.Get(ctx, "external")))
+	storekit.Must(t, us.Delete(ctx, "external"))
+
 	bad := alice
 	bad.Email, bad.Groups = "bad", []string{"nope"}
 	storekit.WantErr(t, us.Update(ctx, bad), kernel.ErrNotFound)

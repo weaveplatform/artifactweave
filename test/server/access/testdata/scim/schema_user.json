@@ -23,6 +23,17 @@
       "uniqueness": "none"
     },
     {
+      "caseExact": true,
+      "description": "Identifier the provisioning client gives the user.",
+      "multiValued": false,
+      "mutability": "readWrite",
+      "name": "externalId",
+      "required": false,
+      "returned": "default",
+      "type": "string",
+      "uniqueness": "none"
+    },
+    {
       "caseExact": false,
       "description": "Email addresses of the user; one is stored.",
       "multiValued": true,

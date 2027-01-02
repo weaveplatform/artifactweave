@@ -1186,6 +1186,10 @@ components:
                 type: string
             type: object
           type: array
+        externalId:
+          description: Optional within this object. Identifier the provisioning client gives the user. Stored and
+            returned as sent; it identifies nobody here.
+          type: string
         groups:
           description: Optional within this object. Groups the user belongs to. Ignored in a request.
           items:
@@ -4201,8 +4205,8 @@ paths:
     get:
       description: Returns one window of the users the filter matches, in username order, with the count of every match.
         An administrator or a token scoped `system:identities:r` may call it. The filter is a SCIM filter (RFC 7644
-        section 3.4.2.2) over `id`, `userName`, `active`, `emails.value`, `emails.primary` and `groups.value`; without
-        one every user is returned. `startIndex` below 1 is read as 1; `count` defaults to 100, is capped at 1000, and
+        section 3.4.2.2) over `id`, `userName`, `active`, `externalId`, `emails.value`, `emails.primary` and
+        `groups.value`; without one every user is returned. `startIndex` below 1 is read as 1; `count` defaults to 100, is capped at 1000, and
         at 0 or below returns no users and the count. `excludedAttributes=groups` leaves `groups` out of each user.
         Administrators and built-in users are listed like any other user.
       operationId: getScimUsers
@@ -4432,7 +4436,7 @@ paths:
       x-cost: ordinary
     patch:
       description: Applies the operations in order, all or none, and returns the user. An administrator or a token scoped
-        `system:identities:w` may call it. `active` and the address in `emails` can be set, with a path, with a value
+        `system:identities:w` may call it. `active`, `externalId` and the address in `emails` can be set, with a path, with a value
         path such as `emails[type eq "work"].value`, or without a path by an object of attributes; `userName` and `id`
         accept only the user's own name; an attribute the resource does not store is accepted and changes nothing.
         `active` false disables the user and `active` true enables a disabled one. An administrator, a member of a
@@ -4502,7 +4506,7 @@ paths:
       - path:username
       x-cost: expensive
     put:
-      description: Changes the user's address and status, each only when the body carries it, and returns the user. An
+      description: Changes the user's address, `externalId` and status, each only when the body carries it, and returns the user. An
         administrator or a token scoped `system:identities:w` may call it. Nothing else changes, neither the
         administrator flag nor the groups nor the password. It never creates a user, and `userName` and `id` accept only the user's own
         name. `active` false disables the user and `active` true enables a disabled one. An administrator, a member

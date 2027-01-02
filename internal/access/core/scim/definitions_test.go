@@ -23,6 +23,7 @@ func TestUnitSCIMDefinitionsOf(t *testing.T) {
 			Attributes: []Definition{
 				{Name: "userName", Type: KindString},
 				{Name: "active", Type: KindBoolean},
+				{Name: "externalId", Type: KindString, CaseExact: true},
 				{Name: "emails", Type: KindComplex, MultiValued: true, Sub: []Definition{
 					{Name: "value", Type: KindString}, {Name: "primary", Type: KindBoolean},
 				}},
@@ -87,7 +88,10 @@ func TestUnitSCIMDefinitionsOf(t *testing.T) {
 	if id, ok := defs.Find("ID"); !ok || id.Type != KindString || id.ReadOnly || id.CaseExact {
 		t.Errorf("the user id: %+v, %v", id, ok)
 	}
-	for _, name := range []string{"password", "externalId", "name", "meta", "schemas", enterpriseUser, enterpriseUser + ":manager"} {
+	if external, ok := defs.Find("externalid"); !ok || !external.CaseExact || defs.Ignores("externalId") {
+		t.Errorf("the user externalId: %+v, %v", external, ok)
+	}
+	for _, name := range []string{"password", "name", "meta", "schemas", enterpriseUser, enterpriseUser + ":manager"} {
 		if !defs.Ignores(name) {
 			t.Errorf("the user definitions do not ignore %s", name)
 		}

@@ -144,16 +144,21 @@ func TestAccSCIMUsersCreate(t *testing.T) {
 		h := scimRouter(w.rt, func(c *harness.Config) {
 			c.Logger = slog.New(slog.NewTextHandler(&log, &slog.HandlerOptions{Level: slog.LevelDebug}))
 		})
-		got := scimOK(t, h, http.MethodPost, scimUsers, bearerAuth(w.tokens["w"]), scimUserBody("Alice", "alice@example.com"), http.StatusCreated)
+		create := strings.Replace(scimUserBody("Alice", "alice@example.com"), `"password"`, `"externalId":"Ext-Alice","password"`, 1)
+		got := scimOK(t, h, http.MethodPost, scimUsers, bearerAuth(w.tokens["w"]), create, http.StatusCreated)
 		want := map[string]any{
 			"schemas": []any{"urn:ietf:params:scim:schemas:core:2.0:User"},
-			"id":      "alice", "userName": "alice", "active": true,
+			"id":      "alice", "userName": "alice", "active": true, "externalId": "Ext-Alice",
 			"emails": []any{map[string]any{"value": "alice@example.com", "primary": true}},
 			"groups": []any{map[string]any{"value": "everyone"}, map[string]any{"value": "readers"}},
 			"meta":   map[string]any{"resourceType": "User"},
 		}
 		if !reflect.DeepEqual(got, want) {
 			t.Errorf("created\n got %v\nwant %v", got, want)
+		}
+
+		if again := scimOK(t, w.h, http.MethodGet, scimUsers+"/alice", bearerAuth(w.tokens["r"]), "", http.StatusOK); !reflect.DeepEqual(again, want) {
+			t.Errorf("read back\n got %v\nwant %v", again, want)
 		}
 
 		view := decodeObject(t, ldapCall(t, w.h, http.MethodGet, "/access/api/v2/users/alice", w.admin, "", http.StatusOK))
@@ -165,8 +170,13 @@ func TestAccSCIMUsersCreate(t *testing.T) {
 				t.Errorf("Access view %s = %v, want %v", field, view[field], value)
 			}
 		}
-		if rec := do(t, w.h, http.MethodGet, "/access/api/v2/users/alice", basic("alice", sent), ""); rec.Code != http.StatusUnauthorized {
-			t.Errorf("Basic with the sent password: %d, want 401", rec.Code)
+		// The password the body carried signs nobody in, under the user's name or
+		// under the externalId. Each name logs in once: more failures would
+		// suspend it, which answers 403.
+		for _, creds := range [][2]string{{"alice", sent}, {"Ext-Alice", sent}} {
+			if rec := do(t, w.h, http.MethodGet, "/access/api/v2/users/alice", basic(creds[0], creds[1]), ""); rec.Code != http.StatusUnauthorized {
+				t.Errorf("Basic %s with what the create sent: %d, want 401", creds[0], rec.Code)
+			}
 		}
 		if u := w.stored(t, "alice"); len(u.PasswordHash) != 0 || u.Admin || !u.InternalPasswordDisabled {
 			t.Errorf("stored user: hash of %d bytes, admin %v, internal password disabled %v", len(u.PasswordHash), u.Admin, u.InternalPasswordDisabled)
@@ -299,6 +309,9 @@ func TestAccSCIMUsersReadAndList(t *testing.T) {
 			if i == 1 {
 				u.Groups = []string{"devs"}
 			}
+			if i == 9 || i == 12 {
+				u.ExternalID = fmt.Sprintf("Ext-%02d", i)
+			}
 			w.seedUser(t, u)
 			all = append(all, u.Name)
 		}
@@ -350,6 +363,10 @@ func TestAccSCIMUsersReadAndList(t *testing.T) {
 			{"equality", `filter=userName%20eq%20%22u07%22`, 1, 1, 1, []string{"u07"}, false},
 			{"equality in another case", `filter=userName%20eq%20%22U07%22`, 1, 1, 1, []string{"u07"}, false},
 			{"equality on a name nobody has", `filter=userName%20eq%20%22nobody%22`, 0, 1, 0, []string{}, false},
+			{"externalId", `filter=externalId%20eq%20%22Ext-09%22`, 1, 1, 1, []string{"u09"}, false},
+			{"externalId in another case", `filter=externalId%20eq%20%22ext-09%22`, 0, 1, 0, []string{}, false},
+			{"externalId nobody has", `filter=externalId%20eq%20%22u09%22`, 0, 1, 0, []string{}, false},
+			{"any externalId", `filter=externalId%20pr`, 2, 1, 2, []string{"u09", "u12"}, false},
 			{"startIndex 0", seeded + "&startIndex=0", 25, 1, 25, all, false},
 			{"startIndex 1", seeded + "&startIndex=1", 25, 1, 25, all, false},
 			{"startIndex beyond the end", seeded + "&startIndex=26", 25, 26, 0, []string{}, false},
@@ -499,6 +516,10 @@ func TestAccSCIMUsersPatch(t *testing.T) {
 				accesstest.User{Status: "enabled", Email: "work@example.com"},
 			},
 			{
+				"the externalId, which JFrog 7.184.0 refuses here", `{"op":"replace","path":"externalId","value":"Ext-2"}`,
+				accesstest.User{Status: "enabled", ExternalID: "Ext-2"},
+			},
+			{
 				"two operations", `{"op":"add","path":"emails","value":[{"value":"two@example.com","type":"work"}]},{"op":"replace","path":"active","value":false}`,
 				accesstest.User{Status: accesstest.UserDisabled, Email: "two@example.com"},
 			},
@@ -511,8 +532,9 @@ func TestAccSCIMUsersPatch(t *testing.T) {
 				}
 				got := scimOK(t, w.h, http.MethodPatch, scimUsers+"/"+name, write, patch(c.ops), http.StatusOK)
 				u := w.stored(t, name)
-				if u.Status != c.status.Status || u.Email != c.status.Email {
-					t.Errorf("stored %s, %s; want %s, %s", u.Status, u.Email, c.status.Status, c.status.Email)
+				if u.Status != c.status.Status || u.Email != c.status.Email || u.ExternalID != c.status.ExternalID {
+					t.Errorf("stored %s, %s, %q; want %s, %s, %q",
+						u.Status, u.Email, u.ExternalID, c.status.Status, c.status.Email, c.status.ExternalID)
 				}
 				if got["id"] != name || got["active"] != (c.status.Status != accesstest.UserDisabled) ||
 					!reflect.DeepEqual(got["emails"], []any{map[string]any{"value": c.status.Email, "primary": true}}) {

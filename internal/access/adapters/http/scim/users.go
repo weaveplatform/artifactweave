@@ -215,7 +215,7 @@ func userContract(body *accessgen.ScimUser) accessapi.SCIMUser {
 	if body == nil {
 		return accessapi.SCIMUser{}
 	}
-	u := accessapi.SCIMUser{ID: body.Id, UserName: body.UserName, Active: body.Active}
+	u := accessapi.SCIMUser{ID: body.Id, UserName: body.UserName, Active: body.Active, ExternalID: body.ExternalId}
 	if body.Emails != nil {
 		emails := make([]accessapi.SCIMEmail, 0, len(*body.Emails))
 		for _, e := range *body.Emails {
@@ -236,7 +236,9 @@ func userContract(body *accessgen.ScimUser) accessapi.SCIMUser {
 
 // userWire is a user as the response carries it.
 func userWire(u accessapi.SCIMUser) accessgen.ScimUser {
-	out := accessgen.ScimUser{Schemas: &[]string{schemaUser}, Id: u.ID, UserName: u.UserName, Active: u.Active}
+	out := accessgen.ScimUser{
+		Schemas: &[]string{schemaUser}, Id: u.ID, UserName: u.UserName, Active: u.Active, ExternalId: u.ExternalID,
+	}
 	alloc(&out.Meta).ResourceType = ptr("User")
 	if u.Emails != nil {
 		emails := allocList(&out.Emails, len(*u.Emails))

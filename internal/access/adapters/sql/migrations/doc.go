@@ -65,6 +65,8 @@
 // category and its two times.
 // P24 STG-02 (#2837) adds 0017_lifecycles.sql: the promote stages of each
 // project's lifecycle, and which lifecycles were ever set.
+// P19 (#2880) adds 0018_user_external_id.sql: the identifier a SCIM client
+// gives a user.
 //
 // # Testing
 //

@@ -214,3 +214,47 @@ func TestAccSignInPendingUpgrade(t *testing.T) {
 			}
 		}, sqltest.WithPostgres())
 }
+
+// TestAccUserExternalIDUpgrade checks that 0018_user_external_id leaves every
+// user stored before it without an identifier and otherwise as it was, that
+// the upgraded store keeps one, and that the migration rolls back.
+func TestAccUserExternalIDUpgrade(t *testing.T) {
+	sqltest.RunModule(t, []dialect.Module{accessThrough(t, 17)}, func(db *dialect.Store) *dialect.Store { return db },
+		func(t *testing.T, newDB func(*testing.T) *dialect.Store) {
+			db, ctx := newDB(t), t.Context()
+			// Written through the old columns: Users().Create names the one
+			// this version does not have yet.
+			sqltest.Exec(t, db.DB(), "INSERT INTO users (name, email, sign_in_pending) VALUES ('before', 'before@example.com', TRUE)")
+			const read = "SELECT external_id FROM users"
+			if _, err := db.DB().ExecContext(ctx, read); err == nil {
+				t.Fatal("the column exists before its migration: the test starts too late")
+			}
+			_, err := dialect.Migrate(ctx, db.DB(), db.Dialect(), []dialect.Module{accsql.Module}, "access")
+			storekit.Must(t, err)
+			storekit.Must(t, accsql.Module.AfterMigrate(ctx, db))
+			us := accsql.New(db).Users()
+			before := storekit.Get[model.User](t)(us.Get(ctx, "before"))
+			if before.ExternalID != "" || before.Email != "before@example.com" || !before.SignInPending {
+				t.Fatalf("after the upgrade = %+v", before)
+			}
+			before.ExternalID = "ext-1"
+			storekit.Must(t, us.Update(ctx, before))
+			storekit.Must(t, us.Create(ctx, model.User{Name: "after", ExternalID: "ext-1"}))
+			for _, name := range []string{"before", "after"} {
+				if got := storekit.Get[model.User](t)(us.Get(ctx, name)); got.ExternalID != "ext-1" {
+					t.Fatalf("%s reads %q", name, got.ExternalID)
+				}
+			}
+			// Down removes exactly the column, and up restores it empty.
+			_, err = dialect.Rollback(ctx, db.DB(), db.Dialect(), []dialect.Module{accsql.Module}, "access", 17)
+			storekit.Must(t, err)
+			if _, err := db.DB().ExecContext(ctx, read); err == nil {
+				t.Fatal("the down migration kept the column")
+			}
+			_, err = dialect.Migrate(ctx, db.DB(), db.Dialect(), []dialect.Module{accsql.Module}, "access")
+			storekit.Must(t, err)
+			if got := storekit.Get[model.User](t)(us.Get(ctx, "before")); got.ExternalID != "" || got.Email != "before@example.com" {
+				t.Fatalf("after down and up = %+v", got)
+			}
+		}, sqltest.WithPostgres())
+}

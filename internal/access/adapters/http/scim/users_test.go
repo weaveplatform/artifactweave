@@ -157,14 +157,14 @@ func TestUnitSCIMUsersErrors(t *testing.T) {
 func TestUnitSCIMUsersMapping(t *testing.T) {
 	ctx := context.Background()
 	stored := accessapi.SCIMUser{
-		ID: ptr("eve"), UserName: ptr("eve"), Active: ptr(true),
+		ID: ptr("eve"), UserName: ptr("eve"), Active: ptr(true), ExternalID: ptr("ext-1"),
 		Emails: &[]accessapi.SCIMEmail{{Value: "eve@example.com", Primary: true}}, Groups: []string{"readers"},
 	}
 	c := &contract{users: userCalls{user: stored}}
 	a := New(Deps{API: accessapi.API{SCIM: c}})
 
 	body := accessgen.ScimUser{
-		Id: ptr("Eve"), UserName: ptr("Eve"), Active: ptr(false),
+		Id: ptr("Eve"), UserName: ptr("Eve"), Active: ptr(false), ExternalId: ptr("ext-2"),
 		AdditionalProperties: map[string]any{"password": "s3cret-value", "name": map[string]any{"givenName": "Eve"}},
 	}
 	emails := allocList(&body.Emails, 3)
@@ -174,7 +174,7 @@ func TestUnitSCIMUsersMapping(t *testing.T) {
 	groups := allocList(&body.Groups, 1)
 	groups[0].Value = ptr("admins")
 	want := accessapi.SCIMUser{
-		ID: ptr("Eve"), UserName: ptr("Eve"), Active: ptr(false),
+		ID: ptr("Eve"), UserName: ptr("Eve"), Active: ptr(false), ExternalID: ptr("ext-2"),
 		Emails: &[]accessapi.SCIMEmail{{Value: "w@example.com", Type: "work", Primary: true}, {Value: "h@example.com"}, {}},
 	}
 	created, err := a.CreateScimUser(ctx, accessgen.CreateScimUserRequestObject{Body: &body})
@@ -193,14 +193,14 @@ func TestUnitSCIMUsersMapping(t *testing.T) {
 	if got := accessgen.ScimUser(replaced.(accessgen.UpdateScimUser200ApplicationScimPlusJSONResponse)); !reflect.DeepEqual(got, wire) {
 		t.Errorf("replace answered %+v", got)
 	}
-	if *wire.Id != "eve" || *wire.UserName != "eve" || !*wire.Active || !reflect.DeepEqual(*wire.Schemas, []string{schemaUser}) ||
+	if *wire.Id != "eve" || *wire.UserName != "eve" || !*wire.Active || *wire.ExternalId != "ext-1" || !reflect.DeepEqual(*wire.Schemas, []string{schemaUser}) ||
 		*wire.Meta.ResourceType != "User" || len(*wire.Emails) != 1 || *(*wire.Emails)[0].Value != "eve@example.com" ||
 		!*(*wire.Emails)[0].Primary || (*wire.Emails)[0].Type != nil || len(*wire.Groups) != 1 || *(*wire.Groups)[0].Value != "readers" ||
 		wire.AdditionalProperties != nil {
 		t.Errorf("the wire user: %+v", wire)
 	}
-	// A user without an address or a group carries neither member.
-	if bare := userWire(accessapi.SCIMUser{ID: ptr("x")}); bare.Emails != nil || bare.Groups != nil {
+	// A user without an address, an externalId or a group carries none of them.
+	if bare := userWire(accessapi.SCIMUser{ID: ptr("x")}); bare.Emails != nil || bare.ExternalId != nil || bare.Groups != nil {
 		t.Errorf("a bare user: %+v", bare)
 	}
 

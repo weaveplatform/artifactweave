@@ -132,6 +132,8 @@
 // P24 STG-01 (#2836) adds an environment's category and times (migration
 // 0016). P24 STG-02 (#2837) adds lifecycles and lifecycle_stages (migration
 // 0017, lifecycles.go).
+// P19 (#2880) adds users.external_id (migration 0018), empty for every user
+// stored before it.
 //
 // # Testing
 //
@@ -154,7 +156,8 @@
 //     fills missing search names, and a second run changes nothing) and
 //     TestAccSignInPendingUpgrade (users stored before migration 0015 are
 //     not pending, the column round-trips, and the migration rolls back,
-//     on SQLite and on PostgreSQL).
+//     on SQLite and on PostgreSQL) and TestAccUserExternalIDUpgrade (the
+//     same of migration 0018, whose users have no identifier).
 //   - stage_upgrade_test.go: TestAccStageCategoryUpgrade (environments
 //     stored before migration 0016 are promote stages with unknown times,
 //     and the migration rolls back, on SQLite and on PostgreSQL).

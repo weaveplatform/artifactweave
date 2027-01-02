@@ -283,14 +283,15 @@ operations answer 501 until their tickets land.
   with a `scimType` where the RFC defines one.
 - **Identity (SR-05):** a resource's `id` is its name, the folded user name or the exact
   group name. Neither can be renamed: a PUT or PATCH naming another answers 400
-  `mutability`. A user has no `externalId`; a group's is stored.
-- **Users (SR-06 to SR-11):** SCIM stores the user name, one email and `active`, and
-  ignores every other attribute; a password is never stored. A create without an email
+  `mutability`. The `externalId` of a user and of a group is stored, returned and
+  filtered (a user's as captured on JFrog 7.184.0), and identifies nobody here.
+- **Users (SR-06 to SR-11):** SCIM stores the user name, one email, the `externalId` and
+  `active`, and ignores every other attribute; a password is never stored. A create without an email
   stores a user who has none, as captured on JFrog 7.184.0; only SCIM may create one. `active` is false only for a
   disabled user, and setting it true never unlocks a locked one. A created user is
   `internal`, has no password and `internal_password_disabled` on, and joins the auto-join
-  groups; an existing name in any letter case answers 409. A PUT changes the email and the
-  status only and never creates. A PATCH takes the forms Okta and Entra send. A DELETE
+  groups; an existing name in any letter case answers 409. A PUT changes the email, the
+  `externalId` and the status only and never creates. A PATCH takes the forms Okta and Entra send. A DELETE
   does what `identity.Service.DeleteUser` does.
 - **Protected principals (SR-12):** SCIM reads every user and writes no administrator,
   direct or through a group, nor the built-in `admin` and `anonymous`; it refuses every

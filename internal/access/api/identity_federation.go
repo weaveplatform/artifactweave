@@ -148,6 +148,9 @@ type FederatedUser struct {
 	// it for a user it creates and never sets it on a user whose mark it
 	// has cleared; each instance applies its own scim.sign_in_provider.
 	SignInPending bool `json:"sign_in_pending,omitempty"`
+	// ExternalID is the identifier a SCIM client gave the user, as a
+	// group's is.
+	ExternalID string `json:"external_id,omitempty"`
 }
 
 // FederatedGroup is a group without its members, which travel with each

@@ -607,6 +607,28 @@ func TestUnitApplierKeepsLocalMFA(t *testing.T) {
 	}
 }
 
+// TestUnitApplyUserExternalID: a user's SCIM identifier travels with the user
+// and is taken as sent, and so is a user who has no email.
+func TestUnitApplyUserExternalID(t *testing.T) {
+	ctx := context.Background()
+	src, dst := inmem.New(), inmem.New()
+	u := model.User{Name: "bob", Status: model.UserEnabled, Realm: model.RealmInternal, InternalPasswordDisabled: true, ExternalID: "ext-1"}
+	must(t, src.Users().Create(ctx, u))
+	for _, want := range []string{"ext-1", "ext-2", ""} {
+		u.ExternalID = want
+		must(t, src.Users().Update(ctx, u))
+		c, federable, err := identitysync.State(ctx, src, port.IdentityRef{Entity: api.IdentityUsers, Key: "bob"})
+		must(t, err)
+		if !federable || c.Payload.User.ExternalID != want {
+			t.Fatalf("sent with %q, want %q", c.Payload.User.ExternalID, want)
+		}
+		must(t, identitysync.Applier{Store: dst}.Apply(ctx, api.IdentityApply{Origin: peer, Change: c}))
+		if got, err := dst.Users().Get(ctx, "bob"); err != nil || got.ExternalID != want || got.Email != "" {
+			t.Fatalf("applied %+v, %v; want externalId %q and no email", got, err, want)
+		}
+	}
+}
+
 // TestUnitApplyKeepsClearedSignInPending: the sign-in mark travels with the
 // user (P22 owner decision 55). A receiver stores it for a user it creates,
 // takes a clearing from the source, and never sets a cleared mark again,

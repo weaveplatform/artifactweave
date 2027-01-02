@@ -267,8 +267,8 @@ func asJSON(v any) string {
 }
 
 // TestUnitSCIMUsersCreate: a create stores the user research 45 SR-08
-// describes and nothing the body carries besides the name, one address and
-// active: no password, no group, no administrator flag. The address is the
+// describes and nothing the body carries besides the name, one address, the
+// externalId and active: no password, no group, no administrator flag. The address is the
 // work one, else the primary, else the first (SR-06).
 func TestUnitSCIMUsersCreate(t *testing.T) {
 	w := newWorld(t)
@@ -283,13 +283,13 @@ func TestUnitSCIMUsersCreate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := `{"active":true,"emails":[{"primary":true,"value":"Work@example.com"}],"groups":[{"value":"joiners"}],"id":"alice",` +
+	want := `{"active":true,"emails":[{"primary":true,"value":"Work@example.com"}],"externalId":"00u1","groups":[{"value":"joiners"}],"id":"alice",` +
 		`"meta":{"resourceType":"User"},"schemas":["urn:ietf:params:scim:schemas:core:2.0:User"],"userName":"alice"}`
 	if asJSON(got) != want {
 		t.Errorf("created\n got %s\nwant %s", asJSON(got), want)
 	}
 	u := w.stored(t, "alice")
-	if u.Email != "Work@example.com" || len(u.PasswordHash) != 0 || !u.InternalPasswordDisabled || u.Admin ||
+	if u.Email != "Work@example.com" || u.ExternalID != "00u1" || len(u.PasswordHash) != 0 || !u.InternalPasswordDisabled || u.Admin ||
 		u.Realm != model.RealmInternal || u.Status != model.UserEnabled || !slices.Equal(u.Groups, []string{"joiners"}) ||
 		u.Roles != (model.RoleFlags{}) {
 		t.Errorf("stored %+v", u)
@@ -365,17 +365,19 @@ func TestUnitSCIMUsersCreate(t *testing.T) {
 	})
 	t.Run("refused with invalidValue, nothing stored", func(t *testing.T) {
 		for name, src := range map[string]string{
-			"no userName":                `{"emails":[{"value":"a@x"}]}`,
-			"an empty userName":          `{"userName":"","emails":[{"value":"a@x"}]}`,
-			"a userName of another type": `{"userName":7,"emails":[{"value":"a@x"}]}`,
-			"an id of another type":      `{"userName":"n1","id":7,"emails":[{"value":"a@x"}]}`,
-			"an active of another type":  `{"userName":"n1","active":"yes","emails":[{"value":"a@x"}]}`,
-			"an empty address":           `{"userName":"n1","emails":[{"value":"  ","type":"work"},{"value":"a@x"}]}`,
-			"an element without a value": `{"userName":"n1","emails":[{"type":"work"}]}`,
-			"emails that is not a list":  `{"userName":"n1","emails":"a@x"}`,
-			"an element not an object":   `{"userName":"n1","emails":["a@x"]}`,
-			"a value of another type":    `{"userName":"n1","emails":[{"value":7}]}`,
-			"a name with a slash":        `{"userName":"n/1","emails":[{"value":"a@x"}]}`,
+			"no userName":                   `{"emails":[{"value":"a@x"}]}`,
+			"an empty userName":             `{"userName":"","emails":[{"value":"a@x"}]}`,
+			"a userName of another type":    `{"userName":7,"emails":[{"value":"a@x"}]}`,
+			"an id of another type":         `{"userName":"n1","id":7,"emails":[{"value":"a@x"}]}`,
+			"an externalId with a NUL":      `{"userName":"n1","externalId":"a\u0000b"}`,
+			"an externalId of another type": `{"userName":"n1","externalId":7,"emails":[{"value":"a@x"}]}`,
+			"an active of another type":     `{"userName":"n1","active":"yes","emails":[{"value":"a@x"}]}`,
+			"an empty address":              `{"userName":"n1","emails":[{"value":"  ","type":"work"},{"value":"a@x"}]}`,
+			"an element without a value":    `{"userName":"n1","emails":[{"type":"work"}]}`,
+			"emails that is not a list":     `{"userName":"n1","emails":"a@x"}`,
+			"an element not an object":      `{"userName":"n1","emails":["a@x"]}`,
+			"a value of another type":       `{"userName":"n1","emails":[{"value":7}]}`,
+			"a name with a slash":           `{"userName":"n/1","emails":[{"value":"a@x"}]}`,
 		} {
 			_, err := w.users.Create(w.ctx, body(t, src))
 			wantRefusal(t, name, err, http.StatusBadRequest, TypeInvalidValue)
@@ -471,7 +473,7 @@ func TestUnitSCIMUsersGetAndList(t *testing.T) {
 			[]string{"alice", "bob", "carol"},
 			3, 1,
 		},
-		{"an ignored attribute matches nothing", ListRequest{Filter: `externalId pr or name.givenName pr`}, []string{}, 0, 1},
+		{"an ignored attribute matches nothing", ListRequest{Filter: `displayName pr or name.givenName pr`}, []string{}, 0, 1},
 		{"startIndex 0", ListRequest{StartIndex: n(0), Count: n(2)}, []string{"admin", "alice"}, 7, 1},
 		{"a middle window", ListRequest{StartIndex: n(3), Count: n(3)}, []string{"anonymous", "bob", "carol"}, 7, 3},
 		{"the last window", ListRequest{StartIndex: n(6), Count: n(5)}, []string{"root", "viagroup"}, 7, 6},
@@ -499,6 +501,82 @@ func TestUnitSCIMUsersGetAndList(t *testing.T) {
 	for _, filter := range []string{`userName eq`, `shoeSize eq 9`, `userName gt 7`, strings.Repeat("a", MaxFilterLength+1)} {
 		_, err := w.users.List(w.ctx, ListRequest{Filter: filter})
 		wantRefusal(t, "filter", err, http.StatusBadRequest, TypeInvalidFilter)
+	}
+}
+
+// TestUnitSCIMUsersExternalID: a user's externalId is stored, returned,
+// found by a filter with regard to case, and changed or removed like a
+// group's (captured on JFrog 7.184.0, whose PATCH refuses it). Two users may
+// have the same one, and it names nobody: a read by it finds no user.
+func TestUnitSCIMUsersExternalID(t *testing.T) {
+	w := newWorld(t)
+	w.seed(t, "without")
+	plain := w.stored(t, "without")
+	for _, name := range []string{"ada", "bob"} {
+		got, err := w.users.Create(w.ctx, body(t, `{"userName":"`+name+`","externalId":"Ext-1"}`))
+		if err != nil || got["externalId"] != "Ext-1" || w.stored(t, name).ExternalID != "Ext-1" {
+			t.Fatalf("created %s, %v", asJSON(got), err)
+		}
+	}
+	find := func(filter string) []string {
+		t.Helper()
+		res, err := w.users.List(w.ctx, ListRequest{Filter: filter})
+		if err != nil {
+			t.Fatalf("%s: %v", filter, err)
+		}
+		names := []string{}
+		for _, r := range res.Resources {
+			names = append(names, r["id"].(string)) //nolint:forcetypeassert // a user resource
+		}
+		return names
+	}
+	for filter, want := range map[string][]string{
+		`externalId eq "Ext-1"`:                       {"ada", "bob"},
+		`EXTERNALID eq "Ext-1" and userName eq "bob"`: {"bob"},
+		`externalId eq "ext-1"`:                       {},
+		`externalId pr`:                               {"ada", "bob"},
+	} {
+		if got := find(filter); !slices.Equal(got, want) {
+			t.Errorf("%s finds %v, want %v", filter, got, want)
+		}
+	}
+	if _, err := w.users.Get(w.ctx, "Ext-1", nil); !errors.Is(err, kernel.ErrNotFound) {
+		t.Errorf("a read by the externalId: %v", err)
+	}
+	put := func(src string) func() (Resource, error) {
+		return func() (Resource, error) { return w.users.Replace(w.ctx, "ada", body(t, src)) }
+	}
+	patch := func(src string) func() (Resource, error) {
+		return func() (Resource, error) { return w.users.Patch(w.ctx, "ada", ops(t, src)) }
+	}
+	for _, c := range []struct {
+		name   string
+		do     func() (Resource, error)
+		want   string
+		writes int
+	}{
+		{"a PUT without it", put(`{"active":true}`), "Ext-1", 0},
+		{"a PUT of the same", put(`{"externalId":"Ext-1"}`), "Ext-1", 0},
+		{"a PUT of another, with an address, in one write", put(`{"externalId":"ext-1","emails":[{"value":"ada@x"}]}`), "ext-1", 1},
+		{"a PATCH of another attribute", patch(`[{"op":"replace","path":"active","value":true}]`), "ext-1", 0},
+		{"a PATCH with a path", patch(`[{"op":"replace","path":"externalId","value":"e-2"}]`), "e-2", 1},
+		{"a pathless PATCH", patch(`[{"op":"add","value":{"externalId":"e-3"}}]`), "e-3", 1},
+		{"a PATCH that removes it", patch(`[{"op":"remove","path":"externalId"}]`), "", 1},
+	} {
+		w.db.updates = 0
+		got, err := c.do()
+		returned, _ := got["externalId"].(string)
+		if _, has := got["externalId"]; err != nil || returned != c.want || has != (c.want != "") ||
+			w.stored(t, "ada").ExternalID != c.want || w.db.updates != c.writes {
+			t.Errorf("%s: answered %s, %v; stored %q after %d writes; want %q after %d",
+				c.name, asJSON(got), err, w.stored(t, "ada").ExternalID, w.db.updates, c.want, c.writes)
+		}
+	}
+	if u := w.stored(t, "bob"); u.ExternalID != "Ext-1" {
+		t.Errorf("bob's externalId became %q", u.ExternalID)
+	}
+	if got, err := w.users.Get(w.ctx, "without", nil); err != nil || got["externalId"] != nil || !reflect.DeepEqual(w.stored(t, "without"), plain) {
+		t.Errorf("a user without one: %s, %v", asJSON(got), err)
 	}
 }
 
@@ -659,7 +737,7 @@ func TestUnitSCIMUsersPatch(t *testing.T) {
 		{"the email by a replace of emails", `[{"op":"replace","path":"emails","value":[{"value":"list@example.com","primary":true}]}]`, "list@example.com", true, 1},
 		{"the email pathless with a path as its key", `[{"op":"replace","value":{"emails[type eq \"work\"].value":"key@example.com","active":false}}]`, "key@example.com", false, 2},
 		{"userName and id with the same name", `[{"op":"replace","value":{"userName":"ALICE","id":"Alice","active":true}}]`, "key@example.com", true, 1},
-		{"ignored attributes", `[{"op":"replace","path":"name.givenName","value":"A"},{"op":"add","path":"` + enterpriseUser + `:manager","value":{"value":"x"}},{"op":"replace","value":{"displayName":"A","externalId":"1","password":"p","meta":{"x":1}}}]`, "key@example.com", true, 0},
+		{"ignored attributes", `[{"op":"replace","path":"name.givenName","value":"A"},{"op":"add","path":"` + enterpriseUser + `:manager","value":{"value":"x"}},{"op":"replace","value":{"displayName":"A","password":"p","meta":{"x":1}}}]`, "key@example.com", true, 0},
 		{"no operations", `[]`, "key@example.com", true, 0},
 		{"a remove that matches nothing", `[{"op":"remove","path":"emails[type eq \"home\"]"}]`, "key@example.com", true, 0},
 	} {

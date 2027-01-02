@@ -144,7 +144,7 @@ func userOf(u model.User) api.FederatedUser {
 		DisableUIAccess: u.DisableUIAccess, Realm: u.Realm, Status: string(u.Status),
 		Groups: slices.Sorted(slices.Values(u.Groups)), Roles: flagsOf(u.Roles), Created: utc(u.Created),
 		PasswordChanged: utc(u.PasswordChanged), PasswordExpired: u.PasswordExpired,
-		SignInPending: u.SignInPending,
+		SignInPending: u.SignInPending, ExternalID: u.ExternalID,
 	}
 }
 
@@ -171,7 +171,7 @@ func userFrom(u api.FederatedUser, have model.User) model.User {
 		Groups: slices.Clone(u.Groups), Roles: flagsFrom(u.Roles), Created: u.Created,
 		PasswordChanged: u.PasswordChanged, PasswordExpired: u.PasswordExpired,
 		LastLoggedIn: have.LastLoggedIn, FailedLogins: have.FailedLogins,
-		SignInPending: pending,
+		SignInPending: pending, ExternalID: u.ExternalID,
 	}
 	if u.PasswordHash != "" {
 		out.PasswordHash = []byte(u.PasswordHash)
