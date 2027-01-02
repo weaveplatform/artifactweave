@@ -31,11 +31,11 @@ var (
 )
 
 // DefaultGlobalEnvironmentLimit is how many global environments may exist,
-// DEV and PROD among them, when nothing else is configured: Access's
-// environments.global-limit (supported Access configurations;
-// createglobalenvironment, "By default, Artifactory supports up to 10
-// global environments").
-const DefaultGlobalEnvironmentLimit = 10
+// DEV and PROD among them, when nothing else is configured, as counted on
+// JFrog 7.184.0. Two pages of its documentation still say 10
+// (environments.global-limit in the supported Access configurations, and
+// createglobalenvironment).
+const DefaultGlobalEnvironmentLimit = 30
 
 // Store is what the roles service reads and writes: the access module's
 // stores, the project store among them, which holds the stored global roles

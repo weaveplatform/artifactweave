@@ -85,11 +85,18 @@ func TestUnitProjectEnvironmentRejectsCollisionPrefixAndLimit(t *testing.T) {
 	if _, err := s.CreateEnvironment(ctx, "alpha", "ALPHA-COLLISION"); !errors.Is(err, project.ErrConflict) {
 		t.Fatalf("global environment collision: %v", err)
 	}
-	for n := range project.DefaultEnvironmentLimit {
+	// Global environments do not count: with these a project still has 30 of
+	// its own, the limit of JFrog 7.184.0, written here and not read from the
+	// constant.
+	for n := range 5 {
+		must(t, db.Projects().CreateEnvironment(ctx, model.Environment{Name: fmt.Sprintf("GLOBAL%d", n)}))
+	}
+	for n := range 30 {
 		_, err := s.CreateEnvironment(ctx, "alpha", fmt.Sprintf("alpha-e%d", n))
 		must(t, err)
 	}
-	if _, err := s.CreateEnvironment(ctx, "alpha", "alpha-eleventh"); !errors.Is(err, project.ErrInvalid) {
+	if _, err := s.CreateEnvironment(ctx, "alpha", "alpha-over"); !errors.Is(err, project.ErrInvalid) ||
+		err.Error() != "at most 30 project environments may exist: invalid" {
 		t.Fatalf("project environment limit: %v", err)
 	}
 	if _, err := s.RenameEnvironment(ctx, "alpha", "alpha-e0", "alpha-e1"); !errors.Is(err, project.ErrConflict) {

@@ -136,6 +136,11 @@ issue #77, `internal/access/core/roles`):
 ## Rationale
 
 Projects are how multi-team Artifactory instances are organised and what the Terraform
+- **Limits:** 30 global environments, `DEV` and `PROD` among them, and 30 of its own in each
+  project, which the global ones do not count towards. Both were counted on JFrog 7.184.0,
+  where the next one is 400, though its API page still says 10
+  ([#2879](https://github.com/weaveplatform/artifactweave/issues/2879)).
+  `environments.global_limit` changes the first. The text of the refusal is artifactweave's.
 modules in those organisations already declare; without them the `jfrog/project`
 provider is unusable and the `projectKey` fields on repositories mean nothing.
 

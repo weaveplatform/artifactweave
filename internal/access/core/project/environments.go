@@ -13,9 +13,10 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 )
 
-// DefaultEnvironmentLimit is the documented default number of project-defined
-// environments; global environments are not part of this project's quota.
-const DefaultEnvironmentLimit = 10
+// DefaultEnvironmentLimit is how many environments a project may define, as
+// counted on JFrog 7.184.0; global environments, DEV and PROD among them, are
+// not part of this project's quota.
+const DefaultEnvironmentLimit = 30
 
 // Environments lists only the environments defined by key, in stored order.
 func (s Service) Environments(ctx context.Context, key string) ([]model.Environment, error) {
