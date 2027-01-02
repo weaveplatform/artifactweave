@@ -85,7 +85,8 @@ may run it.
     all of them, under one bound of a minute. Once the queue stops they have ten seconds, which begin
     after the run in progress, if there is one, has been recorded.
   - A failure's text is stored with each NUL and invalid UTF-8 sequence replaced, since
-    PostgreSQL refuses them and the failure could then never be recorded.
+    PostgreSQL refuses them and the failure could then never be recorded. Other modules'
+    error texts follow the same rule (decision [0004](0004-storage-sql-metadata-and-blobs.md)).
   - The wait before a failed item's next run counts from the end of the run, not from the
     attempt that recorded it.
   - A repeat first checks that the item is the one the run leased, by its generation and the

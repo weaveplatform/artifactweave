@@ -609,7 +609,7 @@ func (w workerStore) AddExecution(ctx context.Context, e model.WorkerExecution) 
 			payload,
 			dialect.EntBytes(e.Result),
 			dialect.EntBytes(e.Logs),
-			e.Error,
+			kernel.StoredErrorText(e.Error),
 			e.TraceID,
 			e.TriggeredBy,
 			e.TestRun,

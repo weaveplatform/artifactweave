@@ -923,6 +923,13 @@ func testHeldIdentityChanges(t *testing.T, s port.Store) {
 	storekit.Must(t, ps.ReleaseIdentityChange(ctx, peerID(1), "groups", "missing"))
 	storekit.Same(t, "after replace and release", held[1:2],
 		storekit.Get[[]model.HeldIdentityChange](t)(ps.HeldIdentityChanges(ctx, peerID(1))))
+
+	// PostgreSQL refuses the text as it is, and the record with it (#2898).
+	held[1].Message = storekit.ErrorText
+	storekit.Must(t, ps.HoldIdentityChange(ctx, held[1]))
+	held[1].Message = storekit.StoredErrorText
+	storekit.Same(t, "the stored message", held[1:2],
+		storekit.Get[[]model.HeldIdentityChange](t)(ps.HeldIdentityChanges(ctx, peerID(1))))
 }
 
 func testPlatformFederations(t *testing.T, s port.Store) {
