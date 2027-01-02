@@ -668,9 +668,10 @@ func (h handler) remoteRelease(
 // missingRecord reports whether err is the upstream's 404 for a record,
 // which the source boundary reports as kernel.ErrNotFound and a remote
 // source answers as a 404, rather than the download policy's refusal, whose
-// 404 is the remote's own answer and says nothing of the upstream.
+// 404 is the remote's own answer and says nothing of the upstream. Nor does
+// the refusal to fill the cache.
 func missingRecord(err error) bool {
-	if pkgroute.IsRefusal(err) {
+	if pkgroute.IsRefusal(err) || pkgroute.IsFillRefusal(err) {
 		return false
 	}
 	var failure *apierror.Error

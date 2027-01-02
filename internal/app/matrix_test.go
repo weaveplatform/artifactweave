@@ -751,6 +751,15 @@ func buildMatrix() []matrixRow {
 			aqlCaller,
 			200,
 		).seeding(mine),
+		// The builds domain answers the same callers, with the runs each may
+		// read (#2878).
+		row(
+			"POST /artifactory/api/search/aql",
+			"/artifactory/api/search/aql",
+			`builds.find().include("name","number","repo")`,
+			aqlCaller,
+			200,
+		).seeding(mine),
 		// So may the properties and statistics of related rows (#494).
 		row(
 			"POST /artifactory/api/search/aql",
@@ -930,7 +939,7 @@ func systemMatrix() []matrixRow {
 		at("GET /artifactory/api/system/ping", "", noCredentials, 200),
 		at("GET /artifactory/api/system/version", "", anyone, 200),
 		at("GET /artifactory/api/system/license", "", administrators, 200),
-		at("GET /artifactory/api/system/service_id", "", administrators, 200),
+		at("GET /artifactory/api/system/service_id", "", noCredentials, 200),
 		at("POST /artifactory/api/system/debug/loggers", `{"classes":{"artifactweave.http":"debug"},"timer":60}`, administrators, 200).alone(),
 		at("DELETE /artifactory/api/system/debug/loggers", "", administrators, 200),
 		row("GET /artifactory/api/system/debug/loggers/{className}", "/artifactory/api/system/debug/loggers/artifactweave.http", "", administrators, 200),
@@ -1115,8 +1124,9 @@ func storageMatrix() []matrixRow {
 	read, annotate := api.ActionRead, api.ActionAnnotate
 	return []matrixRow{
 		row(get, file, "", namedRefusal(holds("libs-local", "work/", read)), 200),
-		// The effective permissions view is for administrators.
-		row(get, file+"?permissions", "", administrators, 200),
+		row(get, file+"?lastModified", "", holds("libs-local", "work/", read), 200),
+		// The effective permissions view needs Manage on the path, with Read.
+		row(get, file+"?permissions", "", holds("libs-local", "work/", read|api.ActionManage), 200),
 		row(
 			"PUT /artifactory/api/storage/{repoKey}/{itemPath}", file+"?properties=k={p}", "",
 			holds("libs-local", "work/", annotate), 204,
@@ -1234,8 +1244,9 @@ func trashMatrix() []matrixRow {
 			list, tc+"/libs-b/work?lastModified", "",
 			holdsEither("libs-b", "work/", write, manage), 200,
 		).seeding(trashed("libs-b", "work/b-view-{p}.txt")),
-		// The permissions view is for administrators, and does not apply to
-		// the trash can.
+		// The permissions view does not apply to the trash can, which says so
+		// to administrators alone: Manage opens it in a repository only
+		// (#2878).
 		row(
 			list, tc+"/libs-b/work/b-view-{p}.txt?permissions", "",
 			allOf(holdsEither("libs-b", "work/", write, manage), administrators), 400,

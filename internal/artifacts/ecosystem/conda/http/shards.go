@@ -241,7 +241,7 @@ func (h handler) remoteShard(
 	}
 	result, err := h.k.Read(r, resource)
 	if err != nil {
-		if shardNotFound(err) {
+		if shardNotFound(err) && !pkgroute.IsFillRefusal(err) {
 			err = source.ErrInvalidResult
 		}
 		return condafmt.Repodata{}, shardRead{}, 0, fmt.Errorf("conda: package shard: %w", err)

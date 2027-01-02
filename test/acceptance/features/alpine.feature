@@ -268,6 +268,6 @@ Feature: Native Alpine repository indexes and apk installs
     When I GET "/artifactory/apk-safety/v3.20/main/x86_64/hello-1.0-r0.apk" as "index-only" with password "Index-pass1"
     Then the response status is 403
     When I GET "/artifactory/apk-safety/v3.20/main/x86_64/APKINDEX.tar.gz" as "index-only" with password "Index-pass1"
-    Then the response status is 403
+    Then the response status is 200
     When I deploy the Alpine package "hello" at "1.0-r0" to "/artifactory/apk-safety/v3.20/main/x86_64/hello-1.0-r0.apk" as "index-only" with password "Index-pass1"
     Then the response status is 403

@@ -165,16 +165,63 @@ HEAD for such a caller, answers its miss, serves and refreshes a copy it has not
 and refuses a file it would send. The item route answers the refusal as
 `DownloadServiceImpl.respondFoundResource` does (1006-1022): 403 `Rejected artifact
 download request: User <user> is not permitted to deploy '<path>' into
-'<remote>-cache:<path>'.`, or the 401 challenge for an anonymous caller. A format route
-answers its own miss, since JFrog's KB says installing packages without Deploy "will
-result in a 404 error - even if the artifact exists in the upstream repository", and a
-virtual repository passes over the member, as
-[RTFACT-30824](https://jfrog.atlassian.net/browse/RTFACT-30824) shows for PyPI; the
-bodies are [I]. A remote that stores nothing, a checksum request, a folder listing and a
-search's metadata read keep Read alone, since 7.x saves nothing for them. The seeded
-**Anything** permission gives the readers group Read only, and **Any Remote** grants no
-one anything, as 7.x has shipped them since 7.84.3, so a new user or anonymous fills no
-remote cache until an administrator grants Deploy/Cache.
+'<remote>-cache:<path>'.`, or the 401 challenge for an anonymous caller. A format route's
+answer to a request to the remote itself was captured on JFrog 7.184.0 for a caller with
+Read and no Deploy/Cache and a file the cache does not hold
+([#2878](https://github.com/weaveplatform/artifactweave/issues/2878)):
+
+- 403 with the same reason: a package file (an npm tarball, a PyPI wheel, a NuGet `.nupkg`,
+  a Composer archive, a Maven `.pom` or `.jar`, a Cargo crate), Maven's
+  `maven-metadata.xml`, Helm's `index.yaml`, a Cargo index file and a Docker manifest by
+  tag. This overrides JFrog's KB, where installing packages without Deploy "will result in a
+  404 error - even if the artifact exists in the upstream repository". For a PyPI file the
+  reason names the path the cache keeps it at, or the path of the request while the project
+  page that gives the first is not cached either [I].
+- 404 without the reason: the npm package document, the PyPI project page
+  ([RTFACT-30824](https://jfrog.atlassian.net/browse/RTFACT-30824) shows it too), NuGet's v3
+  service index and registration, and Conda's `repodata.json`.
+- 200: Cargo's `config.json`, which the server writes itself and artifactweave serves too,
+  and Composer's `packages.json` and `p2` documents and Docker's `tags/list`. JFrog fetches
+  and caches those last three on that caller's own request. artifactweave asks Deploy/Cache
+  before any caller's request writes the cache, so it answers the Composer documents 403 and
+  the tag list 404. This is the stricter rule, and a difference kept on purpose.
+
+What was not captured follows the nearest of these [I]. A file found through an index that
+is not cached either is named itself, not its index, although the right the caller lacks may
+be the one on the index: the client never asked for that document. 404: NuGet's other v3
+documents; Conda's other spellings of its index; PyPI's project list and JSON document;
+npm's signing keys and attestations; PyPI's provenance; a registry's referrers list; and
+Bower's package document and tag list, while its archive answers 403. Any other package
+document answers 403, except where the client is served or answered without it, as when the
+upstream lacks it: Conda's shard index, without which the channel is read from its plain
+repodata; Terraform's discovery document for modules and for providers, without which the
+default path is asked; a Terraform provider's platform document, without which a version
+that names no platforms, or a mirror's archive, is left out; and one of Composer's two
+package documents, when the other lists a version. A package list or search leaves out a
+Bower package whose tag list it may not fetch. A caller who may not read a Composer or
+CocoaPods archive gets 404, not the missing right, and one who may not read a Bower archive
+the plain 403 of a missing Read. An anonymous caller gets the 401 challenge for NuGet's v3
+documents, not the 404, since its client sends credentials only after one; conda and mamba
+send theirs with the first request, so Conda's index stays 404. Docker answers an anonymous
+caller 403 too, as it does for want of Read.
+
+A virtual repository passes over the member, and answers its own 404 when no member serves
+the file. JFrog 7.184.0 answers the remote's 403 through a virtual repository, captured for
+a Go module's `.info`, `.mod`, `.zip` and `@latest`, and 404 for its `@v/list`;
+artifactweave keeps its 404 for all of them, since the member is passed over like any other
+that does not serve the file. The go command (captured with go 1.27.3) stops at a 403 in a
+comma-separated `GOPROXY` and tries the next entry only after `|`, while a 404 lets it go on
+after either, so with artifactweave both forms fall back. A Go remote is reached only
+through a virtual repository: a direct request is refused to every caller, with 400 by JFrog
+and with 501 by artifactweave. The checksum database's paths are the exception, and keep
+their 403 through a virtual repository ([decision
+0035](0035-go-modules.md#the-checksum-database)).
+
+A remote that stores nothing, a checksum request, a folder listing and a search's metadata
+read keep Read alone, since 7.x saves nothing for them. The seeded **Anything** permission
+gives the readers group Read only, and **Any Remote** grants no one anything, as 7.x has
+shipped them since 7.84.3, so a new user or anonymous fills no remote cache until an
+administrator grants Deploy/Cache.
 
 **A cache fill at the storage quota is refused ([#2497](https://github.com/weaveplatform/artifactweave/issues/2497)).**
 The deploy check that `downloadAndSave` runs on the cache path ends with

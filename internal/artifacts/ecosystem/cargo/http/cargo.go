@@ -85,9 +85,15 @@ func (h handler) replyError(w http.ResponseWriter, r *http.Request, err error) {
 		h.k.Error(w, r, pkgroute.SourceError(err, false))
 		return
 	}
+	err = pkgroute.FillAnswer(r, err)
 	var api *apierror.Error
 	if errors.As(err, &api) {
 		w.Header().Set("Content-Type", "application/json")
+		if api.Status == http.StatusUnauthorized && !api.NoChallenge {
+			// This envelope bypasses apierror.Write, which adds the challenge a
+			// client waits for before it sends credentials.
+			w.Header().Set("WWW-Authenticate", apierror.BasicChallenge)
+		}
 		w.WriteHeader(api.Status)
 		_ = json.NewEncoder(w).
 			Encode(map[string]any{"errors": []map[string]string{{"detail": api.Message}}})
@@ -114,7 +120,10 @@ func (h handler) config(w http.ResponseWriter, r *http.Request) {
 	}
 	if pkgroute.RequestFrom(r).Repo.Class == repo.Remote {
 		_, result, err := h.remoteDocument(r, "index/config.json", "", false)
-		if err != nil {
+		// Nothing of the upstream's document is in the answer, so a caller who
+		// may not fill the cache with it is still served, as on JFrog 7.184.0.
+		// The refusal says that the upstream has one.
+		if err != nil && !pkgroute.IsFillRefusal(err) {
 			h.replyError(w, r, err)
 			return
 		}

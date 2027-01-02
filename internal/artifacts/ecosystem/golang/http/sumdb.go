@@ -30,8 +30,8 @@ type sumDB struct {
 }
 
 // sumDBSource words the refused cache fill of a checksum database path as
-// JFrog 7.184.0 answers it: 403, where the other Go reads answer their own
-// miss. It does so here because pkgroute.SourceError keeps only the miss.
+// JFrog 7.184.0 answers it: 403, also through a virtual repository, where
+// every other package read passes over the member and answers its miss.
 type sumDBSource struct{ goformat.GoSource }
 
 // Read reads q from the remote repository.

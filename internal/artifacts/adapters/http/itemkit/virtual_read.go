@@ -49,7 +49,9 @@ func (s *Kit) Packages(p pkgroute.Protocol, keep bool) (*pkgroute.Kit, error) {
 // flattened). No permission target can name a virtual repository (decision
 // 0006), and 7.x decides a read through one by its members' permissions
 // (decision 0008, R3), so a caller who may read only the members passes;
-// what each member lists is still filtered by the caller's Read in it.
+// what each member lists is still filtered by the caller's Read in it, save
+// for an Alpine, Debian or Opkg index, which Read on the index alone
+// discloses whole (decision 0008).
 func (a Access) VirtualReads(
 	ctx context.Context,
 	rs virtual.Repos,

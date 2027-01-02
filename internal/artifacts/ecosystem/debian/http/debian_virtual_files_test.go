@@ -231,26 +231,28 @@ func TestAccDebianVirtualDistsFileRefusals(t *testing.T) {
 	}
 }
 
-// TestAccDebianVirtualSourcesNeedsReadPermissionOnEveryListedFile: a
-// member's Sources index reaches a caller through the virtual repository
-// only when the caller may read every file it lists in the member, whose
-// permissions decide a read through the virtual repository (decision
-// 0008, R3), and, for a remote member, by its source's check;
-// otherwise it is refused, not passed to the next member. A member's index
+// TestAccDebianVirtualSourcesFollowsReadOnTheIndex: a member's Sources
+// index reaches a caller through the virtual repository when the caller may
+// read the index in the member, whose permissions decide a read through the
+// virtual repository (decision 0008, R3), whatever files it lists, as the
+// Packages index does [I]. A right that the source of a remote member finds
+// revoked once the index was read refuses it, not passing to the next
+// member; a member whose index the caller may not read is passed over. A
+// member's index
 // that cannot be read, does not parse or is over the size bound, and a
 // check the source cannot make, are server faults; an upstream fault
 // answers 502.
-func TestAccDebianVirtualSourcesNeedsReadPermissionOnEveryListedFile(t *testing.T) {
+func TestAccDebianVirtualSourcesFollowsReadOnTheIndex(t *testing.T) {
 	index := sourcesIndex("1.0-1")
 	checkFails := func(err error) func() func(context.Context) error {
 		return func() func(context.Context) error { return failsOnCall(2, err) }
 	}
-	// notIn refuses the caller the descriptor in the repository key alone.
-	notIn := func(key string) accessapi.Decider {
+	// notIn refuses the caller path in the repository key alone.
+	notIn := func(key, refused string) accessapi.Decider {
 		return &accessapitest.Decider{Admin: true, AllowsFunc: func(
 			_ accessapi.ResourceType, r accessapi.Repo, path string, _ accessapi.Actions,
 		) bool {
-			return r.Key != key || path != debDescriptor
+			return r.Key != key || path != refused
 		}}
 	}
 	for _, tc := range []struct {
@@ -262,18 +264,23 @@ func TestAccDebianVirtualSourcesNeedsReadPermissionOnEveryListedFile(t *testing.
 		as      accessapi.Decider
 		status  int
 		message string
+		body    []byte
 	}{
 		{
 			name: "descriptor the caller may not read in the member", member: repo.Local,
-			as: notIn("deb-member"), status: http.StatusForbidden, message: "Forbidden",
+			as: notIn("deb-member", debDescriptor), status: http.StatusOK, body: index,
 		},
 		{
-			name: "listed file the source refuses", member: repo.Remote,
+			name: "index the caller may not read in the member", member: repo.Local,
+			as: notIn("deb-member", debSources), status: http.StatusOK, body: sourcesIndex("2.0-1"),
+		},
+		{
+			name: "index the source refuses once read", member: repo.Remote,
 			answer: streamed(index, checkFails(source.ErrDenied)),
 			status: http.StatusForbidden, message: "Forbidden",
 		},
 		{
-			name: "listed file the source cannot check", member: repo.Remote,
+			name: "index the source cannot check once read", member: repo.Remote,
 			answer: streamed(index, checkFails(source.ErrUnavailable)),
 			status: http.StatusInternalServerError, message: "internal error",
 		},
@@ -338,7 +345,14 @@ func TestAccDebianVirtualSourcesNeedsReadPermissionOnEveryListedFile(t *testing.
 			if as == nil {
 				as = &accessapitest.Decider{Admin: true}
 			}
-			wantError(t, w.getAs("deb-virtual", debSources, as), tc.status, tc.message)
+			rec := w.getAs("deb-virtual", debSources, as)
+			if tc.status != http.StatusOK {
+				wantError(t, rec, tc.status, tc.message)
+				return
+			}
+			if rec.Code != http.StatusOK || !bytes.Equal(rec.Body.Bytes(), tc.body) {
+				t.Errorf("answered %d %s, want %s", rec.Code, rec.Body, tc.body)
+			}
 		})
 	}
 }

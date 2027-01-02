@@ -94,7 +94,8 @@ func (h handler) remoteChart(r *http.Request, requested string) (source.Result, 
 	}
 	index, metadata, err := h.upstreamIndex(r, requested)
 	if err != nil {
-		return source.Result{}, err
+		//nolint:wrapcheck // the route's own answer, or the refusal restated for the file
+		return source.Result{}, pkgroute.FillRefusedAt(err, requested)
 	}
 	for _, versions := range index.versions {
 		for _, version := range versions {

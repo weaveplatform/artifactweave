@@ -7,11 +7,6 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/access/api"
 )
 
-// The Maven calculateMetadata route requires all content actions on the
-// folder, matching the documented REST permission set.
-const calculateMetadataActions = api.ActionManage | api.ActionDelete |
-	api.ActionWrite | api.ActionAnnotate | api.ActionRead
-
 // mavenMatrixPart is Maven's share of the route × principal matrix, which
 // its pull requests (#276–#284) fill in. Each rule answers a caller who may
 // write (or read) the path; the rest are refused before it applies.
@@ -36,10 +31,13 @@ var mavenMatrixPart = matrixPart{
 				holds("maven-releases", "work/", write), 409),
 			row(mavenGet, releases+"app/1.0-SNAPSHOT/app-1.0-SNAPSHOT.jar", "",
 				holds("maven-releases", "work/", read), 409),
-			// calculateMetadata needs every action Manage brings on the
-			// folder; generatePom reads the jar and deploys its POM (#282).
+			// calculateMetadata needs Deploy on the folder, so one who may
+			// deploy below work/ is refused beside it; generatePom reads the
+			// jar and deploys its POM (#282).
 			row(mavenCalculate, "/artifactory/api/maven/calculateMetadata/maven-local/work/app",
-				"", holds("maven-local", "work/app", calculateMetadataActions), 200),
+				"", holds("maven-local", "work/app", write), 200),
+			row(mavenCalculate, "/artifactory/api/maven/calculateMetadata/maven-local/beside/app",
+				"", holds("maven-local", "beside/app", write), 200),
 			row(
 				mavenGenerate,
 				"/artifactory/api/maven/generatePom/maven-local/work/gen-{p}/1.0/gen-{p}-1.0.jar",
@@ -56,5 +54,6 @@ var mavenMatrixPart = matrixPart{
 	seed: func(t *testing.T, f *matrixFixture) {
 		t.Helper()
 		f.deploy(t, "maven-local", "work/app/1.0/app-1.0.jar", []byte("jar"))
+		f.deploy(t, "maven-local", "beside/app/1.0/app-1.0.jar", []byte("jar"))
 	},
 }

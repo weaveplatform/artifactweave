@@ -458,8 +458,8 @@ func (q *Query) Stats() []StatField {
 // CheckRestricted applies decision 0012's rule for non-admin callers: every
 // items result must carry repo, path and name, and every builds result
 // name, number and repo, so each row can be checked against the caller's
-// permissions. Whether the caller may query builds at all is the caller's
-// to decide, from its token's scope.
+// permissions. Whether the caller may query promotions at all is the
+// caller's to decide, from its token's scope.
 func (q *Query) CheckRestricted() error {
 	fields := q.Fields()
 	switch q.Domain {

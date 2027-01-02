@@ -291,6 +291,18 @@ func (g *Registry) remoteError(w http.ResponseWriter, r *http.Request, q Request
 	if refuse(w, err) {
 		return
 	}
+	var denied *source.CacheFillDenied
+	if errors.As(err, &denied) && (q.Kind == KindManifest || q.Kind == KindBlob) {
+		// JFrog 7.184.0 tells a caller who may read the remote but not fill
+		// its cache which right is missing. The path is where 7.x keeps the
+		// file, as refuse names it. A tag or referrers listing is no
+		// stored file and keeps its miss [I]. An anonymous caller gets the
+		// 403 too, as it does for want of Read (refuse) [I].
+		at := source.CacheFillDenied{User: denied.User, Repo: denied.Repo, Path: q.storagePath()}
+		g.writeErr(w, r, Errorf(http.StatusForbidden, CodeDenied,
+			"%s", "Rejected artifact download request: "+at.Message()))
+		return
+	}
 	if errors.Is(err, kernel.ErrNotFound) {
 		switch q.Kind {
 		case KindBlob:

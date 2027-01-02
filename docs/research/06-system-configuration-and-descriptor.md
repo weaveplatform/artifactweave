@@ -44,7 +44,7 @@ contracts and provider access.
 | GET | `/artifactory/api/system/license` | admin | 200 | `{"type":"...","validThrough":"...","licensedTo":"..."}`; read only by `platform_license`. Current shim reports `type`/`licensedTo` `artifactweave`, `validThrough` `never`; it asserts no JFrog entitlement |
 | POST | `/artifactory/api/system/license` | admin | 200 | `{"licenseKey":"..."}`; currently 501. P40 owns external entitlement integration, not simulated licence installation |
 | GET / POST / DELETE | `/artifactory/api/system/licenses[?licenseHash=a,b]` | admin or `system:info/licenses:r` | 200 | HA list `[{type,validThrough,licensedTo,licenseHash,nodeId,nodeUrl,expired}]`. JFrog documents an array body for `POST`, but `platform_license` installs by posting one `{"licenseKey":"..."}` object here and then reads `/license` back ([`resource_license.go`](https://github.com/jfrog/terraform-provider-platform/blob/1dd3a35/pkg/platform/resource_license.go)) |
-| GET | `/artifactory/api/system/service_id` | admin | 200 | `text/plain` `jfrt@<uuid>`, the instance id, with no trailing newline; see below |
+| GET | `/artifactory/api/system/service_id` | anyone, also while anonymous access is off (captured on 7.184.0) | 200 | `text/plain` `jfrt@<uuid>`, the instance id, with no trailing newline; see below |
 | GET | `/artifactory/api/storageinfo` | admin or `system:info/storage:r` | 200 | shape in [02-artifactory-core-api-inventory.md](02-artifactory-core-api-inventory.md) |
 | POST | `/artifactory/api/storageinfo/calculate` | admin | 202 | |
 | POST | `/artifactory/api/system/storage/gc` | admin | 200 | |
@@ -91,9 +91,11 @@ proxy" below). HA licence
 list/install/delete routes are also `501`; their external entitlement contract belongs
 to P40. The single licence GET shim does not implement them.
 
-`service_id` returns the instance id, `jfrt@<uuid>`, as `text/plain` to administrators
-([Get Service ID](https://docs.jfrog.com/administration/reference/getserviceid-1.md):
-"Security: Requires an admin user", example `jfrt@ee27b1d1-534d-4723-80b5-5bd893d19c43`). Two
+`service_id` returns the instance id, `jfrt@<uuid>`, as `text/plain`
+([Get Service ID](https://docs.jfrog.com/administration/reference/getserviceid-1.md),
+example `jfrt@ee27b1d1-534d-4723-80b5-5bd893d19c43`). The page says "Security: Requires an
+admin user", but JFrog 7.184.0 answers an administrator, a user and a caller without
+credentials alike, with anonymous access off too (captured), and so does artifactweave. Two
 `jf` commands read it:
 - `jf rt atc --grant-admin` (`jf rt access-token-create`) asks the legacy token API for the
   scope `<service id>:admin`, appending `:admin` to the body as read

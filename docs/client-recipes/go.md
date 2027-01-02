@@ -72,7 +72,7 @@ go mod download -json example.com/acme/greet@v1.0.0
 
 Classes outside **local, remote, virtual, federated** are not registered for this format. Commands above apply only to each operation's listed classes. Federated evidence is for one node; it does not establish cross-vendor replication.
 
-- No comma/direct GOPROXY fallback is configured, so a public origin cannot silently satisfy this check.
+- No comma/direct GOPROXY fallback is configured, so a public origin cannot silently satisfy this check. If you add one, a module this repository may not fetch for you, because you lack Deploy/Cache on its remote, answers 404 here, so the go command tries the next entry after a comma. JFrog 7.184.0 answers 403, which stops a comma-separated GOPROXY; only | falls back there.
 - A virtual repository over a remote relays sum.golang.org, so the single GOPROXY entry also serves checksum verification; keep it enabled. A lookup sends the module's path and version to sum.golang.org, so set GONOSUMDB for private modules, scoped narrowly to their namespaces.
 - Read through a virtual Go repository over local, federated and administrator-configured remote members. Direct remote Go routes still answer 501. Publishing through the virtual uses its configured defaultDeploymentRepo; without one it answers 405.
 - VCS-backed resolution belongs to P28. This recipe does not qualify federated multi-node behavior.

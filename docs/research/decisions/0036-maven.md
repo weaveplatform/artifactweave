@@ -222,9 +222,9 @@ never `maven-metadata.xml`.
 - 404 "Could not find path '...'" for a missing path or repository; 404 "Unable to find local
   repository '...'." for a repository that is not local; 400 "Repository '...' is not a
   maven repository." for a type outside the four.
-- **Permission:** Manage, Delete, Deploy, Annotate and Read on the folder, as JFrog's REST
-  reference listed them from 4.8 (research 27 section 9). Manage alone is not enough, since
-  a grant may hold it without the others.
+- **Permission:** Deploy on the folder, without Read too, as captured on JFrog 7.184.0
+  (research 27 section 9; amended 2027-01-02, [#2878](https://github.com/weaveplatform/artifactweave/issues/2878)).
+  Every other action together is not enough.
 - **Behaviour:** in one transaction, brings the package index of the files under the folder
   back in line with the item tree, as a reindex would, then queues the metadata of every
   package with files there and of the package and group each `maven-metadata.xml` there
@@ -282,11 +282,11 @@ acceptance, and Gradle's run does not gate M2 (decision
   tools that read `<version>` (DV-050).
 - **Plugin metadata** is not wiped, even briefly, by recalculating its group folder;
   Artifactory's own source questions that removal (DV-051).
-- **`calculateMetadata` needs what Artifactory's reference names.** It rewrites files every
-  Maven client trusts, and 7.x refuses it with 403 to a caller without the permission. In 6.20
-  any authenticated user could recalculate any folder; JFrog's REST reference has named
-  Manage, Delete/Overwrite, Deploy/Cache, Annotate and Read since 4.8, so a caller allowed
-  there is allowed here.
+- **`calculateMetadata` needs what JFrog 7.184.0 asks for:** Deploy on the folder. It derives
+  the metadata again from the stored files, as the deploy that the caller may make does
+  anyway. In 6.20 any authenticated user could recalculate any folder, and JFrog's REST
+  reference has named Manage, Delete/Overwrite, Deploy/Cache, Annotate and Read since 4.8,
+  which 7.184.0 does not ask for.
 - **`generatePom`** picks the embedded POM for the jar's own coordinates, where 6.20's helper
   takes the first `pom.xml` it meets: a shaded jar carries its dependencies' POMs too.
 - **`maxUniqueSnapshots`** kept its pending folders in memory in Artifactory 6.20, so a
@@ -335,10 +335,10 @@ The audit against KB, Jira and client sources ([#378](https://github.com/weavepl
 - `maxUniqueSnapshots` keeps at least two builds and is applied every five minutes ([KB],
   research 27 section 7), as the rule above does
   ([#283](https://github.com/weaveplatform/artifactweave/issues/283)).
-- `calculateMetadata` needs Manage, Delete/Overwrite, Deploy/Cache, Annotate and Read, as
-  JFrog's REST reference required from 4.8 ([D], an Internet Archive copy, research 27
-  section 9), and the permission above asks for the same
-  ([#282](https://github.com/weaveplatform/artifactweave/issues/282)).
+- `calculateMetadata` needed Manage, Delete/Overwrite, Deploy/Cache, Annotate and Read in
+  JFrog's REST reference from 4.8 ([D], an Internet Archive copy, research 27 section 9,
+  [#282](https://github.com/weaveplatform/artifactweave/issues/282)). The capture of 7.184.0
+  overrides it in the permission above.
 
 ## P9 shared retrieval contract
 

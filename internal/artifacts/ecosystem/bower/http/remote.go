@@ -378,7 +378,7 @@ func (h handler) remoteBinary(w http.ResponseWriter, r *http.Request, name, vers
 	owner := refsOwner(pkgroute.RequestFrom(r).Repo)
 	refs, _, err := h.remoteRefs(r, name)
 	if err != nil {
-		h.k.Error(w, r, pkgroute.SourceError(err, false))
+		h.k.Error(w, r, pkgroute.FillRefusedAt(pkgroute.SourceError(err, false), remoteArchivePath(name, version)))
 		return
 	}
 	found := false
@@ -413,9 +413,10 @@ func (h handler) remoteBinary(w http.ResponseWriter, r *http.Request, name, vers
 // The download policy's refusal is a 404 too, but it is the repository's
 // own answer, which the caller passes on rather than "Bower package not
 // found" (RTDEV-47144); a virtual repository's member that refuses is
-// passed over as missing, as pkgroute reports it.
+// passed over as missing, as pkgroute reports it. So is the refusal to fill
+// the cache, which the archive's route answers with the missing right.
 func missingPackage(err error) bool {
-	if pkgroute.IsRefusal(err) {
+	if pkgroute.IsRefusal(err) || pkgroute.IsFillRefusal(err) {
 		return false
 	}
 	var failure *apierror.Error

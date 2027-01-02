@@ -201,8 +201,8 @@ func TestAccDebianVirtualComposesItsOptionalIndexForms(t *testing.T) {
 
 // TestAccDebianLocalServesAnLzmaIndexAsAnIndex: a local repository's
 // Packages.lzma, which it writes when configured for it, is read as an
-// index, as Packages.xz and Packages.bz2 are: whole, and only by a caller
-// who may read every package it lists.
+// index, as Packages.xz and Packages.bz2 are: whole, by a caller who may
+// read its path, whatever packages it lists.
 func TestAccDebianLocalServesAnLzmaIndexAsAnIndex(t *testing.T) {
 	w := newOverlayWorld(t)
 	w.debRepos(repo.Config{Key: "deb-local", Class: repo.Local})
@@ -218,8 +218,10 @@ func TestAccDebianLocalServesAnLzmaIndexAsAnIndex(t *testing.T) {
 	) bool {
 		return !strings.HasPrefix(path, "pool/")
 	}}
-	wantError(t, w.getAs("deb-local", debLzmaIndex, indexOnly), http.StatusForbidden,
-		debRefusal("deb-local", "deb-local", debLzmaIndex, "reader"))
+	rec = w.getAs("deb-local", debLzmaIndex, indexOnly)
+	if rec.Code != http.StatusOK || !bytes.Equal(rec.Body.Bytes(), index) {
+		t.Errorf("a reader of the index alone got %d %q", rec.Code, rec.Body)
+	}
 }
 
 // TestUnitDebianSnapshotOfARemoteCopiesItsInstallerAndLzmaIndexes: a

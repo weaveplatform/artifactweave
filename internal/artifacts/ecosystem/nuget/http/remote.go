@@ -18,6 +18,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/remote/source"
 	nugetfmt "github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem/nuget"
+	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/apierror"
 )
 
@@ -35,6 +36,10 @@ type remoteSession struct {
 	h         handler
 	r         *http.Request
 	resources []resource
+	// refused is the refusal to fill the cache with the service index, met
+	// by a direct request. endpoint returns it, so each route answers it as
+	// its own: a document with 404 and a package file with its 403.
+	refused   error
 	results   []source.Result
 	disclosed map[string]source.Result
 	calls     int
@@ -65,6 +70,9 @@ func (h handler) remoteV3(next http.Handler) http.Handler {
 		}
 		if err == nil {
 			err = s.discover()
+		}
+		if pkgroute.IsFillRefusal(err) {
+			s.refused, err = err, nil
 		}
 		if err != nil {
 			h.k.Error(w, r, err)
@@ -250,6 +258,9 @@ func resourceRoute(t string) string {
 }
 
 func (s *remoteSession) endpoint(route string) (string, error) {
+	if s.refused != nil {
+		return "", s.refused
+	}
 	var selected resource
 	for _, r := range s.resources {
 		if resourceRoute(r.Type) == route && (selected.ID == "" || r.Type > selected.Type) {
@@ -262,7 +273,28 @@ func (s *remoteSession) endpoint(route string) (string, error) {
 	return selected.ID, nil
 }
 
+// documentError answers err for a v3 document. A caller who may not fill
+// the cache is told that the service index or a registration is not there,
+// as captured on JFrog 7.184.0; the other v3 documents follow them [I]. A
+// package file answers the missing right instead (packageFile).
+//
+// An anonymous caller is challenged with 401 instead [I]: the NuGet client
+// sends its credentials only after one, so a 404 would end the restore of a
+// user who has the right.
+//
+//nolint:contextcheck // s.r is the request being answered, so its context is the callers'
+func (s *remoteSession) documentError(w http.ResponseWriter, err error) {
+	if p, ok := kernel.FromContext(s.r.Context()); ok && !p.Anonymous && p.Name != "" {
+		err = pkgroute.FillMissed(err)
+	}
+	s.h.k.Error(w, s.r, err)
+}
+
 func (s *remoteSession) serviceIndex(w http.ResponseWriter) {
+	if s.refused != nil {
+		s.documentError(w, s.refused)
+		return
+	}
 	out := make([]resource, 0)
 	for _, r := range s.resources {
 		if path := resourceRoute(r.Type); path != "" {

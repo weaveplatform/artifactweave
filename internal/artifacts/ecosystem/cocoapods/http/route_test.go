@@ -604,6 +604,37 @@ func TestUnitRemoteAndVirtualDoNotDiscloseForbiddenSource(t *testing.T) {
 	}
 }
 
+// TestUnitRemoteRefusedFillNeedsReadOnTheArchive: a caller who may not fill
+// the cache is told so for an archive they may read. One who may read
+// another version alone gets the 404 of a spec the remote lacks (#2878).
+func TestUnitRemoteRefusedFillNeedsReadOnTheArchive(t *testing.T) {
+	f := newRouteFixture(t)
+	f.seedRemote(t)
+	for user, version := range map[string]string{"exact": "2.0.0", "other": "1.0.0"} {
+		if err := f.db.Permissions().Create(t.Context(), accesstest.Permission{
+			Name: user,
+			Resources: map[api.ResourceType]accesstest.Resource{api.ResourceArtifact: {
+				Actions: accesstest.Grants{Users: map[string]api.Actions{user: api.ActionRead}},
+				Targets: map[string]accesstest.Target{
+					"pods-remote": {Include: []string{"RemotePod/" + version + "/**"}},
+				},
+			}},
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const archive = "sources/RemotePod/2.0.0/source.tar.gz"
+	const reason = "not permitted to deploy 'RemotePod/2.0.0/source.tar.gz'"
+	if got := f.getAs("exact", "pods-remote", archive); got.Code != http.StatusForbidden ||
+		!strings.Contains(got.Body.String(), reason) {
+		t.Errorf("Read on the archive: %d %s, want 403 %s", got.Code, got.Body, reason)
+	}
+	if got := f.getAs("other", "pods-remote", archive); got.Code != http.StatusNotFound ||
+		strings.Contains(got.Body.String(), "not permitted") {
+		t.Errorf("Read on another version: %d %s, want a plain 404", got.Code, got.Body)
+	}
+}
+
 func TestUnitLocalRefusesCorruptIndexedPodspec(t *testing.T) {
 	f := newRouteFixture(t)
 	f.seedLocal("LocalPod", "1.0.0")
