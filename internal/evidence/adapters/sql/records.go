@@ -221,6 +221,16 @@ func filter(q evidenceapi.Query) (where []string, args []any) {
 	if q.Folder != nil {
 		where, args = append(where, "r.subject_folder = ?"), append(args, *q.Folder)
 	}
+	if len(q.Subjects) > 0 {
+		// Each alternative is an equality on the subject, which the
+		// subject's index meets on both engines.
+		about := make([]string, 0, len(q.Subjects))
+		for _, s := range q.Subjects {
+			about = append(about, "(r.subject_repo = ? AND r.subject_path = ? AND r.subject_sha256 = ?)")
+			args = append(args, s.Repository, s.Path, s.SHA256)
+		}
+		where = append(where, "("+strings.Join(about, " OR ")+")")
+	}
 	if len(q.PredicateCategories) > 0 {
 		where = append(where, "r.predicate_category IN ("+dialect.Placeholders(len(q.PredicateCategories))+")")
 		for _, c := range q.PredicateCategories {

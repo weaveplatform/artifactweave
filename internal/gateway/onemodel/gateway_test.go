@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -25,6 +26,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit"
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/apierror"
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/middleware"
+	releasesapi "github.com/weaveplatform/artifactweave/internal/releases/api"
 )
 
 const graphQL = "/onemodel/api/v1/graphql"
@@ -47,6 +49,8 @@ type fakeReader struct {
 	pages     []kernel.Page
 	counts    []evidenceapi.Query
 	documents [][]string
+	subjects  [][]evidenceapi.SubjectRef
+	batches   []evidenceapi.Query
 	ids       []string
 	revoked   []bool
 }
@@ -90,6 +94,26 @@ func (f *fakeReader) Count(_ context.Context, q evidenceapi.Query) (int, error) 
 	return len(f.records), f.lateErr
 }
 
+// BySubjects gives each subject the records about it, whatever the query.
+func (f *fakeReader) BySubjects(
+	_ context.Context, subjects []evidenceapi.SubjectRef, q evidenceapi.Query,
+) (map[evidenceapi.SubjectRef][]evidenceapi.Evidence, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.subjects, f.batches = append(f.subjects, subjects), append(f.batches, q)
+	if f.err != nil {
+		return nil, f.err
+	}
+	out := map[evidenceapi.SubjectRef][]evidenceapi.Evidence{}
+	for _, r := range f.records {
+		s := evidenceapi.SubjectRef{Repository: r.Subject.Repository, Path: r.Subject.Path, SHA256: r.Subject.SHA256}
+		if slices.Contains(subjects, s) {
+			out[s] = append(out[s], r)
+		}
+	}
+	return out, nil
+}
+
 func (f *fakeReader) Documents(_ context.Context, ids []string) (map[string]evidenceapi.Document, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -128,7 +152,14 @@ func (f *fakeKeys) ByAlias(_ context.Context, alias string) (accessapi.TrustedKe
 // served is the gateway behind the profile the router gives its path and
 // the access log, which log receives.
 func served(reader evidenceapi.Reader, keys onemodel.PublicKeys, log io.Writer) http.Handler {
-	g := onemodel.New(reader, keys)
+	return servedWith(reader, keys, nil, log)
+}
+
+// servedWith is served on a server that has versions.
+func servedWith(
+	reader evidenceapi.Reader, keys onemodel.PublicKeys, versions releasesapi.VersionReader, log io.Writer,
+) http.Handler {
+	g := onemodel.New(reader, keys, versions)
 	profiles := httpkit.ErrorProfiles([]httpkit.ProfileRule{
 		{Match: func(string) bool { return true }, Profile: apierror.ProfileOneModel},
 	})
@@ -203,7 +234,7 @@ func fullRecord() evidenceapi.Evidence {
 	}
 }
 
-const allFields = `evidenceId downloadPath name sha256 predicateCategory predicateType predicateSlug predicate createdAt createdBy
+const allFields = `evidenceId downloadPath name sha256 repositoryKey path predicateCategory predicateType predicateSlug predicate createdAt createdBy
 	verified systemEvidence signingKey { alias publicKey } providerId stageName attachments { name sha256 type downloadPath }
 	revoked revocation { revokedAt revokedBy }
 	subject { fullPath repositoryKey projectKey applicationKey path name sha256 entityType entityId }`
@@ -220,6 +251,7 @@ func TestUnitEvidenceFields(t *testing.T) {
 	answers(t, h, `{ evidence { getEvidenceById(id: "e1", includeRevoked: true) { `+allFields+` } } }`,
 		`{"data":{"evidence":{"getEvidenceById":{
 		"evidenceId":"e1","downloadPath":"libs/.evidence/a/b/slsa.json","name":"slsa.json","sha256":"`+hex("d")+`",
+		"repositoryKey":"libs","path":"com/acme/app.jar",
 		"predicateCategory":"Workflow","predicateType":"https://slsa.dev/provenance/v1","predicateSlug":"slsa-provenance",
 		"predicate":{"id":"e1","n":12345678901234567890},"createdAt":"2026-02-03T03:05:06.007Z","createdBy":"bob",
 		"verified":true,"systemEvidence":false,"signingKey":{"alias":"signer","publicKey":"PEM"},"providerId":"ci","stageName":"dev",
@@ -230,7 +262,7 @@ func TestUnitEvidenceFields(t *testing.T) {
 			"path":"com/acme","name":"app.jar","sha256":"`+hex("a")+`","entityType":"sbom","entityId":"42"}}}}}`)
 	answers(t, h, `{ evidence { getEvidenceById(id: "gone") { `+allFields+` } } }`,
 		`{"data":{"evidence":{"getEvidenceById":{
-		"evidenceId":"gone","downloadPath":"libs/","name":null,"sha256":null,"predicateCategory":null,"predicateType":null,
+		"evidenceId":"gone","downloadPath":"libs/","name":null,"sha256":null,"repositoryKey":"libs","path":"app.jar","predicateCategory":null,"predicateType":null,
 		"predicateSlug":null,"predicate":null,"createdAt":null,"createdBy":null,"verified":false,"systemEvidence":false,
 		"signingKey":null,"providerId":null,"stageName":null,"attachments":[],"revoked":false,"revocation":null,
 		"subject":{"fullPath":"libs/app.jar","repositoryKey":"libs","projectKey":null,"applicationKey":null,
@@ -347,13 +379,13 @@ func TestUnitGraphQLRequest(t *testing.T) {
 // refused with message.
 func refusedSearch(message string) string {
 	return `{"errors":[{"message":"` + message + `","path":["evidence","searchEvidence"],"locations":[{"line":1,"column":14}],` +
-		`"extensions":{"serviceName":"evidence","code":"INVALID_INPUT"}}],"data":null}`
+		`"extensions":{"serviceName":"jfevd","code":"DOWNSTREAM_SERVICE_ERROR"}}],"data":null}`
 }
 
 // TestUnitGraphQLErrors: the errors clients match on. An unknown field's
 // message is exactly 7.x's, also when the library would suggest another
 // name; a search without a repository is the captured body; and each error
-// of the Reader that the caller caused has its code.
+// of the Reader that the caller caused has its text and the one code.
 func TestUnitGraphQLErrors(t *testing.T) {
 	h := served(&fakeReader{records: []evidenceapi.Evidence{fullRecord()}}, nil, io.Discard)
 	for _, field := range []string{"nosuch", "verifed"} {
@@ -372,14 +404,15 @@ func TestUnitGraphQLErrors(t *testing.T) {
 	}
 
 	for _, c := range []struct {
-		err           error
-		message, code string
+		err     error
+		message string
 	}{
-		{kernel.ErrInvalidCursor, "after is not a cursor of this list", "INVALID_INPUT"},
-		{kernel.ErrForbidden, "access denied", "ACCESS_DENIED"},
+		{kernel.ErrInvalidCursor, "after is not a cursor of this list"},
+		{kernel.ErrForbidden, "access denied"},
+		{evidenceapi.ErrSubjectNotFound, "subject not found"},
 	} {
 		h := served(&fakeReader{err: fmt.Errorf("read: %w", c.err)}, nil, io.Discard)
-		extensions := `"extensions":{"serviceName":"evidence","code":"` + c.code + `"}`
+		const extensions = `"extensions":{"serviceName":"jfevd","code":"DOWNSTREAM_SERVICE_ERROR"}`
 		answers(t, h, `{ evidence { searchEvidence(where: { hasSubjectWith: { repositoryKey: "r" } }, after: "x") { totalCount } } }`,
 			`{"errors":[{"message":"`+c.message+`","path":["evidence","searchEvidence"],"locations":[{"line":1,"column":14}],`+extensions+`}],"data":null}`)
 		answers(
@@ -411,18 +444,19 @@ func TestUnitGraphQLFault(t *testing.T) {
 		{"a search", search + `totalCount } } }`, &fakeReader{err: errFault}, &fakeKeys{}, 1},
 		{"a count", search + `totalCount } } }`, &fakeReader{records: many, lateErr: errFault}, &fakeKeys{}, 1},
 		{"a page's keys", search + `edges { node { signingKey { publicKey } } } } } }`, &fakeReader{records: many}, &fakeKeys{err: errFault}, 2},
+		{"a batch of subjects", bundleQuery(`artifactsConnection(where: { hasEvidence: true }) { totalCount }`), &fakeReader{err: errFault}, &fakeKeys{}, 1},
 		{"a page's documents", search + `edges { node { predicate } } } } }`, &fakeReader{records: many, lateErr: errFault}, &fakeKeys{}, 2},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			var log bytes.Buffer
-			got := ask(t, served(c.reader, c.keys, &log), c.query, nil)
+			got := ask(t, servedWith(c.reader, c.keys, manyArtifacts(1), &log), c.query, nil)
 			list, _ := got["errors"].([]any)
 			if len(list) != c.errors {
 				t.Fatalf("answered %v, want %d errors", got, c.errors)
 			}
 			for _, entry := range list {
 				e, _ := entry.(map[string]any)
-				if e["message"] != "internal error" || !reflect.DeepEqual(e["extensions"], map[string]any{"serviceName": "evidence"}) ||
+				if e["message"] != "internal error" || !reflect.DeepEqual(e["extensions"], map[string]any{"serviceName": "jfevd"}) ||
 					e["path"] == nil || e["locations"] == nil {
 					t.Errorf("error %v, want internal error with its place and no code", e)
 				}

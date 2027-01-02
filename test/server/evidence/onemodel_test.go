@@ -519,7 +519,7 @@ func TestAccOneModelPages(t *testing.T) {
 			},
 		} {
 			body := w.must(w.graph("bob", queryBody(c.query)), http.StatusOK).Body.String()
-			for _, part := range []string{`"message":"after is not a cursor of this list"`, c.place, c.data, `"code":"INVALID_INPUT"`} {
+			for _, part := range []string{`"message":"after is not a cursor of this list"`, c.place, c.data, `"code":"DOWNSTREAM_SERVICE_ERROR","serviceName":"jfevd"`} {
 				if !strings.Contains(body, part) {
 					t.Errorf("%s: %s, want %s", name, body, part)
 				}

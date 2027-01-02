@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -338,6 +339,87 @@ func TestAccEvidenceReaderFilters(t *testing.T) {
 		}
 		if _, err := r.ByID(bare, "r1", true); !errors.Is(err, kernel.ErrForbidden) {
 			t.Errorf("ByID without a decider = %v, want forbidden", err)
+		}
+	})
+}
+
+// TestAccEvidenceBySubjects: the evidence of many files in one call, each
+// under the file it is about: what the caller may read, about the content
+// asked for, kept by the filters and newest first. A file the caller may not
+// read is missing as one without evidence is, and more than MaxDocuments
+// files are refused.
+func TestAccEvidenceBySubjects(t *testing.T) {
+	overStores(t, func(t *testing.T, st harness.Store) {
+		w := newFileWorld(t, st)
+		ref := func(path, content string) evidenceapi.SubjectRef {
+			return evidenceapi.SubjectRef{Repository: "libs-local", Path: path, SHA256: sha256Hex(content)}
+		}
+		add := func(id string, minute int, s evidenceapi.SubjectRef, slug string, revoked bool) {
+			t.Helper()
+			e := evidenceapi.Evidence{
+				ID: id, PredicateSlug: slug, CreatedAt: time.Unix(int64(minute)*60, 0),
+				Subject: evidenceapi.Subject{Type: evidenceapi.SubjectArtifact, Repository: s.Repository, Path: s.Path, SHA256: s.SHA256},
+			}
+			if revoked {
+				e.RevokedAt = time.Unix(int64(minute+1)*60, 0)
+			}
+			w.insert(e)
+		}
+		a, b, closed := ref("open/a.bin", "a"), ref("open/b.bin", "b"), ref("closed/c.bin", "c")
+		bare, overwritten := ref("open/bare.bin", "bare"), ref("open/a.bin", "before")
+		for s, content := range map[evidenceapi.SubjectRef]string{a: "a", b: "b", closed: "c", bare: "bare"} {
+			w.put("libs-local/"+s.Path, content)
+		}
+		add("a1", 1, a, "slsa", false)
+		add("a2", 2, a, "sbom", false)
+		add("a3", 3, a, "slsa", true)
+		add("b1", 4, b, "slsa", false)
+		add("c1", 5, closed, "slsa", false)
+		add("old", 6, overwritten, "slsa", false)
+		if err := st.Users().Create(t.Context(), accesstest.User{Name: "erin", PasswordHash: support.CheapHash}); err != nil {
+			t.Fatal(err)
+		}
+		w.grant("erin-open", accessapi.ResourceArtifact, "libs-local", "open/**", "erin", accessapi.ActionRead)
+
+		r := w.readers()
+		asked := []evidenceapi.SubjectRef{a, b, closed, bare, overwritten}
+		type answer = map[evidenceapi.SubjectRef][]string
+		for _, c := range []struct {
+			name, user string
+			q          evidenceapi.Query
+			want       answer
+		}{
+			{"an administrator", "admin", evidenceapi.Query{}, answer{a: {"a2", "a1"}, b: {"b1"}, closed: {"c1"}}},
+			{"who may read a folder", "erin", evidenceapi.Query{}, answer{a: {"a2", "a1"}, b: {"b1"}}},
+			{"who may read nothing", "carol", evidenceapi.Query{}, answer{}},
+			{"with revoked", "erin", evidenceapi.Query{IncludeRevoked: true}, answer{a: {"a3", "a2", "a1"}, b: {"b1"}}},
+			{"of one slug", "erin", evidenceapi.Query{PredicateSlug: "slsa"}, answer{a: {"a1"}, b: {"b1"}}},
+		} {
+			found, err := r.BySubjects(r.as(c.user), asked, c.q)
+			if err != nil {
+				t.Fatalf("%s: %v", c.name, err)
+			}
+			got := answer{}
+			for s, list := range found {
+				for _, e := range list {
+					got[s] = append(got[s], e.ID)
+				}
+			}
+			if !reflect.DeepEqual(got, c.want) {
+				t.Errorf("%s: %v, want %v", c.name, got, c.want)
+			}
+		}
+
+		many := make([]evidenceapi.SubjectRef, evidenceapi.MaxDocuments+1)
+		for i := range many {
+			many[i] = ref(fmt.Sprintf("open/%d.bin", i), "x")
+		}
+		many[0] = a
+		if found, err := r.BySubjects(r.as("erin"), many[:evidenceapi.MaxDocuments], evidenceapi.Query{}); err != nil || len(found) != 1 {
+			t.Errorf("%d files: %v, %v; want the evidence of one", evidenceapi.MaxDocuments, found, err)
+		}
+		if _, err := r.BySubjects(r.as("erin"), many, evidenceapi.Query{}); !errors.Is(err, kernel.ErrInvalid) {
+			t.Errorf("%d files: %v, want invalid", len(many), err)
 		}
 	})
 }

@@ -26,6 +26,7 @@ func runLifecycle(t *testing.T, newStore Factory) {
 			"Groups":                      testV2Groups,
 			"Names":                       testV2Names,
 			"Files":                       testV2Files,
+			"FilesListByPath":             testV2FilesListByPath,
 			"Containing":                  testV2Containing,
 			"Promotions":                  testV2Promotions,
 			"PromotionList":               testV2PromotionList,
@@ -411,6 +412,56 @@ func testV2Files(t *testing.T, s port.Store) {
 	_, _, err := fs.List(ctx, missing, everything)
 	storekit.WantErr(t, err, kernel.ErrNotFound)
 	_, _, err = fs.List(ctx, k, port.Window{})
+	storekit.WantErr(t, err, kernel.ErrInvalid)
+}
+
+// testV2FilesListByPath: the files list by path, source repository and
+// package type, each compared byte by byte, whatever order they were stored
+// in and whatever their positions are; a window cuts that one order, and the
+// total is the whole version's.
+func testV2FilesListByPath(t *testing.T, s port.Store) {
+	ctx := context.Background()
+	fs := s.VersionFiles()
+	k := v2Key("release-bundles-v2", "app", "1.0")
+	storekit.Must(t, s.Versions().Create(ctx, fxVersion(k, 0)))
+	file := func(packageType, path, source string, position int) model.VersionFile {
+		f := fxFile(packageType, path, "aa", position)
+		f.SourceRepository = source
+		return f
+	}
+	// Upper case sorts before lower and "-" before "/", as no locale has it.
+	want := []model.VersionFile{
+		file("generic", "B.bin", "libs", 7),
+		file("generic", "a-b.bin", "libs", 0),
+		file("generic", "a/b.bin", "Zeta", 6),
+		file("maven", "a/b.bin", "alpha", 5),
+		file("docker", "a/b.bin", "libs", 4),
+		file("npm", "a/b.bin", "libs", 1),
+		file("generic", "c.bin", "libs", 2),
+	}
+	storekit.Must(t, fs.Add(ctx, k, []model.VersionFile{want[6], want[2], want[5], want[0]}))
+	storekit.Must(t, fs.Add(ctx, k, []model.VersionFile{want[1], want[4], want[3]}))
+	for _, c := range []struct {
+		name string
+		w    port.Window
+		want []model.VersionFile
+	}{
+		{"every file", everything, want},
+		{"the first window", port.Window{Limit: 3}, want[:3]},
+		{"a later window", port.Window{Offset: 3, Limit: 3}, want[3:6]},
+		{"the last window", port.Window{Offset: 6, Limit: 3}, want[6:]},
+		{"past the end", port.Window{Offset: 7, Limit: 3}, []model.VersionFile{}},
+	} {
+		got, total, err := fs.ListByPath(ctx, k, c.w)
+		storekit.Must(t, err)
+		if total != len(want) {
+			t.Errorf("%s: total %d, want %d", c.name, total, len(want))
+		}
+		sameV2(t, c.name, c.want, got)
+	}
+	_, _, err := fs.ListByPath(ctx, v2Key("release-bundles-v2", "app", "9.9"), everything)
+	storekit.WantErr(t, err, kernel.ErrNotFound)
+	_, _, err = fs.ListByPath(ctx, k, port.Window{})
 	storekit.WantErr(t, err, kernel.ErrInvalid)
 }
 

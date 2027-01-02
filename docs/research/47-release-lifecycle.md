@@ -731,6 +731,10 @@ instance refused it.
   `release-bundle-version entity id must be {name}/{version}`.
 - `repo` or `application`: 400 `use project= (or omit for default); repo and application are
   not allowed for entity type "release-bundle-version"`.
+- The GraphQL search for the entity type `release-bundle-version` refuses the same scopes and
+  ids with the same texts. Without an `entityId` it selects every version of the project, and an
+  empty one is refused with `entity id must not be empty`. A caller without Read on the version
+  gets `subject not found` and `data` is null.
 
 ## Stages and lifecycle
 
@@ -1101,6 +1105,49 @@ nothing.
 - A build has `name`, `number`, `startedAt`, `repositoryKey` and `evidenceConnection`.
 - A page holds 100 entries by default and at most.
 
+**Captured on JFrog 7.184.0**, by introspection and by queries:
+
+| Type | Members |
+|---|---|
+| `Query` | `releaseBundleVersion: ReleaseBundleVersionQueries!` |
+| `ReleaseBundleVersionQueries` | `getVersion(repositoryKey: String, projectKey: String, name: String!, version: String!): ReleaseBundleVersion` |
+| `ReleaseBundleVersion` | `createdBy: String`, `createdAt: Date`, `artifactsConnection(first: Int, after: Cursor, where: ReleaseBundleVersionArtifactWhereInput): ReleaseBundleVersionArtifactConnection`, `evidenceConnection(first: Int, after: Cursor, where: ReleaseBundleVersionToEvidenceWhereInput): EvidenceConnection`, `fromBuilds: [ReleaseBundleVersionBuild!]` |
+| `ReleaseBundleVersionArtifactWhereInput` | `hasEvidence: Boolean` |
+| `ReleaseBundleVersionToEvidenceWhereInput`, `ReleaseBundleVersionArtifactToEvidenceWhereInput`, `ReleaseBundleVersionBuildToEvidenceWhereInput` | `includeRevoked: Boolean = false` |
+| `ReleaseBundleVersionArtifactConnection` | `edges: [ReleaseBundleVersionArtifactEdge!]`, `pageInfo: PageInfo!`, `totalCount: Int!` |
+| `ReleaseBundleVersionArtifactEdge` | `node: ReleaseBundleVersionArtifact`, `cursor: Cursor` |
+| `ReleaseBundleVersionArtifact` | `path: String`, `name: String`, `sha256: Sha256`, `sourceRepositoryPath: String`, `packageType: String`, `packageName: String`, `packageVersion: String`, `size: Int`, `properties: [ReleaseBundleVersionArtifactProperty!]`, `evidenceConnection(first: Int, after: Cursor, where: ReleaseBundleVersionArtifactToEvidenceWhereInput): EvidenceConnection` |
+| `ReleaseBundleVersionArtifactProperty` | `key: String`, `values: [String]` |
+| `ReleaseBundleVersionBuild` | `name: String`, `number: String`, `startedAt: Date`, `repositoryKey: String`, `evidenceConnection(first: Int, after: Cursor, where: ReleaseBundleVersionBuildToEvidenceWhereInput): EvidenceConnection` |
+
+`EvidenceConnection`, `PageInfo` and the scalars are those of the
+[evidence queries](46-evidence.md#graphql). None of the three `evidenceConnection` fields takes
+`orderBy`.
+
+- Every refusal is HTTP 200 with the field `null` and an error whose `extensions` are
+  `"serviceName": "jfevd"` and `"code": "DOWNSTREAM_SERVICE_ERROR"`. The evidence queries answer
+  the same two.
+- The repository is chosen as documented. An empty `repositoryKey` is ignored like an empty
+  `projectKey`. Keys of two projects:
+  `repositoryKey and projectKey refer to different projects`. An unknown key, that of an unknown
+  project and `<projectKey>-application-versions`: `Repository <key> not found`.
+- An empty `name`: `subject path contains invalid path segments`.
+- Without Read on the version:
+  `no read permission for the repository: <repository>, path: <name>/<version>`, whether or not
+  the version exists.
+- An unknown version and a FAILED one are `null` with an error. A draft is returned.
+- A cursor of the artifacts is the base64 of a word, a colon and a count, as in the client's
+  `artifact:0`. The word is not checked, and an empty cursor is the start. Anything else:
+  `failed parsing pagination cursor`. Past the end `hasNextPage` is false and `hasPreviousPage`
+  true.
+- `fromBuilds` is `null` for a version without builds.
+- `edges` of `artifactsConnection` was `null` for every version that has files. That is a fault
+  and is not copied; the order and the values of a file's members were not seen.
+
+**Client.** `jf evd get --release-bundle` asks for the version's evidence, its artifacts with
+`hasEvidence: true` from the cursor `artifact:0`, each with `evidenceConnection(first: 0)`, and
+`fromBuilds` with the evidence of each.
+
 ## Clients
 
 **Client.** `jf` sends `--sync` (default true) as `async=false` and expects 201; without it
@@ -1294,3 +1341,11 @@ come with the DST tickets that build them, and distribution evidence with DST-02
 | Webhooks: `message` | The text the request was or would be answered with. A fault of the server, whose own text may name a path on disk or a database statement, is sent as `Release Bundle <repository>/<name>/<version> could not be created` or `Promotion of Release Bundle <repository>/<name>/<version> failed`; the record keeps the cause. A long text is cut so that the event stays within 32 KiB, which a webhook can still send; the record and the answer keep all of it. | [I] | [PRO-04](https://github.com/weaveplatform/artifactweave/issues/2848) |
 | Webhooks: a restore that fails | Nothing is sent, since no event said that it began. | [I] | [PRO-04](https://github.com/weaveplatform/artifactweave/issues/2848) |
 | Webhooks: a storing repository that changes project | The events of its versions go to the subscriptions of the project the repository belongs to now, as the rights on them do, whether the project changed through the projects API (attach, detach, or the deletion of the project), an update of the repository, a configuration received from a federation member or `config apply`. In no project, they go to subscriptions of no project alone. The change is not refused. Events sent before it are not sent again. | [I] | [PRO-04](https://github.com/weaveplatform/artifactweave/issues/2848) |
+| GraphQL: version that is not found | `Release bundle version <name>/<version> not found`, for an unknown version and one that is STARTED, FAILED or being deleted. JFrog's text names an internal path of another service. An empty `version` is refused as an empty `name` is. | [I] | [GQL-01](https://github.com/weaveplatform/artifactweave/issues/2859) |
+| GraphQL: key that is no storing repository's | `Repository <key> not found`, decided from the key alone, so the answer does not tell whether another repository has it. A server without release bundles v2 refuses every version with `Release bundles are not supported by this server`. | [I] | [GQL-01](https://github.com/weaveplatform/artifactweave/issues/2859) |
+| GraphQL: order and cursors of artifacts | By path, then source repository, then package type, compared byte by byte. The cursor of an entry is the base64 of `artifact:<n>`, `n` being how many entries of the same query come up to and including it. | [I] | [GQL-01](https://github.com/weaveplatform/artifactweave/issues/2859) |
+| GraphQL: members of an artifact | `path` is the path in the source repository, `name` its last segment and `sourceRepositoryPath` `<source repository>/<path>`. `properties` is an empty list for a file without one. A `size` of 2 GiB or more is an error on that field, because an `Int` has 32 bits. | [I] | [GQL-01](https://github.com/weaveplatform/artifactweave/issues/2859) |
+| GraphQL: evidence of an artifact | The evidence about the source path with the SHA-256 the version holds, newest first, as far as the caller may read it. `first: 0` is a page of 100. | [I] | [GQL-01](https://github.com/weaveplatform/artifactweave/issues/2859) |
+| GraphQL: `hasEvidence` | `true` keeps the files with evidence the caller may read that is not revoked, and `false` the others. It is decided before the page is cut, and `totalCount` counts what it keeps. | [I] | [GQL-01](https://github.com/weaveplatform/artifactweave/issues/2859) |
+| GraphQL: evidence inside evidence | `subject.evidenceConnection` is refused inside each of the three `evidenceConnection` fields, as it is in a search. | [I] | [GQL-01](https://github.com/weaveplatform/artifactweave/issues/2859) |
+| GraphQL: cost of a query | The reads of a version, its files, its builds and their evidence count towards the 250 of one request, with one for each 100 files `hasEvidence` decides. The evidence of a page or group of files is read together and costs one for every started 100 records, and the records answered from it one for every started 100 of them over the whole request; together they may have 10,000 records. Past these limits the evidence queries' message answers. So `hasEvidence` is refused on a version with more than 24,900 files, and on a smaller one whose files have much evidence: the query `jf` sends about a version with 100 files and five builds is answered for up to about 80 evidence records per file, or about 60 with the predicates. | [I] | [GQL-01](https://github.com/weaveplatform/artifactweave/issues/2859) |

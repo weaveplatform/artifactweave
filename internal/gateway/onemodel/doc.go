@@ -1,5 +1,5 @@
 // Package onemodel is the OneModel GraphQL gateway: one operation over
-// HTTP, which answers the evidence queries.
+// HTTP, which answers the evidence and the release bundle queries.
 //
 // # Role
 //
@@ -14,7 +14,10 @@
 //     and permission decider in the context.
 //   - evidence/api's Reader, which filters what each caller is shown, and
 //     ByAlias of access/api's TrustedKeys.
-//   - schema.graphql, embedded: research 46's evidence types.
+//   - releases/api's VersionReader, which answers a version, its files and
+//     its builds to a caller with Read on it.
+//   - schema.graphql, embedded: research 46's evidence types and research
+//     47's release bundle types.
 //
 // # Outputs
 //
@@ -40,15 +43,20 @@
 //     selects them, predicates and keys once for a page.
 //   - The body, the length of the query, its depth and its selections are
 //     bounded by constants, and the standard introspection query fits.
-//   - So are the reads of evidence one request makes (budget.go), which its
-//     selections alone do not bound.
+//   - So are the reads one request makes (budget.go), which its selections
+//     alone do not bound. The evidence of a page of a version's files is read
+//     together, and costs one read for every 100 records it has and for
+//     every 100 a request is answered of it.
+//   - A release bundle version the caller may not read is the same answer
+//     whether or not it exists.
 //   - The schema is shared by every request, so no resolver keeps state of
 //     one outside the objects it returns.
 //
 // # References
 //
 //   - Research 46: docs/research/46-evidence.md, "GraphQL" and
-//     "Artifactweave choices".
+//     "Artifactweave choices"; research 47:
+//     docs/research/47-release-lifecycle.md, the same sections.
 //   - Spec: api/src/onemodel/paths-graphql.yaml.
 //   - Target layout:
 //     docs/research/architecture-options/5-modular-monolith.md, "Full package
@@ -60,17 +68,18 @@
 //   - Decision 0044:
 //     docs/research/decisions/0044-modular-monolith-migration.md.
 //   - https://github.com/weaveplatform/artifactweave/issues/2778
+//   - https://github.com/weaveplatform/artifactweave/issues/2859
 //
 // # Status
 //
-// Implemented P23 (GQL-01, #2778) for the evidence queries. P24 adds
-// release bundles, P25 applications, and P26 the other services, the
-// schema and system routes and federation.
+// Implemented P23 (GQL-01, #2778) for the evidence queries and P24 (GQL-01,
+// #2859) for release bundle versions. P25 adds applications, and P26 the
+// other services, the schema and system routes and federation.
 //
 // # Testing
 //
-// The unit tests run the gateway over a fake Reader: the schema against
-// research 46, the errors, the scopes, the limits and the reads a query
-// costs. test/server/evidence sends jf's own queries through the
-// assembled router on every store.
+// The unit tests run the gateway over a fake Reader and VersionReader: the
+// schema against research 46 and 47, the errors, the scopes, the limits and
+// the reads a query costs. test/server/evidence and test/server/releases
+// send jf's own queries through the assembled router on every store.
 package onemodel

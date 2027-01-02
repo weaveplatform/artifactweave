@@ -147,6 +147,10 @@ type VersionFileStore interface {
 	// by package type and path, and how many it has; kernel.ErrNotFound
 	// when the version does not exist.
 	List(ctx context.Context, k model.VersionKey, w Window) ([]model.VersionFile, int, error)
+	// ListByPath is List by path, then source repository and then package
+	// type, each compared byte by byte: an order no rewrite of the
+	// version's files changes, which a cursor can count in.
+	ListByPath(ctx context.Context, k model.VersionKey, w Window) ([]model.VersionFile, int, error)
 	// Containing returns, ordered, the versions that hold a file: one that
 	// has each of the sha256, the source repository and the path that is
 	// given. A sha256 or a path is required; neither is
