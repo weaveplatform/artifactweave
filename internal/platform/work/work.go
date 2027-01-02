@@ -559,8 +559,11 @@ func (q *Queue) settle(ctx context.Context, it WorkItem, runErr error, lease tim
 		// from the attempt that records it, a slow store would be added to it.
 		retryAt := q.o.Now().Add(q.o.Backoff(it.Attempts))
 		write = func(ctx context.Context, now time.Time) error {
+			// A failure the store refused could never be recorded: the item
+			// would run again at the end of each lease without backoff or
+			// parking.
 			return q.q.Fail(ctx, it.Kind, it.Key, it.Generation, WorkFailure{
-				Error: errorText(runErr), Park: park, RetryAt: retryAt, Now: now,
+				Error: kernel.StoredErrorText(runErr.Error()), Park: park, RetryAt: retryAt, Now: now,
 			})
 		}
 	}
@@ -578,15 +581,6 @@ func (q *Queue) settle(ctx context.Context, it WorkItem, runErr error, lease tim
 	}
 	q.runs.Add(context.WithoutCancel(ctx), 1, metric.WithAttributes(
 		metricKind(it.Kind), attribute.String("outcome", outcome)))
-}
-
-// errorText returns err's text as every store can keep it. PostgreSQL refuses
-// a text value with a NUL or invalid UTF-8, which an error that quotes a
-// remote's answer can hold; the failure could then never be recorded, and the
-// item would run again at the end of each lease without backoff or parking.
-func errorText(err error) string {
-	const replacement = "\uFFFD"
-	return strings.ReplaceAll(strings.ToValidUTF8(err.Error(), replacement), "\x00", replacement)
 }
 
 // record writes how a run ended, and writes it again after a short wait

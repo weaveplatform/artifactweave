@@ -24,6 +24,8 @@
 //
 //   - Opts, the go-cmp options stored values are compared with.
 //   - Base and At, the instants a test stores.
+//   - ErrorText, an error's text that PostgreSQL refuses as it is, and
+//     StoredErrorText, what every store returns for it.
 //   - Want, what a store returns for a value, and Same, which stops the test
 //     when a value read back differs from it.
 //   - Must, WantErr and Get, which stop the test on an error it did not

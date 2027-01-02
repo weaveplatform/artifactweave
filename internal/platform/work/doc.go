@@ -100,8 +100,8 @@
 //   - RunDue hands back the items it held with the same repeats, under one
 //     bound of a minute for all of them. Once the queue stops they have ten
 //     seconds, after the run in progress, if any, has been recorded.
-//   - A failure's text is stored as valid UTF-8 without NULs, which
-//     PostgreSQL would refuse.
+//   - A failure's text is stored through kernel.StoredErrorText, as valid
+//     UTF-8 without NULs, which PostgreSQL would refuse.
 //   - Kinds are code constants, so the kind label of every metric stays
 //     bounded (decision 0016).
 //   - The meter scope is the package's path after promotion,
