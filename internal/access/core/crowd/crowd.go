@@ -135,7 +135,7 @@ type Service struct {
 	// Tx and Guard give Snapshot its own guarded transaction when both are
 	// set, as ldap.Service.Snapshot has: a login calls it outside any
 	// transaction. Unset, Snapshot joins ctx's.
-	Tx    tx.Runner
+	Tx    tx.ReadRunner
 	Guard func(context.Context) error
 	// Now stamps writes; nil means time.Now.
 	Now func() time.Time
@@ -199,7 +199,7 @@ func (s Service) Snapshot(ctx context.Context) (Snapshot, error) {
 		return snap, err
 	}
 	var snap Snapshot
-	err := s.Tx.Tx(ctx, func(ctx context.Context) error {
+	err := s.Tx.ReadTx(ctx, func(ctx context.Context) error {
 		if err := s.Guard(ctx); err != nil {
 			return fmt.Errorf("crowd: guard snapshot: %w", err)
 		}

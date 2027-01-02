@@ -24,7 +24,7 @@ func (s *Service) Coordinate(ctx context.Context, caller model.Peer, key string,
 		return CoordinationAnswer{}, kernel.ErrInvalid
 	}
 	var current model.Peer
-	err = store.Tx(ctx, func(ctx context.Context) error {
+	err = store.ReadTx(ctx, func(ctx context.Context) error {
 		var err error
 		current, err = store.Peers().Get(ctx, caller.InstanceID)
 		if err != nil {

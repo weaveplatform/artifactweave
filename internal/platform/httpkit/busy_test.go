@@ -28,6 +28,8 @@ func TestUnitBusyRead(t *testing.T) {
 		{"HEAD", http.MethodHead, httpkit.MarkBusy(busy, internal), http.StatusServiceUnavailable},
 		{"wrapped", http.MethodGet, fmt.Errorf("read: %w", httpkit.MarkBusy(busy, internal)), http.StatusServiceUnavailable},
 		{"its own answer", http.MethodGet, httpkit.MarkBusy(busy, busy), http.StatusServiceUnavailable},
+		{"mapped twice", http.MethodGet, httpkit.MarkBusy(httpkit.MarkBusy(busy, internal), apierror.New(http.StatusNotFound, "not found")), http.StatusServiceUnavailable},
+		{"mapped twice for a PUT", http.MethodPut, httpkit.MarkBusy(httpkit.MarkBusy(busy, internal), internal), http.StatusInternalServerError},
 		{"PUT", http.MethodPut, httpkit.MarkBusy(busy, internal), http.StatusInternalServerError},
 		{"POST", http.MethodPost, httpkit.MarkBusy(busy, busy), http.StatusInternalServerError},
 		{"not marked", http.MethodGet, busy, http.StatusInternalServerError},
@@ -64,6 +66,10 @@ func TestUnitMarkBusyKeepsTheAnswer(t *testing.T) {
 	var typed *apierror.Error
 	if !errors.As(marked, &typed) || typed != answer || marked.Error() != answer.Error() {
 		t.Errorf("marked answer %v, want %v", marked, answer)
+	}
+	// Mapping an answer again adds no mark that the first mapping did not set.
+	if err := httpkit.MarkBusy(answer, answer); err != error(answer) { //nolint:errorlint // the same error
+		t.Errorf("an unmarked answer became %v", err)
 	}
 	if err := httpkit.MarkBusy(kernel.ErrStoreBusy, nil); err != nil {
 		t.Errorf("no answer became %v", err)

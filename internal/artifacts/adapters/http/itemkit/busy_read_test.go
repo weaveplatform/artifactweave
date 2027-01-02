@@ -12,8 +12,10 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/app/adapters/inmem"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/adapters/http/itemkit"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/adapters/http/itemkit/kittest"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/core/format"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/model"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/port"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/core/remote/source"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 )
 
@@ -73,5 +75,30 @@ func TestUnitDownloadFromABusyStore(t *testing.T) {
 				t.Errorf("trace: %s, want %q", rec.Body, want)
 			}
 		})
+	}
+}
+
+// An archive entry whose archive a remote could not keep, because the store
+// stayed busy, answers the same through the virtual repository as through the
+// remote: the virtual's "could not find" would say that the archive is not
+// there.
+func TestUnitArchiveEntryFromABusyStore(t *testing.T) {
+	w := newMemberWorld(t)
+	w.src.answer = func(source.Request) (source.Result, error) {
+		return source.Result{}, fmt.Errorf("%w: begin: %w", format.ErrStorageFault, kernel.ErrStoreBusy)
+	}
+	for _, repository := range []string{"libs-remote", "libs"} {
+		target := "/artifactory/" + repository + "/x.zip!/in/a.txt"
+		for _, method := range []string{http.MethodGet, http.MethodHead} {
+			rec := w.get(t, method, target)
+			if rec.Code != http.StatusServiceUnavailable || rec.Header().Get("Retry-After") != "1" {
+				t.Errorf("%s %s: status %d, Retry-After %q, want 503 and 1: %s",
+					method, target, rec.Code, rec.Header().Get("Retry-After"), rec.Body)
+			}
+		}
+		rec := w.get(t, http.MethodGet, target+"?trace")
+		if want := "Sending a response with the status '503'"; !strings.Contains(rec.Body.String(), want) {
+			t.Errorf("trace of %s: %s, want %q", target, rec.Body, want)
+		}
 	}
 }

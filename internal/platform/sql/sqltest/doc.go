@@ -44,7 +44,8 @@
 //     DSN of a copy of it of its own.
 //   - RunReads, with Read: whether a store's function that only reads runs
 //     beside SQLite's writer, returns one state and sees the changes of the
-//     transaction that calls it.
+//     transaction that calls it. OpenImpatient is the store for a read that
+//     RunReads cannot call.
 //   - Reset: the tables of the given modules emptied.
 //   - Exec, Fails, Err, Err3, FailTrigger and DropTable: the fault-test
 //     helpers.
@@ -121,7 +122,8 @@
 //     TestAccRunModuleKeyrings and TestAccRunModuleRunsAfterMigrate run
 //     RunModule over modules of one table each, and TestAccOpenSQLite and
 //     TestAccReset the other two entry points.
-//   - reads_test.go: TestAccRunReads, for a read in ReadTx. The harness test
+//   - reads_test.go: TestAccRunReads, for a read in ReadTx and one of a
+//     single statement that says so, and TestAccOpenImpatient. The harness test
 //     below holds that RunReads fails one in Tx, one with no transaction and
 //     one of a single statement.
 //   - TestAccHarnessFailsTheTest provokes each failure in a child run of the

@@ -106,6 +106,11 @@
 //
 // # Testing
 //
+//   - core_reads_test.go: TestAccCoreReadsBesideTheWriter,
+//     TestAccChecksBesideTheWriter and TestAccDispatchesBesideTheWriter: what
+//     the modules' services read outside a caller's transaction needs no
+//     writer on SQLite, is one state and sees the changes of a transaction
+//     it joins.
 //   - reseal_test.go: TestUnitModulesRegisterInTheCanonicalOrder,
 //     TestAccSealedColumnsComplete and TestAccResealSealsPlainValues.
 //   - sealscan_test.go: TestUnitScanSealsReadsTheFixture,

@@ -182,7 +182,7 @@ type Service struct {
 	// is refused while it is zero, and the provider is disabled.
 	TrustedProxies func() int
 	// Tx and Guard give Snapshot its own guarded transaction.
-	Tx    tx.Runner
+	Tx    tx.ReadRunner
 	Guard func(context.Context) error
 	// Now stamps writes; nil means time.Now.
 	Now func() time.Time
@@ -385,7 +385,7 @@ func (s Service) Snapshot(ctx context.Context) (Snapshot, error) {
 		st    stored
 		found bool
 	)
-	err := s.Tx.Tx(ctx, func(ctx context.Context) error {
+	err := s.Tx.ReadTx(ctx, func(ctx context.Context) error {
 		if err := s.Guard(ctx); err != nil {
 			return fmt.Errorf("httpsso: guard snapshot: %w", err)
 		}

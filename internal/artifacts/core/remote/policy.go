@@ -40,6 +40,7 @@ import (
 // the policy through Options. Each composite store in app is a Store.
 type Store interface {
 	tx.Runner
+	tx.ReadRunner
 	RemoteCache() port.RemoteCacheStore
 	Repos() port.RepoStore
 	Items() port.ItemStore

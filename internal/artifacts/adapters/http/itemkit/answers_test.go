@@ -365,6 +365,11 @@ func TestUnitPolicyRefusalNamesThePath(t *testing.T) {
 	get := httptest.NewRequest(http.MethodGet, "/artifactory/libs-local/a/f.jar", nil)
 	busy := containedRefusal(local, file, fmt.Errorf("begin: %w", kernel.ErrStoreBusy))
 	wantAnswer(t, httpkit.BusyRead(get, busy), http.StatusServiceUnavailable, "Storage is temporarily unavailable")
+	// A member's read already mapped the failure to its answer, which the
+	// virtual's archive step hands on.
+	marked := httpkit.MarkBusy(kernel.ErrStoreBusy, apierror.New(http.StatusInternalServerError, "internal error"))
+	wantAnswer(t, httpkit.BusyRead(get, containedRefusal(virtual, ItemRequest{Key: "virt", Path: "a/f.jar"}, marked)),
+		http.StatusServiceUnavailable, "Storage is temporarily unavailable")
 	wantAnswer(t, containedRefusal(local, ItemRequest{Key: "libs-local", Path: "a/f.jar", member: true},
 		policy), http.StatusNotFound, "Could not find resource")
 

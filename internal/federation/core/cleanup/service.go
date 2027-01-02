@@ -36,6 +36,7 @@ var ErrUnavailable = api.ErrCleanupUnavailable
 // Store shares repository, instance and relationship publication transactions.
 type Store interface {
 	tx.Runner
+	tx.ReadRunner
 	InTx(context.Context) bool
 	Peers() port.PeerStore
 	Federation() port.FederationStore
@@ -98,7 +99,7 @@ func (s *Service) Scope(ctx context.Context, key string) (api.CleanupScope, erro
 	}
 	var out api.CleanupScope
 	var unavailable bool
-	err := s.Store.Tx(ctx, func(ctx context.Context) error {
+	err := s.Store.ReadTx(ctx, func(ctx context.Context) error {
 		local, err := s.Metadata.Repository(ctx, key)
 		if err != nil {
 			return fmt.Errorf("read cleanup scope metadata: %w", err)

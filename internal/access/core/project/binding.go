@@ -12,13 +12,15 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/access/core/permission"
 	"github.com/weaveplatform/artifactweave/internal/access/core/port"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
+	"github.com/weaveplatform/artifactweave/internal/platform/tx"
 )
 
 // BindingStore is what the repository lifecycle's access part reads and
 // writes: the project and permission stores and their unit of work. The
 // application's composite store satisfies it.
 type BindingStore interface {
-	Tx(ctx context.Context, fn func(ctx context.Context) error) error
+	tx.Runner
+	tx.ReadRunner
 	Projects() port.ProjectStore
 	Permissions() port.PermissionStore
 }
@@ -88,14 +90,14 @@ func RemoveRepository(ctx context.Context, st BindingStore, key string, removed 
 // errors pass through unwrapped.
 //
 // That there is no share is an answer, which callers act on inside their own
-// transaction, so it must not leave the function given to Tx as an error: an
-// SQL store would fail the enclosing transaction for it (tx.Runner).
+// transaction, so it must not leave the function given to ReadTx as an error:
+// an SQL store would fail the enclosing transaction for it (tx.ReadRunner).
 func RepositoryShare(ctx context.Context, st BindingStore, key, project string) (accessapi.ProjectShare, error) {
 	var (
 		out     accessapi.ProjectShare
 		missing error
 	)
-	err := st.Tx(ctx, func(ctx context.Context) error {
+	err := st.ReadTx(ctx, func(ctx context.Context) error {
 		a, err := st.Projects().Assignment(ctx, key)
 		if errors.Is(err, kernel.ErrNotFound) {
 			missing = err

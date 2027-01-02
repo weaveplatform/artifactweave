@@ -23,6 +23,7 @@ import (
 // transaction ctx carries.
 type Store interface {
 	tx.Runner
+	tx.ReadRunner
 	// InTx identifies calls that would join an enclosing authority transaction.
 	InTx(context.Context) bool
 	Configs() configdoc.ConfigStore

@@ -29,6 +29,7 @@ const EventChange = "identity.change"
 // in the transaction their context carries.
 type Store interface {
 	tx.Runner
+	tx.ReadRunner
 	Peers() port.PeerStore
 	Platform() port.PlatformStore
 	Outbox() outbox.OutboxStore

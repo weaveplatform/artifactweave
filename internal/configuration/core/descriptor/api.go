@@ -34,7 +34,11 @@ type Deps struct {
 	// Tx runs descriptor writes or the export snapshot as one transaction.
 	// Export additionally requires InTx(context.Context) bool to refuse an
 	// existing transaction on this store; Apply still joins one as Runner does.
-	Tx tx.Runner
+	// ReadTx serves the reads that recheck no credential, the mail server's.
+	Tx interface {
+		tx.Runner
+		tx.ReadRunner
+	}
 	// Repositories reads, checks and writes the repositories of the four
 	// repository sections, with the key pairs and environments their
 	// entries name.

@@ -962,26 +962,54 @@ the same read transaction now:
 - a worker, the workers' list, a worker's properties, a chain, the chains' list and a
   chain's secrets;
 - a pull's and a push's item and page of items, a pull's next pending item, and the
-  effect of a replication execution.
+  effect of a replication execution;
+- what a service reads in one unit of its own, without a caller's transaction: the
+  snapshot of a sign-in provider (Crowd, LDAP, OAuth, SAML, HTTP SSO), a user's second
+  factor, a repository's share, the stages of a lifecycle, the mail server, the
+  recheck before a quota warning is sent, a remote's layouts and its smart status, a
+  package's index entries and downloads for cleanup, the selection of an archive run,
+  a release bundle, its list and its retention dry run, the scope and the participants
+  of a federated cleanup, a scheduled replication's author, a federated repository's
+  configuration, access federation targets and the grid's monitoring.
 
 Each ended its own transaction before it returned, so no caller outside a transaction
-ever held the writer after such a read. A caller that writes what it decided from one
-already reads inside its own transaction, which the read joins, or compares a version
-when it writes.
+ever held the writer after such a read. Most callers that write what they decided from
+one read inside their own transaction, which the read joins, or compare a version when
+they write. Not all do: the change of an npm dist-tag reads the tags before the
+transaction that writes them, and did so before this change, which neither widens nor
+closes that window.
+
+These reads keep an ordinary transaction, and so wait for the writer on SQLite:
+
+- a read that rechecks the caller's current credential in its transaction, such as the
+  administration of webhooks, retention policies and replication targets. The recheck
+  may turn the internal password policy back on
+  ([0005](0005-authentication-and-tokens.md)), which a read transaction refuses;
+- a read that is part of a decision to write: a lease, a lock, a guard row's revision,
+  or an admission that the next statement records.
 
 A read transaction holds back SQLite's checkpoint instead of its writers. While a long
 search runs, the write-ahead log grows by what others commit, and the next checkpoint
-after the search brings it back. Before, no one could commit in that time. The
-expensive lane's two minutes bound it. PostgreSQL is unchanged.
+after the search brings it back. Before, no one could commit in that time. For a
+request of the expensive class `expensive_timeout` bounds it, two minutes by default.
+The same search also serves package indexes, Docker's lists and reindexing, which that
+class does not cover: a request among them ends with its client or its own deadline, and
+background work with its job. PostgreSQL is unchanged.
 
 Writes still wait their turn: the admission of a download from a local or federated
 repository, a download's record and statistics, and a remote's cache entry. When the
 store stays busy past its timeout, a GET or HEAD of an item or package route that has
 not begun its body answers 503 with `Retry-After: 1`, as the authorization step does,
 where it answered 500, 502 for a remote's cache entry, or 503 without the header for
-the admission [I]. Any other failure of the store keeps its answer, and so does a
-write, for which the handler answers 500: its failure does not say whether a retry is
-safe. AQL is a POST and keeps the 500.
+the admission [I]. A GET of the artifacts management API, such as the list of
+repositories, answers the same, because it maps its failures through the item routes'
+code; every operation that is not `exempt` declares that 503. A virtual repository that
+answers for a member's read keeps the member's 503, an archive entry's included.
+
+Any other failure of the store keeps its answer, and so does a write, for which the
+handler answers 500: its failure does not say whether a retry is safe. AQL is a POST and
+keeps the 500. So does a Cargo read that answers in Cargo's own error envelope, which
+carries the status the handler chose.
 
 ## Retained validation
 
@@ -1048,9 +1076,13 @@ safe. AQL is a POST and keeps the 500.
   seeing the changes of a transaction it joins, in a file and in the one-connection
   in-memory database. Its busy timeout is one millisecond, so a read that asks for the
   writer fails at once and no clock decides the result.
+  `TestAccChecksBesideTheWriter`, `TestAccDispatchesBesideTheWriter` and
+  `TestAccWarningDeliveryBesideTheWriter` hold the same for the reads that return only a
+  verdict or go on to another server.
 - `TestAccReadsWhileTheWriterIsHeld` reads properties over HTTP beside a held writer and
   holds a download past the busy timeout to 503 with `Retry-After: 1`.
-  `TestUnitDownloadFromABusyStore` holds another store failure to 500.
+  `TestUnitDownloadFromABusyStore` holds another store failure to 500, and
+  `TestUnitArchiveEntryFromABusyStore` holds a virtual repository to its member's 503.
 
 These checks hold the rules for every operation:
 

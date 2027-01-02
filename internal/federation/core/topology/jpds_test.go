@@ -60,6 +60,9 @@ func (s store) Platform() port.PlatformStore     { return s.platform }
 // Tx runs fn at once: the fakes hold nothing a rollback would undo.
 func (s store) Tx(ctx context.Context, fn func(context.Context) error) error { return fn(ctx) }
 
+// ReadTx runs fn at once, like Tx.
+func (s store) ReadTx(ctx context.Context, fn func(context.Context) error) error { return fn(ctx) }
+
 func (s store) AfterCommit(_ context.Context, fn func()) { fn() }
 
 var now = time.Date(2026, 11, 30, 12, 0, 0, 0, time.UTC)

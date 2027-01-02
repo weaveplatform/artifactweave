@@ -18,7 +18,7 @@ import (
 // IndexStore is the existing metadata unit of work behind package projections.
 // Bounded capabilities are checked at use, so construction reads no dependency.
 type IndexStore interface {
-	tx.Runner
+	tx.ReadRunner
 	Repos() port.RepoStore
 	Packages() port.PackageStore
 }
@@ -106,7 +106,7 @@ func (r indexReader) Packages(ctx context.Context, ref api.IndexRepository, page
 	}
 	var out []api.IndexPackage
 	var next string
-	err = r.store.Tx(ctx, func(ctx context.Context) error {
+	err = r.store.ReadTx(ctx, func(ctx context.Context) error {
 		if err := r.repository(ctx, repositories, ref); err != nil {
 			return err
 		}
@@ -130,7 +130,7 @@ func (r indexReader) Versions(ctx context.Context, ref api.IndexPackage, keep in
 	}
 	var out []api.IndexVersion
 	var next string
-	err = r.store.Tx(ctx, func(ctx context.Context) error {
+	err = r.store.ReadTx(ctx, func(ctx context.Context) error {
 		if err := r.packageReference(ctx, repositories, ref); err != nil {
 			return err
 		}
@@ -163,7 +163,7 @@ func (r indexReader) Version(ctx context.Context, ref api.IndexVersion, keep int
 		return api.IndexVersion{}, err
 	}
 	var out api.IndexVersion
-	err = r.store.Tx(ctx, func(ctx context.Context) error {
+	err = r.store.ReadTx(ctx, func(ctx context.Context) error {
 		if err := r.packageReference(ctx, repositories, ref.Package); err != nil {
 			return err
 		}
@@ -188,7 +188,7 @@ func (r indexReader) Files(ctx context.Context, ref api.IndexVersion, properties
 	}
 	var out []api.IndexFile
 	var next string
-	err = r.store.Tx(ctx, func(ctx context.Context) error {
+	err = r.store.ReadTx(ctx, func(ctx context.Context) error {
 		if err := r.packageReference(ctx, repositories, ref.Package); err != nil {
 			return err
 		}
@@ -253,7 +253,7 @@ func (r indexReader) VersionsOfFile(ctx context.Context, repository, path string
 	}
 	var out []api.IndexVersion
 	// One transaction, so the links read belong to the item found.
-	err = r.store.Tx(ctx, func(ctx context.Context) error {
+	err = r.store.ReadTx(ctx, func(ctx context.Context) error {
 		out = nil
 		owner, err := repositories.IndexRepository(ctx, repository)
 		if err != nil {

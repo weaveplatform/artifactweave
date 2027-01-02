@@ -107,7 +107,7 @@ func (d WarningDelivery) Handle(ctx context.Context, item work.WorkItem) error {
 
 func (d WarningDelivery) snapshot(ctx context.Context, item work.WorkItem, warning model.ProjectStorageWarning) (warningSnapshot, error) {
 	var snapshot warningSnapshot
-	err := d.Store.Tx(ctx, func(ctx context.Context) error {
+	err := d.Store.ReadTx(ctx, func(ctx context.Context) error {
 		ps := d.Store.Projects()
 		if err := ps.Guard(ctx); err != nil {
 			return fmt.Errorf("guard project warning: %w", err)

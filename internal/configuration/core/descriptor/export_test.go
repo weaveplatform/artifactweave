@@ -278,6 +278,7 @@ func (exportFaultRepos) List(context.Context, artifactsapi.RepoFilter) ([]repo.C
 
 type exportCommitFailure struct {
 	exportTransactions
+	tx.ReadRunner
 	begin bool
 }
 
@@ -298,9 +299,9 @@ func TestUnitExportFailuresNeverReturnPartialXML(t *testing.T) {
 			d := depsOf(t, db)
 			switch name {
 			case "begin":
-				d.Tx = exportCommitFailure{exportTransactions: db, begin: true}
+				d.Tx = exportCommitFailure{exportTransactions: db, ReadRunner: db, begin: true}
 			case "commit":
-				d.Tx = exportCommitFailure{exportTransactions: db}
+				d.Tx = exportCommitFailure{exportTransactions: db, ReadRunner: db}
 			case "guard":
 				d.Projects = &accessapitest.Projects{Err: errExportFailure}
 			case "repositories":
@@ -514,11 +515,14 @@ func TestUnitExportRefusesAmbientTransaction(t *testing.T) {
 	}
 }
 
-type exportRunnerWithoutState struct{ tx.Runner }
+type exportRunnerWithoutState struct {
+	tx.Runner
+	tx.ReadRunner
+}
 
 func TestUnitExportRequiresTransactionStateProbe(t *testing.T) {
 	d := depsOf(t, inmem.New())
-	d.Tx = exportRunnerWithoutState{Runner: d.Tx}
+	d.Tx = exportRunnerWithoutState{Runner: d.Tx, ReadRunner: d.Tx}
 	ctx := kernel.WithPrincipal(t.Context(), kernel.Principal{Name: "admin", Admin: true})
 	body, err := NewAPI(d).Export.XML(ctx)
 	if !errors.Is(err, kernel.ErrStore) || body != nil {

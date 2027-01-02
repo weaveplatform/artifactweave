@@ -38,7 +38,8 @@
 //     it too (idempotency_sql_test.go, keyed_operations_test.go,
 //     properties_long_test.go, streamed_lists_test.go); they skip without
 //     Docker. SQLite in a file for the streamed lists and their memory
-//     (streamed_lists_test.go, streamed_memory_test.go).
+//     (streamed_lists_test.go, streamed_memory_test.go) and for reads
+//     beside a held writer (busy_store_test.go).
 //
 // # Outputs
 //
@@ -85,6 +86,10 @@
 //     streamed_memory_test.go: the heap while a deep file list of 50,000
 //     files, and the folder information of the folder holding them,
 //     stream.
+//   - busy_store_test.go: reads while another transaction holds SQLite's
+//     writer (#2913): an item's properties answer at once, and a download,
+//     which records itself, answers 503 with Retry-After once the store has
+//     been busy for its timeout.
 //   - source_test.go, source_listing_test.go, cache_maintenance_test.go and
 //     smart_status_test.go: remote sources, browsing, cache maintenance and
 //     the smart remote diagnostic.

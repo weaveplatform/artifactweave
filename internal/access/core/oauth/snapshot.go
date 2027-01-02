@@ -103,7 +103,7 @@ func (s Service) Snapshot(ctx context.Context) (Snapshot, error) {
 		gen storedGeneral
 		all []storedProvider
 	)
-	err := s.Tx.Tx(ctx, func(ctx context.Context) error {
+	err := s.Tx.ReadTx(ctx, func(ctx context.Context) error {
 		if err := s.Guard(ctx); err != nil {
 			return fmt.Errorf("oauth: guard snapshot: %w", err)
 		}

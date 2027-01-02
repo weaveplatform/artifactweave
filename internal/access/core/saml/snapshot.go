@@ -62,7 +62,7 @@ func (s Service) Snapshot(ctx context.Context) (Snapshot, error) {
 		return Snapshot{}, fmt.Errorf("%w: %w", errNoSnapshot, kernel.ErrStore)
 	}
 	var out Snapshot
-	err := s.Tx.Tx(ctx, func(ctx context.Context) error {
+	err := s.Tx.ReadTx(ctx, func(ctx context.Context) error {
 		if err := s.Guard(ctx); err != nil {
 			return fmt.Errorf("saml: guard snapshot: %w", err)
 		}

@@ -639,7 +639,7 @@ func (s *Service) Get(ctx context.Context, key, project string) (Definition, err
 		return Definition{}, err
 	}
 	var out Definition
-	err := s.d.Store.Tx(ctx, func(tctx context.Context) error {
+	err := s.d.Store.ReadTx(ctx, func(tctx context.Context) error {
 		ws := s.d.Store.Workers()
 		w, err := find(tctx, ws, key, project)
 		if err != nil {
@@ -666,7 +666,7 @@ func (s *Service) List(ctx context.Context, action, project string) ([]Definitio
 		return []Definition{}, nil
 	}
 	out := []Definition{}
-	err := s.d.Store.Tx(ctx, func(tctx context.Context) error {
+	err := s.d.Store.ReadTx(ctx, func(tctx context.Context) error {
 		ws := s.d.Store.Workers()
 		workers, err := ws.List(tctx, port.WorkerFilter{ProjectKey: project})
 		if err != nil {

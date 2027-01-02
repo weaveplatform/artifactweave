@@ -100,10 +100,18 @@ func (s Targets) tx(ctx context.Context, fn func(context.Context) error) error {
 	return s.Store.Tx(ctx, fn) //nolint:wrapcheck // the callbacks name their failures
 }
 
+// readTx is tx for an operation that only reads.
+func (s Targets) readTx(ctx context.Context, fn func(context.Context) error) error {
+	if err := s.authorize(ctx); err != nil {
+		return err
+	}
+	return s.Store.ReadTx(ctx, fn) //nolint:wrapcheck // the callbacks name their failures
+}
+
 // List returns every target ordered by name.
 func (s Targets) List(ctx context.Context) ([]model.AccessFederationTarget, error) {
 	var out []model.AccessFederationTarget
-	err := s.tx(ctx, func(ctx context.Context) error {
+	err := s.readTx(ctx, func(ctx context.Context) error {
 		var err error
 		if out, err = s.Store.Platform().AccessTargets(ctx); err != nil {
 			return fmt.Errorf("access federation targets: %w", err)
@@ -116,7 +124,7 @@ func (s Targets) List(ctx context.Context) ([]model.AccessFederationTarget, erro
 // Get returns one target; kernel.ErrNotFound when there is none.
 func (s Targets) Get(ctx context.Context, name string) (model.AccessFederationTarget, error) {
 	var out model.AccessFederationTarget
-	err := s.tx(ctx, func(ctx context.Context) error {
+	err := s.readTx(ctx, func(ctx context.Context) error {
 		var err error
 		out, err = s.Store.Platform().AccessTarget(ctx, name)
 		if err != nil {
@@ -274,7 +282,7 @@ func (s Targets) Delete(ctx context.Context, name string) error {
 // access-federation with this instance as well (ErrUnpaired otherwise).
 func (s Targets) Validate(ctx context.Context, peer string) error {
 	var p model.Peer
-	if err := s.tx(ctx, func(ctx context.Context) error {
+	if err := s.readTx(ctx, func(ctx context.Context) error {
 		var err error
 		p, err = s.paired(ctx, peer)
 		return err

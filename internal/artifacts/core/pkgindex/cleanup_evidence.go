@@ -34,7 +34,7 @@ func (r cleanupMetadata) Repository(ctx context.Context, key string) (api.Cleanu
 		return api.CleanupRepository{}, fmt.Errorf("cleanup repository metadata unavailable: %w", kernel.ErrStore)
 	}
 	var out api.CleanupRepository
-	err := r.store.Tx(ctx, func(ctx context.Context) error {
+	err := r.store.ReadTx(ctx, func(ctx context.Context) error {
 		for _, guard := range r.guards {
 			if guard == nil {
 				continue
@@ -90,7 +90,7 @@ func (r cleanupMetadata) Downloads(ctx context.Context, expected api.CleanupRepo
 		requested[version] = true
 	}
 	var out []api.VersionDownload
-	err := r.store.Tx(ctx, func(ctx context.Context) error {
+	err := r.store.ReadTx(ctx, func(ctx context.Context) error {
 		current, err := r.Repository(ctx, expected.Repository.Key)
 		if err != nil {
 			return fmt.Errorf("read cleanup repository metadata: %w", err)

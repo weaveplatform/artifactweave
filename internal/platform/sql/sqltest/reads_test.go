@@ -2,8 +2,10 @@ package sqltest_test
 
 import (
 	"context"
+	"errors"
 	"testing"
 
+	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/sql/dialect"
 	"github.com/weaveplatform/artifactweave/internal/platform/sql/sqltest"
 )
@@ -37,5 +39,33 @@ func twice(run func(*dialect.Store, context.Context, func(context.Context) error
 // ..." of TestAccHarnessFailsTheTest hold that one in Tx, one with no
 // transaction and one of a single statement do not.
 func TestAccRunReads(t *testing.T) {
-	sqltest.RunReads(t, []dialect.Module{things}, asIs, twice((*dialect.Store).ReadTx))
+	reads := twice((*dialect.Store).ReadTx)
+	prepare := reads[0].Prepare
+	sqltest.RunReads(t, []dialect.Module{things}, asIs, append(reads, sqltest.Read[*dialect.Store]{
+		Name: "once", Single: true,
+		Prepare: func(t *testing.T, s *dialect.Store) (func(context.Context) (any, error), func(context.Context) error) {
+			_, change := prepare(t, s)
+			return func(ctx context.Context) (any, error) {
+				return s.Exists(ctx, "find", "SELECT 1 FROM things")
+			}, change
+		},
+	}))
+}
+
+// TestAccOpenImpatient: beside a transaction that holds the writer, ReadTx
+// answers and Tx fails for the busy store.
+func TestAccOpenImpatient(t *testing.T) {
+	s := sqltest.OpenImpatient(t, []dialect.Module{things}, asIs)
+	none := func(context.Context) error { return nil }
+	if err := s.Tx(t.Context(), func(context.Context) error {
+		if err := s.ReadTx(t.Context(), none); err != nil {
+			t.Errorf("ReadTx beside the writer: %v", err)
+		}
+		if err := s.Tx(t.Context(), none); !errors.Is(err, kernel.ErrStoreBusy) {
+			t.Errorf("Tx beside the writer: %v, want a busy store", err)
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
 }

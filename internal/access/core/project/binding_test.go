@@ -39,8 +39,8 @@ type joinedBindings struct {
 	failed error
 }
 
-func (s *joinedBindings) Tx(ctx context.Context, fn func(context.Context) error) error {
-	s.failed = s.BindingStore.Tx(ctx, fn)
+func (s *joinedBindings) ReadTx(ctx context.Context, fn func(context.Context) error) error {
+	s.failed = s.BindingStore.ReadTx(ctx, fn)
 	return s.failed
 }
 

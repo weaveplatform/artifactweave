@@ -12,14 +12,12 @@ import (
 
 type mailRunner struct{ failure error }
 
-func (r mailRunner) Tx(ctx context.Context, fn func(context.Context) error) error {
+func (r mailRunner) ReadTx(ctx context.Context, fn func(context.Context) error) error {
 	if r.failure != nil {
 		return r.failure
 	}
 	return fn(ctx)
 }
-
-func (mailRunner) AfterCommit(_ context.Context, fn func()) { fn() }
 
 type mailDocuments struct {
 	configdoc.ConfigStore

@@ -24,6 +24,7 @@ import (
 // topology's check and write share.
 type Store interface {
 	tx.Runner
+	tx.ReadRunner
 	Peers() port.PeerStore
 	Instance() instance.InstanceStore
 	Platform() port.PlatformStore

@@ -42,6 +42,7 @@ func (r *pausedExportRepositories) List(ctx context.Context, f artifactsapi.Repo
 
 type observedExportTx struct {
 	tx.Runner
+	tx.ReadRunner
 	attempted chan struct{}
 	once      sync.Once
 }
@@ -194,7 +195,7 @@ func testExportSnapshot(t *testing.T, db applyStore, writer string) {
 	}
 	// SQLite serializes writers at BeginTx, PostgreSQL at Projects.Guard. Observe
 	// the transaction attempt so the same proof covers both locking boundaries.
-	writeTx := &observedExportTx{Runner: d.Tx, attempted: make(chan struct{})}
+	writeTx := &observedExportTx{Runner: d.Tx, ReadRunner: d.Tx, attempted: make(chan struct{})}
 	writeResult := make(chan error, 1)
 	go func() {
 		if writer == "descriptor" {

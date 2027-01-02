@@ -376,7 +376,7 @@ func (s *Service) ListChains(ctx context.Context, project string) ([]model.Chain
 // GetChain returns one chain, the keys of its secrets without their values.
 func (s *Service) GetChain(ctx context.Context, key string) (model.Chain, error) {
 	var out model.Chain
-	err := s.d.Store.Tx(ctx, func(tctx context.Context) error {
+	err := s.d.Store.ReadTx(ctx, func(tctx context.Context) error {
 		var err error
 		out, _, err = s.chainFor(ctx, tctx, key)
 		return err

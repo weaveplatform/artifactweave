@@ -15,12 +15,16 @@ import (
 	platformtx "github.com/weaveplatform/artifactweave/internal/platform/tx"
 )
 
-// Read is a store function that only reads, in more than one statement, for
-// RunReads. Prepare fills an empty store and returns a call of the function
-// and a change to what that call returns. RunReads makes the change inside a
-// transaction, and may make it again after a rollback.
+// Read is a function that only reads a store, in more than one statement
+// unless it says Single, for RunReads. Prepare fills an empty store and
+// returns a call of the function and a change to what that call returns.
+// RunReads makes the change inside a transaction, and may make it again after
+// a rollback.
 type Read[S platformtx.Runner] struct {
-	Name    string
+	Name string
+	// Single is for a function that may need only one statement, which gives
+	// one state by itself: no change has to commit during it.
+	Single  bool
 	Prepare func(t *testing.T, s S) (read func(context.Context) (any, error), change func(context.Context) error)
 }
 
@@ -49,6 +53,17 @@ func RunReads[S platformtx.Runner](
 		t.Run(r.Name+"/file", func(t *testing.T) { readInFile(t, mods, open, r) })
 		t.Run(r.Name+"/memory", func(t *testing.T) { readInMemory(t, mods, open, r) })
 	}
+}
+
+// OpenImpatient returns open's store over a migrated SQLite database in a file
+// whose statements wait one millisecond for a lock. It is for a function that
+// RunReads cannot call, because it refuses a caller's transaction or returns
+// nothing that changes: the test calls it while a transaction of its own holds
+// the writer, and a function that asks for the writer fails at once.
+func OpenImpatient[S any](t *testing.T, mods []dialect.Module, open func(*dialect.Store) S) S {
+	t.Helper()
+	db, _ := watchedDB(t, filepath.Join(t.TempDir(), "impatient.db"))
+	return open(migrated(t, db, sqlite.Dialect, mods, testKeyring(t)))
 }
 
 func readInFile[S platformtx.Runner](
@@ -93,10 +108,16 @@ func readInFile[S platformtx.Runner](
 		}
 	})
 	during := mustRead(ctx, t, "while the change commits", read)
-	if !changed {
+	if !changed && !r.Single {
 		t.Fatal("the read ran a single statement, so no change could commit during it")
 	}
 	same(t, "while the change commits", during, before)
+	if !changed {
+		statements.beforeSecond(nil)
+		if err := s.Tx(ctx, change); err != nil {
+			t.Fatalf("commit the change after the read: %v", err)
+		}
+	}
 	same(t, "after the change", mustRead(ctx, t, "after the change", read), own)
 }
 

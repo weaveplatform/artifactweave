@@ -33,7 +33,7 @@ type Sender interface {
 // Store is the unit of work the delivery reads its snapshot in. InTx lets
 // Handle refuse a caller's transaction, which would carry its locks into SMTP.
 type Store interface {
-	tx.Runner
+	tx.ReadRunner
 	InTx(context.Context) bool
 }
 
@@ -115,7 +115,7 @@ func (d Delivery) Handle(ctx context.Context, item work.WorkItem) error {
 
 func (d Delivery) snapshot(ctx context.Context, item work.WorkItem, w warning) (snapshot, error) {
 	var snap snapshot
-	err := d.Store.Tx(ctx, func(ctx context.Context) error {
+	err := d.Store.ReadTx(ctx, func(ctx context.Context) error {
 		if err := d.Guard(ctx); err != nil {
 			return fmt.Errorf("guard storage quota warning: %w", err)
 		}

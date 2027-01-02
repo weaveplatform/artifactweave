@@ -22,9 +22,11 @@ func (e *busyFault) Unwrap() error { return e.answer }
 // (kernel.ErrStoreBusy), so that BusyRead can answer a read with a 503. A
 // handler that keeps an unexpected error as its answer passes it as both. The
 // mark is needed because an answer no longer names its cause, and because only
-// the routes that set it change their answer.
+// the routes that set it change their answer. A cause may itself be a marked
+// answer: a virtual repository answers anew for what a member's read answered,
+// and that answer names the busy store by its mark alone.
 func MarkBusy(cause, answer error) error {
-	if answer == nil || !errors.Is(cause, kernel.ErrStoreBusy) {
+	if answer == nil || !errors.Is(cause, kernel.ErrStoreBusy) && !errors.As(cause, new(*busyFault)) {
 		return answer
 	}
 	return &busyFault{answer}

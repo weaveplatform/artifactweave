@@ -355,7 +355,9 @@
 // the lookup through a virtual repository. answers_test.go tests the
 // download's answers, the download policy's refusal with its path and its
 // trace step among them. busy_read_test.go tests a download from a busy
-// store. access_test.go tests AccessFor,
+// store, and an archive entry from a remote that a busy store kept from
+// storing the archive, asked for directly and through a virtual repository.
+// access_test.go tests AccessFor,
 // and Forced, ForceAuthentication's branches and the credentials it counts
 // as none over an in-memory store, and which paths a remote's -cache alias
 // reads through the remote source (aliasRemoteMetadata); remote_fill_test.go
