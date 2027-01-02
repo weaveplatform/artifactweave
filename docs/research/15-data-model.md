@@ -188,7 +188,7 @@ projections of one record; the canonical form in decision
 | `lastDownloaded` (epoch ms), `downloadCount`, `lastDownloadedBy`, `remoteDownloadCount`, `remoteLastDownloaded` (epoch ms), `remoteLastDownloadedBy` | integer, integer, string, integer, integer, string | yes | FileStatistics | `?stats` mode; the counts and times are 0 for a folder, a root and a file never downloaded, and the names are left out until set (7.161.26 `ItemStatsInfo`) |
 | `properties{<key>: [values]}` | map of string array | | ItemProperties | `?properties`; values are always arrays |
 | `principals{users{<name>: [perms]}, groups{...}}` | map | yes | `?permissions` | effective permission letters per principal |
-| `messages[{level INFO\|WARNING\|ERROR, message}]` | array | yes | CopyOrMoveResult | copy and move report, 200 or 400 |
+| `messages[{level INFO\|WARNING\|ERROR, message}]` | array | yes | CopyOrMoveResult | copy and move report, 200, 400 or 403 |
 
 Writes: deploy (`PUT /{repo}/{path}` with `X-Checksum-Sha1`, `X-Checksum-Sha256`, or the
 checksum-deploy variant with `X-Checksum-Deploy` and `X-Checksum`), explode
@@ -705,7 +705,7 @@ timestamps are UTC; identifiers are the wire identities above.
 | `packages` | `id PK, repo_key, package_type, name, created_at` | | package index ([0018](decisions/0018-package-index.md)); unique `(repo_key, package_type, name)` |
 | `package_versions` | `id PK, package_id, version, order_key, created_at, last_downloaded_at` | per-type metadata | `order_key` is the comparator-normalised sort key; retention and tag limits |
 | `package_version_files` | `version_id, item_id` | | |
-| `trash` | `id PK, original_repo_key, original_path, original_name, item_json, deleted_at, deleted_by` | the item record, its properties and its repository's package type | restore and purge by `retentionPeriodDays` |
+| `trash` | `id PK, original_repo_key, original_path, original_name, item_json, deleted_at, deleted_by` | the item record, its properties and its repository's package type; for an item of a deleted repository also the root's properties, empty for one not directly below the root | restore and purge by `retentionPeriodDays` |
 | `users` | `name PK, email, password_hash, admin, profile_updatable, internal_password_disabled, disable_ui_access, realm, status, last_logged_in_at, created_at` | the role flags (`watch_manager` …) | legacy and Access views are projections |
 | `groups` | `name PK, description, auto_join, admin_privileges, realm, realm_attributes, external_id` | role flags | |
 | `group_members` | `group_name, user_name` | | |

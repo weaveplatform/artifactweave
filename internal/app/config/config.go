@@ -266,7 +266,8 @@ type MFA struct {
 type Build struct {
 	// BlockDuplicateEntries refuses a build-info publish whose module lists
 	// one file twice, as Artifactory 7.x's
-	// artifactory.build.block.duplicate.entries does by default.
+	// artifactory.build.block.duplicate.entries does. It is off by default:
+	// JFrog documents the check as on, but JFrog 7.184.0 accepts the publish.
 	BlockDuplicateEntries bool `yaml:"block_duplicate_entries"`
 }
 
@@ -439,7 +440,7 @@ func Default() Config {
 			Lease:       DefaultWorkLease,
 			MaxAttempts: DefaultWorkMaxAttempts,
 		},
-		Build: Build{BlockDuplicateEntries: true},
+		Build: Build{BlockDuplicateEntries: false},
 		Federation: Federation{
 			OutboxRetention: DefaultOutboxRetention, PeerProbeInterval: DefaultPeerProbeInterval,
 			FutureEventAllowance: DefaultFutureEventAllowance,

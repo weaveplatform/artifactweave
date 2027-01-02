@@ -420,8 +420,8 @@ func (q *Query) PropertyKeys() []string {
 }
 
 // keyIncludes returns the keys of the "@<key>" includes, in include order.
-// Each also filters out items without that key, which Parse adds to the
-// criteria whatever else the include names.
+// Together they also filter out items with none of the keys, which Parse
+// adds to the criteria whatever else the include names.
 func (q *Query) keyIncludes() []string {
 	var out []string
 	for _, s := range q.Include {

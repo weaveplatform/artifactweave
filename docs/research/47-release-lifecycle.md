@@ -614,6 +614,16 @@ protected.
   text. A move of a folder that holds one, and a copy or move onto one, identical content
   included, carry `Failed to <move or copy> from src=<repository>/<path> to target=/<repository>/<path>: `
   before the delete text.
+- The missing right comes first where a file would be replaced or deleted: without Delete on it
+  a deploy, a delete, and a copy or move onto it answer 403 and do not name the bundle. A move
+  of the promoted file itself answers 409 whether the caller has Delete or not, and also when
+  the target's patterns reject it. Here a move without Delete on its source answers 403, and a
+  delete without it answers `Forbidden`, where JFrog says `Artifact deletion error: Not enough
+  permissions to delete/overwrite all artifacts under '<repository>/<path>' (user: '<user>'
+  needs DELETE permission).`
+- A copy or move of a folder that reaches such a file stops there and keeps what it wrote before
+  it, and its dry run answers 200. Here it writes nothing and the dry run answers 409
+  ([research 02](02-artifactory-core-api-inventory.md#copy-and-move-refusals)).
 - A copy from a promoted file, a copy into its folder beside it, and setting or deleting a
   property are allowed.
 
@@ -1266,7 +1276,7 @@ come with the DST tickets that build them, and distribution evidence with DST-02
 | Promotion: creation time | Two promotions of one version in the same millisecond get creation times one millisecond apart, since the time names the record. | [I] | [PRO-01](https://github.com/weaveplatform/artifactweave/issues/2845) |
 | Promotion lists: what was not captured | An unknown version answers 200 with an empty list, as an unknown name does. `include` takes a comma separated list, of which `messages` adds the messages of a promotion that has any. | [I] | [PRO-01](https://github.com/weaveplatform/artifactweave/issues/2845) |
 | Reads that name no bundle | `promotion/release-bundles-by-environment/{stage}` and `promotion/{repository path}` take a `limit` of 1000 when none is sent and refuse none as too large. Their `offset` counts only entries the caller may read, where JFrog's also counts hidden ones and so tells how many there are. On the read by stage `order_by` is accepted and not read, and `order_asc` orders by the promotion's time. A path whose first segment is `records`, `statuses`, `rollback` or `release-bundles-by-environment` and that is none of those operations answers the router's 404, since no repository can be told from the word. | [I] | [PRO-01](https://github.com/weaveplatform/artifactweave/issues/2845) |
-| Protection: which row holds a file | A row protects its path while its promotion is `COMPLETED` or `STARTED`, no move took the file, no later promotion replaced it, and the file still has the SHA-256 the row names. A `STARTED` promotion protects what it has placed so far. A caller who may not replace or delete the file is refused for the missing permission first. | [I] | [PRO-02](https://github.com/weaveplatform/artifactweave/issues/2846) |
+| Protection: which row holds a file | A row protects its path while its promotion is `COMPLETED` or `STARTED`, no move took the file, no later promotion replaced it, and the file still has the SHA-256 the row names. A `STARTED` promotion protects what it has placed so far. A caller who may not replace or delete the file is refused for the missing permission first, as captured except for the source of a move ([#2883](https://github.com/weaveplatform/artifactweave/issues/2883)). | [I] | [PRO-02](https://github.com/weaveplatform/artifactweave/issues/2846) |
 | Protection: what the server writes itself | An index or metadata file that a format derives is rewritten and removed without asking, as the consequence of a write that was admitted; a client's own deploy over it is refused. An archive that Nix holds at `nar/` until its narinfo is published is a client's upload and no derived file: when a promotion holds it, the publication succeeds and leaves it there beside the copy in the store path's folder. A format's cleanup, such as Maven's of old unique snapshots, leaves a promoted file and removes the others. A format's move of one reports it as not moved. | [I] | [PRO-02](https://github.com/weaveplatform/artifactweave/issues/2846) |
 | Protection: federation | A change that arrives from a federation member is applied to a promoted file, so that the members cannot diverge (ruling R22). | [I] | [PRO-02](https://github.com/weaveplatform/artifactweave/issues/2846) |
 | Protection: other paths to a file | A restore from the trash can over a promoted file is refused with the deploy text. An archive policy cannot take one out of its path: the whole unit stays. A package manager's delete or publish answers the same 409 in the envelope of its route, also where the format itself never replaces a published file. | [I] | [PRO-02](https://github.com/weaveplatform/artifactweave/issues/2846) |

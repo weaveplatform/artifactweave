@@ -73,8 +73,7 @@ type Service struct {
 	Formats format.Registry
 	Work    item.Enqueuer
 	// AllowDuplicateEntries accepts a document whose module lists one file
-	// twice, which the zero value refuses as Artifactory 7.x does by default
-	// (build.block_duplicate_entries).
+	// twice, which the zero value refuses (build.block_duplicate_entries).
 	AllowDuplicateEntries bool
 	// Gate is the registered before-action gate (HOOK-07): Publish asks it
 	// BEFORE_BUILD_INFO_SAVE. Nil proceeds. Only a publish is a save:

@@ -2,6 +2,7 @@ package artifacts_test
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -462,6 +463,89 @@ func TestAccZapMessage(t *testing.T) {
 	}
 }
 
+// A caller who may not annotate the root of a repository still gives it the
+// deleted one's properties with a restore of the whole repository, which asks
+// for no annotate permission, as captured on JFrog 7.184.0 (#2883).
+func TestAccRestoreRootPropertiesWithoutAnnotate(t *testing.T) {
+	w := newItemWorld(t, false)
+	const (
+		root = "/artifactory/api/storage/libs-local?properties"
+		repo = "/artifactory/api/repositories/libs-local"
+	)
+	wantStatus(t, w.do("PUT", "/artifactory/libs-local/a/one.txt", "admin", "one"), http.StatusCreated)
+	wantStatus(t, w.do("PUT", root+"=team=x&recursive=0", "admin", ""), http.StatusNoContent)
+	wantStatus(t, w.do("DELETE", repo, "admin", ""), http.StatusOK)
+	wantStatus(t, w.do("PUT", repo, "admin", `{"rclass":"local"}`, "Content-Type", "application/json"),
+		http.StatusOK)
+	grant(t, w, "restore", "user", "libs-local", api.ActionRead|api.ActionWrite|api.ActionDelete)
+	wantStatus(t, w.do("PUT", root+"=team=y&recursive=0", "user", ""), http.StatusForbidden)
+	wantStatus(t, w.do("GET", root, "admin", ""), http.StatusNotFound)
+
+	wantStatus(t, w.do("POST", "/artifactory/api/trash/restore/libs-local?to=libs-local", "user", ""),
+		http.StatusAccepted)
+	rec := w.do("GET", root, "admin", "")
+	wantStatus(t, rec, http.StatusOK)
+	props, _ := decodeObject(t, rec.Body.String())["properties"].(map[string]any)
+	if team, _ := props["team"].([]any); len(props) != 1 || len(team) != 1 || team[0] != "x" {
+		t.Fatalf("restored root %v", props)
+	}
+}
+
+// A restore of a whole repository asks delete on the root of the destination
+// as well as where each item lands, as captured on JFrog 7.184.0, with and
+// without properties on the deleted root. A restore of a path does not (#2883).
+func TestAccRestoreRepositoryNeedsDeleteOnTheRoot(t *testing.T) {
+	const (
+		st   = "/artifactory/api/storage/"
+		rs   = "/artifactory/api/trash/restore/"
+		repo = "/artifactory/api/repositories/libs-local"
+	)
+	for _, hasProperties := range []bool{true, false} {
+		t.Run(fmt.Sprintf("properties %t", hasProperties), func(t *testing.T) {
+			w := newItemWorld(t, false)
+			wantStatus(t, w.do("PUT", "/artifactory/libs-local/a/one.txt", "admin", "one"), http.StatusCreated)
+			wantStatus(t, w.do("PUT", "/artifactory/libs-local/a/two.txt", "admin", "two"), http.StatusCreated)
+			rootStatus := http.StatusNotFound
+			if hasProperties {
+				rootStatus = http.StatusOK
+				wantStatus(t, w.do("PUT", st+"libs-local?properties=team=x&recursive=0", "admin", ""),
+					http.StatusNoContent)
+			}
+			wantStatus(t, w.do("DELETE", repo, "admin", ""), http.StatusOK)
+			wantStatus(t, w.do("PUT", repo, "admin", `{"rclass":"local"}`,
+				"Content-Type", "application/json"), http.StatusOK)
+			grant(t, w, "origin", "user", "libs-local", api.ActionRead|api.ActionWrite|api.ActionDelete)
+			if err := w.db.Permissions().Create(context.Background(), accesstest.Permission{
+				Name: "destination-a",
+				Resources: map[api.ResourceType]accesstest.Resource{api.ResourceArtifact: {
+					Actions: accesstest.Grants{Users: map[string]api.Actions{"user": api.ActionDelete}},
+					Targets: map[string]accesstest.Target{"other-local": {Include: []string{"a/**"}}},
+				}},
+			}); err != nil {
+				t.Fatal(err)
+			}
+
+			rec := w.do("POST", rs+"libs-local?to=other-local", "user", "")
+			wantStatus(t, rec, http.StatusBadRequest)
+			if !strings.Contains(rec.Body.String(), "Delete permission on 'other-local' is required") {
+				t.Errorf("refusal: %s", rec.Body)
+			}
+			wantStatus(t, w.do("GET", "/artifactory/other-local/a/one.txt", "admin", ""), http.StatusNotFound)
+			wantStatus(t, w.do("GET", st+"other-local?properties", "admin", ""), http.StatusNotFound)
+			wantStatus(t, w.do("GET", st+"auto-trashcan/libs-local/a/one.txt", "admin", ""), http.StatusOK)
+
+			// The path alone lands on no root.
+			wantStatus(t, w.do("POST", rs+"libs-local/a/one.txt?to=other-local", "user", ""), http.StatusAccepted)
+			wantStatus(t, w.do("GET", st+"other-local?properties", "admin", ""), http.StatusNotFound)
+
+			grant(t, w, "destination", "user", "other-local", api.ActionDelete)
+			wantStatus(t, w.do("POST", rs+"libs-local?to=other-local", "user", ""), http.StatusAccepted)
+			wantStatus(t, w.do("GET", "/artifactory/other-local/a/two.txt", "admin", ""), http.StatusOK)
+			wantStatus(t, w.do("GET", st+"other-local?properties", "admin", ""), rootStatus)
+		})
+	}
+}
+
 // TestAccRepositoryDeleteKeepsItsContent: deleting a repository moves its
 // content to the trash can under its key, as deleted by the administrator,
 // and only an administrator sees it there or restores it, into a repository
@@ -471,13 +555,16 @@ func TestAccRepositoryDeleteKeepsItsContent(t *testing.T) {
 	w := newItemWorld(t, false)
 	ctx := context.Background()
 	const (
-		tc   = "/artifactory/api/storage/auto-trashcan"
+		st   = "/artifactory/api/storage/"
+		tc   = st + "auto-trashcan"
 		repo = "/artifactory/api/repositories/"
 		rs   = "/artifactory/api/trash/restore/"
 	)
 	for _, p := range []string{"a/one.txt", "b/two.txt"} {
 		wantStatus(t, w.do("PUT", "/artifactory/libs-local/"+p, "admin", p), http.StatusCreated)
 	}
+	wantStatus(t, w.do("PUT", st+"libs-local?properties=team=x&recursive=0", "admin", ""),
+		http.StatusNoContent)
 	// user holds every one of these rights in both repositories, so only the
 	// deleted repository being gone keeps it out.
 	if err := w.db.Permissions().Create(ctx, accesstest.Permission{
@@ -501,6 +588,22 @@ func TestAccRepositoryDeleteKeepsItsContent(t *testing.T) {
 		t.Fatalf("trashed file %v", file)
 	}
 	wantStatus(t, w.do("GET", tc+"/libs-local", "user", ""), http.StatusForbidden)
+	// The repository's folder has its root's own properties beside the
+	// trash.* ones, and none of them is on an item (#2883).
+	rootProps := func(u string) map[string]any {
+		t.Helper()
+		rec := w.do("GET", u+"?properties", "admin", "")
+		wantStatus(t, rec, http.StatusOK)
+		got, _ := decodeObject(t, rec.Body.String())["properties"].(map[string]any)
+		return got
+	}
+	trashed := rootProps(tc + "/libs-local")
+	if team, _ := trashed["team"].([]any); len(team) != 1 || team[0] != "x" ||
+		trashed["trash.time"] == nil || trashed["trash.deletedBy"] == nil ||
+		props["team"] != nil {
+		t.Fatalf("trashed root %v, file %v", trashed, props)
+	}
+	wantStatus(t, w.do("GET", tc+"/libs-local?properties", "user", ""), http.StatusNotFound)
 	root := w.do("GET", tc, "user", "")
 	wantStatus(t, root, http.StatusOK)
 	if strings.Contains(root.Body.String(), "libs-local") {
@@ -529,6 +632,12 @@ func TestAccRepositoryDeleteKeepsItsContent(t *testing.T) {
 		}
 	}
 	wantStatus(t, w.do("GET", tc+"/libs-local", "admin", ""), http.StatusNotFound)
+	if got := rootProps(st + "libs-local"); len(got) != 1 || got["team"] == nil {
+		t.Fatalf("restored root %v", got)
+	}
+	if got := rootProps(st + "libs-local/a/one.txt"); got["team"] != nil {
+		t.Fatalf("the restore copied the root's properties to an item: %v", got)
+	}
 
 	// The batch delete trashes too.
 	wantStatus(t, w.do("DELETE", "/artifactory/api/v2/repositories/batch", "admin",

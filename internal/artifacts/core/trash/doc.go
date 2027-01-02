@@ -42,6 +42,9 @@
 //   - Keep: an entry for every item of a repository's content, and how many
 //     references the entries hold per sha256, so that the repository's
 //     delete releases only the others.
+//   - Root: a deleted repository's root with its own properties, which Keep
+//     records in the entries of the items the root held directly; the
+//     entries deeper down record that there was such a delete.
 //   - Restore: how many items it brought back, each path's newest trashed
 //     copy with the sidecars its delete removed; ErrNothingTrashed,
 //     ErrNotPermitted, or the item service's error on a conflict.
@@ -67,6 +70,9 @@
 //   - Each batch (Service.Batch, DefaultBatch when zero) is one transaction,
 //     so emptying a large trash can never holds one long transaction. A
 //     conflict stops a restore with the earlier batches kept.
+//   - The properties of a deleted repository's root are no entry and count
+//     as none. They return only to a root, with the whole repository, and
+//     replace none that root has (#2883).
 //   - A purge skips an entry that is already gone, whose reference whoever
 //     removed it released, so no reference is released twice.
 //   - Nothing expires while the trash can is off, as 7.x's small garbage
@@ -156,6 +162,8 @@
 //     sidecars a restore brings back, and those it leaves.
 //   - TestUnitKeep and TestUnitKeepPages: a repository's whole content, a
 //     page at a time.
+//   - TestUnitRestoreRootProperties: the restores that give a root its
+//     properties back, and those that do not.
 //   - TestUnitCleanEmptyPurge and TestUnitPurgeExpiredWhileOff: purges, and
 //     expiry with the trash can on and off.
 //   - TestUnitChildrenAndFind, TestUnitBelow and TestUnitChildrenFiltered:

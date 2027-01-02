@@ -413,12 +413,21 @@ func TestUnitIncludes(t *testing.T) {
 		!slices.Equal(q.Stats(), []StatField{StatDownloads, StatRemotePath}) || q.VirtualRepos() {
 		t.Fatalf("keys %v stats %v", q.PropertyKeys(), q.Stats())
 	}
-	// Each key include filters out items without the key.
+	// Several key includes filter out the items that have none of the keys.
 	and := q.Criteria.(And)
-	if len(and) != 3 ||
-		*and[1].(*PropertyCriterion) != (PropertyCriterion{Key: "b", Op: OpEq, Value: "*"}) ||
-		and[2].(*PropertyCriterion).Key != "a" {
+	if len(and) != 2 {
 		t.Fatalf("criteria %#v", q.Criteria)
+	}
+	if or, _ := and[1].(Or); len(or) != 2 ||
+		*or[0].(*PropertyCriterion) != (PropertyCriterion{Key: "b", Op: OpEq, Value: "*"}) ||
+		or[1].(*PropertyCriterion).Key != "a" {
+		t.Fatalf("criteria %#v", q.Criteria)
+	}
+	// One key is a criterion of its own.
+	and = mustParse(t, `items.find().include("@a")`).Criteria.(And)
+	if len(and) != 2 ||
+		*and[1].(*PropertyCriterion) != (PropertyCriterion{Key: "a", Op: OpEq, Value: "*"}) {
+		t.Fatalf("criteria %#v", and)
 	}
 	// The whole property domain renders every key, but the key still filters.
 	q = mustParse(t, `items.find().include("@a","property.*")`)

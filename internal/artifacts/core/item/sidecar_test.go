@@ -3,6 +3,7 @@ package item
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -367,4 +368,98 @@ func TestUnitDeleteFactsPreserveSidecarOrder(t *testing.T) {
 	if result.Files != 3 || result.Bytes != int64(len("payloadsignedarmoured")) {
 		t.Fatalf("delete summary=%+v", result)
 	}
+}
+
+// A folder's copy or move takes a file and its sidecars together or leaves
+// them all, whichever of them is refused and why, and a folder left with
+// nothing of its own is not created.
+func TestUnitSidecarsStayTogetherInAFolder(t *testing.T) {
+	const (
+		owner   = "its sidecar cannot go with it"
+		sidecar = "the file it belongs to cannot go with it"
+	)
+	for _, c := range []struct {
+		name, exclude string
+		keep          []string
+		failFast      bool
+		held          map[string]string
+	}{
+		{"the file is not replaced", "", []string{"d/x.bin"}, false, map[string]string{"d/x.bin.sig": sidecar}},
+		{"the sidecar is not replaced", "", []string{"d/x.bin.sig"}, false, map[string]string{"d/x.bin": owner}},
+		{"the file is rejected", "**/*.bin", nil, false, map[string]string{"d/x.bin.sig": sidecar}},
+		{"the sidecar is rejected", "**/*.sig", nil, false, map[string]string{"d/x.bin": owner}},
+		{"the plan ends at the sidecar", "", []string{"d/x.bin.sig"}, true, map[string]string{"d/x.bin": owner}},
+		{"both are refused", "", []string{"d/x.bin", "d/x.bin.sig"}, false, nil},
+	} {
+		for _, move := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s, move %t", c.name, move), func(t *testing.T) {
+				w := newWorld(t)
+				w.svc.Formats = func(repo.PackageType) format.Handler { return patterned{} }
+				other := w.addRepo(repo.Config{Key: "other", Class: repo.Local})
+				for _, p := range []string{"d/a.txt", "d/x.bin", "d/x.bin.sig"} {
+					w.must(p, "new "+p)
+				}
+				for _, p := range []string{"d/x.bin", "d/x.bin.sig"} {
+					if _, err := w.svc.Deploy(t.Context(), Deploy{
+						Target: Target{Repo: other, Path: p}, Body: strings.NewReader("old " + p),
+					}); err != nil {
+						t.Fatal(err)
+					}
+				}
+				other.ExcludesPattern = &c.exclude
+				res := w.transfer(Transfer{
+					From: Target{Repo: w.loc, Path: "d"}, To: Target{Repo: other}, IntoFolder: true,
+					Move: move, FailFast: c.failFast,
+					CanOverwritePath: func(p string) bool { return !slices.Contains(c.keep, p) },
+				})
+				if res.Refused != ItemRefused || res.Files != 1 {
+					t.Fatalf("%+v", res)
+				}
+				for p, why := range c.held {
+					want := Message{LevelError, "Cannot transfer libs:" + p + " to other:" + p + ": " + why}
+					if !slices.Contains(res.Messages, want) {
+						t.Errorf("messages %v lack %v", res.Messages, want)
+					}
+				}
+				if len(res.Messages) != 2 {
+					t.Errorf("messages %v, want one for each of the pair", res.Messages)
+				}
+				for _, p := range []string{"d/x.bin", "d/x.bin.sig"} {
+					if it, _ := w.get(other, p); it.Actual.SHA256 != sums("old "+p).SHA256 {
+						t.Errorf("the target's %s was replaced", p)
+					}
+				}
+				w.has(w.loc, true, "d/x.bin", "d/x.bin.sig")
+				w.has(other, true, "d/a.txt")
+				w.has(w.loc, !move, "d/a.txt")
+			})
+		}
+	}
+
+	t.Run("a folder that holds the pair alone", func(t *testing.T) {
+		w := newWorld(t)
+		w.svc.Formats = func(repo.PackageType) format.Handler { return patterned{} }
+		exclude := "**/*.sig"
+		other := w.addRepo(repo.Config{Key: "other", Class: repo.Local, ExcludesPattern: &exclude})
+		w.must("d/x.bin", "x")
+		w.must("d/x.bin.sig", "x signed")
+		res := w.transfer(Transfer{
+			From: Target{Repo: w.loc, Path: "d"}, To: Target{Repo: other, Path: "d"}, Move: true,
+			CanOverwritePath: func(string) bool { return true },
+		})
+		if got := w.tree(other); res.Failed != 2 || len(got) != 0 {
+			t.Fatalf("%+v left %v", res, got)
+		}
+		w.has(w.loc, true, "d/x.bin", "d/x.bin.sig")
+	})
+	t.Run("a sidecar moved alone", func(t *testing.T) {
+		w := keeping(t)
+		w.must("d/x.bin", "x")
+		w.must("d/x.bin.sig", "x signed")
+		if res := w.transfer(Transfer{
+			From: Target{Repo: w.loc, Path: "d/x.bin.sig"}, To: Target{Repo: w.loc, Path: "e/x.bin.sig"}, Move: true,
+		}); res.Files != 1 || res.Failed != 0 {
+			t.Fatalf("%+v", res)
+		}
+	})
 }

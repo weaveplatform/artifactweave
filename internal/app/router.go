@@ -372,8 +372,8 @@ type RouterConfig struct {
 	// (docker.subdomain_match): <repo>.<BaseURL host>/v2/... addresses repo.
 	DockerSubdomainMatch bool
 	// AllowDuplicateBuildEntries accepts a build-info publish whose module
-	// lists one file twice (build.block_duplicate_entries false); the zero
-	// value refuses it, as Artifactory 7.x does by default.
+	// lists one file twice (build.block_duplicate_entries false, the
+	// default); the zero value refuses it.
 	AllowDuplicateBuildEntries bool
 	// EnforceIdenticalChecksumDeploy makes a deploy that declares checksums,
 	// over a file with the same content, need the delete permission

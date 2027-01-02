@@ -77,7 +77,10 @@ func (s ArtifactoryAPI) moveItem(w http.ResponseWriter, r *http.Request) {
 // transfer answers POST /api/copy and /api/move. Malformed requests, and
 // sources or targets that are missing or cannot take part, answer 400 with
 // a report, as JFrog's copy and move pages list no 404; a caller without
-// the rights gets 401 or 403. Otherwise the answer is 200 with per-item
+// the rights gets 401 or 403. An item the target's patterns reject, or one
+// the caller may not replace, answers 403 with the messages, and a folder
+// whose own path the patterns reject 400, as captured on JFrog 7.184.0: the
+// other items are still written. Otherwise the answer is 200 with per-item
 // messages, even when items failed.
 func (s ArtifactoryAPI) transfer(w http.ResponseWriter, r *http.Request, move bool) {
 	ctx := r.Context()
@@ -174,10 +177,9 @@ func (s ArtifactoryAPI) transfer(w http.ResponseWriter, r *http.Request, move bo
 		return
 	}
 	svc, src := s.Items(st), item.Target{Repo: from, Cached: cached, Path: srcPath, CheckCurrent: s.PublicationCheck(from)}
-	canOverwrite, err := s.overwriteRight(ctx, st, acc, p, landing{
+	if err := s.sidecarRights(ctx, st, acc, p, landing{
 		src: src, target: target, dest: dest, shouldMove: move,
-	})
-	if err != nil {
+	}); err != nil {
 		httpkit.WriteErr(w, r, err)
 		return
 	}
@@ -185,14 +187,28 @@ func (s ArtifactoryAPI) transfer(w http.ResponseWriter, r *http.Request, move bo
 		From:       src,
 		To:         item.Target{Repo: target, Path: toPath, CheckCurrent: s.PublicationCheck(target)},
 		IntoFolder: into, Move: move, Dry: dry, FailFast: failFast,
-		TranslateLayouts: !suppress, CanOverwrite: canOverwrite,
-		ResetStats: true, By: p.Name,
+		TranslateLayouts: !suppress,
+		CanOverwritePath: func(path string) bool { return acc.File(target, path, api.ActionDelete) },
+		ResetStats:       true, By: p.Name,
 	})
 	if err != nil {
 		s.transferFailed(w, r, verb, srcKey+":"+srcPath, err)
 		return
 	}
-	writeTransfer(w, http.StatusOK, res.Messages)
+	writeTransfer(w, transferStatus(res.Refused), res.Messages)
+}
+
+// transferStatus is the answer to a copy or move that refused an item, as
+// captured on JFrog 7.184.0, or 200.
+func transferStatus(refused item.TransferRefusal) int {
+	switch refused {
+	case item.ItemRefused:
+		return http.StatusForbidden
+	case item.FolderRejected:
+		return http.StatusBadRequest
+	case item.NothingRefused:
+	}
+	return http.StatusOK
 }
 
 // transferFailed answers the error of a copy or move, the verb, of source,
@@ -266,47 +282,33 @@ type landing struct {
 	shouldMove bool
 }
 
-// overwriteRight is the caller's right to replace what a copy or move l
-// lands on: Delete at its target, and at each place a stored sidecar its
-// file takes along lands on a file (format.SidecarKeeper), since a sidecar
-// that cannot land holds its file back (item.Service.Transfer). On each
-// such sidecar, a Helm chart's .prov say, the caller needs the rights it
-// needs on the file (decision 0039): Read at the source, Delete there too
-// for a move, and Deploy where it lands. Without one the request is
-// refused, as for the file.
-func (s ArtifactoryAPI) overwriteRight(
+// sidecarRights checks the caller's rights on each stored sidecar that the
+// file of a copy or move l takes along (format.SidecarKeeper), a Helm
+// chart's .prov say: those it needs on the file (decision 0039), which are
+// Read at the source, Delete there too for a move, and Deploy where it
+// lands. Without one the request is refused, as for the file. Delete on a
+// sidecar already there is asked with the plan, which holds the file back.
+func (s ArtifactoryAPI) sidecarRights(
 	ctx context.Context,
 	st Store,
 	acc itemkit.Access,
 	p kernel.Principal,
 	l landing,
-) (bool, error) {
+) error {
 	moves, err := s.Items(st).SidecarsBeside(ctx, l.src, l.dest)
 	if err != nil {
-		return false, s.ItemError(ctx, "sidecars", err)
+		return s.ItemError(ctx, "sidecars", err)
 	}
 	want := api.ActionRead
 	if l.shouldMove {
 		want |= api.ActionDelete
 	}
-	overwrite := acc.File(l.target, l.dest, api.ActionDelete)
 	for _, m := range moves {
 		if !acc.File(l.src.Repo, m.From, want) || !acc.File(l.target, m.To, api.ActionWrite) {
-			return false, httpkit.Denied(p)
-		}
-		if acc.File(l.target, m.To, api.ActionDelete) {
-			continue
-		}
-		_, err := st.Items().Get(ctx, l.target.Key, false, m.To)
-		switch {
-		case errors.Is(err, kernel.ErrNotFound):
-		case err != nil:
-			return false, s.ItemError(ctx, "get sidecar target", err)
-		default:
-			overwrite = false
+			return httpkit.Denied(p)
 		}
 	}
-	return overwrite, nil
+	return nil
 }
 
 // splitTarget splits a decoded "to" value, "<repo>/<path>", noting a
