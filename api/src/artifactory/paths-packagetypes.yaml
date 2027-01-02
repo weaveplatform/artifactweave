@@ -833,6 +833,14 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
           description: The repository is a remote or virtual repository, which the registry does not serve;
             the body carries the error envelope.
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: A platform manifest that another index needs cannot be kept, since its digest folder holds
+            the last copy of another manifest that an index needs. Nothing was deleted, and the message names the
+            manifest to push to a new tag first; the body carries the error envelope.
         '500':
           content:
             application/json:

@@ -1055,6 +1055,39 @@ func TestAccMaxUniqueTagsAfterUpgrade(t *testing.T) {
 		}
 		wantTags("rebuilt", "after v3", "v1-linux-amd64", "v3")
 
+		// So is one pushed there before the upgrade, and one pushed
+		// elsewhere before it and promoted there after it.
+		for name, build := range map[string]func(name, body string){
+			"rebuilt-before": func(name, body string) {
+				w.pushTo(r, name, body, sum(body), "v1-linux-amd64")
+				w.before(r, name, "v1-linux-amd64")
+			},
+			"promoted": func(name, body string) {
+				w.variants(r, "builds", 5)
+				w.pushTo(r, "builds", body, sum(body), "next")
+				w.before(r, "builds", "next")
+				w.at(c, 23)
+				if err := w.svc.Promote(context.Background(), registry.Promotion{
+					From: registry.Owner{Repo: r, Name: "builds", By: "alice"},
+					To:   registry.Owner{Repo: r, Name: name, By: "alice"},
+					Tags: []registry.Rename{{From: "next", To: "v1-linux-amd64"}}, Copy: true,
+				}); err != nil {
+					t.Fatal(err)
+				}
+			},
+		} {
+			vs := w.variants(r, name, 5)
+			w.at(c, 20)
+			w.storedBefore(r, name, "v1", vs[0], vs[1])
+			w.at(c, 21)
+			w.pushTo(r, name, vs[3], sum(vs[3]), "v2")
+			w.at(c, 22)
+			build(name, vs[2])
+			w.at(c, 24)
+			w.pushTo(limit(2), name, vs[4], sum(vs[4]), "v3")
+			wantTags(name, "after v3", "v1-linux-amd64", "v3")
+		}
+
 		// A list deleted by hand leaves them to be counted.
 		vs = w.variants(r, "deleted", 3)
 		w.at(c, 30)

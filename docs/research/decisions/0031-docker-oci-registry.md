@@ -631,10 +631,12 @@ Unique Tags and Tag Retention follow Artifactory's documented rules (R23 5.3):
   artifactweave never counts a digest folder;
 - a tag `T-<os>-<architecture>` whose own manifest is for that platform and was stored before
   2027-01-02, when artifactweave still added such tags itself, is not counted while a list or
-  an image stands at `T`. It goes when the limit removes `T`, unless a list that stays names
-  its manifest. So the next push to `T` removes no image that the limit has room for. Once
-  `T` is deleted it counts as any tag does, and so does one pushed over since; a manifest
-  pushed since has `docker.config.media.type` **[I]**;
+  an image stands at `T`. One pushed after what stands at `T`, and that no list there names,
+  is its user's own build and counts. The tag goes when the limit removes `T`, unless a list that stays names
+  its manifest. So the next push to `T` removes no image that the limit has room for. A
+  manifest pushed since counts, which its `docker.config.media.type` shows **[I]**. After `T`
+  is deleted its old platform tags count as any tag does, so the next push to an image with a
+  limit can remove older tags. Delete the platform tags together with `T` to avoid that;
 - with `dockerTagRetention` at 2 or more, an overwritten tag's previous manifest stays in
   its digest folder, `<name>/sha256:<hex>/`, and the oldest such versions beyond the
   setting minus one are removed. 7.x copies the tag before the overwrite, "renamed

@@ -409,8 +409,14 @@ func (s *Service) overLimit(
 // stored before the change, while anything stands at <tag>. Counting them
 // would make the next push to <tag> remove images the limit had room for,
 // whether it pushes a list or an image [I]. A manifest pushed since has
-// layout.ConfigTypeProperty and is its user's own tag. The platform is the
-// one its config gives, or the one a list still at <tag> gives it.
+// layout.ConfigTypeProperty and is its user's own tag.
+//
+// The platform is the one a list still at <tag> gives the manifest, or the
+// one its config gives. The config alone also fits a newer build that its
+// user pushed there before the change, so the manifest must then be no newer
+// than what stands at <tag>: platforms were pushed before their list. Push
+// times say so after a copy, a move, a promotion and a federation too, which
+// all keep them, and may be equal.
 func addedTags(held map[string]aql.Hit, lists map[string]layout.Manifest) map[string]string {
 	out := map[string]string{}
 	before := func(tag string) bool {
@@ -428,7 +434,8 @@ func addedTags(held map[string]aql.Hit, lists map[string]layout.Manifest) map[st
 		}
 		of, ok := strings.CutSuffix(tag, "-"+orUnknown(first(h.Properties, layout.OSProperty))+
 			"-"+orUnknown(first(h.Properties, layout.ArchitectureProperty)))
-		if _, stands := held[of]; ok && stands && before(tag) {
+		at, stands := held[of]
+		if ok && stands && before(tag) && !layout.PushTime(h.Item).After(layout.PushTime(at.Item)) {
 			out[tag] = of
 		}
 	}

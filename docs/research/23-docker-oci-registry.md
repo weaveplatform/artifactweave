@@ -563,7 +563,9 @@ does.
   What a kept list names is kept and not counted, whatever its tag's name, and every other tag
   counts by its age. artifactweave does the same (decision 0031, "Package index"). 7.184.0
   also counts digest folders that no list names, so a push by digest can remove a tag. That is
-  a likely fault, and artifactweave does not count them.
+  a likely fault, and artifactweave does not count them. **[I]** Nor does it count the platform
+  tags it added itself before 2027-01-02, while anything stands at their list's tag `T`. After
+  `T` is deleted they count, so the next push to an image with a limit can remove older tags.
 - **[D] Tag Retention** (`dockerTagRetention`) defaults to 1, keeping no overwritten
   versions. From 2 it keeps that many minus one previous versions of a tag, "renamed by
   their SHA2 hash", first in first out. Removing a tag through Max Unique Tags removes its
