@@ -15,6 +15,7 @@ import (
 
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	platinmem "github.com/weaveplatform/artifactweave/internal/platform/store/inmem"
+	"github.com/weaveplatform/artifactweave/internal/platform/testkit/storekit"
 	"github.com/weaveplatform/artifactweave/internal/platform/tx/memtx"
 	"github.com/weaveplatform/artifactweave/internal/platform/work"
 )
@@ -544,7 +545,7 @@ func TestUnitHandBackStops(t *testing.T) {
 func TestUnitSettleStoresValidErrorText(t *testing.T) {
 	w := newWorld(t, work.Options{Backoff: func(int) time.Duration { return time.Hour }})
 	if err := w.q.Handle(kind, func(context.Context, work.WorkItem) error {
-		return errors.New("remote said \x00 and \xff, caf\u00e9")
+		return errors.New(storekit.ErrorText)
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -554,7 +555,7 @@ func TestUnitSettleStoresValidErrorText(t *testing.T) {
 	}
 	it, err := w.item("k")
 	if err != nil || it.State != work.WorkPending || !it.NotBefore.After(time.Now()) ||
-		it.LastError != "remote said \uFFFD and \uFFFD, caf\u00e9" {
+		it.LastError != storekit.StoredErrorText {
 		t.Fatalf("the failed item: %+v %v", it, err)
 	}
 }

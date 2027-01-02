@@ -119,6 +119,7 @@ func (r receiveStore) PutReceipt(ctx context.Context, rc model.BundleReceipt) er
 		return fmt.Errorf("release bundle receipt status %q: %w", rc.Status, kernel.ErrInvalid)
 	}
 	return r.s.Do(ctx, func() error {
+		rc.GeneralError = kernel.StoredErrorText(rc.GeneralError)
 		r.receipts().Put(jobStream{rc.Origin, rc.Stream}, rc)
 		return nil
 	})

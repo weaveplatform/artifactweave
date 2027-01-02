@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/tx/memtx"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/model"
 )
@@ -50,6 +51,7 @@ func (d distributionStore) CreateTracker(
 		d.trackers().Put(t.ID, t)
 		for _, j := range jobs {
 			j.TrackerID = t.ID
+			j.GeneralError = kernel.StoredErrorText(j.GeneralError)
 			d.jobs().Put(jobKey{t.ID, j.PeerInstanceID}, j)
 		}
 		out, _ = d.trackers().Get(t.ID)
@@ -100,6 +102,7 @@ func (d distributionStore) PutJob(ctx context.Context, j model.DistributionJob) 
 		if !d.trackers().Has(j.TrackerID) {
 			return memtx.NotFound("distribution tracker", j.TrackerID)
 		}
+		j.GeneralError = kernel.StoredErrorText(j.GeneralError)
 		d.jobs().Put(jobKey{j.TrackerID, j.PeerInstanceID}, j)
 		return nil
 	})

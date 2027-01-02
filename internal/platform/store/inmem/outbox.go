@@ -216,7 +216,7 @@ func (o outboxStore) RaiseCursor(ctx context.Context, peer, stream string, acked
 func (o outboxStore) FailCursor(ctx context.Context, peer, stream string, acked int64, message string) error {
 	return o.changeCursor(ctx, peer, stream, func(c *outbox.PeerCursor) {
 		if c.DivergedAt.IsZero() && c.AckedSeq <= acked {
-			c.LastError = message
+			c.LastError = kernel.StoredErrorText(message)
 		}
 	})
 }
@@ -225,7 +225,7 @@ func (o outboxStore) MarkCursorDiverged(ctx context.Context, peer, stream string
 	first := false
 	err := o.changeCursor(ctx, peer, stream, func(c *outbox.PeerCursor) {
 		if c.DivergedAt.IsZero() {
-			c.DivergedAt, c.LastError, c.NoticePending = at, message, true
+			c.DivergedAt, c.LastError, c.NoticePending = at, kernel.StoredErrorText(message), true
 			c.NoticeStreamID, c.NoticeSeq = position.StreamID, position.Seq
 			first = true
 		}
@@ -366,7 +366,7 @@ func (o outboxStore) MarkAppliedDiverged(ctx context.Context, origin, stream str
 		m, _ := o.applied().Get(key)
 		if m.DivergedAt.IsZero() {
 			m.Origin, m.Stream = origin, stream
-			m.DivergedAt, m.DivergedMessage = at, message
+			m.DivergedAt, m.DivergedMessage = at, kernel.StoredErrorText(message)
 			o.applied().Put(key, m)
 		}
 		return nil
@@ -388,6 +388,7 @@ func (o outboxStore) RecordFailedFetch(
 	ctx context.Context,
 	f outbox.FailedBlobFetch,
 ) (outbox.FailedBlobFetch, error) {
+	f.LastError = kernel.StoredErrorText(f.LastError)
 	var out outbox.FailedBlobFetch
 	err := o.s.Do(ctx, func() error {
 		k := peersPair{f.Stream, f.SHA256}
@@ -430,7 +431,7 @@ func (o outboxStore) RetryFailedFetch(ctx context.Context, stream, sha256, reaso
 			return memtx.NotFound("failed blob fetch", stream+" "+sha256)
 		}
 		cur.Failures++
-		cur.LastError = reason
+		cur.LastError = kernel.StoredErrorText(reason)
 		o.failed().Put(k, cur)
 		return nil
 	})

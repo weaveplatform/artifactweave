@@ -300,6 +300,7 @@ func (w workerStore) AddExecution(ctx context.Context, e model.WorkerExecution) 
 		if err := w.exists(e.WorkerKey); err != nil {
 			return err
 		}
+		e.Error = kernel.StoredErrorText(e.Error)
 		w.executions().Put(e.ID, e)
 		return nil
 	})

@@ -1,120 +1,211 @@
 # artifactweave
 
-An open source, self-hosted artifact repository written in Go, implementing
-Artifactory-compatible APIs for packages and container images.
+[![Quality gate](https://img.shields.io/github/actions/workflow/status/weaveplatform/artifactweave/quality-gate.yml?branch=main&label=quality%20gate&logo=github)](https://github.com/weaveplatform/artifactweave/actions/workflows/quality-gate.yml?query=branch%3Amain)
+[![Public registries](https://img.shields.io/github/actions/workflow/status/weaveplatform/artifactweave/upstream-conformance.yml?branch=main&label=public%20registries&logo=github)](https://github.com/weaveplatform/artifactweave/actions/workflows/upstream-conformance.yml?query=branch%3Amain)
+[![Release](https://img.shields.io/github/v/release/weaveplatform/artifactweave?include_prereleases&sort=semver)](https://github.com/weaveplatform/artifactweave/releases)
+[![Go Version](https://img.shields.io/github/go-mod/go-version/weaveplatform/artifactweave?logo=go)](go.mod)
+[![Go Reference](https://pkg.go.dev/badge/github.com/weaveplatform/artifactweave/pkg/client.svg)](https://pkg.go.dev/github.com/weaveplatform/artifactweave/pkg/client)
+[![License](https://img.shields.io/github/license/weaveplatform/artifactweave)](LICENSE)
+[![OpenAPI](https://img.shields.io/badge/OpenAPI-3.1.0-6BA539?logo=openapiinitiative&logoColor=white)](api)
+[![Container image](https://img.shields.io/badge/ghcr.io-artifactweave-2496ED?logo=docker&logoColor=white)](https://github.com/weaveplatform/artifactweave/pkgs/container/artifactweave)
 
-- **Local repositories** for Docker/OCI, npm, Go modules, Maven, PyPI, NuGet, classic
-  and OCI Helm, and Terraform modules and providers. Terraform state uses a separate
-  `terraformbackend` repository type with the native `remote` backend.
-- **One static binary** with metadata in SQLite or PostgreSQL and blobs on local disk,
-  S3-compatible storage, Google Cloud Storage, Azure Blob Storage or mirrored backends.
-- **Native clients and automation.** Acceptance tests exercise the JFrog CLI, native
-  package clients and the implemented resources of JFrog's Terraform providers.
-  The [client connection recipes](docs/client-recipes/index.md) list endpoints,
-  authentication, client versions and supported publish/install commands.
-- **Repository management and security.** REST and supported YAML descriptor sections
-  manage repositories; users, groups, permission targets, access/reference tokens and OIDC
-  exchange control access. AQL, searches, build-info, trash restore and reindex are implemented.
-- **Cloud deployment and delivery.** Terraform references cover AWS, GCP, Azure and
-  multicloud blob mirroring, with signed download redirects and CDN delivery.
+artifactweave is an open source, self-hosted artifact repository. It stores,
+proxies and distributes packages and container images for your teams, and it
+speaks Artifactory's APIs, so the JFrog CLI, JFrog's Terraform providers and
+the native package clients work with it.
 
-## Status
+- **Local repositories** hold what you build.
+- **Remote repositories** proxy and cache public and private registries.
+- **Virtual repositories** put several repositories behind one address.
+- **Federated repositories** keep the same content on several instances.
 
-**Phases P0–P8 are complete as of 2026-10-21**, including the cloud-storage and deployment
-phases P2b and P4b. The P9 remote feature set is implemented: shared transport,
-security and cache controls; generic and native-format retrieval; cache maintenance;
-Smart Remote; permission-safe browsing and search; NuGet v2, symbols and cached-package
-reindex; and transitive AQL. The [complete public run](https://github.com/weaveplatform/artifactweave/actions/runs/39807833314)
-passed all 15 families on merged main. **P9 is complete:** [#708](https://github.com/weaveplatform/artifactweave/pull/708)
-merged its sign-off record, and the [merged-main full gate](https://github.com/weaveplatform/artifactweave/actions/runs/39810238539)
-passed. This status describes the code on
-`main`; published releases reflect their own tags. The [implementation plan](docs/implementation/plan.md)
-records client evidence and remaining scope.
-P9b registered five package types omitted from the original inventory:
-LuaRocks, NVIDIA NIM, Skills, Agent Plugins and Agent Packages. LuaRocks
-local, remote, virtual and federated handling, Skills local publishing and
-native installs, Agent Plugins local publishing and client installs, and Agent
-Packages APM v1 local/federated handling and NVIDIA NIM's documented remote
-model API with a separate Docker remote are implemented. P9b qualification
-evidence is tracked in [#693](https://github.com/weaveplatform/artifactweave/issues/693). See the
-[P9b contract report](docs/research/33-package-formats.md) and
-[qualification ledger](docs/testing/phase9b-signoff.md).
-P9c's 28 additional formats and their implementation follow-ups are merged.
-The [versioned package-format matrix](docs/implementation/package-format-matrix.md)
-records their supported classes, native protocols and client evidence. This includes
-Git LFS locking, Hugging Face Xet and legacy-layout migration, private Bower Git
-registration, and legacy VCS providers. The [Phase 9c qualification ledger](docs/testing/phase9c-signoff.md)
-records successful merged-main and current-release qualification for
-[#792](https://github.com/weaveplatform/artifactweave/issues/792), alongside
-[#810's CI evidence](docs/testing/phase9c-ci-signoff.md).
-Federated client evidence covers one node; cross-peer convergence remains P13.
-P9d moved the code to the modular-monolith layout of
-[decision 0044](docs/research/decisions/0044-modular-monolith-migration.md) without
-changing its behaviour. [repo-layout.md](docs/implementation/repo-layout.md) describes
-the tree, and the [Phase 9d qualification record](docs/testing/phase9d-signoff.md)
-holds its final merged-main and real-cloud runs. A database created by v0.1.x or
-v0.2.x must be recreated ([schema migrations](docs/operations/configuration-reference.md#schema-migrations)).
+It is one static binary written in Go. It needs no other service to start,
+and uses PostgreSQL and cloud storage when you outgrow one machine's disk.
 
-| Capability | Current implementation |
+> [!NOTE]
+> artifactweave has not reached 1.0. A minor release can change behaviour,
+> and the [release notes](https://github.com/weaveplatform/artifactweave/releases)
+> say what changed. The [build status](docs/implementation/plan.md#build-status)
+> shows what each phase delivers.
+
+## Why artifactweave
+
+- **One home for every format.** Docker images, npm packages, Helm charts,
+  Terraform modules, Hugging Face models and some 40 more formats share the
+  same users, permissions, search and storage.
+- **The clients you already use.** Point `docker`, `npm`, `mvn`, `pip`, `jf` or
+  `terraform` at it. The [client recipes](docs/client-recipes/index.md) give the
+  exact settings for each client and the version they were tested with.
+- **Compatible by evidence.** Behaviour is compared with Artifactory 7.x. Where
+  artifactweave differs on purpose, for example because its answer is safer, the
+  [deviations](docs/implementation/deviations.md) say so and why.
+- **Builds that survive an upstream outage.** A remote repository serves what it
+  has cached when the registry behind it is down.
+- **Access you can delegate.** Projects, roles, permission targets and scoped
+  tokens decide who may read, deploy and promote. People sign in through your
+  identity provider, and pipelines exchange an OIDC token instead of keeping a
+  password.
+- **Know what you ship.** Build-info, signed evidence and signed release bundles
+  record where a file came from and which stages it passed.
+- **Your data, your cloud.** Keep metadata in SQLite or PostgreSQL, and files on
+  disk, in S3-compatible storage, Google Cloud Storage or Azure Blob Storage, or
+  mirrored across several of them.
+
+## How it works
+
+```mermaid
+flowchart LR
+  clients["Clients and pipelines<br/>docker · npm · mvn · pip · jf · terraform"]
+  subgraph server["artifactweave"]
+    virtual["Virtual repositories"]
+    local["Local repositories"]
+    remote["Remote repositories<br/>with a cache"]
+  end
+  upstream["Other registries<br/>Docker Hub · npmjs · Maven Central · PyPI"]
+  peers["Other artifactweave instances"]
+  db[("Metadata<br/>SQLite or PostgreSQL")]
+  blobs[("Files<br/>disk · S3 · Cloud Storage · Blob Storage")]
+
+  clients --> virtual
+  clients --> local
+  virtual --> local
+  virtual --> remote
+  remote -- fetch once, verify, keep --> upstream
+  local <-- federation and distribution --> peers
+  server --- db
+  server --- blobs
+```
+
+- **Files are stored once.** They are kept by checksum, so the same file in ten
+  repositories takes the space of one.
+- **Downloads can skip the server.** With cloud storage, clients can be sent to a
+  signed storage or CDN address.
+- **Operations:** health probes, Prometheus metrics and structured logs are
+  [built in](docs/operations/monitoring.md).
+
+## Capabilities
+
+| Area | What you get | Status |
+|---|---|---|
+| Repositories | Local, remote, virtual and federated repositories, with layouts, include and exclude patterns, and trash | Available |
+| [Package formats](docs/implementation/package-format-matrix.md) | Native clients for the formats listed below | Available |
+| [Remote repositories](docs/operations/remote-repositories.md) | Verified caching, offline use, cache clean-up and Smart Remote | Available |
+| Search | AQL, property and checksum search, and build-info | Available |
+| Identity | Users, groups and access tokens; LDAP, SAML, OIDC, OAuth and Crowd sign-in; MFA; [SCIM](docs/operations/scim.md) | Available |
+| Projects | Roles, environments, sharing between projects and storage quotas | Available |
+| Events and automation | Webhooks, and [Workers](docs/operations/workers.md) that run your own code on events | Available |
+| Several instances | Replication, federated repositories, and shared users and permissions | Available |
+| [Cold storage](docs/operations/cold-storage.md) and clean-up | Policies that archive or delete what is no longer used | Available |
+| [Evidence](docs/operations/evidence.md) | Signed statements about files, packages and builds, and provenance for npm and PyPI | Available |
+| Release bundles v1 | Signed bundles and distribution to edge instances | Available |
+| Release bundles v2 | Signed bundles promoted through stages | In progress |
+| Application and security policies | Approvals, vulnerability and licence scanning, package curation | Planned |
+| High availability and MySQL | Several servers on one database, and rolling upgrades | Planned |
+| Web console | A browser interface | Planned |
+
+The [capability roadmap](docs/implementation/capability-roadmap.md) lists every
+capability with the phase that delivers it.
+
+### Package formats
+
+| Area | Formats |
 |---|---|
-| Local package protocols | Implemented for the native format families listed above; NuGet includes v2/v3 and PDB symbol serving, and Terraform includes signed provider downloads and the state backend |
-| Generic remote proxying | Implemented: authorized HTTP(S) cold fetch, validated cache, cache aliases, ranges/conditions and signed delivery; [operations guide](docs/operations/remote-repositories.md) |
-| Remote cache maintenance | Implemented: metadata-only zap, atomic deletion/restore fencing and persistent unused-cache cleanup; [maintenance guide](docs/implementation/remote-cache-maintenance.md) |
-| npm remote retrieval | Implemented: full/abbreviated metadata, version documents, dist-tags, filtered search and validated scoped/unscoped tarballs; [operations guide](docs/operations/npm-remote.md) |
-| Maven-family remote retrieval | Implemented: native Maven cold/outage proof, authoritative metadata, checksum/admission policies, layouts and durable companions; [operations and client gaps](docs/operations/maven-remote-repositories.md) |
-| Upstream version search | Implemented: authoritative Maven metadata and bounded layout listings, current visibility, cache-only aliases and specific GAVC; [operations guide](docs/operations/upstream-search.md) |
-| Go upstream source | Implemented below HTTP routing; [source contract and P10 native virtual handoff](docs/implementation/go-upstream-source.md) |
-| Python remote retrieval | Implemented: HTML/JSON indexes, Warehouse metadata, validated wheels/sdists, metadata sidecars and advertised signatures; native pip/uv cold and offline installs; [operations guide](docs/operations/pypi-remote.md) |
-| Docker/OCI/Helm OCI remote retrieval | Implemented: authenticated manifests/indexes, verified blobs, tags/referrers, foreign-layer policy and offline cache reads; [operations guide](docs/operations/registry-remote.md) |
-| NuGet remote retrieval | Implemented: v3 resources and signed packages, bounded v2 feeds with custom contexts, upstream PDB GET/HEAD/range, remote prerelease retention and queue-backed reindex of cached packages; [operations guide](docs/operations/nuget-remote.md) |
-| Classic Helm remote retrieval | Implemented: authoritative upstream indexes, constrained rewritten chart URLs, validated archives and preserved provenance; [operations guide](docs/operations/helm-remote.md) |
-| Terraform module remote retrieval | Implemented: authoritative versions, validated original archives, resolved subdirectories and credential-bound signed downloads; [operations guide](docs/operations/terraform-remote-modules.md) |
-| Smart Remote synchronization | Implemented: authenticated discovery, initial/TTL user properties, bounded durable download statistics and confirmed origin absence; [operations and qualification limits](docs/operations/smart-remote.md) |
-| Remote folder browsing | Implemented: opt-in, bounded HTML and Smart Remote folder listings, lossless differing-layout discovery, current canonical permission filtering and no artifact prefetch; [operations guide](docs/operations/remote-repositories.md#remote-folder-browsing) |
-| Terraform provider remote retrieval | Implemented: upstream registry signatures, complete package bundles, controlled mirrors and offline reuse; [operations guide](docs/operations/terraform-remote-providers.md) |
-| Smart Remote transitive AQL | Implemented: bounded direct/virtual `items.find(...).transitive()`, current permission filtering and transient normal-key discovery; [native CLI usage and limits](docs/operations/transitive-aql.md) |
-| P9 exit | The full public-upstream run passed all 15 families and the merged-main full gate passed after #708; [P9 sign-off ledger](docs/testing/phase9-signoff.md) |
-| P10 virtual repositories | Shared resolution and the original/adopted native virtual flows are implemented, including mixed local/remote Go builds and DDR publication. The [37-type qualification and epic closeout ledger](docs/testing/phase10-signoff.md) records merged-main qualification. Epic closure remains with the maintainer |
-| Newly identified Artifactory package types | P9b registers LuaRocks, NVIDIA NIM, Skills, Agent Plugins and Agent Packages for their documented repository classes. LuaRocks local/remote/virtual/federated, Skills local publish/discovery/install, Agent Plugins local publish/install/update, Agent Packages APM v1 local/federated, and NVIDIA NIM remote metadata/model reads with a paired Docker pull are implemented. See the [class/client matrix](docs/testing/phase9b-signoff.md) and [qualification evidence](https://github.com/weaveplatform/artifactweave/issues/693) |
-| P9c native package formats | All 28 format implementations are merged across their approved classes; the [class/client matrix](docs/implementation/package-format-matrix.md), [connection recipes](docs/client-recipes/index.md) and [qualification ledger](docs/testing/phase9c-signoff.md) record the passing native matrix, final gates and retained runtime evidence |
-| Project workflows, webhooks, cleanup policies and replication | Implemented in P11 and qualified on merged main ([#1765](https://github.com/weaveplatform/artifactweave/issues/1765)); P19a adds webhook delivery, test and troubleshooting, project-scoped remotes and the cleanup path criteria ([qualification record](docs/implementation/p19a-qualification.md)) |
-| Full system descriptor and LDAP | Implemented in P12: XML descriptor export, base URL/reverse proxy/nginx, temporary loggers, baseline security, GC/trash can, global quota, mail, backup definitions, system message, LDAP connections/bind/group synchronization and NTLM/redirected proxy credentials; the applied sections are listed in the [configuration reference](docs/operations/configuration-reference.md). XML POST and backup execution remain P36 |
-| Peer federation and Access Federation | Qualified in [P13](docs/implementation/plan.md#p13-qualification-record) and [P14](docs/implementation/plan.md#p14-qualification-record), including platform topology |
-| Release bundles v1 and Distribution | Signing, bundle storage and edge distribution are implemented. [P15 qualification](docs/implementation/plan.md#p15-qualification-record) covers the native CLI and Terraform workflows |
-| Cold-storage workflows | In-instance archive policies and runs, archived item AQL, legacy restore and expiry are implemented. [Operator guide](docs/operations/cold-storage.md) and [P16 qualification](docs/implementation/p16-qualification.md) |
-| Workers | Implemented in P17. See the [qualification record](docs/implementation/p17-qualification.md) and [Workers guide](docs/operations/workers.md) |
-| Initial hardening and live Artifactory comparison | P18 is qualified on merged main using the [hosted gate record](docs/implementation/p18-qualification.md). [v0.6.0](https://github.com/weaveplatform/artifactweave/releases/tag/v0.6.0) is published and its artifacts passed [verification](docs/implementation/p18-qualification.md#release). P19 is planned, with inferred compatibility details tracked in [#216](https://github.com/weaveplatform/artifactweave/issues/216) |
-| Enterprise authentication and SCIM | P21 delivered SAML, human OIDC/OAuth, Crowd, HTTP SSO, browser approval through SSO for npm web login and Terraform `login.v1`, and MFA for internal, LDAP and Crowd password sign-ins; the [qualification record](docs/implementation/p21-qualification.md) holds the evidence. P22 delivered SCIM provisioning for users and groups, with scripted Okta and Entra clients and the real Terraform provider; see the [operator guide](docs/operations/scim.md) |
-| Evidence and provenance | P23 delivered signed evidence about files, packages, builds and entities over REST, GraphQL and `jf evd`, verified against trusted keys or Sigstore trust roots and signer rules, kept with its subject and carried to federated members; and npm attestations, the Go checksum database and PyPI provenance. See the [operator guide](docs/operations/evidence.md) |
-| Lifecycle/release bundles v2, AppTrust and security scanning | Planned for P24–P27, including Xray, Catalog, Advanced Security and Curation |
-| Remaining protocol gaps and additional package ecosystems | P28 owns the remaining original-family gaps. The 28 formats formerly assigned to P29–P33 are implemented under P9c; combined qualification is recorded in #792. The five newly identified types belong to P9b |
-| MySQL, HA, migration/recovery, advanced replication and operations integrations | Planned for P34–P38 |
-| Web console and estate/hosted-service integrations | Planned for P39/P40; the expanded platform is qualified in P41 |
+| Containers and Kubernetes | Docker, OCI, Helm, Helm OCI |
+| Languages | npm, PyPI, Maven, Gradle, Ivy, sbt, NuGet, Go, Cargo, Composer, RubyGems, Pub, Swift, Hex, Bower, LuaRocks, CRAN, Conda |
+| Linux | Alpine, Debian, RPM, Opkg, Nix |
+| Native builds and IDEs | Conan, CocoaPods, Bazel modules, Eclipse P2, JetBrains plugins, VS Code extensions |
+| Infrastructure | Terraform modules, providers and state; Ansible, Chef, Puppet, Vagrant |
+| Machine learning and agents | Hugging Face, FrogML models, NVIDIA NIM, Agent Skills, Agent Plugins, Agent Packages |
+| Files and source | Generic, Git LFS, VCS archives |
 
-The [capability roadmap](docs/implementation/capability-roadmap.md) keeps every identified
-capability in scope unless a newer capability supersedes it, with a documented replacement
-and migration path. A current 404/501 or a
-missing client test is a delivery gap with an owner, not a permanent exclusion.
+Not every format supports every repository type. The
+[client recipes](docs/client-recipes/index.md) show where each one can publish
+and install.
 
-The [P8 exit gate](https://github.com/weaveplatform/artifactweave/actions/runs/39595603167)
-passed with tests on Linux, macOS and Windows and 97.1% merged coverage. The Linux native
-acceptance job completed in 755 seconds within its 900-second budget. The plan records
-client-specific limits and deferred features, including browser approval login and npm
-package signatures. API schemas also cover later phases; a published schema is not a
-claim of runtime support.
+## Getting started
+
+You need [Docker](https://docs.docker.com/get-docker/). To run the binary
+instead, follow the [install guide](docs/operations/install.md).
+
+1. Choose the first administrator's password and create the key that encrypts
+   stored secrets. Keep the key: without it, the encrypted data is lost.
+
+   ```sh
+   export ARTIFACTWEAVE_BOOTSTRAP_ADMIN_PASSWORD='choose-a-password'
+   export ARTIFACTWEAVE_MASTER_KEY="$(openssl rand -base64 32)"
+   echo '{}' > artifactweave.yaml
+   ```
+
+2. Start the server and check that it is ready:
+
+   ```sh
+   docker run -d --name artifactweave -p 8081:8081 \
+     -v artifactweave-data:/data \
+     -v "$PWD/artifactweave.yaml:/etc/artifactweave/artifactweave.yaml:ro" \
+     -e ARTIFACTWEAVE_MASTER_KEY \
+     -e ARTIFACTWEAVE_BOOTSTRAP_ADMIN_PASSWORD \
+     ghcr.io/weaveplatform/artifactweave:latest
+
+   curl -fsS http://localhost:8081/artifactory/api/v1/system/readiness
+   ```
+
+3. Create a repository, upload a file and read it back:
+
+   ```sh
+   auth="admin:$ARTIFACTWEAVE_BOOTSTRAP_ADMIN_PASSWORD"
+   url=http://localhost:8081/artifactory
+
+   curl -u "$auth" -X PUT "$url/api/repositories/files-local" \
+     -H 'Content-Type: application/json' \
+     -d '{"rclass":"local","packageType":"generic"}'
+
+   echo hello > hello.txt
+   curl -u "$auth" -T hello.txt "$url/files-local/demo/hello.txt"
+   curl -u "$auth" "$url/files-local/demo/hello.txt"
+   ```
+
+Next:
+
+- **Connect a client:** the [client recipes](docs/client-recipes/index.md).
+- **Change a setting:** the [configuration reference](docs/operations/configuration-reference.md).
+- **Put it behind TLS:** the [reverse proxy guide](docs/operations/reverse-proxy.md).
+- **Run it in AWS, Google Cloud or Azure:** the [Terraform references](deploy/platform/README.md).
+- **Back it up:** [backup and restore](docs/operations/backup-restore.md).
+
+## Built to be trusted
+
+Every change must pass the quality gate before it merges:
+
+- **Real clients, not imitations.** Acceptance tests install and publish with the
+  package clients themselves, the JFrog CLI and JFrog's Terraform providers.
+- **Real dependencies.** Tests run against SQLite, PostgreSQL and storage
+  emulators in containers, and against several connected instances.
+- **Coverage is enforced:** at least 95% in total and 90% in every package, merged
+  across Linux, macOS, Windows and the acceptance runs.
+- **Public registries are tried every night,** so a change on their side is noticed.
+
+Releases are signed. Each has checksums, software bills of materials and, for the
+container image, a provenance attestation. The
+[install guide](docs/operations/install.md#verify-the-download) shows how to
+verify them. Report a vulnerability as [SECURITY.md](SECURITY.md) describes.
 
 ## Documentation
 
-| Path | What |
+| Topic | Where |
 |---|---|
-| [docs/research/](docs/research/README.md) | Endpoint inventories, package protocols, Terraform and CLI compatibility, scope tiers, reference materials, open questions |
-| [docs/research/decisions/](docs/research/decisions/README.md) | Decision records |
-| [docs/implementation/](docs/implementation/plan.md) | Phases, milestones, definition of done, repository layout |
-| [Capability roadmap](docs/implementation/capability-roadmap.md) | Scope ownership, remaining gaps, supersession evidence and P21–P41 commitments |
-| [docs/operations/](docs/operations/configuration-reference.md) | Install, verify and upgrade, configuration, reverse proxy, backup and restore, [monitoring and health](docs/operations/monitoring.md) |
-| [docs/security/threat-model.md](docs/security/threat-model.md) | Threat model |
+| Where to start in the docs | [`docs/README.md`](docs/README.md) |
+| Vocabulary | [`GLOSSARY.md`](GLOSSARY.md) |
+| Installing and operating | [`docs/operations/`](docs/operations/install.md) |
+| Why it is built the way it is | [Decision records](docs/research/decisions/README.md) |
+| What is built, and what is next | [The implementation plan](docs/implementation/plan.md) |
+| Where it differs from Artifactory | [Deviations](docs/implementation/deviations.md) |
+| The APIs | The OpenAPI documents in [`api/`](api), and Go clients in [`pkg/client`](pkg/client). They also describe operations that are planned and answer 501 today |
+| Security design | [Threat model](docs/security/threat-model.md) |
+| How it is tested | [The CI guide](docs/testing/ci.md) |
 
 ## Development
+
+`make help` lists every target. The ones used most:
 
 | Target | What |
 |---|---|
@@ -128,71 +219,13 @@ claim of runtime support.
 | `make verify-generate` | Fails if regeneration changes committed generated code |
 | `make build` | Cross-compiles `artifactweave` for six platforms, CGO disabled |
 
-The quality gate requires 95% merged coverage and 90% per package, blocking lint with
-`.golangci.yml`, govulncheck and a cross-compile. Commits and PR titles follow Conventional
-Commits; release-please derives versions and the changelog.
-
-Client pins, integration prerequisites, deployment checks and coverage inputs are documented
-in [the CI guide](docs/testing/ci.md).
-
-## Releases
-
-Merging the release pull request that release-please keeps open tags the version and
-creates the GitHub release. Before 1.0, a `feat:` raises the minor version and a `fix:` the
-patch.
-
-To release another version than the one proposed, push a commit to `main` whose message
-ends with a `Release-As: x.y.z` footer; release-please rewrites its pull request to that
-version. Do not edit the pull request's title: release-please tags the version in the
-title while the commit carries the version it computed, so `🔖 Check the release version`
-fails when they differ, and the `release` workflow refuses a tag that the manifest does
-not name.
-
-Once the release exists, the `release` workflow builds `artifactweave` for Linux,
-macOS and Windows on amd64 and arm64 with [GoReleaser](.goreleaser.yaml) and attaches:
-
-- an archive per platform, holding the static binary, this README and the licence;
-- `artifactweave_<version>_checksums.txt`, the SHA-256 of every archive and SBOM;
-- an SPDX SBOM per archive;
-- `artifactweave_<version>_checksums.txt.sigstore.json`, a keyless cosign signature over the
-  checksum file, bound to this repository's release workflow.
-
-Verify a download, for example `v0.1.0`:
-
-```console
-cosign verify-blob \
-  --bundle artifactweave_0.1.0_checksums.txt.sigstore.json \
-  --certificate-identity 'https://github.com/weaveplatform/artifactweave/.github/workflows/release.yml@refs/tags/v0.1.0' \
-  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-  artifactweave_0.1.0_checksums.txt
-
-shasum -a 256 -c artifactweave_0.1.0_checksums.txt --ignore-missing
-```
-
-The first command proves the checksum file came from this repository's release workflow
-for that tag; the second proves each archive you downloaded matches it.
-
-The same release publishes the container image `ghcr.io/weaveplatform/artifactweave` for
-linux/amd64 and linux/arm64, tagged with the version (and, for releases that are not
-pre-releases, `<major>.<minor>` and `latest`). It is built from the same binaries on a
-distroless base, runs as a non-root user with `/data` as its working directory and port
-8081, and carries an SBOM and a provenance attestation. Verify it:
-
-```console
-cosign verify ghcr.io/weaveplatform/artifactweave:0.1.0 \
-  --certificate-identity 'https://github.com/weaveplatform/artifactweave/.github/workflows/release.yml@refs/tags/v0.1.0' \
-  --certificate-oidc-issuer https://token.actions.githubusercontent.com
-
-docker run --rm -p 8081:8081 -v artifactweave-data:/data \
-  -v "$PWD/artifactweave.yaml:/etc/artifactweave/artifactweave.yaml:ro" \
-  -e ARTIFACTWEAVE_MASTER_KEY \
-  -e ARTIFACTWEAVE_BOOTSTRAP_ADMIN_PASSWORD \
-  ghcr.io/weaveplatform/artifactweave:0.1.0
-```
-
-See the [install guide](docs/operations/install.md) for verification, volumes and upgrades.
+[CONTRIBUTING.md](CONTRIBUTING.md) explains commits, pull requests and releases.
 
 ## Licence
 
-MIT. JFrog's API definitions are proprietary and are cited, not vendored; this project
-implements the documented wire behaviour independently.
+artifactweave is released under the [MIT License](LICENSE).
+
+It is an independent project and is not affiliated with JFrog. JFrog's API
+definitions are proprietary: they are cited here, not copied, and artifactweave
+implements the documented behaviour on its own. Artifactory and JFrog are
+trademarks of JFrog Ltd.

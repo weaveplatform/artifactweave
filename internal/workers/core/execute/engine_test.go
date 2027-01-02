@@ -556,6 +556,27 @@ func TestUnitEngineTruncation(t *testing.T) {
 	}
 }
 
+// TestUnitEngineTruncatesStoredErrorText: an error's text is cut as it is
+// stored, after U+FFFD took the place of each invalid byte, which makes it
+// longer, and never inside a character.
+func TestUnitEngineTruncatesStoredErrorText(t *testing.T) {
+	// 60 bytes fit the limit, and the 120 that are stored do not.
+	message := strings.Repeat("\xffa", 30)
+	f := newFixture(t, func(l *workersapi.Limits) { l.HistoryMaxEntrySize = 66 })
+	w := f.save(t, model.Worker{Key: "w", Action: "GENERIC_EVENT", Enabled: true})
+	f.sandbox.run = func(context.Context, model.Program, model.RunInput, port.ContextServices) (model.RunOutput, error) {
+		return model.RunOutput{ErrorCode: model.CodeScriptError, ErrorMessage: message}, nil
+	}
+	out, err := f.engine.Run(t.Context(), w, model.TriggerHTTP, nil, RunOptions{})
+	if err != nil || out.ErrorMessage != message {
+		t.Fatalf("the caller's outcome: %+v %v", out, err)
+	}
+	e := f.history(t)[0]
+	if want := strings.Repeat("\uFFFDa", 16); e.Error != want || !e.Truncated {
+		t.Fatalf("stored error %q, truncated %t, want %q", e.Error, e.Truncated, want)
+	}
+}
+
 // TestUnitEngineRedactsSecrets: no secret value, saved or staged, appears
 // in a recorded log, result or error, or in a server log line.
 func TestUnitEngineRedactsSecrets(t *testing.T) {
