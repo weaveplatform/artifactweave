@@ -63,7 +63,7 @@ func (d distributionStore) putJob(ctx context.Context, j model.DistributionJob, 
 	}
 	_, err := d.s.Exec(ctx, "put distribution job "+j.PeerInstanceID, q,
 		j.TrackerID, j.PeerInstanceID, string(j.Status), j.Priority.Level(),
-		dialect.Micros(j.Started), dialect.Micros(j.Finished), j.GeneralError,
+		dialect.Micros(j.Started), dialect.Micros(j.Finished), kernel.StoredErrorText(j.GeneralError),
 		j.SiteName, j.Stream, j.TotalFiles, j.TotalBytes, j.DistributedFiles, j.DistributedBytes,
 		dialect.MustJSON(j.FileErrors), dialect.MustJSON(j.FilesInProgress))
 	return err

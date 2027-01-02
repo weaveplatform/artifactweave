@@ -24,6 +24,7 @@ func runOutbox(t *testing.T, newStore func(*testing.T) Store) {
 	t.Run("AppliedMarkers", func(t *testing.T) { testAppliedMarkers(t, newStore(t)) })
 	t.Run("AppliedMarkersLocked", func(t *testing.T) { testAppliedMarkersLocked(t, newStore(t)) })
 	t.Run("FailedFetches", func(t *testing.T) { testFailedFetches(t, newStore(t)) })
+	t.Run("StoredErrorTexts", func(t *testing.T) { testStoredErrorTexts(t, newStore(t)) })
 	t.Run("Withhold", func(t *testing.T) { testWithhold(t, newStore(t)) })
 	t.Run("DeleteStream", func(t *testing.T) { testDeleteStream(t, newStore(t)) })
 }
@@ -535,6 +536,53 @@ func testFailedFetches(t *testing.T, s Store) {
 		"ClearFailedFetches": func(ctx context.Context) error { return ob.ClearFailedFetches(ctx, a.Stream) },
 		"ResetFailedFetch":   func(ctx context.Context) error { return ob.ResetFailedFetch(ctx, a.Stream, a.SHA256) },
 	})
+}
+
+// testStoredErrorTexts: each operation that records why an exchange with a
+// peer failed stores a text every backend can keep (#2898).
+func testStoredErrorTexts(t *testing.T, s Store) {
+	ctx := context.Background()
+	ob := s.Outbox()
+	peer, stream, sha256 := peerID(1), "repo:a", fmt.Sprintf("%064x", 1)
+	want := func(what, got string) {
+		t.Helper()
+		storekit.Same(t, what, storekit.StoredErrorText, got)
+	}
+	cursor := func() string {
+		return storekit.Get[outbox.PeerCursor](t)(ob.Cursor(ctx, peer, stream)).LastError
+	}
+	storekit.Must(t, ob.FailCursor(ctx, peer, stream, 0, storekit.ErrorText))
+	want("FailCursor", cursor())
+	storekit.Must(t, ob.FailCursor(ctx, peer, stream, 0, "connection refused"))
+	storekit.Same(t, "FailCursor with a plain text", "connection refused", cursor())
+	storekit.Get[bool](t)(ob.MarkCursorDiverged(ctx, peer, stream, storekit.At(1), storekit.ErrorText,
+		outbox.StreamPosition{StreamID: "stream", Seq: 1}))
+	want("MarkCursorDiverged", cursor())
+	storekit.Must(t, ob.MarkAppliedDiverged(ctx, peer, stream, storekit.At(1), storekit.ErrorText))
+	want("MarkAppliedDiverged", storekit.Get[outbox.AppliedMarker](t)(ob.Applied(ctx, peer, stream)).DivergedMessage)
+
+	failed := func() string {
+		t.Helper()
+		rows := storekit.Get[[]outbox.FailedBlobFetch](t)(ob.FailedFetches(ctx, stream))
+		if len(rows) != 1 {
+			t.Fatalf("%d failed fetches, want 1", len(rows))
+		}
+		return rows[0].LastError
+	}
+	f := outbox.FailedBlobFetch{
+		Stream: stream, SHA256: sha256, RepoKey: "a", FirstFailed: storekit.At(1), LastError: storekit.ErrorText,
+	}
+	want("the first RecordFailedFetch", storekit.Get[outbox.FailedBlobFetch](t)(ob.RecordFailedFetch(ctx, f)).LastError)
+	want("the record of it", failed())
+	plain := f
+	plain.LastError = "timeout"
+	storekit.Get[outbox.FailedBlobFetch](t)(ob.RecordFailedFetch(ctx, plain))
+	storekit.Same(t, "RecordFailedFetch with a plain text", "timeout", failed())
+	storekit.Get[outbox.FailedBlobFetch](t)(ob.RecordFailedFetch(ctx, f))
+	want("a repeated RecordFailedFetch", failed())
+	storekit.Must(t, ob.ResetFailedFetch(ctx, stream, sha256))
+	storekit.Must(t, ob.RetryFailedFetch(ctx, stream, sha256, storekit.ErrorText))
+	want("RetryFailedFetch", failed())
 }
 
 // RunFailedFetches exercises failed-fetch persistence and paging on a backend.

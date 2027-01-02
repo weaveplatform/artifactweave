@@ -36,6 +36,7 @@ func (r replicaIndex) Put(ctx context.Context, v mirror.BlobReplica) error {
 		if v.SHA256 == "" || v.Member == "" {
 			return fmt.Errorf("%s: sha256 and member are required: %w", r.table, kernel.ErrInvalid)
 		}
+		v.LastError = kernel.StoredErrorText(v.LastError)
 		r.t().Put(replicaKey{v.SHA256, v.Member}, v)
 		return nil
 	})

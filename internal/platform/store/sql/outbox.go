@@ -235,7 +235,7 @@ func (o outboxStore) FailCursor(ctx context.Context, peer, stream string, acked 
 	_, err := o.s.Exec(ctx, "record peer delivery failure",
 		"INSERT INTO peer_cursors(peer, stream, last_error) VALUES(?,?,?) ON CONFLICT(peer, stream) DO UPDATE "+
 			"SET last_error = excluded.last_error WHERE peer_cursors.acked_seq <= ? AND peer_cursors.diverged_at IS NULL",
-		peer, stream, message, acked)
+		peer, stream, kernel.StoredErrorText(message), acked)
 	return err
 }
 
@@ -243,7 +243,7 @@ func (o outboxStore) MarkCursorDiverged(ctx context.Context, peer, stream string
 	n, err := o.s.Exec(ctx, "mark peer divergence",
 		"INSERT INTO peer_cursors(peer, stream, diverged_at, last_error, notice_pending, notice_stream_id, notice_seq) VALUES(?,?,?,?,1,?,?) ON CONFLICT(peer, stream) DO UPDATE "+
 			"SET diverged_at = excluded.diverged_at, last_error = excluded.last_error, notice_pending = 1, notice_stream_id = excluded.notice_stream_id, notice_seq = excluded.notice_seq WHERE peer_cursors.diverged_at IS NULL",
-		peer, stream, dialect.Micros(at), message, position.StreamID, position.Seq)
+		peer, stream, dialect.Micros(at), kernel.StoredErrorText(message), position.StreamID, position.Seq)
 	return n == 1, err
 }
 
@@ -383,7 +383,7 @@ func (o outboxStore) MarkAppliedDiverged(ctx context.Context, origin, stream str
 	_, err := o.s.Exec(ctx, "mark applied divergence",
 		"INSERT INTO applied_markers(origin, stream, diverged_at, diverged_message) VALUES(?,?,?,?) ON CONFLICT(origin, stream) DO UPDATE "+
 			"SET diverged_at = excluded.diverged_at, diverged_message = excluded.diverged_message WHERE applied_markers.diverged_at IS NULL",
-		origin, stream, dialect.Micros(at), message)
+		origin, stream, dialect.Micros(at), kernel.StoredErrorText(message))
 	return err
 }
 
@@ -409,6 +409,7 @@ func (o outboxStore) RecordFailedFetch(
 	ctx context.Context,
 	f outbox.FailedBlobFetch,
 ) (outbox.FailedBlobFetch, error) {
+	f.LastError = kernel.StoredErrorText(f.LastError)
 	var out outbox.FailedBlobFetch
 	err := o.s.Tx(ctx, func(ctx context.Context) error {
 		// Insert-if-absent with no failures, then count this one, so two
@@ -515,7 +516,7 @@ func (o outboxStore) ClearFailedFetches(ctx context.Context, stream string) erro
 func (o outboxStore) RetryFailedFetch(ctx context.Context, stream, sha256, reason string) error {
 	return o.s.ExecOne(ctx, "retry failed fetch", "UPDATE failed_blob_fetches "+
 		"SET failures = failures + 1, last_error = ? WHERE stream = ? AND sha256 = ?",
-		reason, stream, sha256)
+		kernel.StoredErrorText(reason), stream, sha256)
 }
 
 func (o outboxStore) ResetFailedFetch(ctx context.Context, stream, sha256 string) error {

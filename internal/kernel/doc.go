@@ -1,10 +1,11 @@
 // Package kernel holds the values every module shares: the store sentinel
-// errors, keyset paging, deep copies of stored values, content checksums, the
-// item path rules, token scopes, the token values every module reads, and the
-// request principal with its context accessors, auth errors and credential
-// references. It has no behaviour beyond parsing, paging and comparing scopes
-// and carrying the principal, so a module, a platform package or the gateway
-// can use it without depending on another module.
+// errors, keyset paging, deep copies of stored values, the stored form of an
+// error's text, content checksums, the item path rules, token scopes, the
+// token values every module reads, and the request principal with its context
+// accessors, auth errors and credential references. It has no behaviour
+// beyond parsing, paging and comparing scopes and carrying the principal, so
+// a module, a platform package or the gateway can use it without depending on
+// another module.
 //
 // # Role
 //
@@ -32,6 +33,7 @@
 //     list written as it is read.
 //   - Clone, the deep copy a store hands out so that no caller shares stored
 //     state, and Normalise, the value every backend reads back.
+//   - StoredErrorText, the form in which a store keeps the text of an error.
 //   - Checksums, the hex digests of an item's content.
 //   - Item paths: SplitItemPath, RootPath and ErrInvalidItemPath.
 //   - Token scopes: Scope, a list of ScopeEntry values, with ScopeKind,
@@ -170,6 +172,8 @@
 //   - TestUnitCloneAndNormalise: copies share no memory with their input,
 //     and normalised times and durations have the precision of the SQL
 //     columns.
+//   - TestUnitStoredErrorText: NULs and invalid UTF-8 are replaced, a text
+//     without either is unchanged, and a second pass changes nothing.
 //   - TestUnitSplitItemPath: the canonical parent, name and depth, and the
 //     segments that are refused.
 //   - TestUnitParseScope, TestUnitParseScopeErrors: the scope grammar, its

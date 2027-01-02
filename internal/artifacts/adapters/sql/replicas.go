@@ -71,7 +71,7 @@ func (r replicaIndex) Put(ctx context.Context, v mirror.BlobReplica) error {
 		string(v.State),
 		v.Size,
 		v.Attempts,
-		v.LastError,
+		kernel.StoredErrorText(v.LastError),
 		replicaMicros(v.Updated),
 	)
 	return err

@@ -128,6 +128,14 @@ func testDistribution(t *testing.T, s port.Store) {
 	storekit.Same(t, "Jobs after PutJob", []model.DistributionJob{jobA, jobB, jobC},
 		storekit.Get[[]model.DistributionJob](t)(ds.Jobs(ctx, t1.ID)))
 	storekit.Same(t, "JobByStream after PutJob", jobA, storekit.Get[model.DistributionJob](t)(ds.JobByStream(ctx, jobA.Stream)))
+	// PostgreSQL refuses the text as it is, and the record with it (#2898).
+	refused := jobA
+	refused.GeneralError = storekit.ErrorText
+	storekit.Must(t, ds.PutJob(ctx, refused))
+	refused.GeneralError = storekit.StoredErrorText
+	storekit.Same(t, "JobByStream with the stored error text", refused,
+		storekit.Get[model.DistributionJob](t)(ds.JobByStream(ctx, jobA.Stream)))
+	storekit.Must(t, ds.PutJob(ctx, jobA))
 	storekit.WantErr(t, ds.PutJob(ctx, model.DistributionJob{TrackerID: missing.ID, PeerInstanceID: "x"}), kernel.ErrNotFound)
 	_, err = ds.Jobs(ctx, missing.ID)
 	storekit.WantErr(t, err, kernel.ErrNotFound)

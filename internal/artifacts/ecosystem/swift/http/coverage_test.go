@@ -79,6 +79,9 @@ func TestUnitSwiftPublicationRejectsInvalidFormsAndDeniedWriter(t *testing.T) {
 		{"invalid metadata", []publishPart{
 			{name: "source-archive", body: good}, {name: "metadata", body: []byte(`{"broken":`)},
 		}, 400},
+		{"two metadata documents", []publishPart{
+			{name: "source-archive", body: good}, {name: "metadata", body: []byte(`{} {}`)},
+		}, 400},
 		{"oversized metadata", []publishPart{
 			{name: "source-archive", body: good}, {name: "metadata", body: bytes.Repeat([]byte("a"), 64<<10+1)},
 		}, 413},
@@ -438,8 +441,13 @@ func TestUnitSwiftLocalDoesNotAdvertiseStaleOrUnreadableReleases(t *testing.T) {
 		t.Fatal(err)
 	}
 	rec = f.do(http.MethodGet, base+"acme/Widget/1.0.0", nil, "", "admin")
-	if rec.Code != http.StatusInternalServerError {
-		t.Fatalf("corrupt stored metadata was served: %d %s", rec.Code, rec.Body)
+	var info struct {
+		Metadata  map[string]any   `json:"metadata"`
+		Resources []map[string]any `json:"resources"`
+	}
+	if rec.Code != http.StatusOK || json.Unmarshal(rec.Body.Bytes(), &info) != nil ||
+		info.Metadata == nil || len(info.Metadata) != 0 || len(info.Resources) != 1 {
+		t.Fatalf("a release with cut metadata does not resolve: %d %s", rec.Code, rec.Body)
 	}
 	if _, err := f.db.Items().Delete(t.Context(), "packages", false, path); err != nil {
 		t.Fatal(err)
@@ -797,13 +805,13 @@ func TestUnitSwiftRegistryReadAliasesAndAuthorization(t *testing.T) {
 		!strings.Contains(rec.Body.String(), `"version":"1.0.0"`) {
 		t.Fatalf("release JSON alias: %d %s", rec.Code, rec.Body)
 	}
-	if rec := f.do(
+	// JFrog 7.184.0 answers a caller without Read as it answers an unknown
+	// URL, so the lookup does not say that the package is there (#2885).
+	wantProblem(t, f.do(
 		http.MethodGet,
 		base+"identifiers?url=https%3A%2F%2Fexample.com",
 		nil,
 		"",
 		"reader",
-	); rec.Code != http.StatusForbidden {
-		t.Fatalf("unprivileged identifier lookup: %d %s", rec.Code, rec.Body)
-	}
+	), http.StatusNotFound, "Swift package identifier mapping not found")
 }

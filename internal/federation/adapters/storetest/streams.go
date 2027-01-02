@@ -61,6 +61,16 @@ func testFullSyncProgress(t *testing.T, s port.Store) {
 	r.Status, r.Message, r.Finished = retentionapi.RunFailed, "the peer refused", storekit.At(2)
 	storekit.Must(t, fs.UpdateFullSync(ctx, r))
 	storekit.Same(t, "a stopped run", r, storekit.Get[model.FullSyncRun](t)(fs.FullSync(ctx, r.ID)))
+
+	// PostgreSQL refuses the text as it is, and the record with it (#2898).
+	r.Message = storekit.ErrorText
+	storekit.Must(t, fs.UpdateFullSync(ctx, r))
+	again := storekit.Get[model.FullSyncRun](t)(fs.CreateFullSync(ctx, r))
+	r.Message = storekit.StoredErrorText
+	storekit.Same(t, "an updated run's stored message", r, storekit.Get[model.FullSyncRun](t)(fs.FullSync(ctx, r.ID)))
+	r.ID = again.ID
+	storekit.Same(t, "a created run", r, again)
+	storekit.Same(t, "a created run's stored message", r, storekit.Get[model.FullSyncRun](t)(fs.FullSync(ctx, r.ID)))
 }
 
 func snapshotEntry(key string, n int) model.SnapshotEntry {

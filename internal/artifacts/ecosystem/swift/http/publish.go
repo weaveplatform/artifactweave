@@ -2,7 +2,6 @@ package swifthttp
 
 import (
 	"encoding/base64"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -18,8 +17,6 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/platform/blob"
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/middleware"
 )
-
-const maxPublishMetadata = 64 << 10
 
 // invalidArchive refuses a source archive that holds no valid package. The
 // registry specification (4.6.1) gives 422 for a release the server will not
@@ -70,7 +67,7 @@ func (h handler) localPublish(w http.ResponseWriter, r *http.Request, p swiftfmt
 	}
 	props := model.Properties{}
 	if len(metadata) > 0 {
-		props["swift.metadata"] = []string{string(metadata)}
+		props[swiftfmt.MetadataProperty] = []string{string(metadata)}
 	}
 	_, err = h.k.StoreNew(r, path, info, props, kernel.Checksums{}, func() error {
 		return bad(http.StatusConflict, "Swift release already exists")
@@ -169,16 +166,12 @@ func (h handler) uploadRelease(w http.ResponseWriter, r *http.Request) (blob.Inf
 				)
 			}
 			if len(metadata) > 0 {
-				var value map[string]any
-				if err := json.Unmarshal(metadata, &value); err != nil || value == nil {
-					return blob.Info{}, nil, bad(
-						http.StatusBadRequest,
-						"invalid Swift metadata JSON",
-					)
-				}
-				metadata, err = json.Marshal(value)
+				value, err := parseMetadata(metadata)
 				if err != nil {
-					return blob.Info{}, nil, fmt.Errorf("swift: metadata normalization: %w", err)
+					return blob.Info{}, nil, err
+				}
+				if metadata, err = storableMetadata(value); err != nil {
+					return blob.Info{}, nil, err
 				}
 			}
 		case "source-archive-signature", "metadata-signature":

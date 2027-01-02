@@ -112,23 +112,22 @@ func (h Handler) Admit(
 }
 
 // Deployed links a stored release archive to its version in the package
-// index, creating the package and version when they are new. Folders,
-// files at other paths and items outside the tree the index reads (a
-// remote repository's cache, or a local one's own items) change nothing.
+// index, creating the package and version when they are new, and derives the
+// repository URLs its metadata declares, whatever the write itself brought
+// as their property. Folders, files at other paths and items
+// outside the tree the index reads (a remote repository's cache, or a local
+// one's own items) change nothing.
 func (Handler) Deployed(ctx context.Context, env format.Env, c repo.Config, it model.Item) error {
-	if it.Folder || it.Cached != pkgindex.Stored(c).Cached {
+	if !isRelease(c, it) {
 		return nil
 	}
-	p, ok := ParseArchivePath(it.FullPath())
-	if !ok {
-		return nil
-	}
+	p, _ := ParseArchivePath(it.FullPath())
 	if err := pkgindex.Link(ctx, env.Store, pkgindex.Version{
 		RepoKey: c.Key, PackageType: c.PackageType, Package: p.ID(), Version: p.Version,
 	}, it.ID, it.Created); err != nil {
 		return fmt.Errorf("swift: link deployed release: %w", err)
 	}
-	return nil
+	return relink(ctx, env, it, it.Updated)
 }
 
 // Deleting does nothing: the item service drops a removed archive's
@@ -144,12 +143,14 @@ func (Handler) Deleted(context.Context, format.Env, repo.Config, []model.Item) e
 func (Handler) Classify(_ repo.Config, _ string) format.Class { return format.ClassUnique }
 
 // Reindex restores the version index from current archives after delete,
-// restore or import. Invalid legacy items are omitted, never advertised.
+// restore or import, and the repository URLs of releases published before
+// they were kept. Invalid legacy items are omitted, never advertised, and no
+// repository URL finds them.
 func (Handler) Reindex(ctx context.Context, env format.Env, c repo.Config) error {
 	hits, err := env.Store.Items().Search(ctx, &aql.Query{Criteria: aql.And{
 		aql.RepoSet{Refs: []aql.RepoRef{pkgindex.Stored(c)}},
 		&aql.FieldCriterion{Field: aql.FieldType, Op: aql.OpEq, Text: "file"},
-	}}, aql.Options{})
+	}, Include: []string{"property.*"}}, aql.Options{})
 	if err != nil {
 		return fmt.Errorf("swift: search source archives: %w", err)
 	}
@@ -167,7 +168,15 @@ func (Handler) Reindex(ctx context.Context, env format.Env, c repo.Config) error
 		_, inspectErr := InspectArchive(ctx, rc, it.Size)
 		_ = rc.Close()
 		if inspectErr != nil {
+			if len(hit.Properties[RepositoryURLProperty]) > 0 {
+				if err := setRepositoryURLs(ctx, env, it, nil, it.Updated); err != nil {
+					return err
+				}
+			}
 			continue
+		}
+		if err := deriveRepositoryURLs(ctx, env, it, hit.Properties, it.Updated); err != nil {
+			return err
 		}
 		indexed := byName[p.ID()]
 		if indexed == nil {
