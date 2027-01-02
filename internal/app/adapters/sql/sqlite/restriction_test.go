@@ -1,12 +1,10 @@
 package sqlite_test
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"path/filepath"
 	"sync"
-	"sync/atomic"
 	"testing"
 	"time"
 
@@ -44,58 +42,8 @@ func TestAccAPIRestrictionLookupBesideTheWriter(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = s.Close() })
 
-	holding, release := make(chan struct{}), make(chan struct{})
-	failed := make(chan error, 9)
-	var writers sync.WaitGroup
-	writers.Go(func() {
-		err := s.Tx(ctx, func(ctx context.Context) error {
-			if err := s.WorkQueue().Enqueue(ctx, "maven", "held", nil, time.Now()); err != nil {
-				return err //nolint:wrapcheck // the test reports it
-			}
-			close(holding)
-			<-release
-			return nil
-		})
-		if err != nil {
-			failed <- fmt.Errorf("held writer: %w", err)
-		}
-	})
-	select {
-	case <-holding:
-	case err := <-failed:
-		t.Fatal(err)
-	}
-	var committed atomic.Int32
-	for i := range 8 {
-		writers.Go(func() {
-			err := s.Tx(ctx, func(ctx context.Context) error {
-				//nolint:wrapcheck // the test reports it
-				return s.WorkQueue().Enqueue(ctx, "maven", fmt.Sprintf("queued-%d", i), nil, time.Now())
-			})
-			if err != nil {
-				failed <- fmt.Errorf("queued writer %d: %w", i, err)
-				return
-			}
-			committed.Add(1)
-		})
-	}
-	defer func() {
-		close(release)
-		writers.Wait()
-		close(failed)
-		for err := range failed {
-			t.Error(err)
-		}
-	}()
-	// A queued writer holds its connection while its BEGIN IMMEDIATE waits
-	// for the held writer, so nine connections in use means all eight queue.
-	for s.DB().Stats().InUse < 9 {
-		select {
-		case err := <-failed:
-			t.Fatal(err)
-		case <-time.After(time.Millisecond):
-		}
-	}
+	w := holdWriter(t, s)
+	defer w.release()
 
 	var readers sync.WaitGroup
 	for i := range 16 {
@@ -111,7 +59,7 @@ func TestAccAPIRestrictionLookupBesideTheWriter(t *testing.T) {
 	}
 	readers.Wait()
 	stats := s.DB().Stats()
-	if n := committed.Load(); n != 0 {
+	if n := w.committed.Load(); n != 0 {
 		t.Errorf("%d queued writers committed before the lookups returned; want none, with the writer held throughout", n)
 	}
 	if stats.WaitCount != 0 {

@@ -9,12 +9,13 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/access/core/model"
 	"github.com/weaveplatform/artifactweave/internal/access/core/port"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
+	"github.com/weaveplatform/artifactweave/internal/platform/tx"
 )
 
-// IdentityStore is what Identities reads: the unit of work, the project
+// IdentityStore is what Identities reads: the read transaction, the project
 // guard and the stored users. The application's composite store satisfies it.
 type IdentityStore interface {
-	Tx(ctx context.Context, fn func(ctx context.Context) error) error
+	tx.ReadRunner
 	Projects() port.ProjectStore
 	Users() port.UserStore
 }
@@ -30,11 +31,18 @@ type Identities struct {
 	TransientGroups func(context.Context) ([]string, error)
 }
 
-// Snapshot also protects ordinary request evaluation from mixing a new role
-// definition with an old group or ownership read. Publication owners enter this
-// same guard before their own locks and retain the enclosing transaction.
+// Snapshot runs an evaluation over one state of the store, so that it never
+// mixes a new role definition with an old group or ownership read. fn only
+// reads, and a write in it is refused (tx.ReadRunner). That lets a store whose
+// readers see one state without a lock, SQLite, evaluate beside a writer
+// rather than wait for it: this runs on every authorized request.
+//
+// Publication owners enter the project guard before their own locks and call
+// this inside their transaction, which it joins, so the decision and the
+// publication still share the writer. A caller outside a transaction holds
+// nothing once Snapshot returns.
 func (i Identities) Snapshot(ctx context.Context, fn func(context.Context) error) error {
-	return i.Store.Tx(ctx, func(ctx context.Context) error { //nolint:wrapcheck // preserve each public method's error envelope
+	return i.Store.ReadTx(ctx, func(ctx context.Context) error { //nolint:wrapcheck // preserve each public method's error envelope
 		if err := i.Store.Projects().Guard(ctx); err != nil {
 			return fmt.Errorf("guard permission snapshot: %w", err)
 		}

@@ -25,15 +25,17 @@
 //     registers, not yet connected, or ErrPathRequired for an empty path.
 //   - DSN: the connection string OpenDB opens, with its pragmas and
 //     IMMEDIATE transactions.
-//   - Dialect, SQLite's dialect.Dialect, and IsUniqueViolation, the
-//     unique-violation test it carries.
+//   - Dialect, SQLite's dialect.Dialect, and the tests it carries:
+//     IsUniqueViolation and IsBusy.
 //   - Options, Memory and ErrPathRequired.
 //
 // # Invariants
 //
 //   - The driver is modernc.org/sqlite, which is pure Go, so the server builds
 //     without CGO on every platform (decision 0004).
-//   - Transactions begin IMMEDIATE, taking the write lock up front. With WAL
+//   - Transactions begin IMMEDIATE, taking the write lock up front, except
+//     those begun read-only, which the driver begins with a plain BEGIN and
+//     dialect.Store.ReadTx uses. With WAL
 //     and a busy timeout, 10s unless Options sets one, this serialises writers
 //     without deadlocks, and readers keep reading while one writes. Every
 //     connection also enforces foreign keys and runs with synchronous NORMAL.
@@ -93,8 +95,9 @@
 //   - TestUnitOpenDBRefusesAnEmptyPath, TestUnitDSNCarriesThePragmas,
 //     TestAccOpenDBKeepsMemoryOnOneConnection,
 //     TestAccOpenDBKeepsABurstsConnections, TestAccOpenDBAppliesThePragmas,
-//     TestAccOpenDBBeginsImmediate, TestAccIsUniqueViolation and
-//     TestAccIsUniqueViolationReadsTheConstraintCodes run the driver alone,
+//     TestAccOpenDBBeginsImmediate, TestAccIsUniqueViolation,
+//     TestAccIsUniqueViolationReadsTheConstraintCodes and
+//     TestAccBusyStoreIsMarked run the driver alone,
 //     in memory and in temporary files.
 //   - The composite store's suites on SQLite open every database through
 //     OpenDB: the metadata store's contract (TestAccContractFile and

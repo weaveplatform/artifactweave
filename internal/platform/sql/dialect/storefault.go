@@ -28,3 +28,11 @@ func markStore(err error) error {
 	}
 	return storeFailure{err}
 }
+
+// storeBusy is a driver's error that Dialect.IsBusy recognised, marked as
+// kernel.ErrStoreBusy. It reads as the driver's error, like storeFailure.
+type storeBusy struct{ err error }
+
+func (e storeBusy) Error() string { return e.err.Error() }
+
+func (e storeBusy) Unwrap() []error { return []error{kernel.ErrStoreBusy, e.err} }

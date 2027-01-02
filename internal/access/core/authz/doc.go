@@ -38,7 +38,7 @@
 //     evaluator behind one.
 //   - TargetAllows: whether a permission target's include and exclude
 //     patterns admit a path.
-//   - Identities: Snapshot, the guarded transaction an evaluation reads in,
+//   - Identities: Snapshot, the guarded read transaction an evaluation runs in,
 //     and Identity, the refresh of a verified principal from its stored
 //     user, which refuses a disabled or deleted user with
 //     kernel.ErrBadCredentials and gives a transient principal the
