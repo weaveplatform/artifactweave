@@ -219,8 +219,8 @@ func systemStatusRows() []statusCase {
 			"",
 			401,
 		},
-		// Service id is admin only, as getserviceid-1.md documents: anonymous
-		// is told to authenticate even while anonymous access is on.
+		// The service id answers every caller, with anonymous access off too,
+		// as captured on JFrog 7.184.0.
 		{
 			"GET /artifactory/api/system/service_id",
 			"/artifactory/api/system/service_id",
@@ -233,21 +233,21 @@ func systemStatusRows() []statusCase {
 			"/artifactory/api/system/service_id",
 			"",
 			"",
-			401,
+			200,
 		},
 		{
 			"GET /artifactory/api/system/service_id",
 			"/artifactory/api/system/service_id",
 			"user",
 			"",
-			403,
+			200,
 		},
 		{
 			"GET /artifactory/api/system/service_id",
 			"/artifactory/api/system/service_id",
 			"anonymous",
 			"",
-			401,
+			200,
 		},
 		{
 			"GET /artifactory/api/system/service_id",
@@ -261,7 +261,7 @@ func systemStatusRows() []statusCase {
 			"/artifactory/api/system/service_id",
 			"user-token",
 			"",
-			403,
+			200,
 		},
 		{
 			"GET /artifactory/api/v1/system/readiness",

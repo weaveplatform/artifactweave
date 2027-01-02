@@ -930,7 +930,7 @@ func systemMatrix() []matrixRow {
 		at("GET /artifactory/api/system/ping", "", noCredentials, 200),
 		at("GET /artifactory/api/system/version", "", anyone, 200),
 		at("GET /artifactory/api/system/license", "", administrators, 200),
-		at("GET /artifactory/api/system/service_id", "", administrators, 200),
+		at("GET /artifactory/api/system/service_id", "", noCredentials, 200),
 		at("POST /artifactory/api/system/debug/loggers", `{"classes":{"artifactweave.http":"debug"},"timer":60}`, administrators, 200).alone(),
 		at("DELETE /artifactory/api/system/debug/loggers", "", administrators, 200),
 		row("GET /artifactory/api/system/debug/loggers/{className}", "/artifactory/api/system/debug/loggers/artifactweave.http", "", administrators, 200),
