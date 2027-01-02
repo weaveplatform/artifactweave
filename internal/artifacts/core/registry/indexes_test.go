@@ -120,11 +120,12 @@ func TestAccPushIndex(t *testing.T) {
 				t.Fatal(diff)
 			}
 			want := model.Properties{
-				"docker.manifest":        {c.tag},
-				"docker.manifest.digest": {"sha256:" + digest},
-				"docker.manifest.type":   {c.mediaType},
-				"docker.repoName":        {"app"},
-				"sha256":                 {digest},
+				"artifactory.content-type": {c.mediaType},
+				"docker.manifest":          {c.tag},
+				"docker.manifest.digest":   {"sha256:" + digest},
+				"docker.manifest.type":     {c.mediaType},
+				"docker.repoName":          {"app"},
+				"sha256":                   {digest},
 			}
 			if diff := cmp.Diff(
 				want,

@@ -68,9 +68,18 @@ const (
 )
 
 // ContentTypeProperty is the type a file downloads with on the item route
-// (7.x's CONTENT_TYPE_PROP_KEY), which a pushed image manifest carries
+// (7.x's CONTENT_TYPE_PROP_KEY), which a pushed manifest carries
 // (PushProperties).
 const ContentTypeProperty = "artifactory.content-type"
+
+// The properties a pushed image manifest is found by type with
+// (PushProperties). OCIArtifactTypeProperty is JFrog's name, not to be
+// mistaken for ArtifactTypeProperty, oci.artifactType, from which this
+// registry answers the referrers API.
+const (
+	ConfigTypeProperty      = "docker.config.media.type"
+	OCIArtifactTypeProperty = "oci.artifact.type"
+)
 
 // HeldPlatformProperty marks, as "true", the manifest in a digest folder
 // that the registry wrote itself to keep a platform a list names, where a
@@ -316,22 +325,35 @@ func Properties(m Manifest, name, folder string, c Config) model.Properties {
 }
 
 // PushProperties are the Properties of a manifest a client pushes to a
-// local repository, and for an image manifest, stored as manifest.json,
-// ContentTypeProperty set to its media type as well. 7.161.26's
-// AbstractMetadataProviderTest (testDockerpkgIdResolver,
-// testOciPkgIdResolver) gives a docker-local and an oci-local manifest.json
-// the property beside the five of Properties, equal to docker.manifest.type,
-// and a comment on RTFACT-26059 (7.19.4) changed it on a local
-// manifest.json to change what a pull through another registry received.
-// So the item route serves a pushed manifest.json with its media type; the
-// registry answers with the pushed type whatever the property says
-// (getManifest). No source shows the property on an index's
-// list.manifest.json or on a remote repository's cached manifest, so
-// neither carries it [I].
+// local repository, with the ones JFrog 7.184.0 also writes on a push, as
+// captured: ContentTypeProperty on manifest.json and list.manifest.json
+// alike, and on an image manifest ConfigTypeProperty and
+// OCIArtifactTypeProperty. ContentTypeProperty is the manifest's media type;
+// for a list that value is taken from the image's case [I]. So the item route
+// serves a pushed manifest with its media type; the registry answers with the
+// pushed type whatever the property says (getManifest). No source shows any
+// of the three on a remote repository's cached manifest, so that carries
+// none [I].
+//
+// OCIArtifactTypeProperty is the config's media type, as captured for a
+// plain image, or the manifest's own artifactType when it gives one [I]. A
+// manifest with a subject gets none: what JFrog writes there was not read,
+// and ArtifactTypeProperty, which answers the referrers API, holds its type.
 func PushProperties(m Manifest, name, folder string, c Config) model.Properties {
 	p := Properties(m, name, folder, c)
-	if !m.IsIndex() {
-		p.Set(ContentTypeProperty, m.MediaType)
+	p.Set(ContentTypeProperty, m.MediaType)
+	if m.IsIndex() {
+		return p
+	}
+	artifact := m.ArtifactType
+	if m.Config != nil && m.Config.MediaType != "" {
+		p.Set(ConfigTypeProperty, m.Config.MediaType)
+		if artifact == "" {
+			artifact = m.Config.MediaType
+		}
+	}
+	if m.Subject == nil && artifact != "" {
+		p.Set(OCIArtifactTypeProperty, artifact)
 	}
 	return p
 }

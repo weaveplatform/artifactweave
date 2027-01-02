@@ -128,6 +128,8 @@ func TestAccPushByTag(t *testing.T) {
 		}
 		wantProps := model.Properties{
 			"artifactory.content-type":      {layout.MediaTypeOCIManifest},
+			"docker.config.media.type":      {"application/vnd.oci.image.config.v1+json"},
+			"oci.artifact.type":             {"application/vnd.oci.image.config.v1+json"},
 			"docker.manifest":               {"v1"},
 			"docker.manifest.digest":        {"sha256:" + digest},
 			"docker.manifest.type":          {layout.MediaTypeOCIManifest},

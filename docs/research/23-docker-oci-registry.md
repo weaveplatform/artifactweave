@@ -469,6 +469,14 @@ A generic `PUT` to a virtual repository does not ask the virtual's own patterns,
   set on `manifest.json` "after pushing or caching a new image". **[I]** Whether a platform
   `variant` is part of `docker.architecture`, and whether `list.manifest.json` gets either
   property: the release note names only `manifest.json`, and no other source describes them.
+- **Types, captured on JFrog 7.184.0** for
+  [#2881](https://github.com/weaveplatform/artifactweave/issues/2881): after an image push,
+  `manifest.json` also has `docker.config.media.type`, the media type of the config, and
+  `oci.artifact.type`, for a plain Docker image the config's media type. `list.manifest.json`
+  has `artifactory.content-type`. artifactweave writes all three (decision 0031, "Types to
+  search by"). **[I]** What `oci.artifact.type` holds for a manifest with its own
+  `artifactType`, and for one with a `subject`, was not read: artifactweave writes the
+  `artifactType` for the first and no such property for the second.
 - **[D]** Schema-1 images carried `docker.imageId`, `docker.size`, `docker.tag.name`,
   `docker.tag.content` and `docker.repoName` under a V1 layout (`.images`, `repositories`).
 
@@ -492,8 +500,9 @@ does.
   made a pull through Nexus work, so a pushed manifest carries it on 7.x and the registry
   reads it somewhere. artifactweave sets it on a pushed image manifest's `manifest.json`,
   and so serves that file on the item route with its media type (decision 0031, amended
-  2026-11-14). **[I]** No source shows it on an index's `list.manifest.json` or on a remote
-  repository's cached manifest, so neither gets it; Helm OCI, whose metadata provider
+  2026-11-14). 7.184.0 sets it on an index's `list.manifest.json` too, as captured, and so does
+  artifactweave, with the list's media type **[I]**. **[I]** No source shows it on a remote
+  repository's cached manifest, so that gets none; Helm OCI, whose metadata provider
   extends the Docker one as OCI's does, gets it as OCI does.
 - **[S]** A blob `GET` on 7.55.8 sends the headers `RequestResponseHelper` writes for a
   download (`ETag`, the `X-Checksum-*` headers, `Accept-Ranges`, `X-Artifactory-Filename`)
@@ -699,9 +708,11 @@ These go to the live-capture list ([#216](https://github.com/weaveplatform/artif
 19. Whether a blob's `GET` and `HEAD` through the registry send the type its
     `artifactory.content-type` property names, and whether a manifest's property changes
     the `Content-Type` or the `Accept` match of its read (section 5.2.1).
-20. Whether 7.x sets `artifactory.content-type` on an index's `list.manifest.json`, on a
-    remote repository's cached `manifest.json`, and on a Helm OCI chart's `manifest.json`
-    (section 5.2.1).
+20. Whether 7.x sets `artifactory.content-type` on a remote repository's cached
+    `manifest.json` and on a Helm OCI chart's `manifest.json`, and its value on an index's
+    `list.manifest.json`, which 7.184.0 gives the property (section 5.2.1). Also what
+    `oci.artifact.type` holds for a manifest with its own `artifactType` or with a `subject`
+    (section 5.2).
 
 ## 11. Versions at the research baseline
 

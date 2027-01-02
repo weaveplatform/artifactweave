@@ -157,25 +157,71 @@ func TestUnitProperties(t *testing.T) {
 	}
 }
 
-// A pushed image manifest also carries artifactory.content-type, its media
-// type, as 7.x's docker-local and oci-local manifest.json do; an index's
-// list.manifest.json does not [I].
+// A pushed manifest also carries artifactory.content-type, its media type,
+// and an image manifest the type of its config and of the artifact, as JFrog
+// 7.184.0 writes them. The artifact's type is the config's, or the manifest's
+// own artifactType [I]; a manifest with a subject gets none, and an index
+// neither of the two.
 func TestUnitPushProperties(t *testing.T) {
-	for _, mediaType := range []string{layout.MediaTypeDockerManifest, layout.MediaTypeOCIManifest} {
-		m := layout.Manifest{MediaType: mediaType, Digest: "abc"}
-		want := layout.Properties(m, "team/app", "v1", layout.Config{OS: "linux"})
-		want.Set(layout.ContentTypeProperty, mediaType)
-		got := layout.PushProperties(m, "team/app", "v1", layout.Config{OS: "linux"})
-		if diff := cmp.Diff(want, got); diff != "" {
-			t.Fatal(diff)
+	const (
+		ociConfig    = "application/vnd.oci.image.config.v1+json"
+		dockerConfig = "application/vnd.docker.container.image.v1+json"
+		empty        = "application/vnd.oci.empty.v1+json"
+		signature    = "application/vnd.example.sig"
+	)
+	subject := &layout.Descriptor{Digest: digest("s")}
+	for name, c := range map[string]struct {
+		m        layout.Manifest
+		config   string
+		artifact string
+	}{
+		"docker image": {
+			m: layout.Manifest{
+				MediaType: layout.MediaTypeDockerManifest, Config: &layout.Descriptor{MediaType: dockerConfig},
+			},
+			config: dockerConfig, artifact: dockerConfig,
+		},
+		"oci image": {
+			m: layout.Manifest{
+				MediaType: layout.MediaTypeOCIManifest, Config: &layout.Descriptor{MediaType: ociConfig},
+			},
+			config: ociConfig, artifact: ociConfig,
+		},
+		"artifact with a type of its own": {
+			m: layout.Manifest{
+				MediaType: layout.MediaTypeOCIManifest, Config: &layout.Descriptor{MediaType: empty},
+				ArtifactType: signature,
+			},
+			config: empty, artifact: signature,
+		},
+		"referrer": {
+			m: layout.Manifest{
+				MediaType: layout.MediaTypeOCIManifest, Config: &layout.Descriptor{MediaType: empty},
+				ArtifactType: signature, Subject: subject,
+			},
+			config: empty,
+		},
+		"no config": {m: layout.Manifest{MediaType: layout.MediaTypeOCIManifest}},
+		"config without a type": {
+			m: layout.Manifest{MediaType: layout.MediaTypeOCIManifest, Config: &layout.Descriptor{}},
+		},
+		"docker list": {m: layout.Manifest{MediaType: layout.MediaTypeDockerList}},
+		"oci index": {
+			m: layout.Manifest{MediaType: layout.MediaTypeOCIIndex, ArtifactType: signature},
+		},
+	} {
+		c.m.Digest = "abc"
+		want := layout.Properties(c.m, "team/app", "v1", layout.Config{OS: "linux"})
+		want.Set("artifactory.content-type", c.m.MediaType)
+		if c.config != "" {
+			want.Set("docker.config.media.type", c.config)
 		}
-	}
-	for _, mediaType := range []string{layout.MediaTypeDockerList, layout.MediaTypeOCIIndex} {
-		m := layout.Manifest{MediaType: mediaType, Digest: "abc"}
-		want := layout.Properties(m, "team/app", "v1", layout.Config{})
-		got := layout.PushProperties(m, "team/app", "v1", layout.Config{})
+		if c.artifact != "" {
+			want.Set("oci.artifact.type", c.artifact)
+		}
+		got := layout.PushProperties(c.m, "team/app", "v1", layout.Config{OS: "linux"})
 		if diff := cmp.Diff(want, got); diff != "" {
-			t.Fatal(diff)
+			t.Errorf("%s:\n%s", name, diff)
 		}
 	}
 }
