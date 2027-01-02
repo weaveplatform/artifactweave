@@ -128,7 +128,7 @@ func (s *remoteSession) registration(
 	id := nugetfmt.PackageName(parts[0])
 	vs, err := s.packageRegistrations(hv, id)
 	if err != nil {
-		s.h.k.Error(w, s.r, err)
+		s.documentError(w, err)
 		return
 	}
 	u := urlsOf(s.r, hv)

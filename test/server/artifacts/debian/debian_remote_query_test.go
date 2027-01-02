@@ -232,15 +232,14 @@ func TestAccDebianRemoteIndexPropagatesAQueryWhenSet(t *testing.T) {
 	}
 }
 
-// TestAccDebianRemoteIndexByHashCopyNeedsReadOnEveryListedPackage: a
-// remote Debian repository's Packages and Sources indexes' by-hash copies
-// are served, once fetched, to a caller who may read every package they
-// list, from the cache and its -cache alias, where every caller, an
+// TestAccDebianRemoteIndexByHashCopyFollowsTheIndex: a remote Debian
+// repository's Packages and Sources indexes' by-hash copies are served, once
+// fetched, from the cache and its -cache alias, where every caller, an
 // administrator too, was refused 403 once the copy was fetched (found while
-// fixing #1349). A caller who may read the remote and fill its cache but
-// not read the packages is refused the copy as the index itself, 403; with
-// Read alone the index would be refused its fill first (#1587).
-func TestAccDebianRemoteIndexByHashCopyNeedsReadOnEveryListedPackage(t *testing.T) {
+// fixing #1349). A caller who may read the indexes but not the packages
+// gets the copy as the index itself and is refused a package; apt needs the
+// two to agree [I]. A caller without Read on the indexes is refused both.
+func TestAccDebianRemoteIndexByHashCopyFollowsTheIndex(t *testing.T) {
 	files, _ := queryArchive(t)
 	sources := files["dists/stable/main/source/Sources"]
 	byHash := map[string][]byte{
@@ -285,15 +284,17 @@ func TestAccDebianRemoteIndexByHashCopyNeedsReadOnEveryListedPackage(t *testing.
 			if got := up.take(); !slices.Equal(got, []string{"/" + copyPath}) {
 				t.Errorf("the upstream was asked %q, want %q once", got, "/"+copyPath)
 			}
-			// Each is refused as its own file is (#1599); 7.x makes no
-			// such refusal, so no 7.x text names it [I].
 			for _, target := range []string{copyPath, index} {
-				queryRefusal(t, w.Request(
-					http.MethodGet,
-					"/artifactory/remote/"+target,
-					"indexonly",
-					"",
-				), http.StatusForbidden, remoteRefused("remote", target, "indexonly"))
+				r := w.Request(http.MethodGet, "/artifactory/remote/"+target, "indexonly", "")
+				if r.Code != http.StatusOK || r.Body.String() != string(body) {
+					t.Errorf("a reader of the indexes alone got %d %q for %s", r.Code, r.Body, target)
+				}
+				queryRefusal(t, w.Request(http.MethodGet, "/artifactory/remote/"+target, "denied", ""),
+					http.StatusForbidden, remoteRefused("remote", target, "denied"))
+			}
+			const pkg = "pool/main/a/alpha/alpha_1.0_amd64.deb"
+			if r := w.Request(http.MethodGet, "/artifactory/remote/"+pkg, "indexonly", ""); r.Code != http.StatusForbidden {
+				t.Errorf("a package the caller may not read answered %d %s, want 403", r.Code, r.Body)
 			}
 		})
 	}

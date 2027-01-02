@@ -44,14 +44,13 @@ func npmRemoteWorld(t *testing.T) *harness.RemoteWorld {
 	return w
 }
 
-// TestAccNPMRemoteReadAloneMisses (#1587): a package document and a
-// tarball the upstream holds and the cache does not answer the npm route's
-// own 404 to a caller with Read alone, whom 7.x refuses the deploy to
-// '<remote>-cache:.npm/<name>/package.json' that filling the cache needs
-// (JFrog's KB: such installs "fail with a 404 instead of a 403"); the npm
-// client's body is [I]. The upstream is asked for the document's info,
-// never its body, and a caller with Deploy/Cache is served it. Before, the
-// reader filled the cache: 200.
+// TestAccNPMRemoteReadAloneMisses (#1587, #2878): a package document the
+// upstream holds and the cache does not answers 404 to a caller with Read
+// alone, and its tarball 403 with the missing right, as captured on JFrog
+// 7.184.0. JFrog's KB says such installs "fail with a 404 instead of a
+// 403", which holds for the document only. The upstream is asked for the
+// document's info, never its body, and a caller with Deploy/Cache is served
+// it.
 func TestAccNPMRemoteReadAloneMisses(t *testing.T) {
 	w := npmRemoteWorld(t)
 	doc := `{"name":"left","versions":{"1.0.0":{"name":"left","version":"1.0.0",` +
@@ -60,10 +59,20 @@ func TestAccNPMRemoteReadAloneMisses(t *testing.T) {
 		Body: []byte(doc), Header: http.Header{"Content-Type": {"application/json"}},
 	})
 	w.Upstream.Set("/left/-/left-1.0.0.tgz", fakeupstream.Resource{Body: []byte("tarball")})
-	for _, path := range []string{"/artifactory/api/npm/remote/left", "/artifactory/api/npm/remote/left/-/left-1.0.0.tgz"} {
-		rec := w.Request(http.MethodGet, path, "viewer", "")
-		if rec.Code != http.StatusNotFound || rec.Body.String() != `{"error":"Not Found"}`+"\n" {
-			t.Fatalf("%s: %d %q", path, rec.Code, rec.Body)
+	const tarball = npmBase + "remote/left/-/left-1.0.0.tgz"
+	refused := `{"error":"Rejected artifact download request: User viewer is not permitted to deploy ` +
+		`'left/-/left-1.0.0.tgz' into 'remote-cache:left/-/left-1.0.0.tgz'."}` + "\n"
+	for _, c := range []struct {
+		path   string
+		status int
+		body   string
+	}{
+		{npmBase + "remote/left", http.StatusNotFound, `{"error":"Not Found"}` + "\n"},
+		{tarball, http.StatusForbidden, refused},
+	} {
+		rec := w.Request(http.MethodGet, c.path, "viewer", "")
+		if rec.Code != c.status || rec.Body.String() != c.body {
+			t.Fatalf("%s: %d %q, want %d %q", c.path, rec.Code, rec.Body, c.status, c.body)
 		}
 	}
 	if n := w.Upstream.Count(http.MethodGet, ""); n != 0 {
@@ -74,6 +83,53 @@ func TestAccNPMRemoteReadAloneMisses(t *testing.T) {
 		w.Request(http.MethodGet, "/artifactory/api/npm/remote/left", "reader", ""),
 		http.StatusOK,
 	)
+	// With the document cached, only the tarball's own fill is refused.
+	if rec := w.Request(http.MethodGet, tarball, "viewer", ""); rec.Code != http.StatusForbidden ||
+		rec.Body.String() != refused {
+		t.Fatalf("tarball with a cached document: %d %q", rec.Code, rec.Body)
+	}
+	harness.WantStatus(t, w.Request(http.MethodGet, tarball, "reader", ""), http.StatusOK)
+	harness.WantStatus(t, w.Request(http.MethodGet, tarball, "viewer", ""), http.StatusOK)
+}
+
+// A virtual repository passes over the member whose cache the caller may
+// not fill and serves the tarball from the next one. When no member serves
+// it, the answer is the virtual repository's own 404, which names no member.
+func TestAccNPMVirtualPassesOverARefusedFill(t *testing.T) {
+	w := npmRemoteWorld(t)
+	ctx := t.Context()
+	for _, c := range []repo.Config{
+		{Key: "second", Class: repo.Remote, PackageType: repo.NPM, URL: w.Upstream.URL},
+		{Key: "both", Class: repo.Virtual, PackageType: repo.NPM, Repositories: []string{"remote", "second"}},
+		{Key: "first-only", Class: repo.Virtual, PackageType: repo.NPM, Repositories: []string{"remote"}},
+	} {
+		if err := w.Runtime.Store.Repos().Create(ctx, *repo.Defaults(&c)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := w.Runtime.Store.Permissions().Create(ctx, accesstest.Permission{
+		Name: "second-fill",
+		Resources: map[api.ResourceType]accesstest.Resource{api.ResourceArtifact: {
+			Actions: accesstest.Grants{Users: map[string]api.Actions{"viewer": api.ActionRead | api.ActionWrite}},
+			Targets: map[string]accesstest.Target{"second": {}},
+		}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	w.Upstream.Set("/left", fakeupstream.Resource{
+		Body: []byte(`{"name":"left","versions":{"1.0.0":{"name":"left","version":"1.0.0",` +
+			`"dist":{"tarball":"` + w.Upstream.URL + `/left/-/left-1.0.0.tgz"}}},"dist-tags":{"latest":"1.0.0"}}`),
+		Header: http.Header{"Content-Type": {"application/json"}},
+	})
+	w.Upstream.Set("/left/-/left-1.0.0.tgz", fakeupstream.Resource{Body: []byte("tarball")})
+	if rec := w.Request(http.MethodGet, npmBase+"both/left/-/left-1.0.0.tgz", "viewer", ""); rec.Code != http.StatusOK ||
+		rec.Body.String() != "tarball" {
+		t.Fatalf("second member: %d %q", rec.Code, rec.Body)
+	}
+	rec := w.Request(http.MethodGet, npmBase+"first-only/left/-/left-1.0.0.tgz", "viewer", "")
+	if rec.Code != http.StatusNotFound || strings.Contains(rec.Body.String(), "not permitted to deploy") {
+		t.Fatalf("no member serves it: %d %q", rec.Code, rec.Body)
+	}
 }
 
 // TestAccNPMRemoteAssumedOfflineMisses (#1601): once connection failures

@@ -193,6 +193,15 @@ filtered by the patterns before they are paged
 [RTFACT-29600](https://jfrog.atlassian.net/browse/RTFACT-29600) for PyPI,
 [RTFACT-30802](https://jfrog.atlassian.net/browse/RTFACT-30802) for Terraform).
 
+An Alpine, Debian or Opkg index names every package of the members whose index the caller
+may read, one the caller may not download included, whether the repository is local, remote or
+virtual: 7.184.0 answers such an index 200 and refuses only the package's GET (captured,
+[#2878](https://github.com/weaveplatform/artifactweave/issues/2878)). The index is signed or
+named by a signed Release, so it cannot be filtered for each caller. Debian's `Sources` and
+by-hash copies follow `Packages`, a virtual Opkg feed, which 7.184.0 does not have, follows the
+other two, and a remote member of a virtual repository follows the remote itself **[I]**. A Debian snapshot still takes only the packages its caller may read, and its
+indexes are read as before.
+
 Sources: JFrog's [Virtual Repositories](https://docs.jfrog.com/artifactory/docs/virtual-repositories)
 page ("Include and Exclude Patterns apply to all users, including admin users");
 `repo/virtual/ArtifactoryVirtualDownloadStrategy.getInfoFromSearchableRepositories` 158-169;
@@ -305,7 +314,10 @@ answer and the fetch is then refused, so the inferred answer is 403
 `Rejected artifact download request: User <user> is not permitted to deploy '<path>' into '<remote>-cache:<path>'.`
 (the 401 challenge for an anonymous caller). The remote policy checks the deploy path
 since [#1587](https://github.com/weaveplatform/artifactweave/issues/1587), and a package
-route's merge passes over a member whose fill is refused as over one that misses.
+route's merge passes over a member whose fill is refused as over one that misses. Only a
+request to the remote itself is told the missing right on a package route
+([decision 0007](0007-remote-repositories.md),
+[#2878](https://github.com/weaveplatform/artifactweave/issues/2878)).
 
 Sources: `repo/db/DbLocalRepo.checkDownloadIsAllowed` 212-219;
 `repo/RemoteRepoBase.checkDownloadIsAllowed` 744-758 and its fetch, which calls

@@ -201,7 +201,7 @@ func TestAccReindexIsQueued(t *testing.T) {
 			"Reindex of helm repo helm-fed was scheduled to run.",
 		},
 		{
-			"/artifactory/api/terraform/terraform-local/reindex", "admin", "terraform-local",
+			"/artifactory/api/terraform/terraform-local/reindex", "deployer", "terraform-local",
 			"Reindexing of Terraform repository terraform-local was scheduled to run.",
 		},
 		{
@@ -228,12 +228,6 @@ func TestAccReindexIsQueued(t *testing.T) {
 			t.Errorf("%s: rebuilt %v", c.path, got)
 		}
 	}
-	// Manage is not enough for Terraform's.
-	wantStatus(
-		t,
-		w.do("POST", "/artifactory/api/terraform/terraform-local/reindex", "deployer", ""),
-		http.StatusForbidden,
-	)
 }
 
 // PyPI's reindex runs before it answers unless async is true: the run
@@ -396,12 +390,11 @@ func TestUnitCocoaPodsReindex(t *testing.T) {
 }
 
 // reindexAs7x is one reindex operation as 7.x's reference gives it (#1480):
-// its path for a key, whether it needs an administrator rather than Manage,
-// its answer for a key, and, by query, whether it runs before it answers.
+// its path for a key, its answer for a key, and, by query, whether it runs
+// before it answers.
 type reindexAs7x struct {
 	t         repo.PackageType
 	path      func(key string) string
-	adminOnly bool
 	answer    func(key string) string
 	runsFirst map[string]bool
 }
@@ -422,27 +415,24 @@ var reindexesAs7x = []reindexAs7x{
 		runsFirst: map[string]bool{"": false},
 	},
 	{
-		t:         repo.Cargo,
-		path:      func(k string) string { return "/artifactory/api/cargo/" + k + "/reindex" },
-		adminOnly: true,
+		t:    repo.Cargo,
+		path: func(k string) string { return "/artifactory/api/cargo/" + k + "/reindex" },
 		answer: func(k string) string {
 			return "Recalculating index for Cargo repository " + k + " scheduled to run."
 		},
 		runsFirst: map[string]bool{"": true, "?async=false": true, "?async=true": false},
 	},
 	{
-		t:         repo.CocoaPods,
-		path:      func(k string) string { return "/artifactory/api/cocoapods/" + k + "/reindex" },
-		adminOnly: true,
+		t:    repo.CocoaPods,
+		path: func(k string) string { return "/artifactory/api/cocoapods/" + k + "/reindex" },
 		answer: func(k string) string {
 			return "Reindexing of CocoaPods repository " + k + " was scheduled to run."
 		},
 		runsFirst: map[string]bool{"": false},
 	},
 	{
-		t:         repo.Conda,
-		path:      func(k string) string { return "/artifactory/api/conda/" + k + "/reindex" },
-		adminOnly: true,
+		t:    repo.Conda,
+		path: func(k string) string { return "/artifactory/api/conda/" + k + "/reindex" },
 		answer: func(k string) string {
 			return "Recalculating index for Conda repository " + k + " scheduled to run."
 		},
@@ -481,14 +471,12 @@ var reindexesAs7x = []reindexAs7x{
 	{
 		t:         repo.Pub,
 		path:      func(k string) string { return "/artifactory/api/pub/" + k + "/reindex" },
-		adminOnly: true,
 		answer:    func(k string) string { return "Reindex of pub repo " + k + " was scheduled to run." },
 		runsFirst: map[string]bool{"": false, "?async=false": true, "?async=true": false},
 	},
 	{
-		t:         repo.Swift,
-		path:      func(k string) string { return "/artifactory/api/swift/" + k + "/reindex" },
-		adminOnly: true,
+		t:    repo.Swift,
+		path: func(k string) string { return "/artifactory/api/swift/" + k + "/reindex" },
 		answer: func(k string) string {
 			return "Reindexing of Swift repository " + k + " was scheduled to run."
 		},
@@ -505,8 +493,7 @@ var reindexesAs7x = []reindexAs7x{
 }
 
 // Each reindex operation answers its 7.x reference's text, to an
-// administrator, and to a caller holding Manage alone unless it needs an
-// administrator, who then gets 403. It runs before it answers, or queues
+// administrator and to a caller holding Manage alone. It runs before it answers, or queues
 // the work, as its reference's timing says; the queue then runs it.
 func TestAccReindexAnswersAs7xDoes(t *testing.T) {
 	ctx := context.Background()
@@ -538,22 +525,11 @@ func TestAccReindexAnswersAs7xDoes(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	const forbidden = `{"errors":[{"message":"Forbidden","status":403}]}` + "\n"
 	for _, r := range reindexesAs7x {
 		key := string(r.t) + "-7x"
 		for query, first := range r.runsFirst {
 			for _, as := range []string{"admin", "deployer"} {
 				rec := w.do("POST", r.path(key)+query, as, "")
-				if as == "deployer" && r.adminOnly {
-					if rec.Code != http.StatusForbidden || rec.Body.String() != forbidden {
-						t.Errorf("%s%s as a manager: %d %q, want 403 %q",
-							r.path(key), query, rec.Code, rec.Body, forbidden)
-					}
-					if got := f.take(); len(got) != 0 {
-						t.Errorf("%s%s: a refused reindex rebuilt %v", r.path(key), query, got)
-					}
-					continue
-				}
 				wantText(t, rec, r.answer(key))
 				got := f.take()
 				if !first {

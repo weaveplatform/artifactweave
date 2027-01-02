@@ -759,9 +759,12 @@ func (v storageView) admit(ctx context.Context, mode string, p kernel.Principal)
 	} else if !ok {
 		return v.refusal(mode, p)
 	}
-	switch {
-	case mode == "lastModified" && !v.acc.Folder(v.repo, v.path, api.ActionWrite),
-		mode == "permissions" && !p.Admin:
+	// The permissions view names who holds which right, so it asks for Manage
+	// on the path itself, as 7.184.0 serves it to a manager and refuses a
+	// reader. It is the exact right, never Folder's: Manage somewhere below a
+	// folder says nothing of who may reach the folder. Read is asked for too,
+	// above and on the item, as Manage alone was not captured [I].
+	if mode == "permissions" && !v.acc.File(v.repo, v.path, api.ActionManage) {
 		return v.refusal(mode, p)
 	}
 	// The file list of a blacked-out repository answers 404 with
@@ -820,8 +823,10 @@ func (v storageView) refusal(mode string, p kernel.Principal) error {
 // check let it through. The item info and the statistics ask for read of
 // the path itself before they look (prepareStorageInfoResponse,
 // prepareStatsResponse), so a path the caller could not read as a file is
-// refused rather than reported missing. A virtual repository's file list
-// keeps ItemNotFound, as refusal keeps its refusal.
+// refused rather than reported missing. Last modified and the permissions
+// refuse it too [I]: an item the caller may not read answers 403, so a 404
+// beside it would tell which of those paths exist. A virtual repository's
+// file list keeps ItemNotFound, as refusal keeps its refusal.
 func (v storageView) miss(mode string, p kernel.Principal) error {
 	if v.repo.Class == repo.Virtual {
 		return itemkit.ItemNotFound()
@@ -837,6 +842,10 @@ func (v storageView) miss(mode string, p kernel.Principal) error {
 		return apierror.New(http.StatusNotFound, textNoItemPath)
 	case "properties":
 		return noProperties()
+	case "lastModified", "permissions":
+		if !canRead(v.acc, v.repo, v.path) {
+			return v.refusal(mode, p)
+		}
 	}
 	return addonMiss(mode, v.key, v.path)
 }

@@ -276,8 +276,8 @@ func stream(body []byte) *source.Stream {
 // failsOnCall is a backend revalidation that fails with err on its nth
 // call and passes every other. The source service makes the first call
 // itself before it returns the result, so n counts from there: the
-// overlay's own recheck of an index is the second, and each package read
-// check after it one more.
+// overlay's own recheck of an index is the second, and the read check of a
+// package asked for through a virtual repository the third.
 func failsOnCall(n int, err error) func(context.Context) error {
 	calls := 0
 	return func(context.Context) error {

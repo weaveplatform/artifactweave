@@ -228,7 +228,8 @@ func indexedArchitectures(c repo.Config) []string {
 
 // debianMemberIndexes reads the binary Packages indexes of distribution
 // that one member of the virtual repository c lists in its Release,
-// through the member request mr, each with the rows the caller may read.
+// through the member request mr. checks is nil for the virtual index a
+// caller reads and not nil for a snapshot of c.
 //
 //   - A member with the deprecated Trivial layout is passed over: JFrog's
 //     Debian guide says only repositories with the Automatic layout can be
@@ -239,12 +240,15 @@ func indexedArchitectures(c repo.Config) []string {
 //     Architectures (indexedArchitectures): JFrog's guide says the field
 //     "specifies the architectures that will be indexed for the included
 //     remote repositories" [I].
-//   - A row is listed when the caller may read its file in the member: no
-//     permission target can name the virtual repository (decision 0006),
-//     so the member that serves a row decides it (decision 0008, R3). A
-//     row stays when the member's or the virtual repository's patterns
-//     reject its file: 7.x merges the members' indexes as they are and
-//     refuses only the file's GET (RTFACT-30830; RTFACT-30656 for a
+//   - The caller's Read on a member's index decides its rows, as no
+//     permission target can name the virtual repository (decision 0006;
+//     decision 0008, R3). Every row stays, one whose file the caller may
+//     not download included, as captured on JFrog 7.184.0. A snapshot
+//     publishes the rows to the target repository, whose readers the
+//     source's permissions do not reach, so it takes only those its caller
+//     may read. A row stays also when the member's or the virtual
+//     repository's patterns reject its file: 7.x merges the members'
+//     indexes as they are and refuses only the file's GET (RTFACT-30830; RTFACT-30656 for a
 //     virtual RPM repository), which serveVirtualDebianFile passes on to
 //     the next member.
 //   - A Release or index the member misses, or the caller may not read, is
@@ -306,6 +310,19 @@ func (s DebianAPI) debianMemberIndexes(
 		if err != nil {
 			return nil, fmt.Errorf("debian member %s Packages: %w", member.Key, err)
 		}
+		if checks == nil {
+			// Asked again now that the bytes are here, as the member's own
+			// index read does: a right revoked meanwhile leaves the index out.
+			if checkPermission != nil {
+				if err := checkPermission(ctx, ref.Path); errors.Is(err, source.ErrDenied) {
+					continue
+				} else if err != nil {
+					return nil, fmt.Errorf("debian member %s index authority: %w", member.Key, err)
+				}
+			}
+			out = append(out, debian.MemberIndex{Path: ref.BasePath(), Rows: rows})
+			continue
+		}
 		checks.add(member, ref.Path, checkPermission)
 		index := debian.MemberIndex{Path: ref.BasePath()}
 		for _, row := range rows {
@@ -345,8 +362,7 @@ func (s DebianAPI) debianMemberIndexes(
 // caller may read nothing in passed over (decision 0008, R1 to R3, R11). A
 // member with the Trivial layout is passed over too, as the metadata's
 // walk passes it over (debianMemberIndexes). A member's Sources index is
-// read whole, so that it reaches only a caller who may read every file it
-// lists.
+// read whole, as the member's own read of it is (serveVirtualDebianSources).
 func (s DebianAPI) serveVirtualDebianFile(
 	w http.ResponseWriter, r *http.Request, st itemkit.Store, c repo.Config,
 	req itemkit.ItemRequest, p kernel.Principal, acc itemkit.Access, what string,
@@ -426,11 +442,12 @@ func (s DebianAPI) serveVirtualDebianFile(
 // RTFACT-7415, filed against a 3.x virtual repository, JFrog support said
 // Artifactory treats a Sources file as a regular file. So the index comes
 // from the member as any other dists/ file does [I]. As the member's own
-// index read does (serveDebianIndex), it reaches only a caller who may read
-// every file it lists in the member, whose permissions decide a read
-// through the virtual repository, as no permission target can name one
-// (decision 0006; decision 0008, R3). A caller who may not is refused, not passed to
-// the next member, since this member holds the index the walk selected.
+// index read does (serveDebianIndex), it reaches a caller who may read the
+// index in the member, whose permissions decide a read through the virtual
+// repository, as no permission target can name one (decision 0006; decision
+// 0008, R3), whatever files it lists. A caller whose right is revoked while
+// the member is read is refused, not passed to the next member, since this
+// member holds the index the walk selected.
 func (s DebianAPI) serveVirtualDebianSources(
 	w http.ResponseWriter, r *http.Request, st itemkit.Store, member repo.Config,
 	req itemkit.ItemRequest, p kernel.Principal, acc itemkit.Access,
@@ -478,12 +495,11 @@ func (s DebianAPI) serveVirtualDebianSources(
 		httpkit.WriteErr(w, r, s.InternalError(ctx, "Debian virtual index", errDebianIndexTooLarge))
 		return true
 	}
-	paths, err := remoteDebianIndexPaths(ctx, req.Path, body, member)
-	if err != nil {
+	if err := ownDebianIndexDecodes(ctx, req.Path, body, member); err != nil {
 		httpkit.WriteErr(w, r, s.InternalError(ctx, "Debian virtual index", err))
 		return true
 	}
-	if err := s.debianIndexReadable(ctx, paths, checkPermission, p, acc, member); err != nil {
+	if err := s.debianIndexReadable(ctx, req.Path, checkPermission, p, acc, member); err != nil {
 		httpkit.WriteErr(w, r, err)
 		return true
 	}

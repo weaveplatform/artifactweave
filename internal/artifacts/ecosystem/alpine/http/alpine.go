@@ -195,20 +195,10 @@ func (s alpineItems) serveAlpineIndex(
 				return
 			}
 		}
-		for _, pkg := range view.packages {
-			allowed, err := alpinePackageReadable(ctx, c, pkg.Path, acc, view.checkPermission)
-			if err != nil {
-				httpkit.WriteErr(w, r, s.ItemError(ctx, "Alpine index permission", err))
-				return
-			}
-			// The index is refused as its own file is: 7.x serves it by
-			// its path's permission alone, so no 7.x text names this
-			// refusal, which is artifactweave's [I].
-			if !allowed {
-				httpkit.WriteErr(w, r, itemkit.Refused(c, req, p))
-				return
-			}
-		}
+		// The index path's own Read, asked above and again by revalidate,
+		// decides the index: it may name packages that the caller may not
+		// download, as JFrog 7.184.0 serves it, since a signed index cannot
+		// be filtered for each caller. Each package's GET keeps its check.
 		body, used = view.raw, view.used
 	}
 	w.Header().Set("Content-Type", "application/octet-stream")
@@ -221,10 +211,10 @@ func (s alpineItems) serveAlpineIndex(
 }
 
 // alpinePackageReadable reports whether the caller has Read permission on
-// a package an index lists, in c and, through check, at a remote's source.
-// It is permission alone: reading an index drops no package whose file the
-// patterns reject. A local repository's index is built without them
-// (alpine.Handler.Work).
+// the package a virtual repository is asked for, in its member c and,
+// through check, at a remote's source. It is permission alone: the walk
+// checks the member's patterns. An index is served without it, as it names
+// every package it lists.
 func alpinePackageReadable(
 	ctx context.Context, c repo.Config, path string, acc itemkit.Access,
 	check func(context.Context, string) error,
@@ -368,7 +358,7 @@ func (s alpineItems) virtualAlpineIndex(
 	e, err := k.Merged(k.Bind(r, c), indexPath, indexPath,
 		func(r *http.Request) (virtual.Entry, error) {
 			parts, err := pkgroute.Collect(k, r, indexPath, func(mr *http.Request) ([]alpine.Package, error) {
-				rows, err := s.memberPackages(mr, st, indexPath, p, acc)
+				rows, err := s.memberPackages(mr, st, indexPath, "", p, acc)
 				k.WarnPassedOver(mr, err)
 				return rows, err
 			})
@@ -404,15 +394,17 @@ func (s alpineItems) signedAlpineIndex(
 }
 
 // memberPackages reads the packages the index at indexPath of one member
-// of a virtual repository lists, through the member request mr, filtered by
-// the caller's Read in that member alone: no permission target can name
-// the virtual repository (decision 0006), so the member that serves a row
-// decides it (decision 0008, R3). A member whose index the caller may not
-// read is passed over as not found. A row whose file the patterns reject
-// stays, as 7.x's virtual indexes keep it and refuse only its GET
-// (RTFACT-30656).
+// of a virtual repository lists, through the member request mr. No
+// permission target can name the virtual repository (decision 0006), so the
+// member decides (decision 0008, R3): one whose index the caller may not
+// read is passed over as not found. For the virtual index (apk "") every
+// row stays, one the caller may not download or whose file the patterns
+// reject included, as 7.x's virtual indexes keep them and refuse only
+// their GET (captured on JFrog 7.184.0; RTFACT-30656). For an APK's GET
+// only that APK's row is kept, when the caller may read it in the member.
 func (s alpineItems) memberPackages(
-	mr *http.Request, st itemkit.Store, indexPath string, p kernel.Principal, acc itemkit.Access,
+	mr *http.Request, st itemkit.Store, indexPath, apk string, p kernel.Principal,
+	acc itemkit.Access,
 ) ([]alpine.Package, error) {
 	ctx := mr.Context()
 	q := pkgroute.RequestFrom(mr)
@@ -431,8 +423,14 @@ func (s alpineItems) memberPackages(
 	if err != nil {
 		return nil, err
 	}
+	if apk == "" {
+		return view.packages, nil
+	}
 	var rows []alpine.Package
 	for _, pkg := range view.packages {
+		if pkg.Path != apk {
+			continue
+		}
 		allowed, err := alpinePackageReadable(ctx, m, pkg.Path, acc, view.checkPermission)
 		if err != nil {
 			return nil, err
@@ -461,7 +459,7 @@ func (s alpineItems) virtualAlpineCandidates(
 		return nil, fmt.Errorf("alpine virtual package: %w", err)
 	}
 	parts, err := pkgroute.Collect(k, k.Bind(r, c), path, func(mr *http.Request) ([]alpine.Package, error) {
-		rows, err := s.memberPackages(mr, st, indexPath, p, acc)
+		rows, err := s.memberPackages(mr, st, indexPath, path, p, acc)
 		k.WarnPassedOver(mr, err)
 		return rows, err
 	})
@@ -471,9 +469,7 @@ func (s alpineItems) virtualAlpineCandidates(
 	var out []alpineCandidate
 	for _, part := range parts {
 		for _, pkg := range part.Doc {
-			if pkg.Path == path {
-				out = append(out, alpineCandidate{repo: part.Member, packageInfo: pkg})
-			}
+			out = append(out, alpineCandidate{repo: part.Member, packageInfo: pkg})
 		}
 	}
 	return out, nil

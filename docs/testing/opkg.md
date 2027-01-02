@@ -49,8 +49,7 @@ virtual feed walks its members as the package handlers do (decision 0008):
 nested virtual repositories are flattened in 7.x's order, a cycle is
 skipped, and a member of another type, one that misses, one the caller may
 not read and one whose upstream fails are passed over. It combines the
-remaining members' records first member first and excludes packages the
-caller cannot read in the member that lists them. A caller who may read only
+remaining members' records first member first. A caller who may read only
 the members reads the feed and IPKs through the virtual repository. Opkg's
 virtual repositories carry no `virtualRetrievalCachePeriodSecs`, so the feed
 is built on every read. A package whose IPK a
@@ -58,8 +57,12 @@ member's or the virtual repository's patterns reject stays listed. An IPK
 download is served by the first member that lists it and whose download
 policy accepts the IPK's path, so it passes over a member that refuses the
 file, and a member left out of the feed because its patterns reject only the
-feed still serves its IPKs. Direct index reads require Read permission on
-every listed package; the download policy does not filter them.
+feed still serves its IPKs. Read on the feed's path decides the feed: it may
+name packages that the caller may not download, and only their GET is
+refused, as captured on JFrog 7.184.0 for a local and a remote repository
+(#2878). That a virtual feed does the same is inferred, as 7.184.0 has no
+virtual opkg repository. Put packages whose names are secret in a repository
+of their own.
 
 A GET of a feed file or an IPK takes the query parameters Artifactory documents for any
 file, such as `skipUpdateStats`, and matrix parameters, matched against the

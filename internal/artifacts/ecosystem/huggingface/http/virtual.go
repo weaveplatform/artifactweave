@@ -77,7 +77,9 @@ func (h handler) selectMember(r *http.Request, id format.Identity, rev string) (
 		switch {
 		case err == nil:
 			return chosen, nil
-		case errors.Is(err, kernel.ErrNotFound) || isNotFound(err):
+		// A member that refuses to fill its cache for the caller works as
+		// configured, so it is no fault to log.
+		case errors.Is(err, kernel.ErrNotFound) || isNotFound(err) || pkgroute.IsFillRefusal(err):
 		case pkgroute.PassedOver(err):
 			h.logFault(r, mr, folder, err)
 		default:

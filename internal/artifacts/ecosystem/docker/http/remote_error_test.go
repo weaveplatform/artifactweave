@@ -81,6 +81,16 @@ func TestUnitRemoteErrorEnvelopes(t *testing.T) {
 			retryAfter: "1",
 		},
 		{
+			name: "cache fill refused", status: 403,
+			err:  &source.CacheFillDenied{User: "reader", Repo: "remote", Path: "image/manifests/latest"},
+			body: `{"errors":[{"code":"DENIED","message":"Rejected artifact download request: User reader is not permitted to deploy 'image/latest/manifest.json' into 'remote-cache:image/latest/manifest.json'."}]}`,
+		},
+		{
+			name: "anonymous cache fill refused", anonymous: true, status: 403,
+			err:  &source.CacheFillDenied{User: "anonymous", Repo: "remote", Path: "image/manifests/latest"},
+			body: `{"errors":[{"code":"DENIED","message":"Rejected artifact download request: User anonymous is not permitted to deploy 'image/latest/manifest.json' into 'remote-cache:image/latest/manifest.json'."}]}`,
+		},
+		{
 			name: "caller denied", err: source.ErrDenied, status: 403,
 			body: `{"errors":[{"code":"UNAUTHORIZED","message":"The client does not have permission for manifest: Download request for repo:path 'remote-cache:image/latest/manifest.json' is forbidden for user: 'reader'."}]}`,
 		},

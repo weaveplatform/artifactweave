@@ -69,10 +69,9 @@ func (s ArtifactoryAPI) collectedStorage(w http.ResponseWriter, r *http.Request)
 		httpkit.WriteErr(w, r, v.refusal(mode, p))
 		return
 	}
-	switch {
-	case mode == "list" && p.Anonymous,
-		mode == "lastModified" && !v.acc.Folder(v.repo, v.path, accessapi.ActionWrite),
-		mode == "permissions" && !p.Admin:
+	// Read alone admits the other views below, as it does getStorage's
+	// (#2878).
+	if mode == "list" && p.Anonymous {
 		httpkit.WriteErr(w, r, v.refusal(mode, p))
 		return
 	}

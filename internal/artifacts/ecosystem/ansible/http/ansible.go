@@ -647,7 +647,7 @@ func (h handler) artifact(w http.ResponseWriter, r *http.Request, file string) {
 	}
 	rel, err := h.find(r, ns, name, version, path)
 	if err != nil {
-		h.fail(w, r, err)
+		h.fail(w, r, pkgroute.FillRefusedAt(err, path))
 		return
 	}
 	if pkgroute.RequestFrom(rel.Req).Repo.Class == repo.Remote {

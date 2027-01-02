@@ -133,7 +133,7 @@ func (h handler) selectRepo(r *http.Request, id format.Identity, rev string) (se
 
 func isNotFound(err error) bool {
 	var api *apierror.Error
-	return errors.As(err, &api) && api.Status == http.StatusNotFound
+	return errors.As(err, &api) && api.Status == http.StatusNotFound && !pkgroute.IsFillRefusal(err)
 }
 
 func (h handler) localInfo(r *http.Request, id format.Identity, rev string) (selected, error) {

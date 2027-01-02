@@ -45,8 +45,9 @@ func (f *reindexRecorder) take() []string {
 // The Conan reindex runs before it answers unless async is true: "The
 // calculation can be synchronous (the default) or asynchronous"
 // (calculateconanrepositorymetadata, #1384). It answers the archived 7.x
-// reference's sample text either way, and only to an administrator ("Requires
-// a valid admin user"), so a caller who holds Manage alone gets 403.
+// reference's sample text either way, to a caller who holds Manage alone as
+// to an administrator (captured on JFrog 7.184.0); one with every other right
+// gets 403 and rebuilds nothing.
 func TestAccConanReindexWaitsUnlessAsync(t *testing.T) {
 	ctx := context.Background()
 	f := &reindexRecorder{}
@@ -81,7 +82,10 @@ func TestAccConanReindexWaitsUnlessAsync(t *testing.T) {
 	if err := w.db.Permissions().Create(ctx, accesstest.Permission{
 		Name: "manage-conan",
 		Resources: map[api.ResourceType]accesstest.Resource{api.ResourceArtifact: {
-			Actions: accesstest.Grants{Users: map[string]api.Actions{"deployer": api.ActionManage}},
+			Actions: accesstest.Grants{Users: map[string]api.Actions{
+				"deployer": api.ActionManage,
+				"reader":   api.ActionRead | api.ActionAnnotate | api.ActionWrite | api.ActionDelete,
+			}},
 			Targets: targets,
 		}},
 	}); err != nil {
@@ -90,27 +94,29 @@ func TestAccConanReindexWaitsUnlessAsync(t *testing.T) {
 	for _, key := range []string{"conan-local", "conan-fed"} {
 		path := "/artifactory/api/conan/" + key + "/reindex"
 		answer := "Recalculating index for Conan repository " + key + " scheduled to run."
-		for _, query := range []string{"", "?async=false"} {
-			wantReindexText(t, w.do(http.MethodPost, path+query, "admin", ""), answer)
+		for _, as := range []string{"admin", "deployer"} {
+			for _, query := range []string{"", "?async=false"} {
+				wantReindexText(t, w.do(http.MethodPost, path+query, as, ""), answer)
+				if got := f.take(); !slices.Equal(got, []string{key}) {
+					t.Errorf("%s%s as %s: rebuilt %v before the answer, want [%s]", key, query, as, got, key)
+				}
+			}
+			wantReindexText(t, w.do(http.MethodPost, path+"?async=true", as, ""), answer)
+			if got := f.take(); len(got) != 0 {
+				t.Errorf("%s?async=true as %s: rebuilt %v before the queue ran", key, as, got)
+			}
+			if err := q.EnsureFresh(ctx, format.KindReindex, key); err != nil {
+				t.Fatal(err)
+			}
 			if got := f.take(); !slices.Equal(got, []string{key}) {
-				t.Errorf("%s%s: rebuilt %v before the answer, want [%s]", key, query, got, key)
+				t.Errorf("%s?async=true as %s: the queue rebuilt %v, want [%s]", key, as, got, key)
 			}
 		}
-		wantReindexText(t, w.do(http.MethodPost, path+"?async=true", "admin", ""), answer)
-		if got := f.take(); len(got) != 0 {
-			t.Errorf("%s?async=true: rebuilt %v before the queue ran", key, got)
-		}
-		if err := q.EnsureFresh(ctx, format.KindReindex, key); err != nil {
-			t.Fatal(err)
-		}
-		if got := f.take(); !slices.Equal(got, []string{key}) {
-			t.Errorf("%s?async=true: the queue rebuilt %v, want [%s]", key, got, key)
-		}
 		for _, query := range []string{"", "?async=true"} {
-			rec := w.do(http.MethodPost, path+query, "deployer", "")
+			rec := w.do(http.MethodPost, path+query, "reader", "")
 			const forbidden = `{"errors":[{"message":"Forbidden","status":403}]}` + "\n"
 			if rec.Code != http.StatusForbidden || rec.Body.String() != forbidden {
-				t.Errorf("%s%s as a manager: %d %q, want 403 %q",
+				t.Errorf("%s%s without Manage: %d %q, want 403 %q",
 					key, query, rec.Code, rec.Body, forbidden)
 			}
 		}

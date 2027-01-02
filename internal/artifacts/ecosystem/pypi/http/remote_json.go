@@ -198,7 +198,8 @@ func (h handler) remoteWarehouse(w http.ResponseWriter, r *http.Request, name, v
 	doc, result, err := h.upstreamWarehouse(r, name, version)
 	if err != nil {
 		who, _ := kernel.FromContext(r.Context())
-		h.k.Error(w, r, pkgroute.SourceError(err, who.Anonymous || who.Name == ""))
+		// The project's other document, so it answers as the page does [I].
+		h.k.Error(w, r, pkgroute.FillMissed(pkgroute.SourceError(err, who.Anonymous || who.Name == "")))
 		return
 	}
 	paths := []string{}

@@ -19,18 +19,21 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/apierror"
 )
 
-// aqlBuildsRestricted is the 400 for a non-admin caller whose token has no
-// build scope: without one, Artifactory lets non-admins query items only
-// (research 22 §1.3).
-const aqlBuildsRestricted = "non-admin queries may use only the items domain; " +
-	"builds needs a token scoped build:<repository>/<path>:r"
+// aqlPromotionsRestricted is the 400 for a promotions query by a non-admin
+// caller whose token has no build scope. Only the builds domain was captured
+// answering a reader without one on 7.184.0, so promotions keep the
+// documented rule [I] (research 22 §1.3).
+const aqlPromotionsRestricted = "non-admin queries may use only the items and builds domains; " +
+	"build.promotions needs a token scoped build:<repository>/<path>:r"
 
 // searchBuildsAQL answers a builds or build.promotions query (decision
-// 0012). Administrators see every run. Anyone else needs a token scoped
-// build:<pattern>:r, a builds query must include name, number and repo, and
-// the rows are the runs the build permission lets the caller read on the
-// run's document path, as the Builds API checks it. Their build.promotions
-// query finds nothing, whatever they may read, as 7.184.0 answers it: the
+// 0012). Administrators see every run. Anyone else's builds query must
+// include name, number and repo, and its rows are the runs the build
+// permission lets the caller read on the run's document path, as the Builds
+// API checks it: with a password or an ordinary token too, as captured on
+// JFrog 7.184.0. A token's build scope narrows them, and a token scoped to
+// artifacts alone reads none. A build.promotions query needs a build scope
+// and finds nothing, whatever they may read, as 7.184.0 answers it: the
 // promotions of a run come with the run. The limit, scan factor and result cap work as for items. A
 // query whose build paths reach release rows is an administrator's, as an
 // items query's is (releasePathsAllowed), and runs with its release
@@ -51,8 +54,8 @@ func (s ArtifactoryAPI) searchBuildsAQL(
 	}
 	run := q
 	if !p.Admin {
-		if !buildScoped(p.Scope) {
-			httpkit.WriteErr(w, r, apierror.New(http.StatusBadRequest, aqlBuildsRestricted))
+		if q.Domain == aql.DomainPromotions && !buildScoped(p.Scope) {
+			httpkit.WriteErr(w, r, apierror.New(http.StatusBadRequest, aqlPromotionsRestricted))
 			return
 		}
 		if err := q.CheckRestricted(); err != nil {

@@ -198,10 +198,13 @@ func Resource(r *http.Request, path, escaped string) source.Resource {
 // (kernel.ErrDiskQuota, kernel.ErrStorageQuota) is passed on as the quota's
 // own answer, 413 under Artifactory's envelope; 7.x's package handlers are
 // closed code, so that they answer the item route's 413 too is inferred [I].
+// A refused cache fill (source.CacheFillDenied) reads as a miss, 404, and
+// keeps the refusal for the answer to a direct request (FillAnswer).
 func SourceError(err error, anonymous bool) error {
 	var hard *source.HardFailure
 	var failure *source.HTTPError
 	var rejected *format.RejectionError
+	var denied *source.CacheFillDenied
 	var status int
 	switch {
 	case err == nil:
@@ -238,6 +241,8 @@ func SourceError(err error, anonymous bool) error {
 		status = http.StatusBadRequest
 	case errors.Is(err, source.ErrUnsupported):
 		status = http.StatusNotImplemented
+	case errors.As(err, &denied):
+		return refusedFill(denied)
 	case errors.Is(err, kernel.ErrNotFound):
 		status = http.StatusNotFound
 	case errors.Is(err, context.DeadlineExceeded):

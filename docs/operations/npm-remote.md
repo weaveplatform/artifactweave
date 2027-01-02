@@ -6,8 +6,9 @@ An npm remote serves full and abbreviated packuments, version documents, dist-ta
 registry root, then use the normal npm registry and authentication settings. A reader
 needs Read permission. Filling a cold remote cache additionally requires
 Deploy/Cache permission on its cache path; Read alone can retrieve a warm entry
-but receives npm 404 for a cold miss (intended 7.x behavior, #1587). This also
-applies when a virtual reads the remote. npm publication,
+but receives 403 with the missing right for a cold tarball, and 404 for a cold package
+document, as JFrog 7.184.0 answers them (#2878). A virtual passes over such a remote
+and answers 404 when no other member serves the file. npm publication,
 unpublish, deprecation and dist-tag writes to a remote answer 405.
 
 Raw upstream JSON is cached independently from the package index. Each response filters

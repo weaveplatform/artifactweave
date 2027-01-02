@@ -121,7 +121,7 @@ func (h handler) upstreamIndex(
 func (h handler) remoteProject(w http.ResponseWriter, r *http.Request, name string) {
 	index, result, err := h.upstreamIndex(r, name, "")
 	if err != nil {
-		h.k.Error(w, r, err)
+		h.k.Error(w, r, pkgroute.FillMissed(err))
 		return
 	}
 	var files []remoteFile
@@ -229,7 +229,7 @@ func metaWithVersion(raw json.RawMessage, version string) json.RawMessage {
 func (h handler) remoteList(w http.ResponseWriter, r *http.Request) {
 	index, result, err := h.upstreamIndex(r, "", "")
 	if err != nil {
-		h.k.Error(w, r, err)
+		h.k.Error(w, r, pkgroute.FillMissed(err))
 		return
 	}
 	names := []string{}
@@ -251,7 +251,7 @@ func (h handler) remoteList(w http.ResponseWriter, r *http.Request) {
 		}
 		child, _, e := h.upstreamIndex(r, name, pagePath(name))
 		if e != nil {
-			h.k.Error(w, r, e)
+			h.k.Error(w, r, pkgroute.FillMissed(e))
 			return
 		}
 		path := ""
@@ -353,7 +353,8 @@ func (h handler) remoteArtifact(r *http.Request, p pkgroute.Path) (source.Result
 	suffix := strings.TrimPrefix(path, parent)
 	index, _, err := h.upstreamIndex(r, p.Segments[0], parent)
 	if err != nil {
-		return source.Result{}, err
+		//nolint:wrapcheck // the route's own answer, or the refusal restated for the file
+		return source.Result{}, pkgroute.FillRefusedAt(err, path)
 	}
 	for _, f := range index.files {
 		if f.path != parent {

@@ -120,7 +120,7 @@ func TestAccPathLevelPermissions(t *testing.T) {
 		// Properties need annotate at the path.
 		{http.MethodPut, "/artifactory/api/storage/libs-local/com/x.txt?properties=a=1", http.StatusNoContent},
 		{http.MethodPut, "/artifactory/api/storage/libs-local/org/y.txt?properties=a=1", http.StatusForbidden},
-		// The permissions view is for administrators.
+		// The permissions view needs Manage, which devs lack.
 		{http.MethodGet, "/artifactory/api/storage/libs-local/com/x.txt?permissions", http.StatusForbidden},
 	} {
 		if rec := do(t, h, c.method, c.path, dev, ""); rec.Code != c.expected {

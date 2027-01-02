@@ -10679,7 +10679,7 @@ type ClientInterface interface {
 
 	// CalculateCargoRepositoryMetadata performs a POST /api/cargo/{repoKey}/reindex (the `CalculateCargoRepositoryMetadata` operationId) request.
 	//
-	// Validates and rebuilds the metadata of a local or one-node federated Cargo repository. Waits for the work to finish unless async is true. On a remote repository, named by its key or its cache's, expires the cached upstream config.json before it answers, so that the next read fetches it again. Requires an administrator. Answers "Recalculating index for Cargo repository <repoKey> scheduled to run."
+	// Validates and rebuilds the metadata of a local or one-node federated Cargo repository. Waits for the work to finish unless async is true. On a remote repository, named by its key or its cache's, expires the cached upstream config.json before it answers, so that the next read fetches it again. Requires Manage on the repository. Answers "Recalculating index for Cargo repository <repoKey> scheduled to run."
 	CalculateCargoRepositoryMetadata(ctx context.Context, repoKey string, params *CalculateCargoRepositoryMetadataParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// SetItemSha256ChecksumWithBody Attach the sha256 property
@@ -11015,17 +11015,17 @@ type ClientInterface interface {
 
 	// CalculateCocoaPodsIndex performs a POST /api/cocoapods/{repoKey}/reindex (the `CalculateCocoaPodsIndex` operationId) request.
 	//
-	// Schedule a rebuild of the CocoaPods CDN package index from local or federated tar.gz archives. Requires an administrator. Answers "Reindexing of CocoaPods repository <repoKey> was scheduled to run."
+	// Schedule a rebuild of the CocoaPods CDN package index from local or federated tar.gz archives. Requires Manage on the repository. Answers "Reindexing of CocoaPods repository <repoKey> was scheduled to run."
 	CalculateCocoaPodsIndex(ctx context.Context, repoKey string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CalculateConanRepositoryMetadata performs a POST /api/conan/{repoKey}/reindex (the `CalculateConanRepositoryMetadata` operationId) request.
 	//
-	// Rebuilds the package index of a local or federated Conan repository from its completed recipe and package revisions. Waits for the work to finish unless async is true. Requires an administrator; other package types and classes are rejected with 400.
+	// Rebuilds the package index of a local or federated Conan repository from its completed recipe and package revisions. Waits for the work to finish unless async is true. Requires Manage on the repository; other package types and classes are rejected with 400.
 	CalculateConanRepositoryMetadata(ctx context.Context, repoKey string, params *CalculateConanRepositoryMetadataParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CalculateCondaRepositoryMetadata performs a POST /api/conda/{repoKey}/reindex (the `CalculateCondaRepositoryMetadata` operationId) request.
 	//
-	// Rebuilds the channel indexes of a local or federated Conda repository from its stored package archives. Waits for the work to finish unless async is true. Requires an administrator; other package types and classes are rejected with 400. Answers "Recalculating index for Conda repository <repoKey> scheduled to run."
+	// Rebuilds the channel indexes of a local or federated Conda repository from its stored package archives. Waits for the work to finish unless async is true. Requires Manage on the repository; other package types and classes are rejected with 400. Answers "Recalculating index for Conda repository <repoKey> scheduled to run."
 	CalculateCondaRepositoryMetadata(ctx context.Context, repoKey string, params *CalculateCondaRepositoryMetadataParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetChecksumReplication performs a GET /api/config/storage/checksumReplication (the `GetChecksumReplication` operationId) request.
@@ -11919,7 +11919,7 @@ type ClientInterface interface {
 
 	// CalculatePubRepositoryMetadata performs a POST /api/pub/{repoKey}/reindex (the `CalculatePubRepositoryMetadata` operationId) request.
 	//
-	// Queues a rebuild of the local or one-node federated Dart pub package index from stored archives and returns once it is queued; async=false waits for the work to finish. Requires an administrator. Reindexing a remote repository or its cache is not implemented and answers 501.
+	// Queues a rebuild of the local or one-node federated Dart pub package index from stored archives and returns once it is queued; async=false waits for the work to finish. Requires Manage on the repository. Reindexing a remote repository or its cache is not implemented and answers 501.
 	CalculatePubRepositoryMetadata(ctx context.Context, repoKey string, params *CalculatePubRepositoryMetadataParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetPuppetModules performs a GET /api/puppet/{repoKey}/v3/modules (the `GetPuppetModules` operationId) request.
@@ -13155,7 +13155,7 @@ type ClientInterface interface {
 
 	// CalculateSwiftIndex performs a POST /api/swift/{repoKey}/reindex (the `CalculateSwiftIndex` operationId) request.
 	//
-	// Schedule a rebuild of local or federated Swift package release metadata from stored source archives. Requires an administrator. Answers "Reindexing of Swift repository <repoKey> was scheduled to run."
+	// Schedule a rebuild of local or federated Swift package release metadata from stored source archives. Requires Manage on the repository. Answers "Reindexing of Swift repository <repoKey> was scheduled to run."
 	CalculateSwiftIndex(ctx context.Context, repoKey string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetSystemInfo System information
@@ -13393,7 +13393,7 @@ type ClientInterface interface {
 
 	// GetServiceId Get the service id
 	//
-	// Returns this instance's service id as plain text, `jfrt@` followed by a UUID, with no trailing newline. The UUID is generated when the instance first starts and never changes; the access tokens the instance issues carry it after `jfac@` in their issuer and subject, and `POST /api/security/token` accepts the scope `<service id>:admin` for administrator permissions. Admin only.
+	// Returns this instance's service id as plain text, `jfrt@` followed by a UUID, with no trailing newline. The UUID is generated when the instance first starts and never changes; the access tokens the instance issues carry it after `jfac@` in their issuer and subject, and `POST /api/security/token` accepts the scope `<service id>:admin` for administrator permissions, from an administrator alone. Answers every caller, without credentials and while anonymous access is off too.
 	//
 	// Corresponds with GET /api/system/service_id (the `GetServiceId` operationId).
 	GetServiceId(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -13524,7 +13524,7 @@ type ClientInterface interface {
 
 	// CalculateTerraformIndex performs a POST /api/terraform/{repoKey}/reindex (the `CalculateTerraformIndex` operationId) request.
 	//
-	// Queues a rebuild of the package metadata index of a local or federated Terraform repository. The terraformType selects module or provider packages. Requires an administrator. Returns 200 with a plain-text acknowledgement once queued, without waiting for the rebuild. Other package types, remote repositories, remote caches and virtual repositories are rejected with 400.
+	// Queues a rebuild of the package metadata index of a local or federated Terraform repository. The terraformType selects module or provider packages. Requires Manage on the repository. Returns 200 with a plain-text acknowledgement once queued, without waiting for the rebuild. Other package types, remote repositories, remote caches and virtual repositories are rejected with 400.
 	CalculateTerraformIndex(ctx context.Context, repoKey string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DeleteItemFromTrashCan Delete an item from the trash can permanently
@@ -15020,7 +15020,7 @@ func (c *Client) GetBuildArtifacts(ctx context.Context, buildName string, buildN
 
 // CalculateCargoRepositoryMetadata performs a POST /api/cargo/{repoKey}/reindex (the `CalculateCargoRepositoryMetadata` operationId) request.
 //
-// Validates and rebuilds the metadata of a local or one-node federated Cargo repository. Waits for the work to finish unless async is true. On a remote repository, named by its key or its cache's, expires the cached upstream config.json before it answers, so that the next read fetches it again. Requires an administrator. Answers "Recalculating index for Cargo repository <repoKey> scheduled to run."
+// Validates and rebuilds the metadata of a local or one-node federated Cargo repository. Waits for the work to finish unless async is true. On a remote repository, named by its key or its cache's, expires the cached upstream config.json before it answers, so that the next read fetches it again. Requires Manage on the repository. Answers "Recalculating index for Cargo repository <repoKey> scheduled to run."
 func (c *Client) CalculateCargoRepositoryMetadata(ctx context.Context, repoKey string, params *CalculateCargoRepositoryMetadataParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewCalculateCargoRepositoryMetadataRequest(c.Server, repoKey, params)
 	if err != nil {
@@ -15776,7 +15776,7 @@ func (c *Client) GetCleanupPoliciesView(ctx context.Context, params *GetCleanupP
 
 // CalculateCocoaPodsIndex performs a POST /api/cocoapods/{repoKey}/reindex (the `CalculateCocoaPodsIndex` operationId) request.
 //
-// Schedule a rebuild of the CocoaPods CDN package index from local or federated tar.gz archives. Requires an administrator. Answers "Reindexing of CocoaPods repository <repoKey> was scheduled to run."
+// Schedule a rebuild of the CocoaPods CDN package index from local or federated tar.gz archives. Requires Manage on the repository. Answers "Reindexing of CocoaPods repository <repoKey> was scheduled to run."
 func (c *Client) CalculateCocoaPodsIndex(ctx context.Context, repoKey string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewCalculateCocoaPodsIndexRequest(c.Server, repoKey)
 	if err != nil {
@@ -15791,7 +15791,7 @@ func (c *Client) CalculateCocoaPodsIndex(ctx context.Context, repoKey string, re
 
 // CalculateConanRepositoryMetadata performs a POST /api/conan/{repoKey}/reindex (the `CalculateConanRepositoryMetadata` operationId) request.
 //
-// Rebuilds the package index of a local or federated Conan repository from its completed recipe and package revisions. Waits for the work to finish unless async is true. Requires an administrator; other package types and classes are rejected with 400.
+// Rebuilds the package index of a local or federated Conan repository from its completed recipe and package revisions. Waits for the work to finish unless async is true. Requires Manage on the repository; other package types and classes are rejected with 400.
 func (c *Client) CalculateConanRepositoryMetadata(ctx context.Context, repoKey string, params *CalculateConanRepositoryMetadataParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewCalculateConanRepositoryMetadataRequest(c.Server, repoKey, params)
 	if err != nil {
@@ -15806,7 +15806,7 @@ func (c *Client) CalculateConanRepositoryMetadata(ctx context.Context, repoKey s
 
 // CalculateCondaRepositoryMetadata performs a POST /api/conda/{repoKey}/reindex (the `CalculateCondaRepositoryMetadata` operationId) request.
 //
-// Rebuilds the channel indexes of a local or federated Conda repository from its stored package archives. Waits for the work to finish unless async is true. Requires an administrator; other package types and classes are rejected with 400. Answers "Recalculating index for Conda repository <repoKey> scheduled to run."
+// Rebuilds the channel indexes of a local or federated Conda repository from its stored package archives. Waits for the work to finish unless async is true. Requires Manage on the repository; other package types and classes are rejected with 400. Answers "Recalculating index for Conda repository <repoKey> scheduled to run."
 func (c *Client) CalculateCondaRepositoryMetadata(ctx context.Context, repoKey string, params *CalculateCondaRepositoryMetadataParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewCalculateCondaRepositoryMetadataRequest(c.Server, repoKey, params)
 	if err != nil {
@@ -17933,7 +17933,7 @@ func (c *Client) FindPackageLeadFile(ctx context.Context, body FindPackageLeadFi
 
 // CalculatePubRepositoryMetadata performs a POST /api/pub/{repoKey}/reindex (the `CalculatePubRepositoryMetadata` operationId) request.
 //
-// Queues a rebuild of the local or one-node federated Dart pub package index from stored archives and returns once it is queued; async=false waits for the work to finish. Requires an administrator. Reindexing a remote repository or its cache is not implemented and answers 501.
+// Queues a rebuild of the local or one-node federated Dart pub package index from stored archives and returns once it is queued; async=false waits for the work to finish. Requires Manage on the repository. Reindexing a remote repository or its cache is not implemented and answers 501.
 func (c *Client) CalculatePubRepositoryMetadata(ctx context.Context, repoKey string, params *CalculatePubRepositoryMetadataParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewCalculatePubRepositoryMetadataRequest(c.Server, repoKey, params)
 	if err != nil {
@@ -20698,7 +20698,7 @@ func (c *Client) RefreshStorageSummaryInfo(ctx context.Context, reqEditors ...Re
 
 // CalculateSwiftIndex performs a POST /api/swift/{repoKey}/reindex (the `CalculateSwiftIndex` operationId) request.
 //
-// Schedule a rebuild of local or federated Swift package release metadata from stored source archives. Requires an administrator. Answers "Reindexing of Swift repository <repoKey> was scheduled to run."
+// Schedule a rebuild of local or federated Swift package release metadata from stored source archives. Requires Manage on the repository. Answers "Reindexing of Swift repository <repoKey> was scheduled to run."
 func (c *Client) CalculateSwiftIndex(ctx context.Context, repoKey string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewCalculateSwiftIndexRequest(c.Server, repoKey)
 	if err != nil {
@@ -21256,7 +21256,7 @@ func (c *Client) AddCertificateWithBody(ctx context.Context, certificateAlias st
 
 // GetServiceId Get the service id
 //
-// Returns this instance's service id as plain text, `jfrt@` followed by a UUID, with no trailing newline. The UUID is generated when the instance first starts and never changes; the access tokens the instance issues carry it after `jfac@` in their issuer and subject, and `POST /api/security/token` accepts the scope `<service id>:admin` for administrator permissions. Admin only.
+// Returns this instance's service id as plain text, `jfrt@` followed by a UUID, with no trailing newline. The UUID is generated when the instance first starts and never changes; the access tokens the instance issues carry it after `jfac@` in their issuer and subject, and `POST /api/security/token` accepts the scope `<service id>:admin` for administrator permissions, from an administrator alone. Answers every caller, without credentials and while anonymous access is off too.
 //
 // Corresponds with GET /api/system/service_id (the `GetServiceId` operationId).
 func (c *Client) GetServiceId(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -21557,7 +21557,7 @@ func (c *Client) GetBackgroundTasks(ctx context.Context, reqEditors ...RequestEd
 
 // CalculateTerraformIndex performs a POST /api/terraform/{repoKey}/reindex (the `CalculateTerraformIndex` operationId) request.
 //
-// Queues a rebuild of the package metadata index of a local or federated Terraform repository. The terraformType selects module or provider packages. Requires an administrator. Returns 200 with a plain-text acknowledgement once queued, without waiting for the rebuild. Other package types, remote repositories, remote caches and virtual repositories are rejected with 400.
+// Queues a rebuild of the package metadata index of a local or federated Terraform repository. The terraformType selects module or provider packages. Requires Manage on the repository. Returns 200 with a plain-text acknowledgement once queued, without waiting for the rebuild. Other package types, remote repositories, remote caches and virtual repositories are rejected with 400.
 func (c *Client) CalculateTerraformIndex(ctx context.Context, repoKey string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewCalculateTerraformIndexRequest(c.Server, repoKey)
 	if err != nil {
@@ -41521,7 +41521,7 @@ type ClientWithResponsesInterface interface {
 
 	// CalculateCargoRepositoryMetadataWithResponse performs a POST /api/cargo/{repoKey}/reindex (the `CalculateCargoRepositoryMetadata` operationId) request.
 	//
-	// Validates and rebuilds the metadata of a local or one-node federated Cargo repository. Waits for the work to finish unless async is true. On a remote repository, named by its key or its cache's, expires the cached upstream config.json before it answers, so that the next read fetches it again. Requires an administrator. Answers "Recalculating index for Cargo repository <repoKey> scheduled to run."
+	// Validates and rebuilds the metadata of a local or one-node federated Cargo repository. Waits for the work to finish unless async is true. On a remote repository, named by its key or its cache's, expires the cached upstream config.json before it answers, so that the next read fetches it again. Requires Manage on the repository. Answers "Recalculating index for Cargo repository <repoKey> scheduled to run."
 	//
 	// Returns a wrapper object for the known response body format(s).
 	CalculateCargoRepositoryMetadataWithResponse(ctx context.Context, repoKey string, params *CalculateCargoRepositoryMetadataParams, reqEditors ...RequestEditorFn) (*CalculateCargoRepositoryMetadataResponse, error)
@@ -41897,21 +41897,21 @@ type ClientWithResponsesInterface interface {
 
 	// CalculateCocoaPodsIndexWithResponse performs a POST /api/cocoapods/{repoKey}/reindex (the `CalculateCocoaPodsIndex` operationId) request.
 	//
-	// Schedule a rebuild of the CocoaPods CDN package index from local or federated tar.gz archives. Requires an administrator. Answers "Reindexing of CocoaPods repository <repoKey> was scheduled to run."
+	// Schedule a rebuild of the CocoaPods CDN package index from local or federated tar.gz archives. Requires Manage on the repository. Answers "Reindexing of CocoaPods repository <repoKey> was scheduled to run."
 	//
 	// Returns a wrapper object for the known response body format(s).
 	CalculateCocoaPodsIndexWithResponse(ctx context.Context, repoKey string, reqEditors ...RequestEditorFn) (*CalculateCocoaPodsIndexResponse, error)
 
 	// CalculateConanRepositoryMetadataWithResponse performs a POST /api/conan/{repoKey}/reindex (the `CalculateConanRepositoryMetadata` operationId) request.
 	//
-	// Rebuilds the package index of a local or federated Conan repository from its completed recipe and package revisions. Waits for the work to finish unless async is true. Requires an administrator; other package types and classes are rejected with 400.
+	// Rebuilds the package index of a local or federated Conan repository from its completed recipe and package revisions. Waits for the work to finish unless async is true. Requires Manage on the repository; other package types and classes are rejected with 400.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	CalculateConanRepositoryMetadataWithResponse(ctx context.Context, repoKey string, params *CalculateConanRepositoryMetadataParams, reqEditors ...RequestEditorFn) (*CalculateConanRepositoryMetadataResponse, error)
 
 	// CalculateCondaRepositoryMetadataWithResponse performs a POST /api/conda/{repoKey}/reindex (the `CalculateCondaRepositoryMetadata` operationId) request.
 	//
-	// Rebuilds the channel indexes of a local or federated Conda repository from its stored package archives. Waits for the work to finish unless async is true. Requires an administrator; other package types and classes are rejected with 400. Answers "Recalculating index for Conda repository <repoKey> scheduled to run."
+	// Rebuilds the channel indexes of a local or federated Conda repository from its stored package archives. Waits for the work to finish unless async is true. Requires Manage on the repository; other package types and classes are rejected with 400. Answers "Recalculating index for Conda repository <repoKey> scheduled to run."
 	//
 	// Returns a wrapper object for the known response body format(s).
 	CalculateCondaRepositoryMetadataWithResponse(ctx context.Context, repoKey string, params *CalculateCondaRepositoryMetadataParams, reqEditors ...RequestEditorFn) (*CalculateCondaRepositoryMetadataResponse, error)
@@ -42989,7 +42989,7 @@ type ClientWithResponsesInterface interface {
 
 	// CalculatePubRepositoryMetadataWithResponse performs a POST /api/pub/{repoKey}/reindex (the `CalculatePubRepositoryMetadata` operationId) request.
 	//
-	// Queues a rebuild of the local or one-node federated Dart pub package index from stored archives and returns once it is queued; async=false waits for the work to finish. Requires an administrator. Reindexing a remote repository or its cache is not implemented and answers 501.
+	// Queues a rebuild of the local or one-node federated Dart pub package index from stored archives and returns once it is queued; async=false waits for the work to finish. Requires Manage on the repository. Reindexing a remote repository or its cache is not implemented and answers 501.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	CalculatePubRepositoryMetadataWithResponse(ctx context.Context, repoKey string, params *CalculatePubRepositoryMetadataParams, reqEditors ...RequestEditorFn) (*CalculatePubRepositoryMetadataResponse, error)
@@ -44401,7 +44401,7 @@ type ClientWithResponsesInterface interface {
 
 	// CalculateSwiftIndexWithResponse performs a POST /api/swift/{repoKey}/reindex (the `CalculateSwiftIndex` operationId) request.
 	//
-	// Schedule a rebuild of local or federated Swift package release metadata from stored source archives. Requires an administrator. Answers "Reindexing of Swift repository <repoKey> was scheduled to run."
+	// Schedule a rebuild of local or federated Swift package release metadata from stored source archives. Requires Manage on the repository. Answers "Reindexing of Swift repository <repoKey> was scheduled to run."
 	//
 	// Returns a wrapper object for the known response body format(s).
 	CalculateSwiftIndexWithResponse(ctx context.Context, repoKey string, reqEditors ...RequestEditorFn) (*CalculateSwiftIndexResponse, error)
@@ -44681,7 +44681,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetServiceIdWithResponse Get the service id
 	//
-	// Returns this instance's service id as plain text, `jfrt@` followed by a UUID, with no trailing newline. The UUID is generated when the instance first starts and never changes; the access tokens the instance issues carry it after `jfac@` in their issuer and subject, and `POST /api/security/token` accepts the scope `<service id>:admin` for administrator permissions. Admin only.
+	// Returns this instance's service id as plain text, `jfrt@` followed by a UUID, with no trailing newline. The UUID is generated when the instance first starts and never changes; the access tokens the instance issues carry it after `jfac@` in their issuer and subject, and `POST /api/security/token` accepts the scope `<service id>:admin` for administrator permissions, from an administrator alone. Answers every caller, without credentials and while anonymous access is off too.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -44834,7 +44834,7 @@ type ClientWithResponsesInterface interface {
 
 	// CalculateTerraformIndexWithResponse performs a POST /api/terraform/{repoKey}/reindex (the `CalculateTerraformIndex` operationId) request.
 	//
-	// Queues a rebuild of the package metadata index of a local or federated Terraform repository. The terraformType selects module or provider packages. Requires an administrator. Returns 200 with a plain-text acknowledgement once queued, without waiting for the rebuild. Other package types, remote repositories, remote caches and virtual repositories are rejected with 400.
+	// Queues a rebuild of the package metadata index of a local or federated Terraform repository. The terraformType selects module or provider packages. Requires Manage on the repository. Returns 200 with a plain-text acknowledgement once queued, without waiting for the rebuild. Other package types, remote repositories, remote caches and virtual repositories are rejected with 400.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	CalculateTerraformIndexWithResponse(ctx context.Context, repoKey string, reqEditors ...RequestEditorFn) (*CalculateTerraformIndexResponse, error)
@@ -84335,7 +84335,7 @@ func (c *ClientWithResponses) GetBuildArtifactsWithResponse(ctx context.Context,
 
 // CalculateCargoRepositoryMetadataWithResponse performs a POST /api/cargo/{repoKey}/reindex (the `CalculateCargoRepositoryMetadata` operationId) request.
 //
-// Validates and rebuilds the metadata of a local or one-node federated Cargo repository. Waits for the work to finish unless async is true. On a remote repository, named by its key or its cache's, expires the cached upstream config.json before it answers, so that the next read fetches it again. Requires an administrator. Answers "Recalculating index for Cargo repository <repoKey> scheduled to run."
+// Validates and rebuilds the metadata of a local or one-node federated Cargo repository. Waits for the work to finish unless async is true. On a remote repository, named by its key or its cache's, expires the cached upstream config.json before it answers, so that the next read fetches it again. Requires Manage on the repository. Answers "Recalculating index for Cargo repository <repoKey> scheduled to run."
 //
 // Returns a wrapper object for the known response body format(s).
 func (c *ClientWithResponses) CalculateCargoRepositoryMetadataWithResponse(ctx context.Context, repoKey string, params *CalculateCargoRepositoryMetadataParams, reqEditors ...RequestEditorFn) (*CalculateCargoRepositoryMetadataResponse, error) {
@@ -84963,7 +84963,7 @@ func (c *ClientWithResponses) GetCleanupPoliciesViewWithResponse(ctx context.Con
 
 // CalculateCocoaPodsIndexWithResponse performs a POST /api/cocoapods/{repoKey}/reindex (the `CalculateCocoaPodsIndex` operationId) request.
 //
-// Schedule a rebuild of the CocoaPods CDN package index from local or federated tar.gz archives. Requires an administrator. Answers "Reindexing of CocoaPods repository <repoKey> was scheduled to run."
+// Schedule a rebuild of the CocoaPods CDN package index from local or federated tar.gz archives. Requires Manage on the repository. Answers "Reindexing of CocoaPods repository <repoKey> was scheduled to run."
 //
 // Returns a wrapper object for the known response body format(s).
 func (c *ClientWithResponses) CalculateCocoaPodsIndexWithResponse(ctx context.Context, repoKey string, reqEditors ...RequestEditorFn) (*CalculateCocoaPodsIndexResponse, error) {
@@ -84976,7 +84976,7 @@ func (c *ClientWithResponses) CalculateCocoaPodsIndexWithResponse(ctx context.Co
 
 // CalculateConanRepositoryMetadataWithResponse performs a POST /api/conan/{repoKey}/reindex (the `CalculateConanRepositoryMetadata` operationId) request.
 //
-// Rebuilds the package index of a local or federated Conan repository from its completed recipe and package revisions. Waits for the work to finish unless async is true. Requires an administrator; other package types and classes are rejected with 400.
+// Rebuilds the package index of a local or federated Conan repository from its completed recipe and package revisions. Waits for the work to finish unless async is true. Requires Manage on the repository; other package types and classes are rejected with 400.
 //
 // Returns a wrapper object for the known response body format(s).
 func (c *ClientWithResponses) CalculateConanRepositoryMetadataWithResponse(ctx context.Context, repoKey string, params *CalculateConanRepositoryMetadataParams, reqEditors ...RequestEditorFn) (*CalculateConanRepositoryMetadataResponse, error) {
@@ -84989,7 +84989,7 @@ func (c *ClientWithResponses) CalculateConanRepositoryMetadataWithResponse(ctx c
 
 // CalculateCondaRepositoryMetadataWithResponse performs a POST /api/conda/{repoKey}/reindex (the `CalculateCondaRepositoryMetadata` operationId) request.
 //
-// Rebuilds the channel indexes of a local or federated Conda repository from its stored package archives. Waits for the work to finish unless async is true. Requires an administrator; other package types and classes are rejected with 400. Answers "Recalculating index for Conda repository <repoKey> scheduled to run."
+// Rebuilds the channel indexes of a local or federated Conda repository from its stored package archives. Waits for the work to finish unless async is true. Requires Manage on the repository; other package types and classes are rejected with 400. Answers "Recalculating index for Conda repository <repoKey> scheduled to run."
 //
 // Returns a wrapper object for the known response body format(s).
 func (c *ClientWithResponses) CalculateCondaRepositoryMetadataWithResponse(ctx context.Context, repoKey string, params *CalculateCondaRepositoryMetadataParams, reqEditors ...RequestEditorFn) (*CalculateCondaRepositoryMetadataResponse, error) {
@@ -86810,7 +86810,7 @@ func (c *ClientWithResponses) FindPackageLeadFileWithResponse(ctx context.Contex
 
 // CalculatePubRepositoryMetadataWithResponse performs a POST /api/pub/{repoKey}/reindex (the `CalculatePubRepositoryMetadata` operationId) request.
 //
-// Queues a rebuild of the local or one-node federated Dart pub package index from stored archives and returns once it is queued; async=false waits for the work to finish. Requires an administrator. Reindexing a remote repository or its cache is not implemented and answers 501.
+// Queues a rebuild of the local or one-node federated Dart pub package index from stored archives and returns once it is queued; async=false waits for the work to finish. Requires Manage on the repository. Reindexing a remote repository or its cache is not implemented and answers 501.
 //
 // Returns a wrapper object for the known response body format(s).
 func (c *ClientWithResponses) CalculatePubRepositoryMetadataWithResponse(ctx context.Context, repoKey string, params *CalculatePubRepositoryMetadataParams, reqEditors ...RequestEditorFn) (*CalculatePubRepositoryMetadataResponse, error) {
@@ -89152,7 +89152,7 @@ func (c *ClientWithResponses) RefreshStorageSummaryInfoWithResponse(ctx context.
 
 // CalculateSwiftIndexWithResponse performs a POST /api/swift/{repoKey}/reindex (the `CalculateSwiftIndex` operationId) request.
 //
-// Schedule a rebuild of local or federated Swift package release metadata from stored source archives. Requires an administrator. Answers "Reindexing of Swift repository <repoKey> was scheduled to run."
+// Schedule a rebuild of local or federated Swift package release metadata from stored source archives. Requires Manage on the repository. Answers "Reindexing of Swift repository <repoKey> was scheduled to run."
 //
 // Returns a wrapper object for the known response body format(s).
 func (c *ClientWithResponses) CalculateSwiftIndexWithResponse(ctx context.Context, repoKey string, reqEditors ...RequestEditorFn) (*CalculateSwiftIndexResponse, error) {
@@ -89624,7 +89624,7 @@ func (c *ClientWithResponses) AddCertificateWithBodyWithResponse(ctx context.Con
 
 // GetServiceIdWithResponse Get the service id
 //
-// Returns this instance's service id as plain text, `jfrt@` followed by a UUID, with no trailing newline. The UUID is generated when the instance first starts and never changes; the access tokens the instance issues carry it after `jfac@` in their issuer and subject, and `POST /api/security/token` accepts the scope `<service id>:admin` for administrator permissions. Admin only.
+// Returns this instance's service id as plain text, `jfrt@` followed by a UUID, with no trailing newline. The UUID is generated when the instance first starts and never changes; the access tokens the instance issues carry it after `jfac@` in their issuer and subject, and `POST /api/security/token` accepts the scope `<service id>:admin` for administrator permissions, from an administrator alone. Answers every caller, without credentials and while anonymous access is off too.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -89879,7 +89879,7 @@ func (c *ClientWithResponses) GetBackgroundTasksWithResponse(ctx context.Context
 
 // CalculateTerraformIndexWithResponse performs a POST /api/terraform/{repoKey}/reindex (the `CalculateTerraformIndex` operationId) request.
 //
-// Queues a rebuild of the package metadata index of a local or federated Terraform repository. The terraformType selects module or provider packages. Requires an administrator. Returns 200 with a plain-text acknowledgement once queued, without waiting for the rebuild. Other package types, remote repositories, remote caches and virtual repositories are rejected with 400.
+// Queues a rebuild of the package metadata index of a local or federated Terraform repository. The terraformType selects module or provider packages. Requires Manage on the repository. Returns 200 with a plain-text acknowledgement once queued, without waiting for the rebuild. Other package types, remote repositories, remote caches and virtual repositories are rejected with 400.
 //
 // Returns a wrapper object for the known response body format(s).
 func (c *ClientWithResponses) CalculateTerraformIndexWithResponse(ctx context.Context, repoKey string, reqEditors ...RequestEditorFn) (*CalculateTerraformIndexResponse, error) {
