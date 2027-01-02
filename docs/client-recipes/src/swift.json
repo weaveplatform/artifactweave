@@ -28,7 +28,7 @@
       {
         "language": "sh",
         "code": "swift package-registry --package-path producer --netrc --netrc-file \"$AW_SWIFT_WORK/client.netrc\" --config-path \"$AW_SWIFT_WORK/config\" --security-path \"$AW_SWIFT_WORK/security\" publish acme.Widget 1.0.0 --url \"$AW_URL/artifactory/api/swift/$AW_REPO\"",
-        "note": "Replace package identity/version with your producer. zip must be installed; SwiftPM builds the source archive itself."
+        "note": "Replace package identity/version with your producer. zip must be installed; SwiftPM builds the source archive itself. To let consumers that name a Git URL find the package, add --metadata-path with a JSON file such as {\"repositoryURLs\":[\"https://git.example/acme/widget.git\"]}."
       }
     ]
   },
@@ -39,7 +39,7 @@
       {
         "language": "sh",
         "code": "swift package --package-path consumer --netrc --netrc-file \"$AW_SWIFT_WORK/client.netrc\" --config-path \"$AW_SWIFT_WORK/config\" --security-path \"$AW_SWIFT_WORK/security\" --cache-path \"$AW_SWIFT_WORK/cache\" resolve",
-        "note": "Start without a previous consumer .build or Package.resolved when proving a cold fetch. Keep signature and checksum validation enabled."
+        "note": "Start without a previous consumer .build or Package.resolved when proving a cold fetch. Keep signature and checksum validation enabled. Add --replace-scm-with-registry to resolve Git URL dependencies from the registry; a URL must equal one the release was published with."
       }
     ]
   },
@@ -68,7 +68,9 @@
         "swiftCredentialHandler",
         "Offline-cache",
         "TestAccSwiftPMVirtualLocalRemoteAndPublish",
-        "--replace-scm-with-registry"
+        "--replace-scm-with-registry",
+        "--metadata-path",
+        "https://git.invalid/acme/widget.git"
       ]
     },
     {

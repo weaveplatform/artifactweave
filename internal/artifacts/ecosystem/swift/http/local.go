@@ -181,10 +181,12 @@ func (h handler) localReleaseInfo(
 		h.k.Error(w, r, err)
 		return
 	}
-	if value := props["swift.metadata"]; len(value) == 1 {
-		if err := json.Unmarshal([]byte(value[0]), &metadata); err != nil || metadata == nil {
-			h.k.Error(w, r, bad(http.StatusInternalServerError, "invalid stored Swift metadata"))
-			return
+	if value := props[swiftfmt.MetadataProperty]; len(value) == 1 {
+		// Metadata stored before its length was bounded may be cut, and a
+		// client can set the property. Neither keeps the version from
+		// resolving: its archive and checksum are right (#2901) [I].
+		if stored, err := parseMetadata([]byte(value[0])); err == nil {
+			metadata = stored
 		}
 	}
 	writeJSON(w, r, releaseInfo{

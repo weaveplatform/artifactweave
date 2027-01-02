@@ -10,10 +10,13 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"strings"
 
 	"github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/adapters/http/pkgroute"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/core/remote"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/remote/source"
 	swiftfmt "github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem/swift"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
@@ -397,16 +400,25 @@ func (h handler) remoteManifest(r *http.Request, p swiftfmt.Package) (source.Res
 	upstream := p.Scope + "/" + p.Name + "/" + p.Version + "/Package.swift"
 	cachePath := p.Scope + "/" + p.Name + "/.swift-manifest-" + p.Version
 	variant := "swift-manifest-v1"
+	external := ""
 	if version := r.URL.Query().Get("swift-version"); version != "" {
 		cachePath += "-" + version
-		variant += ":" + version
+		// v1 could hold the default manifest under a version's name: it was
+		// asked for without the version unless propagateQueryParams was on.
+		variant = "swift-manifest-v2:" + version
+		var err error
+		external, err = upstreamURL(pkgroute.RequestFrom(r).Repo, upstream, "swift-version", version)
+		if err != nil {
+			return source.Result{}, err
+		}
+		upstream = ""
 	}
 	resource := source.Resource{
 		Kind:                 source.ResourceKindMetadata,
 		Path:                 cachePath,
 		UpstreamPath:         upstream,
+		ExternalURL:          external,
 		Method:               http.MethodGet,
-		Query:                r.URL.RawQuery,
 		Accept:               "application/vnd.swift.registry.v1+swift",
 		ExpectedContentTypes: []string{"text/x-swift", "text/plain"},
 		PermissionFolder:     true,
@@ -442,4 +454,53 @@ func (h handler) remoteManifest(r *http.Request, p swiftfmt.Package) (source.Res
 	fence(&result, result, result.CheckPermission, []string{p.ArchivePath()})
 	result.Stream.MediaType = "text/x-swift"
 	return result, nil
+}
+
+// upstreamURL is the address of path, a clean relative one, under remote c's
+// upstream, with key=value after the queries c configures. The transport
+// sends a resource's own query only when propagateQueryParams is on, which is
+// about the caller's parameters. One the registry protocol needs goes in the
+// address instead, as Puppet's and Chef's do, and so in the cache's identity.
+// The transport takes an absolute address as it is, so the configured queries
+// and the path's normalization, which it gives a relative one, are applied here.
+func upstreamURL(c repo.Config, path, key, value string) (string, error) {
+	u, err := url.Parse(c.URL)
+	if err != nil {
+		return "", fmt.Errorf("swift: upstream address: %w", source.ErrInvalidRequest)
+	}
+	join := func(base string) string {
+		joined := strings.TrimRight(base, "/") + "/" + path
+		if c.DisableURLNormalization != nil && *c.DisableURLNormalization {
+			return joined
+		}
+		for strings.Contains(joined, "//") {
+			joined = strings.ReplaceAll(joined, "//", "/")
+		}
+		return joined
+	}
+	u.Path = join(u.Path)
+	if u.RawPath != "" {
+		u.RawPath = join(u.RawPath)
+	}
+	query := key + "=" + url.QueryEscape(value)
+	for _, configured := range []string{c.QueryParams, u.RawQuery} {
+		if configured != "" {
+			query = configured + "&" + query
+		}
+	}
+	u.RawQuery = query
+	return u.String(), nil
+}
+
+// withinRegistry refuses an address, a redirect's included, that is not
+// beside or below document, an address at the root of an upstream registry.
+func withinRegistry(document string) func(context.Context, *url.URL) error {
+	return func(_ context.Context, target *url.URL) error {
+		base, err := url.Parse(document)
+		if err != nil || target.User != nil || remote.Origin(target) != remote.Origin(base) ||
+			!strings.HasPrefix(target.Path, base.Path[:strings.LastIndex(base.Path, "/")+1]) {
+			return source.ErrDenied
+		}
+		return nil
+	}
 }

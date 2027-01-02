@@ -23,3 +23,19 @@ func (Releases) Merge(_ context.Context, parts []virtual.Part[[]string]) ([]stri
 	}
 	return virtual.UnionBy(lists, func(version string) string { return version }), nil
 }
+
+// Identifiers merges the package identifiers each member of a virtual
+// repository names for one repository URL (the registry's GET
+// /identifiers?url=): each once, in the walk's order, and at most
+// MaxIdentifiers however many members answer.
+type Identifiers struct{}
+
+// Merge returns the union of the parts' identifiers in the walk's order.
+func (Identifiers) Merge(_ context.Context, parts []virtual.Part[[]string]) ([]string, error) {
+	lists := make([][]string, 0, len(parts))
+	for _, p := range parts {
+		lists = append(lists, p.Doc)
+	}
+	out := virtual.UnionBy(lists, func(id string) string { return id })
+	return out[:min(len(out), MaxIdentifiers)], nil
+}
