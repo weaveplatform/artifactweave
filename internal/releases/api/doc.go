@@ -29,6 +29,11 @@
 //     ReleaseArtifactRow, which the artifacts module's AQL releases and
 //     release_artifacts domains read (RB-08). The module root's BundlesOf
 //     binds it over the store.
+//   - Versions (versions.go): VersionReader, the release bundle v2 versions
+//     with their files and the builds they were made from, for a caller who
+//     may read the bundle, with VersionView, VersionArtifact,
+//     VersionProperty, VersionBuild and ErrNoRepository. API.Versions holds
+//     it, and the OneModel gateway reads it (GQL-01, #2859).
 //   - Events (events.go): the module event topics of the release_bundle,
 //     distribution, artifactory_release_bundle and destination webhook
 //     domains, <domain>.<event type>, and their payloads (BundleEvent,
@@ -64,6 +69,5 @@
 // #2090); StatusSink, the source's distribution (DIST-05, #2099); the
 // delete entry of a remote delete (DIST-06, #2100); the release_bundle,
 // distribution, artifactory_release_bundle and destination events
-// (DIST-08, #2102). Other contracts are implemented by later P15 tickets
-// and P24.
+// (DIST-08, #2102). P24: VersionReader (GQL-01, #2859).
 package api

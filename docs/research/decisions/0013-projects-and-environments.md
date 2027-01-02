@@ -55,17 +55,47 @@ a repository's `environments` field follows Artifactory's project rule.
     nothing outside the project. JFrog shows an internal name in their place, a fault that
     is not copied. An update that clears `projectKey` does the same here; on 7.184.0 it
     answers 200 and changes nothing.
-  - Deleting a project leaves its ordinary repositories as a detach does. 7.184.0 refuses to
-    delete a project that still holds one (400 `Project containing resources can't be
-    removed: [repo/<key>]`), so there each was detached first and kept its global
-    environments. Here the delete detaches them itself. Once the project is gone, the
-    internal name goes on JFrog too.
-  - A build-info or release bundle repository does not stop the delete on 7.184.0. It stays,
-    in no project and with no environments, `DEV` included, and the same holds here.
-  - A delete that another instance sends, and each start of the server for a repository whose
-    project no longer exists, follow these two rules **[I]**. A start logs one line for each
-    repository.
+  - Moving to another project by an attach with `force` does the same with the old project's
+    own environments and keeps the global ones, as captured on 7.184.0. JFrog shows an
+    internal name here too, which is not copied. A repository that only had the old
+    project's own gets `DEV`, the default on assignment **[I]**.
+  - An update or a `config apply` that moves a repository straight to another project drops
+    nothing: while its environments still name one of the old project's own, the answer is 400
+    `Undefined environment '<name>' in the project '<key>'` and nothing is written. Name the
+    new environments in the same update, or attach with `force`. JFrog was not observed for an
+    update with such an environment **[I]**.
   - Repositories stored before this rule have none, so nothing is migrated.
+- **Deleting a project** that repositories belong to is refused, as captured on JFrog 7.184.0
+  ([#2879](https://github.com/weaveplatform/artifactweave/issues/2879)): 400 `BAD_REQUEST`
+  `Project containing resources can't be removed: [repo/<key>, repo/<key>]`, the keys of every
+  class in alphabetical order. Nothing changes: the project, its members and environments, and
+  the repositories' owner, environments and shares stay. Detach, move or delete them first. A
+  detached repository keeps its shares, its files and its global environments.
+  - The project's build-info and release bundle repositories never stop the delete and are not
+    named, with or without builds and bundles in them. They stay with their files, in no
+    project and with no environments, `DEV` included. These are the two the server keeps for
+    the project: `<project>-build-info` of type `buildinfo` and `<project>-release-bundles-v2`
+    of type `releasebundles`. Release bundles v1 have no repository of a project. One moved in
+    from another project is an ordinary one: it stops the delete and is named. So is one that a
+    user created with either type under another key, which JFrog does not let a user create.
+  - A repository another project shares with this one does not belong to it and does not count.
+  - The decision and the deletion are one transaction under the guard an attach takes too, so a
+    repository cannot join a project while it goes.
+  - Two deletions are not refused **[I]**. One arrives from the instance that projects are
+    synchronised from ([0025](0025-platform-federation-and-topology.md)): it has happened there
+    already, the repositories here are unknown to it, and a refusal would hold up the
+    synchronisation. The other is the repair at each start of the server, for a repository
+    whose project no longer exists. Both release every repository of the project: an ordinary
+    one as a detach does, the two the server keeps for it as above. A start logs one line
+    for each. A configuration descriptor and `config apply` hold no projects and delete none.
+- **Answers kept on purpose**, where JFrog 7.184.0 was seen to do something else
+  ([#2879](https://github.com/weaveplatform/artifactweave/issues/2879)):
+  - An update with an empty `projectKey` takes the repository out of its project. JFrog answers
+    200 and changes nothing, which tells the caller something that did not happen.
+  - An update with another project's `projectKey` keeps both `DEV` and `PROD`. JFrog drops
+    `PROD` and keeps only `DEV`, although both are global and mean the same in either project.
+  - A repository that was taken out of a project is attached again without `force`. JFrog
+    answers 409, even for its old project. `force` protects an owner, and it has none left.
 - **In a project:**
   - An empty list becomes `["DEV"]`, Artifactory's default on assignment. `repo.Validate`
     therefore no longer requires the list when `projectKey` is set.
@@ -113,6 +143,11 @@ issue #77, `internal/access/core/roles`):
   (`createglobalrole.json`). Our spec had drifted to "no body" and is corrected.
 - **Names:** environment names are compared without regard to case, across global and
   project environments.
+- **Limits:** 30 global environments, `DEV` and `PROD` among them, and 30 of its own in each
+  project, which the global ones do not count towards. Both were counted on JFrog 7.184.0,
+  where the next one is 400, though its API page still says 10
+  ([#2879](https://github.com/weaveplatform/artifactweave/issues/2879)).
+  `environments.global_limit` changes the first. The text of the refusal is artifactweave's.
 - **Rename** updates roles, project assignments and repository configurations in one
   transaction.
 - **Delete** refuses, with 400, DEV, PROD, and any environment a repository or a role still

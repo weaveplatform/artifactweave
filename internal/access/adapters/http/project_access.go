@@ -135,6 +135,7 @@ func (p projectCaller) projectReadScope(key string, need projectPrivilege) bool 
 func (s AccessService) projectError(ctx context.Context, operation string, err error, conflict int) error {
 	var response *apierror.Error
 	var inLifecycle *project.InLifecycleError
+	var holds *project.HoldsRepositoriesError
 	switch {
 	case err == nil:
 		return nil
@@ -144,6 +145,9 @@ func (s AccessService) projectError(ctx context.Context, operation string, err e
 		// Without the transaction's own words around it, so that the answer
 		// is the one a global environment gets.
 		return apierror.New(http.StatusBadRequest, inLifecycle.Error())
+	case errors.As(err, &holds):
+		// The captured text alone, for the same reason.
+		return apierror.New(http.StatusBadRequest, holds.Error())
 	case errors.Is(err, kernel.ErrBadCredentials), errors.Is(err, kernel.ErrForbidden),
 		errors.Is(err, kernel.ErrPasswordExpired), errors.Is(err, kernel.ErrAPIRestricted):
 		return err

@@ -1929,7 +1929,7 @@ func newMatrixFixture(t *testing.T) *matrixFixture {
 	grantCharter(t, db)
 	k := testKeys()
 	// Every principal has a global environment of its own, more than the
-	// default limit of ten allows; matrixEnvironmentLimit lifts it.
+	// default limit of 30 may allow; matrixEnvironmentLimit lifts it.
 	rs := matrixRoles(db)
 	for _, p := range names {
 		must(db.Keys().CreateKeypair(ctx, api.Keypair{

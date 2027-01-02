@@ -53,6 +53,9 @@ func (w policyWorld) testSmartArchiveReportScope() {
 	w.checkSmartReportAllowed(summary, report, owner, policyKey, pkg)
 	w.checkSmartReportDenied(summary, report, foreign, policyKey, pkg)
 
+	// The project is not deleted while its repository belongs to it. Detached,
+	// the repository stays, and with it what the report names.
+	w.request(http.MethodDelete, "/access/api/v1/projects/_/attach/repositories/alpha-npm", "admin", "", http.StatusNoContent)
 	w.request(http.MethodDelete, "/access/api/v1/projects/alpha", "admin", "", http.StatusNoContent)
 	w.request(http.MethodDelete, "/artifactory/api/repositories/alpha-build-info", "admin", "", http.StatusOK)
 	w.request(http.MethodPost, "/access/api/v1/projects", "admin",

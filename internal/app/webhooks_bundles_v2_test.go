@@ -433,8 +433,9 @@ func TestAccWebhookReleaseBundleV2PromotionProjectScope(t *testing.T) {
 // TestAccWebhookReleaseBundleV2FollowsRepository: once a storing repository
 // is given to another project, by the projects API or by an update of the
 // repository, the events of the versions it holds go to that project's
-// subscriptions and no longer to the first one's. Detached, or once its
-// project is deleted, it is in no project, and they go to none's.
+// subscriptions and no longer to the first one's. Detached, or once the
+// project it is kept for is deleted, it is in no project, and they go to
+// none's. A project it was given to is not deleted while it holds it.
 func TestAccWebhookReleaseBundleV2FollowsRepository(t *testing.T) {
 	overBundleHooks(t, func(t *testing.T, w *bundleHooks) {
 		const (
@@ -470,7 +471,11 @@ func TestAccWebhookReleaseBundleV2FollowsRepository(t *testing.T) {
 		promote("default", "three")
 		w.must(http.StatusOK, http.MethodPost, "/artifactory/api/repositories/"+storing, `{"projectKey":"gamma"}`)
 		promote("gamma", "four")
-		w.must(http.StatusNoContent, http.MethodDelete, "/access/api/v1/projects/gamma", "")
+		w.must(http.StatusOK, http.MethodDelete, "/artifactory/api/repositories/gamma-wh-dev", "")
+		w.must(http.StatusBadRequest, http.MethodDelete, "/access/api/v1/projects/gamma", "")
+		w.must(http.StatusNoContent, http.MethodPut, attached+"/alpha?force=true", "")
+		w.must(http.StatusOK, http.MethodDelete, "/artifactory/api/repositories/alpha-wh-dev", "")
+		w.must(http.StatusNoContent, http.MethodDelete, "/access/api/v1/projects/alpha", "")
 		promote("default", "five")
 		for project, events := range want {
 			w.equal("to "+project+" in all", w.sent(project, domain, 2), events...)

@@ -614,6 +614,10 @@ func TestAccSwiftPMRemoteVirtualAndOffline(t *testing.T) {
 // and one only the remote member's upstream holds, as a caller who may
 // read the members but holds no permission on the virtual repository
 // (R10).
+//
+// The release's metadata names a Git URL whose host cannot resolve, so a
+// consumer that depends on that URL resolves only when SwiftPM learns the
+// package's identifier from the registry (#2885).
 func TestAccSwiftPMVirtualLocalRemoteAndPublish(t *testing.T) {
 	if !swiftClientEnabled(t) {
 		return
@@ -670,19 +674,35 @@ func TestAccSwiftPMVirtualLocalRemoteAndPublish(t *testing.T) {
 	); err != nil {
 		t.Fatal(err)
 	}
+	const gitURL = "https://git.invalid/acme/widget.git"
+	metadata := filepath.Join(root, "metadata.json")
+	if err := os.WriteFile(metadata, []byte(`{"repositoryURLs":["`+gitURL+`"]}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	publish := append(
 		[]string{"package-registry", "--package-path", swiftPath(root, pkg)},
 		credentials...)
 	runSwift(t, root, append(publish,
-		"publish", "acme.Widget", localVersion, "--url", url, "--allow-insecure-http")...)
+		"publish", "acme.Widget", localVersion, "--url", url, "--allow-insecure-http",
+		"--metadata-path", swiftPath(root, metadata))...)
 	if rec := f.do(http.MethodGet, "/artifactory/api/swift/local/acme/Widget/"+localVersion,
 		nil, "", "admin"); rec.Code != http.StatusOK {
 		t.Fatalf("release published through the virtual repository: %d %s", rec.Code, rec.Body)
 	}
-	for _, tc := range []struct{ name, version string }{
-		{"FromRemote", remoteVersion}, {"FromLocal", localVersion},
+	const registry = "/artifactory/api/swift/virtual/"
+	for _, tc := range []struct{ name, version, gitURL string }{
+		{"FromRemote", remoteVersion, ""},
+		{"FromLocal", localVersion, ""},
+		{"FromGitURL", localVersion, gitURL},
 	} {
 		consumer := swiftConsumer(t, root, tc.name, tc.version)
+		if tc.gitURL != "" {
+			replaceInFile(t, filepath.Join(consumer, "Package.swift"),
+				`.package(id: "acme.Widget"`, `.package(url: "`+tc.gitURL+`"`,
+				`package: "acme.Widget"`, `package: "widget"`)
+		}
+		downloads := f.count(http.MethodGet, registry+"acme/Widget/"+tc.version+".zip")
+		lookups := f.count(http.MethodGet, registry+"identifiers")
 		runSwift(t, root, "package-registry", "--package-path", swiftPath(root, consumer),
 			"set", "--allow-insecure-http", url)
 		resolve := []string{
@@ -692,11 +712,24 @@ func TestAccSwiftPMVirtualLocalRemoteAndPublish(t *testing.T) {
 		}
 		resolve = append(resolve, credentials...)
 		runSwift(t, root, append(resolve, "resolve")...)
-		if f.count(
-			http.MethodGet,
-			"/artifactory/api/swift/virtual/acme/Widget/"+tc.version+".zip",
-		) == 0 {
-			t.Fatalf("SwiftPM did not download %s through the virtual repository", tc.version)
+		if f.count(http.MethodGet, registry+"acme/Widget/"+tc.version+".zip") == downloads {
+			t.Fatalf("%s: SwiftPM did not download %s through the virtual repository", tc.name, tc.version)
 		}
+		if tc.gitURL != "" && f.count(http.MethodGet, registry+"identifiers") == lookups {
+			t.Fatalf("%s: SwiftPM did not look the Git URL up", tc.name)
+		}
+	}
+}
+
+// replaceInFile rewrites the file at path, each old text of the pairs to
+// the new one after it.
+func replaceInFile(t *testing.T, path string, pairs ...string) {
+	t.Helper()
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(strings.NewReplacer(pairs...).Replace(string(data))), 0o600); err != nil {
+		t.Fatal(err)
 	}
 }

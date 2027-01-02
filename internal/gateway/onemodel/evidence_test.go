@@ -34,11 +34,11 @@ EvidenceSubject: sha256: Sha256
 EvidenceSubject: entityType: String
 EvidenceSubject: entityId: String
 EvidenceSubject: evidenceConnection(where: EvidenceSubjectToEvidenceWhereInput, orderBy: EvidenceOrderInput, first: Int, after: Cursor): EvidenceConnection!
-EvidenceQueries: getEvidenceById(id: String!, includeRevoked: Boolean): Evidence
-EvidenceQueries: getEvidence(repositoryKey: String!, path: String!, name: String!, sha256: Sha256, includeRevoked: Boolean): Evidence
+EvidenceQueries: getEvidenceById(id: String!, includeRevoked: Boolean = false): Evidence
+EvidenceQueries: getEvidence(repositoryKey: String!, path: String!, name: String!, sha256: Sha256, includeRevoked: Boolean = false): Evidence
 EvidenceQueries: searchEvidence(where: EvidenceWhereInput, first: Int, after: Cursor): EvidenceConnection!
 EvidenceWhereInput: hasSubjectWith: EvidenceSubjectWhereInput!
-EvidenceWhereInput: includeRevoked: Boolean
+EvidenceWhereInput: includeRevoked: Boolean = false
 EvidenceSubjectWhereInput: repositoryKey: String
 EvidenceSubjectWhereInput: projectKey: String
 EvidenceSubjectWhereInput: applicationKey: String
@@ -56,9 +56,9 @@ EvidenceSubjectToEvidenceWhereInput: providerId: String
 EvidenceSubjectToEvidenceWhereInput: stageName: String
 EvidenceSubjectToEvidenceWhereInput: createdAfter: Date
 EvidenceSubjectToEvidenceWhereInput: createdBefore: Date
-EvidenceSubjectToEvidenceWhereInput: includeRevoked: Boolean
+EvidenceSubjectToEvidenceWhereInput: includeRevoked: Boolean = false
 EvidenceOrderInput: field: EvidenceOrderField!
-EvidenceOrderInput: direction: SortOrderDirection!
+EvidenceOrderInput: direction: SortOrderDirection! = ASC
 EvidenceOrderField: CREATED_AT
 EvidenceOrderField: NAME
 EvidenceOrderField: PREDICATE_CATEGORY
@@ -73,6 +73,8 @@ Evidence: evidenceId: String
 Evidence: downloadPath: String
 Evidence: name: String
 Evidence: sha256: Sha256
+Evidence: repositoryKey: String @deprecated
+Evidence: path: String @deprecated
 Evidence: subject: EvidenceSubject
 Evidence: predicateCategory: String
 Evidence: predicateType: String
@@ -152,13 +154,17 @@ func typeName(v any) string {
 }
 
 func argument(v any) string {
-	return fmt.Sprintf("%v: %s", member(v, "name"), typeName(member(v, "type")))
+	text := fmt.Sprintf("%v: %s", member(v, "name"), typeName(member(v, "type")))
+	if value := member(v, "defaultValue"); value != nil {
+		text += fmt.Sprint(" = ", value)
+	}
+	return text
 }
 
-// TestUnitEvidenceSchema: introspection gives exactly research 46's types,
-// with their arguments and nullability, the four scalars and no mutation,
-// and the standard introspection query is within the limits.
-func TestUnitEvidenceSchema(t *testing.T) {
+// schemaLines asks for the whole schema and writes it one member a line, as
+// evidenceTypes does, with the scalars beside it.
+func schemaLines(t *testing.T) (lines, scalars []string) {
+	t.Helper()
 	got := ask(t, served(&fakeReader{}, nil, io.Discard), introspection, nil)
 	if got["errors"] != nil {
 		t.Fatalf("the standard introspection query is refused: %v", got["errors"])
@@ -167,7 +173,6 @@ func TestUnitEvidenceSchema(t *testing.T) {
 	if member(schema, "mutationType") != nil || member(schema, "subscriptionType") != nil {
 		t.Errorf("the schema has a mutation or a subscription: %v", schema)
 	}
-	var lines, scalars []string
 	for _, typ := range members(schema, "types") {
 		name := fmt.Sprint(member(typ, "name"))
 		if strings.HasPrefix(name, "__") {
@@ -185,7 +190,11 @@ func TestUnitEvidenceSchema(t *testing.T) {
 			if len(args) > 0 {
 				list = "(" + strings.Join(args, ", ") + ")"
 			}
-			lines = append(lines, fmt.Sprintf("%s: %v%s: %s", name, member(f, "name"), list, typeName(member(f, "type"))))
+			line := fmt.Sprintf("%s: %v%s: %s", name, member(f, "name"), list, typeName(member(f, "type")))
+			if member(f, "isDeprecated") == true {
+				line += " @deprecated"
+			}
+			lines = append(lines, line)
 		}
 		for _, f := range members(typ, "inputFields") {
 			lines = append(lines, name+": "+argument(f))
@@ -194,12 +203,24 @@ func TestUnitEvidenceSchema(t *testing.T) {
 			lines = append(lines, fmt.Sprintf("%s: %v", name, member(v, "name")))
 		}
 	}
-	want := strings.Split(strings.TrimSpace(evidenceTypes), "\n")
+	return lines, scalars
+}
+
+// ofReleaseBundles reports whether a line of schemaLines is one of the
+// release bundle queries', which TestUnitReleaseBundleSchema holds.
+func ofReleaseBundles(line string) bool {
+	return strings.HasPrefix(line, "ReleaseBundle") || strings.HasPrefix(line, "Query: releaseBundleVersion:")
+}
+
+// sameSchema fails for a member in one of the two lists alone.
+func sameSchema(t *testing.T, page, types string, lines []string) {
+	t.Helper()
+	want := strings.Split(strings.TrimSpace(types), "\n")
 	slices.Sort(lines)
 	slices.Sort(want)
 	for _, line := range lines {
 		if !slices.Contains(want, line) {
-			t.Errorf("not in research 46: %s", line)
+			t.Errorf("not in %s: %s", page, line)
 		}
 	}
 	for _, line := range want {
@@ -207,6 +228,15 @@ func TestUnitEvidenceSchema(t *testing.T) {
 			t.Errorf("not in the schema: %s", line)
 		}
 	}
+}
+
+// TestUnitEvidenceSchema: introspection gives exactly research 46's types,
+// with their arguments, defaults and nullability, the four scalars and no mutation,
+// and the standard introspection query is within the limits. What it gives
+// of the release bundle queries is TestUnitReleaseBundleSchema's.
+func TestUnitEvidenceSchema(t *testing.T) {
+	lines, scalars := schemaLines(t)
+	sameSchema(t, "research 46", evidenceTypes, slices.DeleteFunc(lines, ofReleaseBundles))
 	for _, name := range []string{"Sha256", "JSON", "Date", "Cursor"} {
 		if !slices.Contains(scalars, name) {
 			t.Errorf("no scalar %s among %v", name, scalars)
@@ -253,10 +283,16 @@ func TestUnitEvidenceScopes(t *testing.T) {
 		{`repositoryKey: "r", entityType: "sbom"`, evidenceapi.Query{Repository: "r", EntityType: "sbom"}},
 		{`projectKey: "p", entityType: "sbom"`, evidenceapi.Query{Project: "p", EntityType: "sbom"}},
 		{`applicationKey: "a", entityType: "sbom"`, evidenceapi.Query{Application: "a", EntityType: "sbom"}},
+		{`entityType: "release-bundle-version"`, evidenceapi.Query{EntityType: "release-bundle-version"}},
+		{`entityType: "release-bundle-version", entityId: null`, evidenceapi.Query{EntityType: "release-bundle-version"}},
+		{
+			`projectKey: "p", entityType: "release-bundle-version", entityId: "app/1.0"`,
+			evidenceapi.Query{Project: "p", EntityType: "release-bundle-version", EntityID: "app/1.0"},
+		},
 	} {
 		reader := &fakeReader{}
 		h := served(reader, nil, io.Discard)
-		for _, revoked := range []string{"", ", includeRevoked: false", ", includeRevoked: true"} {
+		for _, revoked := range []string{"", ", includeRevoked: null", ", includeRevoked: false", ", includeRevoked: true"} {
 			c.want.IncludeRevoked = strings.HasSuffix(revoked, "true")
 			reader.searches, reader.counts = nil, nil
 			answers(t, h, `{ evidence { searchEvidence(where: { hasSubjectWith: { `+c.where+` }`+revoked+` }) { totalCount edges { cursor } } } }`,
@@ -273,6 +309,8 @@ func TestUnitEvidenceScopes(t *testing.T) {
 		oneKey     = "a sbom subject takes one of repositoryKey, projectKey and applicationKey"
 		buildKey   = "a build-version subject takes projectKey only"
 		notDigest  = "sha256 must be 64 lower-case hexadecimal characters"
+		bundleKey  = `use project= (or omit for default); repo and application are not allowed for entity type \"release-bundle-version\"`
+		bundleID   = "release-bundle-version entity id must be {name}/{version}"
 	)
 	for where, message := range map[string]string{
 		``:                                    noArtifact,
@@ -293,7 +331,13 @@ func TestUnitEvidenceScopes(t *testing.T) {
 		`repositoryKey: "r", applicationKey: "a", entityType: "sbom"`:        oneKey,
 		`projectKey: "p", applicationKey: "a", entityType: "sbom"`:           oneKey,
 		`applicationKey: "a", entityType: "application-version"`:             "application-version subjects are not supported before phase P25",
-		`repositoryKey: "r", entityType: "release-bundle-version"`:           "release-bundle-version subjects are not supported before phase P24",
+		`repositoryKey: "r", entityType: "release-bundle-version"`:           bundleKey,
+		`applicationKey: "a", entityType: "release-bundle-version"`:          bundleKey,
+		`entityType: "release-bundle-version", entityId: ""`:                 "entity id must not be empty",
+		`entityType: "release-bundle-version", entityId: "app"`:              bundleID,
+		`entityType: "release-bundle-version", entityId: "app/"`:             bundleID,
+		`entityType: "release-bundle-version", entityId: "/1"`:               bundleID,
+		`entityType: "release-bundle-version", entityId: "app/1/2"`:          bundleID,
 		`repositoryKey: "r", sha256: "` + strings.ToUpper(hex("a")) + `"`:    notDigest,
 		`repositoryKey: "r", sha256: ""`:                                     notDigest,
 		`repositoryKey: "r", sha256: 5`:                                      notDigest,
@@ -340,7 +384,7 @@ func TestUnitGetEvidence(t *testing.T) {
 	} {
 		answers(t, h, `{ evidence { `+c.field+`(`+c.args+`) { evidenceId } } }`,
 			`{"errors":[{"message":"`+c.message+`","path":["evidence","`+c.field+`"],"locations":[{"line":1,"column":14}],`+
-				`"extensions":{"serviceName":"evidence","code":"INVALID_INPUT"}}],"data":{"evidence":{"`+c.field+`":null}}}`)
+				`"extensions":{"serviceName":"jfevd","code":"DOWNSTREAM_SERVICE_ERROR"}}],"data":{"evidence":{"`+c.field+`":null}}}`)
 	}
 }
 
@@ -424,6 +468,11 @@ func TestUnitEvidenceConnection(t *testing.T) {
 			with(func(q *evidenceapi.Query) { q.Order = evidenceapi.Order{Field: evidenceapi.OrderName, Ascending: true} }),
 		},
 		{
+			`(orderBy: { field: NAME })`,
+			with(func(q *evidenceapi.Query) { q.Order = evidenceapi.Order{Field: evidenceapi.OrderName, Ascending: true} }),
+		},
+		{`(where: { includeRevoked: null })`, about},
+		{
 			`(orderBy: { field: PREDICATE_CATEGORY, direction: DESC })`,
 			with(func(q *evidenceapi.Query) { q.Order.Field = evidenceapi.OrderPredicateCategory }),
 		},
@@ -440,7 +489,7 @@ func TestUnitEvidenceConnection(t *testing.T) {
 
 	refused := func(message string) string {
 		return `{"errors":[{"message":"` + message + `","path":["evidence","getEvidenceById","subject","evidenceConnection"],` +
-			`"locations":[{"line":1,"column":52}],"extensions":{"serviceName":"evidence","code":"INVALID_INPUT"}}],` +
+			`"locations":[{"line":1,"column":52}],"extensions":{"serviceName":"jfevd","code":"DOWNSTREAM_SERVICE_ERROR"}}],` +
 			`"data":{"evidence":{"getEvidenceById":{"subject":null}}}}`
 	}
 	const (

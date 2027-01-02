@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -776,6 +777,20 @@ func TestUnitReaderResolvesReservedTypes(t *testing.T) {
 			EntityType: "sbom", EntityID: "app-1",
 		},
 	})
+	const bundles, alpha = "release-bundles-v2", "alpha-release-bundles-v2"
+	w.repos.classes[bundles], w.repos.classes[alpha] = "local", "local"
+	w.add("one", 6, evidenceapi.SubjectReleaseBundle, bundles, "app/1/release-bundle.json.evd")
+	w.add("two", 7, evidenceapi.SubjectReleaseBundle, bundles, "app/2/release-bundle.json.evd")
+	w.add("alpha's", 8, evidenceapi.SubjectReleaseBundle, alpha, "app/1/release-bundle.json.evd")
+	version := func(id string) evidenceapi.Query {
+		return evidenceapi.Query{EntityType: "release-bundle-version", EntityID: id}
+	}
+	scoped := func(q evidenceapi.Query, repository, project, application string) evidenceapi.Query {
+		q.Repository, q.Project, q.Application = repository, project, application
+		return q
+	}
+	elsewhere := version("app/1")
+	elsewhere.Path = "app/2/release-bundle.json.evd"
 	resolver := names{of: map[string]artifactsapi.EvidenceSubject{
 		"artifact a.jar libs-local ":             {Repository: "libs-local", Path: "a.jar"},
 		"artifact pkg-1.0.jar libs-local ":       {Repository: "libs-local", Path: "pkg-1.0.jar"},
@@ -807,7 +822,18 @@ func TestUnitReaderResolvesReservedTypes(t *testing.T) {
 		{"an artifact at another path", evidenceapi.Query{EntityType: "artifact", EntityID: "a.jar", Repository: "libs-local", Path: "b.jar"}, nil},
 		{"a free entity", evidenceapi.Query{EntityType: "sbom", EntityID: "app-1"}, []string{"sbom"}},
 		{"every entity of a free type", evidenceapi.Query{EntityType: "sbom"}, []string{"sbom"}},
-		{"a type of a later phase", evidenceapi.Query{EntityType: "release-bundle-version"}, nil},
+		{"a type of a later phase", evidenceapi.Query{EntityType: "application-version"}, nil},
+		{"a release bundle version", version("app/1"), []string{"one"}},
+		{"one of the default project", scoped(version("app/1"), "", "default", ""), []string{"one"}},
+		{"one of a project", scoped(version("app/1"), "", "alpha", ""), []string{"alpha's"}},
+		{"one in its own repository", scoped(version("app/1"), bundles, "", ""), []string{"one"}},
+		{"one in another repository", scoped(version("app/1"), alpha, "", ""), nil},
+		{"one of an application", scoped(version("app/1"), "", "", "shop"), nil},
+		{"one that is not recorded", version("app/9"), nil},
+		{"one whose id is malformed", version("app/1/2"), nil},
+		{"one at another path", elsewhere, nil},
+		{"every version of no project", version(""), []string{"two", "one"}},
+		{"every version of a project", scoped(version(""), "", "alpha", ""), []string{"alpha's"}},
 	} {
 		list, next, err := w.r.Search(admin(), tc.q, kernel.Page{})
 		if err != nil || next != "" || !slices.Equal(ids(list), tc.want) {
@@ -816,6 +842,19 @@ func TestUnitReaderResolvesReservedTypes(t *testing.T) {
 		if n, err := w.r.Count(admin(), tc.q); err != nil || n != len(tc.want) {
 			t.Errorf("%s: count %d, %v; want %d", tc.name, n, err, len(tc.want))
 		}
+	}
+
+	// A caller without Read on the version is told the same whether or not it
+	// exists, and a list of every version leaves out what it may not read.
+	for _, id := range []string{"app/1", "app/9"} {
+		_, _, err := w.r.Search(reads(), version(id), kernel.Page{})
+		_, counted := w.r.Count(reads(), version(id))
+		if !errors.Is(err, evidenceapi.ErrSubjectNotFound) || !errors.Is(counted, evidenceapi.ErrSubjectNotFound) {
+			t.Errorf("%s without Read: %v and %v, want ErrSubjectNotFound", id, err, counted)
+		}
+	}
+	if n, err := w.r.Count(reads(), version("")); err != nil || n != 0 {
+		t.Errorf("every version without Read: %d, %v; want none", n, err)
 	}
 
 	reserved := evidenceapi.Query{EntityType: "artifact", EntityID: "a.jar", Repository: "libs-local"}
@@ -835,4 +874,166 @@ func TestUnitReaderResolvesReservedTypes(t *testing.T) {
 	if n, err := w.r.Count(admin(), reserved); err != nil || n != 0 {
 		t.Errorf("without a resolver: %d, %v; want none", n, err)
 	}
+}
+
+// TestUnitReaderBySubjects: the evidence of each subject, newest first, that
+// the caller may read, about the content asked for and the content its path
+// holds now, with q's filters; a subject without any has no entry. A cache's
+// key finds what is recorded under its remote repository, and the answer has
+// the key that was asked for. More than MaxDocuments subjects are refused,
+// and that many are one read of the store.
+func TestUnitReaderBySubjects(t *testing.T) {
+	w := newWorld(t)
+	w.repos.classes["up"] = "remote"
+	ref := func(repository, path string) evidenceapi.SubjectRef {
+		return evidenceapi.SubjectRef{Repository: repository, Path: path, SHA256: digestOf(path)}
+	}
+	w.add("a1", 1, evidenceapi.SubjectArtifact, "libs-local", "open/a.bin")
+	w.add("a2", 2, evidenceapi.SubjectArtifact, "libs-local", "open/a.bin")
+	w.add("b1", 3, evidenceapi.SubjectArtifact, "libs-local", "open/b.bin")
+	w.add("closed", 4, evidenceapi.SubjectArtifact, "libs-local", "closed/c.bin")
+	w.add("unasked", 5, evidenceapi.SubjectArtifact, "libs-local", "open/d.bin")
+	w.add("cached", 6, evidenceapi.SubjectArtifact, "up", "e.bin")
+	if err := w.recs.Revoke(t.Context(), "a1", "rita", time.Unix(999, 0)); err != nil {
+		t.Fatal(err)
+	}
+	a, b, closed, cached := ref("libs-local", "open/a.bin"), ref("libs-local", "open/b.bin"), ref("libs-local", "closed/c.bin"), ref("up-cache", "e.bin")
+	// The path of a holds another content than this one.
+	old := evidenceapi.SubjectRef{Repository: "libs-local", Path: "open/a.bin", SHA256: "overwritten"}
+	none := ref("libs-local", "open/none.bin")
+	asked := []evidenceapi.SubjectRef{a, b, closed, old, none, cached, ref("up", "e.bin"), a}
+
+	for _, c := range []struct {
+		name string
+		ctx  context.Context
+		q    evidenceapi.Query
+		want map[evidenceapi.SubjectRef][]string
+	}{
+		{"who may read all", admin(), evidenceapi.Query{}, map[evidenceapi.SubjectRef][]string{
+			a: {"a2"}, b: {"b1"}, closed: {"closed"}, cached: {"cached"}, ref("up", "e.bin"): {"cached"},
+		}},
+		{"who may read a folder", reads(), evidenceapi.Query{}, map[evidenceapi.SubjectRef][]string{a: {"a2"}, b: {"b1"}}},
+		{"with revoked", reads(), evidenceapi.Query{IncludeRevoked: true}, map[evidenceapi.SubjectRef][]string{a: {"a2", "a1"}, b: {"b1"}}},
+		{
+			"oldest first", reads(),
+			evidenceapi.Query{IncludeRevoked: true, Order: evidenceapi.Order{Ascending: true}},
+			map[evidenceapi.SubjectRef][]string{a: {"a1", "a2"}, b: {"b1"}},
+		},
+		{"by a filter that keeps none", admin(), evidenceapi.Query{PredicateSlug: "other"}, map[evidenceapi.SubjectRef][]string{}},
+	} {
+		found, err := w.r.BySubjects(c.ctx, asked, c.q)
+		if err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		got := map[evidenceapi.SubjectRef][]string{}
+		for s, list := range found {
+			for _, e := range list {
+				got[s] = append(got[s], e.ID)
+			}
+		}
+		if !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%s: %v, want %v", c.name, got, c.want)
+		}
+	}
+
+	w.files.digests["libs-local"]["open/a.bin"] = "overwritten"
+	if found, err := w.r.BySubjects(admin(), asked, evidenceapi.Query{}); err != nil || len(found[a])+len(found[old]) != 0 {
+		t.Errorf("after an overwrite: %v, %v; want none about a", found, err)
+	}
+	if found, err := w.r.BySubjects(admin(), nil, evidenceapi.Query{}); err != nil || len(found) != 0 {
+		t.Errorf("no subject: %v, %v; want nothing", found, err)
+	}
+
+	many := make([]evidenceapi.SubjectRef, evidenceapi.MaxDocuments+1)
+	for i := range many {
+		many[i] = ref("libs-local", fmt.Sprintf("open/%d.bin", i))
+	}
+	if _, err := w.r.BySubjects(admin(), many, evidenceapi.Query{}); !errors.Is(err, kernel.ErrInvalid) {
+		t.Errorf("%d subjects: %v, want invalid", len(many), err)
+	}
+	counted := &counting{Records: w.r.Store}
+	w.r.Store = counted
+	if _, err := w.r.BySubjects(admin(), many[1:], evidenceapi.Query{}); err != nil || counted.reads != 1 {
+		t.Errorf("%d subjects: %v in %d reads of the store, want one", len(many)-1, err, counted.reads)
+	}
+	if _, err := w.r.BySubjects(t.Context(), asked, evidenceapi.Query{}); !errors.Is(err, kernel.ErrForbidden) {
+		t.Errorf("without a decider: %v, want forbidden", err)
+	}
+	w.r.Store = failing{err: errBroken}
+	if _, err := w.r.BySubjects(admin(), asked, evidenceapi.Query{}); !errors.Is(err, errBroken) {
+		t.Errorf("a failing store: %v", err)
+	}
+	w.repos.err = errBroken
+	if _, err := w.r.BySubjects(admin(), asked, evidenceapi.Query{}); !errors.Is(err, errBroken) {
+		t.Errorf("a failing repository read: %v", err)
+	}
+}
+
+// endless is a store whose every page is full of records about the one file
+// and is followed by another, until it has given left records.
+type endless struct {
+	port.EvidenceStore
+	path  string
+	left  int
+	pages int
+}
+
+func (s *endless) EvidenceRecords() port.EvidenceStore { return s }
+
+func (s *endless) Search(_ context.Context, _ evidenceapi.Query, p kernel.Page) ([]evidenceapi.Evidence, string, error) {
+	s.pages++
+	out := make([]evidenceapi.Evidence, min(p.Limit, s.left))
+	for i := range out {
+		out[i] = evidenceapi.Evidence{
+			ID: fmt.Sprint(s.left - i),
+			Subject: evidenceapi.Subject{
+				Type: evidenceapi.SubjectArtifact, Repository: "libs-local", Path: s.path, SHA256: digestOf(s.path),
+			},
+		}
+	}
+	if s.left -= len(out); s.left == 0 {
+		return out, "", nil
+	}
+	return out, "more", nil
+}
+
+// TestUnitReaderBySubjectsRecords: MaxSubjectRecords records are returned,
+// and one more is refused. The store is read no further than it takes to
+// know, and records the caller may not read do not count.
+func TestUnitReaderBySubjectsRecords(t *testing.T) {
+	const most = evidenceapi.MaxSubjectRecords
+	for _, c := range []struct {
+		name, path  string
+		ctx         context.Context
+		held, pages int
+		want        int
+		err         error
+	}{
+		{"as many as are returned", "open/a.bin", reads(), most, most / kernel.MaxLimit, most, nil},
+		{"one more", "open/a.bin", reads(), most + 1, most/kernel.MaxLimit + 1, 0, evidenceapi.ErrTooManyRecords},
+		{"far more", "open/a.bin", reads(), 10 * most, most/kernel.MaxLimit + 1, 0, evidenceapi.ErrTooManyRecords},
+		{"more that may not be read", "closed/a.bin", reads(), 2 * most, 2 * most / kernel.MaxLimit, 0, nil},
+	} {
+		w := newWorld(t)
+		w.files.digests["libs-local"] = map[string]string{c.path: digestOf(c.path)}
+		store := &endless{path: c.path, left: c.held}
+		w.r.Store = store
+		about := evidenceapi.SubjectRef{Repository: "libs-local", Path: c.path, SHA256: digestOf(c.path)}
+		found, err := w.r.BySubjects(c.ctx, []evidenceapi.SubjectRef{about}, evidenceapi.Query{})
+		if !errors.Is(err, c.err) || len(found[about]) != c.want || store.pages != c.pages {
+			t.Errorf("%s: %d records and %v after %d pages, want %d and %v after %d",
+				c.name, len(found[about]), err, store.pages, c.want, c.err, c.pages)
+		}
+	}
+}
+
+// counting counts how often a store's records are asked for.
+type counting struct {
+	reader.Records
+	reads int
+}
+
+func (c *counting) EvidenceRecords() port.EvidenceStore {
+	c.reads++
+	return c.Records.EvidenceRecords()
 }

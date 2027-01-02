@@ -42,7 +42,8 @@
 //     stream.
 //   - The release bundle v2 stores (lifecycle.go, decision 0046):
 //     VersionStore (LockName, Create, Get, GetForUpdate, Update, Delete,
-//     List and Names), VersionFileStore (Add, Replace, List and Containing),
+//     List and Names), VersionFileStore (Add, Replace, List, ListByPath and
+//     Containing),
 //     PromotionStore (Create, Get, Update, Delete, List, Latest, AddFiles,
 //     Files, Protecting, At, ProtectingBelow, DropFiles, DropMoved,
 //     MarkMoved, MarkOverwritten and
@@ -107,7 +108,8 @@
 // #2834). RB-04 (#2842): VersionQuery filters by tags, release statuses,
 // a prefix and a predicate of the caller and orders by semantic version;
 // VersionStore.Groups and GroupQuery list the names with their latest
-// version; VersionFileStore.Containing takes a path alone.
+// version; VersionFileStore.Containing takes a path alone. GQL-01 (#2859):
+// VersionFileStore.ListByPath.
 //
 // # Testing
 //

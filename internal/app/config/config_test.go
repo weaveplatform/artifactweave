@@ -212,7 +212,7 @@ func TestUnitFileCoversEveryKey(t *testing.T) {
 		Token:        Token{AllowBasicAuth: true},
 		MFA:          MFA{Enabled: true},
 		Deploy:       Deploy{EnforceIdenticalChecksumDeploy: true},
-		Environments: Environments{GlobalLimit: 30},
+		Environments: Environments{GlobalLimit: 40},
 		AQLTimeout:   AQLTimeout{Query: 10 * time.Minute, Streamed: time.Hour},
 		Maven:        Maven{SnapshotCleanupInterval: 2 * time.Minute},
 		NuGet:        NuGet{SnapshotCleanupInterval: 3 * time.Minute},
@@ -1094,8 +1094,8 @@ func TestUnitDeployConfig(t *testing.T) {
 }
 
 func TestUnitEnvironmentsConfig(t *testing.T) {
-	if Default().Environments.GlobalLimit != 10 {
-		t.Fatalf("default global limit %d, want Access's 10", Default().Environments.GlobalLimit)
+	if Default().Environments.GlobalLimit != 30 {
+		t.Fatalf("default global limit %d, want Access's 30", Default().Environments.GlobalLimit)
 	}
 	for _, v := range []string{"0", "-1"} {
 		_, err := Load(LoadOptions{Flags: map[string]string{"environments.global_limit": v}})
@@ -1111,9 +1111,9 @@ func TestUnitEnvironmentsConfig(t *testing.T) {
 	got, err := Load(LoadOptions{
 		File:  writeFile(t, "environments:\n  global_limit: 20\n"),
 		Env:   envOf(map[string]string{"ARTIFACTWEAVE_ENVIRONMENTS_GLOBAL_LIMIT": "25"}),
-		Flags: map[string]string{"environments.global_limit": "30"},
+		Flags: map[string]string{"environments.global_limit": "35"},
 	})
-	if err != nil || got.Environments.GlobalLimit != 30 {
+	if err != nil || got.Environments.GlobalLimit != 35 {
 		t.Fatalf("load: %+v, %v", got.Environments, err)
 	}
 }

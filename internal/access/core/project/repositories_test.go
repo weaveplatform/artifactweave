@@ -78,6 +78,47 @@ func TestUnitRepositoryBindingIsSynchronousAndDetachKeepsShares(t *testing.T) {
 	}
 }
 
+// TestUnitForcedAttachLeavesTheOldProjectsStages: a repository that force
+// gives to another project keeps its global environments and loses the old
+// project's own, as captured on JFrog 7.184.0. Its shares stay. One with no
+// global environment gets DEV in the new project, and an attach to the project
+// it is in already keeps both.
+func TestUnitForcedAttachLeavesTheOldProjectsStages(t *testing.T) {
+	db, ctx := inmem.New(), t.Context()
+	for _, key := range []string{"alpha", "beta", "gamma"} {
+		must(t, db.Projects().Create(ctx, model.Project{Key: key}))
+	}
+	must(t, db.Projects().CreateEnvironment(ctx, model.Environment{Name: "QA"}))
+	must(t, db.Projects().CreateEnvironment(ctx, model.Environment{ProjectKey: "alpha", Name: "alpha-stage"}))
+	s := project.Service{Store: db, Repositories: support.Repositories(db)}
+	for _, tc := range []struct {
+		name, to  string
+		had, want []string
+	}{
+		{"alpha-both", "beta", []string{"alpha-stage", "QA", "PROD"}, []string{"QA", "PROD"}},
+		{"alpha-own-only", "beta", []string{"alpha-stage"}, []string{"DEV"}},
+		{"alpha-global-only", "beta", []string{"PROD"}, []string{"PROD"}},
+		{"alpha-same-project", "alpha", []string{"alpha-stage", "PROD"}, []string{"alpha-stage", "PROD"}},
+	} {
+		c := *repo.Defaults(&repo.Config{
+			Key: tc.name, Class: repo.Local, PackageType: repo.Generic, ProjectKey: "alpha", Environments: tc.had,
+		})
+		must(t, support.Repositories(db).Create(ctx, c))
+		must(t, s.ShareRepository(ctx, c.Key, "gamma", false, project.ShareReadOnly))
+		must(t, s.AttachRepository(ctx, c.Key, tc.to, true))
+		stored, err := db.Repos().Get(ctx, c.Key)
+		must(t, err)
+		a, err := s.RepositoryStatus(ctx, c.Key)
+		must(t, err)
+		if stored.ProjectKey != tc.to || !reflect.DeepEqual(stored.Environments, tc.want) ||
+			a.ProjectKey != tc.to || !reflect.DeepEqual(a.Environments, tc.want) ||
+			!a.SharedReadOnly || !reflect.DeepEqual(a.SharedWith, []string{"gamma"}) {
+			t.Errorf("%s: the repository is in %q with %v, shared as %+v; want %q and %v",
+				tc.name, stored.ProjectKey, stored.Environments, a, tc.to, tc.want)
+		}
+	}
+}
+
 type assignmentFailure struct{ *inmem.Store }
 
 func (s assignmentFailure) Projects() port.ProjectStore {

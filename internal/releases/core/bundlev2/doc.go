@@ -122,6 +122,10 @@
 //     storing repository that is deleted, and drops its versions.
 //     FollowProject gives the versions of a storing repository the project
 //     the repository has now.
+//   - Service.Visible, FilesByPath and BuiltFrom (read.go): a version the
+//     caller may read, its files by path and the build runs its own
+//     statement names, which the module publishes as releases/api's
+//     VersionReader for the OneModel gateway.
 //
 // # Invariants
 //
@@ -185,7 +189,9 @@
 // TestUnitBundleV2DeleteTakesEvidence). PRO-04 (#2848): the
 // release_bundle_v2 events, staged with each change of status they report
 // (events_test.go: TestUnitReleaseBundleV2Events and
-// TestUnitReleaseBundleV2WorkFailureEvent).
+// TestUnitReleaseBundleV2WorkFailureEvent). GQL-01 (#2859): Visible,
+// FilesByPath and BuiltFrom (visible_test.go: TestUnitBundleV2Visible,
+// TestUnitBundleV2FilesByPath and TestUnitBundleV2BuiltFrom).
 //
 // # Testing
 //

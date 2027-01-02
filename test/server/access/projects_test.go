@@ -161,25 +161,99 @@ func TestAccProjectRoleAndMemberBodies(t *testing.T) {
 	projectRequest(t, h, "DELETE", "/demo/groups/team", "admin", "", 204)
 }
 
-func TestAccProjectDeletionRetainsDownloadableContents(t *testing.T) {
+// TestAccProjectDeletionRefusedWhileItHoldsRepositories: a project that
+// repositories belong to is not deleted, with the answer captured on JFrog
+// 7.184.0, and nothing of it changes: its settings, members and environments,
+// and the repositories' owner, environments and shares. Once they are detached
+// it is deleted, and they keep their shares and files. The build-info and
+// release bundle repositories the server keeps for the project, and a
+// repository another project shares with it, never stand in the way; a release
+// bundle repository under another key does.
+func TestAccProjectDeletionRefusedWhileItHoldsRepositories(t *testing.T) {
 	h := statusFixture(t, false)
-	projectRequest(t, h, "POST", "", "admin", `{"project_key":"retain","display_name":"Retain"}`, 201)
-	headers := jsonHeaders(basic("admin", "pw"))
-	rec := do(t, h, "PUT", "/artifactory/api/repositories/retain-local", headers,
-		`{"rclass":"local","packageType":"generic","projectKey":"retain"}`)
-	wantStatus(t, rec, 200)
-	const contents = "retained project content"
-	rec = do(t, h, "PUT", "/artifactory/retain-local/kept.txt", basic("admin", "pw"), contents)
-	wantStatus(t, rec, 201)
-	projectRequest(t, h, "DELETE", "/retain", "admin", "", 204)
-	rec = do(t, h, "GET", "/artifactory/retain-local/kept.txt", basic("admin", "pw"), "")
-	wantStatus(t, rec, 200)
-	if rec.Body.String() != contents {
-		t.Fatalf("project deletion changed repository bytes: %q", rec.Body.String())
+	admin := basic("admin", "pw")
+	body := func(path string) string {
+		t.Helper()
+		rec := do(t, h, "GET", path, admin, "")
+		wantStatus(t, rec, 200)
+		return rec.Body.String()
 	}
-	rec = do(t, h, "GET", "/artifactory/api/repositories/retain-local", basic("admin", "pw"), "")
-	wantStatus(t, rec, 200)
-	if key, _ := decodeObject(t, rec.Body.String())["projectKey"].(string); key != "" {
-		t.Fatalf("retained repository is still assigned: %s", rec.Body)
+	repository := func(key, class, packageType string) {
+		t.Helper()
+		wantStatus(t, do(t, h, "PUT", "/artifactory/api/repositories/"+key, jsonHeaders(admin),
+			`{"rclass":"`+class+`","packageType":"`+packageType+`","projectKey":"held","environments":["held-qa","PROD"]}`), 200)
+	}
+	for _, key := range []string{"held", "other", "builds"} {
+		projectRequest(t, h, "POST", "", "admin", `{"project_key":"`+key+`","display_name":"`+key+`"}`, 201)
+	}
+	projectRequest(t, h, "PUT", "/held/users/user", "admin", `{"roles":["Viewer"]}`, 200)
+	projectRequest(t, h, "POST", "/held/environments", "admin", `{"name":"held-qa"}`, 201)
+	repository("held-local", "local", "generic")
+	// Under the key the server gives the project's own.
+	repository("held-release-bundles-v2", "local", "releasebundles")
+	projectRequest(t, h, "PUT", "/_/share/repositories/held-local/other?readOnly=true", "admin", "", 204)
+	const contents = "retained project content"
+	const file = "/artifactory/held-local/kept.txt"
+	wantStatus(t, do(t, h, "PUT", file, admin, contents), 201)
+
+	state := []string{
+		"/access/api/v1/projects/held", "/access/api/v1/projects/held/users", "/access/api/v1/projects/held/environments",
+		"/access/api/v1/projects/_/repositories/held-local", "/artifactory/api/repositories/held-local",
+		"/artifactory/api/repositories/held-build-info", "/artifactory/api/repositories/held-release-bundles-v2",
+	}
+	refused := func(keys string) {
+		t.Helper()
+		before := make([]string, len(state))
+		for i, path := range state {
+			before[i] = body(path)
+		}
+		rec := projectRequest(t, h, "DELETE", "/held", "admin", "", 400)
+		want := `{"errors":[{"code":"BAD_REQUEST","message":"Project containing resources can't be removed: [` + keys + `]"}]}`
+		if got := strings.TrimSpace(rec.Body.String()); got != want {
+			t.Errorf("refusal: %s, want %s", got, want)
+		}
+		for i, path := range state {
+			if after := body(path); after != before[i] {
+				t.Errorf("the refused deletion changed %s:\n%s\n%s", path, before[i], after)
+			}
+		}
+	}
+	refused("repo/held-local")
+	// Whatever their class and package type, in alphabetical order.
+	repository("held-signed", "local", "releasebundles")
+	repository("held-federated", "federated", "generic")
+	repository("held-a-virtual", "virtual", "generic")
+	refused("repo/held-a-virtual, repo/held-federated, repo/held-local, repo/held-signed")
+	for _, key := range []string{"held-a-virtual", "held-federated", "held-signed"} {
+		projectRequest(t, h, "DELETE", "/_/attach/repositories/"+key, "admin", "", 204)
+	}
+	refused("repo/held-local")
+
+	projectRequest(t, h, "DELETE", "/_/attach/repositories/held-local", "admin", "", 204)
+	projectRequest(t, h, "DELETE", "/held", "admin", "", 204)
+	projectRequest(t, h, "GET", "/held", "admin", "", 404)
+	if got := body(file); got != contents {
+		t.Fatalf("project deletion changed repository bytes: %q", got)
+	}
+	if key, _ := decodeObject(t, body("/artifactory/api/repositories/held-local"))["projectKey"].(string); key != "" {
+		t.Fatalf("retained repository is still assigned to %q", key)
+	}
+	shares, _ := decodeObject(t, body("/access/api/v1/projects/_/repositories/held-local"))["shared_with_projects"].([]any)
+	if len(shares) != 1 || shares[0] != "other" {
+		t.Fatalf("the repository's shares after the deletion: %v", shares)
+	}
+
+	// Repositories shared with other do not belong to it.
+	projectRequest(t, h, "DELETE", "/other", "admin", "", 204)
+	// builds holds a build, which stays in the repository it was published to.
+	wantStatus(t, do(t, h, "PUT", "/artifactory/api/build?project=builds", jsonHeaders(admin),
+		`{"name":"demo","number":"1","started":"2026-11-20T00:00:00.000+0000","modules":[]}`), 204)
+	const listing = "/artifactory/api/storage/builds-build-info?list&deep=1"
+	if got := body(listing); !strings.Contains(got, "/demo/1-") {
+		t.Fatalf("the build is not in the project's repository: %s", got)
+	}
+	projectRequest(t, h, "DELETE", "/builds", "admin", "", 204)
+	if got := body(listing); !strings.Contains(got, "/demo/1-") {
+		t.Fatalf("the project's deletion lost the build: %s", got)
 	}
 }

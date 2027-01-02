@@ -298,7 +298,7 @@ paths:
       x-pagination: complete
       x-pagination-next: none
     post:
-      description: Creates a global stage, or with `project_key` in the body a stage of that project. A stage is also an environment, and the two share the limits of 10 global and 10 project environments. Requires a platform administrator, or with `project_key` an administrator of that project.
+      description: Creates a global stage, or with `project_key` in the body a stage of that project. A stage is also an environment, and the two share the limits of 30 global environments by default and 30 in each project. Requires a platform administrator, or with `project_key` an administrator of that project.
       operationId: createLifecycleStage
       requestBody:
         content:

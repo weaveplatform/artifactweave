@@ -1712,12 +1712,16 @@ func apiReviewPersistence(path string) (string, string, []string) {
 		return "evidence-graphql", "connections of at most 100 edges, the default, continued after an edge's cursor: keyset pages of the " +
 			"store filtered by the caller's Read on the subject and by its current content; one read of a page's signed documents and one " +
 			"lookup for each of its key aliases; a subject's own connection searches once for each record and cannot be nested; totalCount " +
-			"reads every matching record", []string{
+			"reads every matching record; a release bundle version's files are pages of the store in path order, with the evidence of a page " +
+			"in one read and, to filter by evidence, one read for each 100 files", []string{
 			"internal/gateway/onemodel/gateway.go",
 			"internal/gateway/onemodel/evidence.go",
+			"internal/gateway/onemodel/release_bundle.go",
+			"internal/releases/core/bundlev2/read.go",
 			"internal/evidence/core/reader/reader.go",
 			"internal/evidence/adapters/sql/records.go",
 			"test/server/evidence/onemodel_test.go",
+			"test/server/releases/onemodel_test.go",
 		}
 	}
 	if path == "/evidence/api/v1/evidence/prepare" {

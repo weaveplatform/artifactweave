@@ -43,7 +43,7 @@ swift package-registry --package-path consumer --config-path "$AW_SWIFT_WORK/con
 
 Classes: **local, virtual, federated**. Native publication is proven on local and one-node federated repositories, and through a virtual repository, which stores the release in its default deployment repository and answers 405 without one. No publication command is offered for remote repositories.
 
-Replace package identity/version with your producer. zip must be installed; SwiftPM builds the source archive itself.
+Replace package identity/version with your producer. zip must be installed; SwiftPM builds the source archive itself. To let consumers that name a Git URL find the package, add --metadata-path with a JSON file such as {"repositoryURLs":["https://git.example/acme/widget.git"]}.
 
 ```sh
 swift package-registry --package-path producer --netrc --netrc-file "$AW_SWIFT_WORK/client.netrc" --config-path "$AW_SWIFT_WORK/config" --security-path "$AW_SWIFT_WORK/security" publish acme.Widget 1.0.0 --url "$AW_URL/artifactory/api/swift/$AW_REPO"
@@ -53,7 +53,7 @@ swift package-registry --package-path producer --netrc --netrc-file "$AW_SWIFT_W
 
 Classes: **local, remote, virtual, federated**. Local, remote, virtual and one-node federated resolution use the same native registry URL. Virtual members and upstream origin policy remain administrator configuration.
 
-Start without a previous consumer .build or Package.resolved when proving a cold fetch. Keep signature and checksum validation enabled.
+Start without a previous consumer .build or Package.resolved when proving a cold fetch. Keep signature and checksum validation enabled. Add --replace-scm-with-registry to resolve Git URL dependencies from the registry; a URL must equal one the release was published with.
 
 ```sh
 swift package --package-path consumer --netrc --netrc-file "$AW_SWIFT_WORK/client.netrc" --config-path "$AW_SWIFT_WORK/config" --security-path "$AW_SWIFT_WORK/security" --cache-path "$AW_SWIFT_WORK/cache" resolve

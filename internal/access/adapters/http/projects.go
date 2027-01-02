@@ -101,8 +101,9 @@ func (s AccessService) UpdateProject(ctx context.Context, req accessgen.UpdatePr
 	return accessgen.UpdateProject200JSONResponse(out), nil
 }
 
-// DeleteProject removes project administration and unassigns its repositories,
-// retaining repository keys and contents.
+// DeleteProject removes project administration, and refuses a project that
+// repositories belong to. Its build-info and release bundle repositories stay,
+// without a project.
 func (s AccessService) DeleteProject(ctx context.Context, req accessgen.DeleteProjectRequestObject) (accessgen.DeleteProjectResponseObject, error) {
 	err := s.projectAccess(ctx, req.ProjectKey, projectPlatform, func(ctx context.Context, svc project.Service, _ projectCaller) error {
 		return svc.DeleteProject(ctx, req.ProjectKey)

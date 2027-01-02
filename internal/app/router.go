@@ -914,7 +914,7 @@ func routerLogger(cfg RouterConfig, name string) *slog.Logger {
 // NewRouter returns the handler for every JFrog path prefix over cfg:
 // /artifactory, /access, /event, /router, /jfconnect and /v2; /distribution,
 // /worker, /pfed and /grid, whose specified operations answer 501 until they
-// are built; /evidence and /onemodel, the evidence queries over GraphQL;
+// are built; /evidence; /onemodel, which answers GraphQL queries;
 // artifactweave's own peer API under /artifactweave/peer/v1, whose
 // operations answer 501 likewise; and the products artifactweave does not implement, which answer
 // 501 naming the product (Mission Control 404). Flat CRUD families come from
@@ -2179,8 +2179,9 @@ func evidenceAPI(cfg RouterConfig) evidencehttp.EvidenceAPI {
 	return *cfg.Evidence.HTTP()
 }
 
-// oneModel returns the GraphQL gateway over the evidence module's reads
-// and the trusted keys. Without the module it answers 501.
+// oneModel returns the GraphQL gateway over the evidence module's reads,
+// the trusted keys and the releases module's versions. Without the evidence
+// module it answers 501.
 func oneModel(cfg RouterConfig) onemodel.Gateway {
 	var reader evidenceapi.Reader
 	if cfg.Evidence != nil {
@@ -2192,7 +2193,11 @@ func oneModel(cfg RouterConfig) onemodel.Gateway {
 	if cfg.Access.TrustedKeys != nil {
 		keys = cfg.Access.TrustedKeys
 	}
-	return onemodel.New(reader, keys)
+	var versions releasesapi.VersionReader
+	if cfg.Releases != nil {
+		versions = cfg.Releases.API().Versions
+	}
+	return onemodel.New(reader, keys, versions)
 }
 
 // gridStubs keeps the generated 501 for the Grid operations later P14

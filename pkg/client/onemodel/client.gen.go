@@ -25,7 +25,7 @@ type ErrorResponse struct {
 
 // GraphQLError One error of a GraphQL response.
 type GraphQLError struct {
-	// Extensions Optional within this object. `serviceName` names the service that failed, and `code` is `INVALID_INPUT` or `ACCESS_DENIED` for a refusal. Absent for a query that is not valid.
+	// Extensions Optional within this object. `serviceName` is `jfevd`, and `code` is `DOWNSTREAM_SERVICE_ERROR` for a refusal; a failure of the server has no `code`. Absent for a query that is not valid.
 	Extensions *map[string]any `json:"extensions,omitempty"`
 
 	// Locations Optional within this object. The places in the query the error is about.
@@ -159,7 +159,7 @@ type ClientInterface interface {
 
 	// QuerySupergraphWithBody Execute a GraphQL query
 	//
-	// Executes a GraphQL query and answers 200 whether or not the query has errors, which the body then lists. The schema holds the evidence queries `getEvidenceById`, `getEvidence` and `searchEvidence`, and introspection. Requires credentials, whether or not anonymous access is enabled. A caller is shown the evidence of the subjects they may read; a record they may not read is answered as one that does not exist. There is no mutation. A query over a limit on its length, depth, selections or reads is answered with an error.
+	// Executes a GraphQL query and answers 200 whether or not the query has errors, which the body then lists. The schema holds the evidence queries `getEvidenceById`, `getEvidence` and `searchEvidence`, the release bundle query `releaseBundleVersion { getVersion }`, and introspection. Requires credentials, whether or not anonymous access is enabled. A caller is shown the evidence of the subjects they may read; a record they may not read is answered as one that does not exist. A release bundle version needs Read on it, and a caller without it gets the same error whether or not the version exists. There is no mutation. A query over a limit on its length, depth, selections or reads is answered with an error.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -168,7 +168,7 @@ type ClientInterface interface {
 
 	// QuerySupergraph Execute a GraphQL query
 	//
-	// Executes a GraphQL query and answers 200 whether or not the query has errors, which the body then lists. The schema holds the evidence queries `getEvidenceById`, `getEvidence` and `searchEvidence`, and introspection. Requires credentials, whether or not anonymous access is enabled. A caller is shown the evidence of the subjects they may read; a record they may not read is answered as one that does not exist. There is no mutation. A query over a limit on its length, depth, selections or reads is answered with an error.
+	// Executes a GraphQL query and answers 200 whether or not the query has errors, which the body then lists. The schema holds the evidence queries `getEvidenceById`, `getEvidence` and `searchEvidence`, the release bundle query `releaseBundleVersion { getVersion }`, and introspection. Requires credentials, whether or not anonymous access is enabled. A caller is shown the evidence of the subjects they may read; a record they may not read is answered as one that does not exist. A release bundle version needs Read on it, and a caller without it gets the same error whether or not the version exists. There is no mutation. A query over a limit on its length, depth, selections or reads is answered with an error.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -178,7 +178,7 @@ type ClientInterface interface {
 
 // QuerySupergraphWithBody Execute a GraphQL query
 //
-// Executes a GraphQL query and answers 200 whether or not the query has errors, which the body then lists. The schema holds the evidence queries `getEvidenceById`, `getEvidence` and `searchEvidence`, and introspection. Requires credentials, whether or not anonymous access is enabled. A caller is shown the evidence of the subjects they may read; a record they may not read is answered as one that does not exist. There is no mutation. A query over a limit on its length, depth, selections or reads is answered with an error.
+// Executes a GraphQL query and answers 200 whether or not the query has errors, which the body then lists. The schema holds the evidence queries `getEvidenceById`, `getEvidence` and `searchEvidence`, the release bundle query `releaseBundleVersion { getVersion }`, and introspection. Requires credentials, whether or not anonymous access is enabled. A caller is shown the evidence of the subjects they may read; a record they may not read is answered as one that does not exist. A release bundle version needs Read on it, and a caller without it gets the same error whether or not the version exists. There is no mutation. A query over a limit on its length, depth, selections or reads is answered with an error.
 //
 // Takes any type of body and a specified content type.
 //
@@ -197,7 +197,7 @@ func (c *Client) QuerySupergraphWithBody(ctx context.Context, contentType string
 
 // QuerySupergraph Execute a GraphQL query
 //
-// Executes a GraphQL query and answers 200 whether or not the query has errors, which the body then lists. The schema holds the evidence queries `getEvidenceById`, `getEvidence` and `searchEvidence`, and introspection. Requires credentials, whether or not anonymous access is enabled. A caller is shown the evidence of the subjects they may read; a record they may not read is answered as one that does not exist. There is no mutation. A query over a limit on its length, depth, selections or reads is answered with an error.
+// Executes a GraphQL query and answers 200 whether or not the query has errors, which the body then lists. The schema holds the evidence queries `getEvidenceById`, `getEvidence` and `searchEvidence`, the release bundle query `releaseBundleVersion { getVersion }`, and introspection. Requires credentials, whether or not anonymous access is enabled. A caller is shown the evidence of the subjects they may read; a record they may not read is answered as one that does not exist. A release bundle version needs Read on it, and a caller without it gets the same error whether or not the version exists. There is no mutation. A query over a limit on its length, depth, selections or reads is answered with an error.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -300,7 +300,7 @@ type ClientWithResponsesInterface interface {
 
 	// QuerySupergraphWithBodyWithResponse Execute a GraphQL query
 	//
-	// Executes a GraphQL query and answers 200 whether or not the query has errors, which the body then lists. The schema holds the evidence queries `getEvidenceById`, `getEvidence` and `searchEvidence`, and introspection. Requires credentials, whether or not anonymous access is enabled. A caller is shown the evidence of the subjects they may read; a record they may not read is answered as one that does not exist. There is no mutation. A query over a limit on its length, depth, selections or reads is answered with an error.
+	// Executes a GraphQL query and answers 200 whether or not the query has errors, which the body then lists. The schema holds the evidence queries `getEvidenceById`, `getEvidence` and `searchEvidence`, the release bundle query `releaseBundleVersion { getVersion }`, and introspection. Requires credentials, whether or not anonymous access is enabled. A caller is shown the evidence of the subjects they may read; a record they may not read is answered as one that does not exist. A release bundle version needs Read on it, and a caller without it gets the same error whether or not the version exists. There is no mutation. A query over a limit on its length, depth, selections or reads is answered with an error.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -309,7 +309,7 @@ type ClientWithResponsesInterface interface {
 
 	// QuerySupergraphWithResponse Execute a GraphQL query
 	//
-	// Executes a GraphQL query and answers 200 whether or not the query has errors, which the body then lists. The schema holds the evidence queries `getEvidenceById`, `getEvidence` and `searchEvidence`, and introspection. Requires credentials, whether or not anonymous access is enabled. A caller is shown the evidence of the subjects they may read; a record they may not read is answered as one that does not exist. There is no mutation. A query over a limit on its length, depth, selections or reads is answered with an error.
+	// Executes a GraphQL query and answers 200 whether or not the query has errors, which the body then lists. The schema holds the evidence queries `getEvidenceById`, `getEvidence` and `searchEvidence`, the release bundle query `releaseBundleVersion { getVersion }`, and introspection. Requires credentials, whether or not anonymous access is enabled. A caller is shown the evidence of the subjects they may read; a record they may not read is answered as one that does not exist. A release bundle version needs Read on it, and a caller without it gets the same error whether or not the version exists. There is no mutation. A query over a limit on its length, depth, selections or reads is answered with an error.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -413,7 +413,7 @@ func (r QuerySupergraphResponse) ContentType() string {
 
 // QuerySupergraphWithBodyWithResponse Execute a GraphQL query
 //
-// Executes a GraphQL query and answers 200 whether or not the query has errors, which the body then lists. The schema holds the evidence queries `getEvidenceById`, `getEvidence` and `searchEvidence`, and introspection. Requires credentials, whether or not anonymous access is enabled. A caller is shown the evidence of the subjects they may read; a record they may not read is answered as one that does not exist. There is no mutation. A query over a limit on its length, depth, selections or reads is answered with an error.
+// Executes a GraphQL query and answers 200 whether or not the query has errors, which the body then lists. The schema holds the evidence queries `getEvidenceById`, `getEvidence` and `searchEvidence`, the release bundle query `releaseBundleVersion { getVersion }`, and introspection. Requires credentials, whether or not anonymous access is enabled. A caller is shown the evidence of the subjects they may read; a record they may not read is answered as one that does not exist. A release bundle version needs Read on it, and a caller without it gets the same error whether or not the version exists. There is no mutation. A query over a limit on its length, depth, selections or reads is answered with an error.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -428,7 +428,7 @@ func (c *ClientWithResponses) QuerySupergraphWithBodyWithResponse(ctx context.Co
 
 // QuerySupergraphWithResponse Execute a GraphQL query
 //
-// Executes a GraphQL query and answers 200 whether or not the query has errors, which the body then lists. The schema holds the evidence queries `getEvidenceById`, `getEvidence` and `searchEvidence`, and introspection. Requires credentials, whether or not anonymous access is enabled. A caller is shown the evidence of the subjects they may read; a record they may not read is answered as one that does not exist. There is no mutation. A query over a limit on its length, depth, selections or reads is answered with an error.
+// Executes a GraphQL query and answers 200 whether or not the query has errors, which the body then lists. The schema holds the evidence queries `getEvidenceById`, `getEvidence` and `searchEvidence`, the release bundle query `releaseBundleVersion { getVersion }`, and introspection. Requires credentials, whether or not anonymous access is enabled. A caller is shown the evidence of the subjects they may read; a record they may not read is answered as one that does not exist. A release bundle version needs Read on it, and a caller without it gets the same error whether or not the version exists. There is no mutation. A query over a limit on its length, depth, selections or reads is answered with an error.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //

@@ -47,7 +47,7 @@ func missingWorld(t *testing.T) *inmem.Store {
 	db := inmem.New()
 	must(t, db.Projects().Create(t.Context(), model.Project{Key: "alpha", DisplayName: "Alpha", StorageQuotaBytes: -1}))
 	for key, owner := range map[string]string{
-		"alpha-local": "alpha", "gone-a": "gone", "gone-b": "gone", "gone-c": "gone", "shared": "",
+		"alpha-local": "alpha", "gone-release-bundles-v2": "gone", "gone-b": "gone", "gone-build-info": "gone", "gone-d": "gone", "shared": "",
 	} {
 		c := repo.Config{
 			Key: key, Class: repo.Local, PackageType: repo.Generic, ProjectKey: owner, Description: "kept",
@@ -56,9 +56,9 @@ func missingWorld(t *testing.T) *inmem.Store {
 			c.Environments = []string{owner + "-stage", "DEV"}
 		}
 		switch key {
-		case "gone-a":
+		case "gone-release-bundles-v2", "gone-d":
 			c.PackageType = repo.ReleaseBundles
-		case "gone-c":
+		case "gone-build-info":
 			c.PackageType = repo.BuildInfo
 		}
 		must(t, db.Repos().Create(t.Context(), *repo.Defaults(&c)))
@@ -69,15 +69,15 @@ func missingWorld(t *testing.T) *inmem.Store {
 func owners(t *testing.T, db *inmem.Store) map[string]string {
 	t.Helper()
 	out := map[string]string{}
-	for _, key := range []string{"alpha-local", "gone-a", "gone-b", "gone-c", "shared"} {
+	for _, key := range []string{"alpha-local", "gone-release-bundles-v2", "gone-b", "gone-build-info", "gone-d", "shared"} {
 		c, err := db.Repos().Get(t.Context(), key)
 		must(t, err)
 		want := []string{"DEV"}
 		switch {
 		case c.ProjectKey != "":
 			want = []string{c.ProjectKey + "-stage", "DEV"}
-		case key != "gone-b":
-			// In no project from the start, or not of an ordinary type.
+		case key != "gone-b" && key != "gone-d":
+			// In no project from the start, or kept by the server for it.
 			want = nil
 		}
 		if c.Description != "kept" || !slices.Equal(c.Environments, want) {
@@ -89,10 +89,10 @@ func owners(t *testing.T, db *inmem.Store) map[string]string {
 }
 
 // A repository of a project that does not exist loses its project, that
-// project's environments and nothing else, a build-info or release bundle
-// repository every environment, with a line in the log for each; one that
-// cannot be updated keeps both and stops no other, and a second run finds only
-// that one.
+// project's environments and nothing else, and the two the server kept for it
+// every environment, with a line in the log for each. A release bundle
+// repository under another key is an ordinary one. One that cannot be updated
+// keeps both and stops no other, and a second run finds only that one.
 func TestUnitUnassignMissingProjects(t *testing.T) {
 	db := missingWorld(t)
 	var out bytes.Buffer
@@ -106,7 +106,7 @@ func TestUnitUnassignMissingProjects(t *testing.T) {
 	check := func(b string, lines int) {
 		t.Helper()
 		got := owners(t, db)
-		if got["alpha-local"] != "alpha" || got["gone-a"] != "" || got["gone-b"] != b || got["gone-c"] != "" {
+		if got["alpha-local"] != "alpha" || got["gone-release-bundles-v2"] != "" || got["gone-b"] != b || got["gone-build-info"] != "" || got["gone-d"] != "" {
 			t.Errorf("the repositories belong to %v", got)
 		}
 		if n := strings.Count(out.String(), "\n"); n != lines {
@@ -114,7 +114,7 @@ func TestUnitUnassignMissingProjects(t *testing.T) {
 		}
 	}
 	run(missingRepositories{lifecycleRepositories: lifecycleRepositories{failUpdate: "gone-b"}})
-	check("gone", 3)
+	check("gone", 4)
 	run(missingRepositories{failGet: "gone-b"})
 	check("gone", 1)
 	run(missingRepositories{})
@@ -133,7 +133,7 @@ func TestUnitUnassignMissingProjectsReadsAgain(t *testing.T) {
 		c, err := db.Repos().Get(ctx, key)
 		must(t, err)
 		c.ProjectKey, c.Environments = "", []string{"DEV"}
-		if c.PackageType != repo.Generic {
+		if key == "gone-release-bundles-v2" || key == "gone-build-info" {
 			c.Environments = nil
 		}
 		must(t, db.Repos().Update(ctx, c))
