@@ -2,6 +2,7 @@ package onemodel
 
 import (
 	"context"
+	"fmt"
 	"sync/atomic"
 )
 
@@ -38,6 +39,13 @@ type budget struct {
 	// answered are the records the request's pages took from what was read
 	// together.
 	answered atomic.Int64
+	// loading has room for the one load of many files' evidence that may
+	// run. What a load costs is known only when it has ended, so loads that
+	// ran in parallel would each hold all their records before any of them
+	// was counted; one after the other, each sees what the earlier ones
+	// cost. It is a channel and not a sync.Mutex so that a waiter leaves
+	// when its request ends.
+	loading chan struct{}
 }
 
 type budgetKey struct{}
@@ -45,7 +53,7 @@ type budgetKey struct{}
 // withBudget gives the request behind ctx its reads. The schema is shared
 // by every request, so the count is the context's and not a resolver's.
 func withBudget(ctx context.Context) context.Context {
-	return context.WithValue(ctx, budgetKey{}, new(budget))
+	return context.WithValue(ctx, budgetKey{}, &budget{loading: make(chan struct{}, 1)})
 }
 
 // spend takes one read from the request's budget, or refuses.
@@ -56,6 +64,29 @@ func spendReads(ctx context.Context, n int64) error {
 		return overBudget()
 	}
 	return nil
+}
+
+// unspent refuses when no read is left, and takes none.
+func unspent(ctx context.Context) error {
+	if b, ok := ctx.Value(budgetKey{}).(*budget); ok && b.reads.Load() >= maxReads {
+		return overBudget()
+	}
+	return nil
+}
+
+// loadAlone waits until no other load of the request runs, and returns what
+// ends this one. The holder reads the store and waits for no resolver.
+func loadAlone(ctx context.Context) (done func(), err error) {
+	b, ok := ctx.Value(budgetKey{}).(*budget)
+	if !ok {
+		return func() {}, nil
+	}
+	select {
+	case b.loading <- struct{}{}:
+		return func() { <-b.loading }, nil
+	case <-ctx.Done():
+		return nil, fmt.Errorf("wait to read evidence: %w", ctx.Err())
+	}
 }
 
 // spendLoaded takes what a read of n records costs beyond the one read that

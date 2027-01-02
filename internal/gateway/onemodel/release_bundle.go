@@ -234,7 +234,9 @@ func (v *bundleVersion) evidenced(
 	ctx context.Context, want bool, from, limit int,
 ) (page []releasesapi.VersionArtifact, total int, err error) {
 	for at := 0; ; at += evidenceapi.MaxDocuments {
-		if err := spend(ctx); err != nil {
+		// bySubjects takes the group's read, and without one left the
+		// files are not read either.
+		if err := unspent(ctx); err != nil {
 			return nil, 0, err
 		}
 		group, files, err := v.queries.versions.Artifacts(ctx, v.view, at, evidenceapi.MaxDocuments)
@@ -261,11 +263,20 @@ func (v *bundleVersion) evidenced(
 	}
 }
 
-// bySubjects is the evidence of many files, for which the caller has spent
-// one read.
+// bySubjects is the evidence of many files. It takes the cost from the
+// request's budget, one read before the load and the rest once its records
+// are counted, and runs alone among the request's loads (budget.loading).
 func (q *evidenceQueries) bySubjects(
 	ctx context.Context, subjects []evidenceapi.SubjectRef, query evidenceapi.Query,
 ) (map[evidenceapi.SubjectRef][]evidenceapi.Evidence, error) {
+	done, err := loadAlone(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer done()
+	if err := spend(ctx); err != nil {
+		return nil, err
+	}
 	found, err := q.reader.BySubjects(ctx, subjects, query)
 	if err != nil {
 		return nil, refused(err)
@@ -274,7 +285,10 @@ func (q *evidenceQueries) bySubjects(
 	for _, records := range found {
 		n += len(records)
 	}
-	return found, spendLoaded(ctx, n)
+	if err := spendLoaded(ctx, n); err != nil {
+		return nil, err
+	}
+	return found, nil
 }
 
 // subjectsOf is what the evidence of each of files is about: the file the
@@ -409,9 +423,6 @@ func (e *artifactEvidence) of(ctx context.Context, about evidenceapi.SubjectRef,
 }
 
 func (e *artifactEvidence) read(ctx context.Context, revoked bool) (map[evidenceapi.SubjectRef][]*evidence, error) {
-	if err := spend(ctx); err != nil {
-		return nil, err
-	}
 	found, err := e.queries.bySubjects(ctx, e.subjects, evidenceapi.Query{IncludeRevoked: revoked})
 	if err != nil {
 		return nil, err

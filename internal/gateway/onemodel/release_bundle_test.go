@@ -9,7 +9,9 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	evidenceapi "github.com/weaveplatform/artifactweave/internal/evidence/api"
@@ -684,4 +686,38 @@ func TestUnitReleaseBundleRecordBudget(t *testing.T) {
 			t.Errorf("%s answered %v, want the refusal of too many reads", selection, got)
 		}
 	}
+}
+
+// largeLoad is a reader whose every batch costs more than a request has.
+type largeLoad struct {
+	*fakeReader
+	loads atomic.Int32
+}
+
+func (r *largeLoad) BySubjects(
+	_ context.Context, subjects []evidenceapi.SubjectRef, _ evidenceapi.Query,
+) (map[evidenceapi.SubjectRef][]evidenceapi.Evidence, error) {
+	if r.loads.Add(1) == 1 {
+		// Until every other resolver has ended or waits, so that one that
+		// could start a load beside this one has done so.
+		synctest.Wait()
+	}
+	return map[evidenceapi.SubjectRef][]evidenceapi.Evidence{subjects[0]: make([]evidenceapi.Evidence, 250*100)}, nil
+}
+
+// TestUnitReleaseBundleLoadsOneAtATime: resolvers that run in parallel load
+// the evidence of many files one after the other, so none starts once an
+// earlier one has used the request's reads.
+func TestUnitReleaseBundleLoadsOneAtATime(t *testing.T) {
+	query := bundleQuery(aliases(5, `artifactsConnection(where: { hasEvidence: true }) { totalCount }`))
+	synctest.Test(t, func(t *testing.T) {
+		reader := &largeLoad{fakeReader: &fakeReader{}}
+		got := ask(t, servedWith(reader, nil, manyArtifacts(1), io.Discard), query, nil)
+		if !overBudget(got) || len(members(got, "errors")) != 5 {
+			t.Errorf("answered %v, want each of the five refused", got["errors"])
+		}
+		if n := reader.loads.Load(); n != 1 {
+			t.Errorf("%d loads started, want the first alone", n)
+		}
+	})
 }
