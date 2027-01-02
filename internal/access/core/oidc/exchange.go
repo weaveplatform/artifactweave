@@ -188,6 +188,8 @@ func (s Service) issue(
 	if ts.ExpiresIn != nil {
 		expires = time.Duration(*ts.ExpiresIn) * time.Second
 	}
+	// No mapping is saved with more, but one stored before that was refused
+	// may still hold it.
 	expires = min(expires, MaxExpiry)
 	// The mapping's own project: candidates never picks another project's
 	// mapping when the request names one, and without one the token belongs

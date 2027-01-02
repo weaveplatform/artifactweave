@@ -194,7 +194,9 @@ type stored struct {
 }
 
 // MaxExpiry is the longest token a mapping issues: Access limits a mapping's
-// expiration time to 24 hours.
+// expiration time to 24 hours. A longer expires_in is refused when a mapping
+// is saved (validateExpiry), and the exchange still cuts it for the mappings that an
+// earlier release stored with one.
 const MaxExpiry = 24 * time.Hour
 
 // DefaultExpiry is the lifetime of a mapping's token when its spec sets none.
@@ -231,8 +233,8 @@ func (m *Mapping) validate() error {
 			}
 		}
 	}
-	if ts.ExpiresIn != nil && *ts.ExpiresIn < 1 {
-		return invalidf("token_spec.expires_in must be at least 1 second")
+	if err := ts.validateExpiry(); err != nil {
+		return err
 	}
 	var sc kernel.Scope
 	if str(ts.Scope) != "" {
@@ -279,6 +281,22 @@ func (m *Mapping) validate() error {
 	return nil
 }
 
+// validateExpiry checks the lifetime of the tokens, unset for DefaultExpiry.
+func (ts *TokenSpec) validateExpiry() error {
+	const limit = int64(MaxExpiry / time.Second)
+	switch {
+	case ts.ExpiresIn == nil:
+		return nil
+	case *ts.ExpiresIn < 1:
+		return invalidf("token_spec.expires_in must be at least 1 second")
+	case *ts.ExpiresIn > limit:
+		// Refused, as captured on JFrog 7.184.0. Cutting it in silence would
+		// leave an administrator believing in a lifetime no token has.
+		return invalidf("token_spec.expires_in must be at most %d seconds", limit)
+	}
+	return nil
+}
+
 func (ts *TokenSpec) validateGroupPatterns() error {
 	const maxPatterns, maxChars = 10, 2048
 	if len(ts.GroupsPatterns) == 0 {
@@ -307,10 +325,16 @@ func (ts *TokenSpec) validateGroupPatterns() error {
 }
 
 // combinable applies the page's table of the token scopes one mapping may
-// combine (research 21): admin combines with nothing, a user with a user
+// combine (research 21): admin combines with nothing, a username with a user
 // pattern and groups with a groups pattern do not combine, and every other
-// pair does. A user is the username field or an applied-permissions/user
-// scope.
+// pair does.
+//
+// An applied-permissions/user scope beside a user pattern is accepted, as
+// captured on JFrog 7.184.0: the token acts as the user that the pattern
+// yields either way, since mappedScope adds that scope to the pattern alone.
+// It adds none to project roles, so there the pair would give a token the
+// user's own permissions that the pattern alone does not. That was not
+// captured, and stays refused [I].
 func combinable(ts *TokenSpec, sc kernel.Scope) error {
 	userDynamic := str(ts.UsernamePattern) != ""
 	groupsDynamic := str(ts.GroupsPattern) != "" || len(ts.GroupsPatterns) != 0
@@ -319,9 +343,11 @@ func combinable(ts *TokenSpec, sc kernel.Scope) error {
 	case hasKind(sc, kernel.ScopeAdmin) &&
 		(len(sc.Entries) > 1 || userDynamic || groupsDynamic || resourceDynamic):
 		return invalidf("token_spec: an admin scope combines with no other scope or pattern")
-	case userDynamic && (str(ts.Username) != "" || hasKind(sc, kernel.ScopeUser)):
+	case userDynamic && str(ts.Username) != "":
+		return invalidf("token_spec: username_pattern does not combine with username")
+	case userDynamic && hasKind(sc, kernel.ScopeUser) && hasKind(sc, kernel.ScopeRoles):
 		return invalidf(
-			"token_spec: username_pattern combines with neither username nor a user scope",
+			"token_spec: username_pattern does not combine with a user scope beside project roles",
 		)
 	case len(ts.GroupsPatterns) > 0 && hasKind(sc, kernel.ScopeGroups):
 		return invalidf("token_spec: groups_patterns does not combine with a groups scope")

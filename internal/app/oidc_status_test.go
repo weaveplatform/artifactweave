@@ -137,6 +137,13 @@ func oidcStatusRows() []statusCase {
 			mapNew,
 			base + "/ci/identity_mappings",
 			"admin",
+			`{"name":"user-pattern","token_spec":{"username_pattern":"{{a}}","scope":"applied-permissions/user"}}`,
+			200,
+		},
+		{
+			mapNew,
+			base + "/ci/identity_mappings",
+			"admin",
 			`{"name":"x","token_spec":{"scope":"applied-permissions/groups:g","groups_pattern":"{{g}}"}}`,
 			400,
 		},
@@ -169,6 +176,21 @@ func oidcStatusRows() []statusCase {
 			"admin",
 			`{"name":"project-roles","token_spec":{"scope":"applied-permissions/roles:p1:Developer"}}`,
 			200,
+		},
+		// A mapping's token lives at most 24 hours (#2880).
+		{
+			mapNew,
+			base + "/ci/identity_mappings",
+			"admin",
+			`{"name":"a-day","token_spec":{"username":"u","expires_in":86400}}`,
+			200,
+		},
+		{
+			mapNew,
+			base + "/ci/identity_mappings",
+			"admin",
+			`{"name":"x","token_spec":{"username":"u","expires_in":86401}}`,
+			400,
 		},
 		// Only one project key is allowed per mapping (#493).
 		{

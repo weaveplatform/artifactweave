@@ -3,6 +3,7 @@ package oidc_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -295,6 +296,7 @@ func TestUnitMappings(t *testing.T) {
 		"bad pattern regex":       mapping("x", oidc.TokenSpec{UsernamePattern: ptr("{{sub}} | ( | $1")}, nil),
 		"bad resource pattern":    mapping("x", oidc.TokenSpec{Username: ptr("u"), ResourceScopePattern: ptr("plain")}, nil),
 		"expires_in 0":            mapping("x", oidc.TokenSpec{Username: ptr("u"), ExpiresIn: ptr(int64(0))}, nil),
+		"expires_in 86401":        mapping("x", oidc.TokenSpec{Username: ptr("u"), ExpiresIn: ptr(int64(86401))}, nil),
 		"no scope, no user":       mapping("x", oidc.TokenSpec{}, nil),
 		"bad scope":               mapping("x", oidc.TokenSpec{Scope: ptr("nonsense")}, nil),
 		"user scope, no user":     mapping("x", oidc.TokenSpec{Scope: ptr("applied-permissions/user")}, nil),
@@ -302,6 +304,19 @@ func TestUnitMappings(t *testing.T) {
 		if _, err := s.CreateMapping(ctx, "ci", m); !errors.Is(err, oidc.ErrInvalid) {
 			t.Errorf("%s: %v", name, err)
 		}
+	}
+	// 24 hours is the longest lifetime, on a create and on an update, and a
+	// refused update leaves the mapping as it was.
+	day := mapping("day", oidc.TokenSpec{Username: ptr("u"), ExpiresIn: ptr(int64(86400))}, nil)
+	if got, err := s.CreateMapping(ctx, "ci", day); err != nil || *got.TokenSpec.ExpiresIn != 86400 {
+		t.Fatalf("a day: %+v, %v", got, err)
+	}
+	longer := mapping("day", oidc.TokenSpec{Username: ptr("u"), ExpiresIn: ptr(int64(86401))}, nil)
+	if _, err := s.UpdateMapping(ctx, "ci", "day", longer); !errors.Is(err, oidc.ErrInvalid) {
+		t.Errorf("an update to more than a day: %v", err)
+	}
+	if m, err := s.Mapping(ctx, "ci", "day"); err != nil || *m.TokenSpec.ExpiresIn != 86400 {
+		t.Errorf("after the refused update: %+v, %v", m, err)
 	}
 	// An update keeps the mapping's project, which its scope implies; a
 	// scope that implies another project, or none, is refused (#476).
@@ -372,8 +387,10 @@ func TestUnitMappings(t *testing.T) {
 }
 
 // TestUnitCombinations applies the page's table of the scopes one mapping may
-// combine (IDZ-60): admin with nothing, neither a user with a user pattern
-// nor groups with a groups pattern, and every other pair.
+// combine (IDZ-60): admin with nothing, neither a username with a user
+// pattern nor groups with a groups pattern, and every other pair. A user
+// scope combines with a user pattern, as captured on JFrog 7.184.0, but not
+// beside project roles.
 func TestUnitCombinations(t *testing.T) {
 	ctx := context.Background()
 	w := newWorld(t)
@@ -414,7 +431,23 @@ func TestUnitCombinations(t *testing.T) {
 			oidc.TokenSpec{Username: ptr("u"), UsernamePattern: ptr("{{a}}")}, false,
 		},
 		"user scope and user pattern": {
-			oidc.TokenSpec{Scope: ptr(user), UsernamePattern: ptr("{{a}}")}, false,
+			oidc.TokenSpec{Scope: ptr(user), UsernamePattern: ptr("{{a}}")}, true,
+		},
+		"user scope, groups and user pattern": {
+			oidc.TokenSpec{Scope: ptr(user + " " + groups), UsernamePattern: ptr("{{a}}")}, true,
+		},
+		"user scope, project roles and user pattern": {
+			oidc.TokenSpec{
+				Scope: ptr(user + " applied-permissions/roles:p1:Viewer"), UsernamePattern: ptr("{{a}}"),
+			},
+			false,
+		},
+		"username, user scope and user pattern": {
+			oidc.TokenSpec{Username: ptr("u"), Scope: ptr(user), UsernamePattern: ptr("{{a}}")}, false,
+		},
+		"user scope without a name": {oidc.TokenSpec{Scope: ptr(user)}, false},
+		"user scope and groups pattern without a name": {
+			oidc.TokenSpec{Scope: ptr(user), GroupsPattern: ptr("{{g}}")}, false,
 		},
 		"groups and groups pattern": {
 			oidc.TokenSpec{Scope: ptr(groups), GroupsPattern: ptr("{{g}}")}, false,
@@ -447,6 +480,57 @@ func TestUnitCombinations(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
+	}
+}
+
+// TestUnitUserScopeBesideAUserPattern: a user scope beside username_pattern
+// gives the token that the pattern alone gives, for the user the claim names
+// and for nobody else, whatever the rest of the mapping is.
+func TestUnitUserScopeBesideAUserPattern(t *testing.T) {
+	ctx := context.Background()
+	w := newWorld(t)
+	raw := w.mint(t, map[string]any{"actor": "dev", "team": "ops"})
+	const user = "applied-permissions/user"
+	for name, rest := range map[string]oidc.TokenSpec{
+		"alone":          {},
+		"groups pattern": {GroupsPattern: ptr("{{team}}")},
+		"resource":       {ResourceScopePattern: ptr("{{team}}")},
+	} {
+		issue := func(mappingName string, scope *string) oidc.Exchanged {
+			t.Helper()
+			spec := rest
+			spec.UsernamePattern, spec.Scope = ptr("{{actor}}"), scope
+			if _, err := w.svc.CreateMapping(ctx, "ci", mapping("m", spec, nil)); err != nil {
+				t.Fatalf("%s, %s: %v", name, mappingName, err)
+			}
+			got, err := w.exchange(raw)
+			if err != nil {
+				t.Fatalf("%s, %s: %v", name, mappingName, err)
+			}
+			if err := w.svc.DeleteMapping(ctx, "ci", "m"); err != nil {
+				t.Fatal(err)
+			}
+			return got
+		}
+		entries := func(e oidc.Exchanged) []string {
+			out := strings.Fields(e.Record.Scope.String())
+			slices.Sort(out)
+			return out
+		}
+		alone, pair := issue("pattern alone", nil), issue("with the user scope", ptr(user))
+		if pair.Username != "dev" || pair.Username != alone.Username || pair.Record.Subject != alone.Record.Subject ||
+			pair.Record.Identity != kernel.IdentityTransient || pair.Record.Identity != alone.Record.Identity ||
+			pair.ExpiresIn != alone.ExpiresIn || !slices.Equal(entries(pair), entries(alone)) {
+			t.Errorf("%s: with the user scope %+v, the pattern alone %+v", name, pair, alone)
+		}
+	}
+	// A token without the claim names nobody, and gets no token.
+	if _, err := w.svc.CreateMapping(ctx, "ci", mapping("m",
+		oidc.TokenSpec{UsernamePattern: ptr("{{actor}}"), Scope: ptr(user)}, nil)); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := w.exchange(w.mint(t, nil)); err == nil {
+		t.Errorf("a token without the claim was exchanged: %+v", got)
 	}
 }
 
@@ -758,18 +842,18 @@ func TestUnitClaimMatching(t *testing.T) {
 func TestUnitExchangeTokens(t *testing.T) {
 	w := newWorld(t)
 	ctx := context.Background()
-	long := mapping(
-		"long",
-		oidc.TokenSpec{
-			Username:  ptr("u"),
-			ExpiresIn: ptr(int64(7 * 24 * 3600)),
-			Audience:  ptr("jfrt@*"),
-		},
-		nil,
-	)
+	// A mapping of seven days, as a release that accepted one stored it: it
+	// still gives tokens, of 24 hours.
+	if err := w.db.Configs().Put(ctx, configdoc.ConfigDocument{
+		Kind: configdoc.ConfigOIDCMapping, Key: "ci/long", Enabled: true,
+		Document: []byte(`{"mapping":{"name":"long","token_spec":` +
+			`{"username":"u","expires_in":604800,"audience":"jfrt@*"}},"created":1}`),
+	}); err != nil {
+		t.Fatal(err)
+	}
 	short := mapping("default", oidc.TokenSpec{Username: ptr("u")}, nil)
 	groups := mapping("groups", oidc.TokenSpec{Scope: ptr("applied-permissions/groups:ci")}, nil)
-	for _, m := range []oidc.Mapping{long, short, groups} {
+	for _, m := range []oidc.Mapping{short, groups} {
 		if _, err := w.svc.CreateMapping(ctx, "ci", m); err != nil {
 			t.Fatal(err)
 		}

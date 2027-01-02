@@ -89,7 +89,8 @@ From <https://docs.jfrog.com/administration/docs/openid-connect-integration>:
   ones; lower numbers first; equal priorities go to the mapping created first. "When no
   `project_key` is supplied, all identity mappings compete equally based on priority and
   creation time", a project's mappings included ("Identity Mappings").
-- **[D]** The expiration time is "Limited to 24 hours, or 1440 minutes".
+- **[D]** The expiration time is "Limited to 24 hours, or 1440 minutes". JFrog 7.184.0 accepts
+  `token_spec.expires_in` 86400 and answers 400 to 86401, and to 0 and below, as captured.
 - **[D]** A mapping's token may carry several scopes, user and group scopes together,
   from 7.104.5 (SaaS 7.104.2) ([7.104.5 self-managed release notes](https://docs.jfrog.com/releases/docs/artifactory-self-managed-releases#artifactory-71045-self-managed)).
 - **[D]** From 7.161.15 (SaaS 7.161.5) administrators can stop project admins seeing
@@ -228,7 +229,10 @@ Dynamic mappings, from the examples of section 3 (implemented for
 - **[I]** Of the parts that are not operators, one is an expression when another follows it
   and the one before it is not an expression; the others are replacements. That reading fits
   every example on the page.
-- **[I]** The table's "User" is the `username` field or an `applied-permissions/user` scope.
+- The table's "User" is the `username` field. JFrog 7.184.0 accepts `username_pattern` with an
+  `applied-permissions/user` scope, as captured, and refuses it with `username`, and a user scope
+  without any name. **[I]** artifactweave still refuses the pattern with a user scope that stands
+  beside project roles, which was not captured.
 - The Resource Scope pattern is `token_spec.resource_scope_pattern`: of five candidate names sent
   to 7.184.0 it is the only one that reads back, and the others, `resource_pattern` among them, are
   dropped without an error. artifactweave answers 400 to `resource_pattern`, the name it used before,
@@ -287,9 +291,8 @@ token's user and groups and never grants on its own, where 7.x grants it without
 [#216](https://github.com/weaveplatform/artifactweave/issues/216):
 - `*` and `**` in claims (section 4);
 - the dynamic mapping details of section 4: the template as a regular expression, the
-  operators, `$1_$2`, which parts are expressions, the table's "User" and
+  operators, `$1_$2`, which parts are expressions and
   another project's mappings;
-- whether a `token_spec.expires_in` over 24 hours is refused or capped;
 - the status for a scope that names project roles in two projects (section 4);
 - the synthetic subject's form, for a project roles mapping without a `username` as for a
   groups-only one (section 4);

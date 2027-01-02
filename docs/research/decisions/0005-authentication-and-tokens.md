@@ -289,9 +289,12 @@ stored in their wire form so the jfrog/platform provider reads back what it wrot
   `**` wildcards, a list matches when any element does, an object matches its nested
   claims, and a dotted name reaches into nested objects.
 - **Combinations** (the page's table under "Identity Mappings"). An admin scope combines
-  with nothing. `username_pattern` combines with neither `username` nor an
-  `applied-permissions/user` scope, and `groups_pattern` does not combine with a groups
-  scope. Every other pair is accepted, so a user or a user pattern may come with a groups
+  with nothing. `username_pattern` does not combine with `username`, and `groups_pattern` does
+  not combine with a groups scope. `username_pattern` beside an `applied-permissions/user` scope
+  is accepted, as captured on JFrog 7.184.0
+  ([#2880](https://github.com/weaveplatform/artifactweave/issues/2880)), and gives the token the
+  pattern gives alone. Beside project roles, where the pattern alone gives no user scope, the
+  three stay refused **[I]**. Every other pair is accepted, so a user or a user pattern may come with a groups
   pattern. `resource_scope_pattern` also refuses artifact entries in the mapping's own scope,
   because a token's artifact entries allow their union and a claim's entry would widen
   them. A mapping without `username` or `username_pattern` needs a groups scope, a project
@@ -348,7 +351,9 @@ stored in their wire form so the jfrog/platform provider reads back what it wrot
   The field has the name 7.184.0 reads back. `resource_pattern`, its name here before,
   answers 400, and a stored mapping that holds only that name keeps its limit.
 - **The token.** Its lifetime is `token_spec.expires_in`, one hour when unset, at most
-  24 hours. Its scope is the mapping's `scope`, then the groups and artifact entries its
+  24 hours. More than 86400 seconds is refused with 400 when a mapping is created or updated, as
+  captured on JFrog 7.184.0 ([#2880](https://github.com/weaveplatform/artifactweave/issues/2880)).
+  A mapping stored with more before keeps giving tokens of 24 hours. Its scope is the mapping's `scope`, then the groups and artifact entries its
   patterns yield, then `applied-permissions/user` whenever the mapping names a user. So a
   token with groups and a user also acts through the auto-join groups ("Transient Users
   in OIDC Token Exchange"). A project roles scope takes no user scope (JA-19609), and an
