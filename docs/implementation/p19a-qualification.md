@@ -170,12 +170,12 @@ too. A guard in `internal/layout` keeps permission questions built from the conf
 - **Only reading is taken away.** Deleting the cached files and editing or repairing the remote keep working, and
   so do cleanup, garbage collection and federation. Sharing again makes the files readable again.
 - **Offline and stale settings** never give a file back.
-- **The reading project deleted or the remote detached.** The remote is kept without a project, as every repository
-  of a deleted project is, and its files are refused. Attached to a project again, it reads through a share that
-  project has.
-- **The owning project deleted.** The shared repository keeps its shares, as a detached one does, but connects no
-  remote while it has no project. Attached to a project again, it connects them once more. To end a share, unshare the
-  repository.
+- **The remote detached from the reading project,** which the project's deletion asks for first. The remote is kept
+  without a project, and its files are refused, before and after the project is deleted. Attached to a project again,
+  it reads through a share that project has.
+- **The shared repository detached from the owning project,** as before that project's deletion. It keeps its shares
+  but connects no remote while it has no project. Attached to a project again, it connects them once more. To end a
+  share, unshare the repository.
 - **Cost.** Nothing for a repository that never was a project-scoped remote. For one that is, each link of its chain
   costs five reads by key (the share, the shared repository, its incarnation and both projects'), and the remote one
   more for its cache's origin, once per request and never per item. A remote that was project-scoped and now has a URL

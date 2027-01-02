@@ -260,10 +260,12 @@ func (ap Applier) remove(ctx context.Context, ref port.IdentityRef) error {
 			err = ap.Store.Projects().Delete(ctx, ref.Key)
 			break
 		}
-		// As an administrator's delete here: the repositories stay and leave
-		// the project. One that kept the key would belong to the next
-		// project that is given it, whose roles would then reach it.
-		err = project.Service{Store: ap.Store, Repositories: ap.Repositories}.DeleteProject(ctx, ref.Key)
+		// The repositories here stay and leave the project. One that kept the
+		// key would belong to the next project that is given it, whose roles
+		// would then reach it. An administrator's delete is refused while a
+		// project holds repositories; the source's is not, since it has
+		// already happened there and a refusal would stop the synchronisation.
+		err = project.Service{Store: ap.Store, Repositories: ap.Repositories}.RemoveProject(ctx, ref.Key)
 	case api.IdentityEnvironments:
 		role, name, _ := api.ParseEnvironmentsKey(ref.Key)
 		if role {

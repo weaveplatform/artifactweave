@@ -2,6 +2,7 @@ package project
 
 import (
 	"fmt"
+	"strings"
 )
 
 // ErrInUse reports an environment that a repository or a role still names.
@@ -64,3 +65,19 @@ func (e *InLifecycleError) Error() string {
 
 // Unwrap makes the refusal an ErrInUse.
 func (e *InLifecycleError) Unwrap() error { return ErrInUse }
+
+// HoldsRepositoriesError refuses to delete a project that repositories belong
+// to.
+type HoldsRepositoriesError struct {
+	// Repositories are their keys, in the order the answer names them.
+	Repositories []string
+}
+
+// Error is the Access API's answer, in the words captured on JFrog 7.184.0.
+// What holds the project is called a resource there: "repo/" and the key.
+func (e *HoldsRepositoriesError) Error() string {
+	return "Project containing resources can't be removed: [repo/" + strings.Join(e.Repositories, ", repo/") + "]"
+}
+
+// Unwrap makes the refusal an ErrInvalid.
+func (e *HoldsRepositoriesError) Unwrap() error { return ErrInvalid }

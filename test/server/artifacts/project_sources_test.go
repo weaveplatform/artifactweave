@@ -118,6 +118,15 @@ func (w *projectSourceWorld) unshare(key string) {
 	w.want("DELETE", "/access/api/v1/projects/_/share/repositories/"+key+"/beta", "admin", "", 204)
 }
 
+// detach takes each of repos out of its project, as a project's deletion asks
+// for first.
+func (w *projectSourceWorld) detach(repos ...string) {
+	w.t.Helper()
+	for _, key := range repos {
+		w.want("DELETE", "/access/api/v1/projects/_/attach/repositories/"+key, "admin", "", 204)
+	}
+}
+
 const scopedGeneric = `{"rclass":"remote","packageType":"generic","projectKey":"beta","projectScopedReadUpstream":true,` +
 	`"upstreamRepoKey":"alpha-generic","url":"https://example.invalid/","username":"u","password":"p"}`
 
@@ -329,6 +338,8 @@ func testProjectScopedRemoteRevoked(t *testing.T, backend string) {
 		t.Fatalf("read after the share is made again: %q", body)
 	}
 
+	w.detach("alpha-generic")
+	refused("after the shared repository is detached")
 	w.want("DELETE", "/access/api/v1/projects/alpha", "admin", "", 204)
 	refused("after the project's deletion")
 	// The deleted project leaves its build-info repository behind, whose

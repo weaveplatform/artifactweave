@@ -18,7 +18,7 @@ func TestUnitEnvironmentErrorTexts(t *testing.T) {
 		{&roles.InUseError{Environment: "QA", Repository: "r"}, `environment "QA" is assigned to repository r: in use`, roles.ErrInUse},
 		{&roles.InUseError{Environment: "QA", Role: "ci"}, `environment "QA" is assigned to role ci: in use`, roles.ErrInUse},
 		{&roles.InLifecycleError{Environment: "QA"}, `environment "QA" is used in a lifecycle: in use`, roles.ErrInUse},
-		{&roles.LimitError{Scope: "global", Limit: 10}, "at most 10 global environments may exist: invalid", roles.ErrInvalid},
+		{&roles.LimitError{Scope: "global", Limit: 30}, "at most 30 global environments may exist: invalid", roles.ErrInvalid},
 	} {
 		if c.err.Error() != c.text || !errors.Is(c.err, c.target) {
 			t.Errorf("%T = %q, want %q wrapping %v", c.err, c.err, c.text, c.target)

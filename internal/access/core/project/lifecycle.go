@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/weaveplatform/artifactweave/internal/access/core/model"
@@ -91,7 +92,7 @@ func (s Service) CreateProject(ctx context.Context, p model.Project) error {
 			return fmt.Errorf("project: create %q: %w", p.Key, err)
 		}
 		builds := repo.Config{
-			Key: p.Key + "-build-info", Class: repo.Local, PackageType: repo.BuildInfo,
+			Key: buildInfoRepository(p.Key), Class: repo.Local, PackageType: repo.BuildInfo,
 			ProjectKey: p.Key, Environments: []string{"DEV"},
 			Description: "Build Info repository", RepoLayoutRef: repo.LayoutSimple,
 		}
@@ -129,12 +130,42 @@ func (s Service) UpdateProject(ctx context.Context, key string, p model.Project)
 	})
 }
 
-// DeleteProject removes administration state while retaining owned repositories
-// and their content. Configuration unassignment and access cleanup share the
-// project guard and the same transaction, so a failure leaves ownership intact.
-// The repositories keep their global environments, as detached ones do, except
-// the build-info and release bundle ones (leaveProject).
+// DeleteProject deletes the project for an administrator, and refuses with a
+// HoldsRepositoriesError while a repository belongs to it, before anything is
+// written: a project deleted by mistake would leave each one without an owner.
+// The two repositories the server keeps for the project (storesForProject) do
+// not count, and leave it as RemoveProject describes. The ownership it reads,
+// the refusal and the deletion share the project guard, which an attach takes
+// too, so no repository joins the project in between.
 func (s Service) DeleteProject(ctx context.Context, key string) error {
+	return s.deleteProject(ctx, key, func(owned []repo.Config) error {
+		var held []string
+		for _, c := range owned {
+			if !storesForProject(c) {
+				held = append(held, c.Key)
+			}
+		}
+		if len(held) == 0 {
+			return nil
+		}
+		slices.Sort(held)
+		return &HoldsRepositoriesError{Repositories: held}
+	})
+}
+
+// RemoveProject deletes the project because the instance it is synchronised
+// from has none any more, whatever it holds here. The repositories stay with
+// their content and leave the project (leaveProject). They are this instance's
+// own, which the source knows nothing of, so a refusal would hold the change
+// for good.
+func (s Service) RemoveProject(ctx context.Context, key string) error {
+	return s.deleteProject(ctx, key, func([]repo.Config) error { return nil })
+}
+
+// deleteProject removes the project's administration state and releases the
+// repositories it owns, once check admits them. All of it shares the project
+// guard and the same transaction, so a failure leaves ownership intact.
+func (s Service) deleteProject(ctx context.Context, key string, check func(owned []repo.Config) error) error {
 	if s.Repositories == nil {
 		return fmt.Errorf("project: repository binding is unavailable: %w", kernel.ErrStore)
 	}
@@ -146,10 +177,16 @@ func (s Service) DeleteProject(ctx context.Context, key string) error {
 		if err != nil {
 			return fmt.Errorf("project: list repositories for deletion: %w", err)
 		}
+		var owned []repo.Config
 		for _, c := range all {
-			if c.ProjectKey != key {
-				continue
+			if c.ProjectKey == key {
+				owned = append(owned, c)
 			}
+		}
+		if err := check(owned); err != nil {
+			return err
+		}
+		for _, c := range owned {
 			if err := s.leaveProject(ctx, c); err != nil {
 				return err
 			}
