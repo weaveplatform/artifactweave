@@ -121,7 +121,9 @@ type AuthnOptions struct {
 //     client's refused password (refusedNuGetPassword) answer 403 instead,
 //     and so do a locked account, an expired password and a suspended
 //     login, each with the challenge (entryPoint). Basic credentials that
-//     do verify answer 401 on the Access API (accessBasic). An expired
+//     do verify answer 401 on the Access API (accessBasic). Basic
+//     credentials of the anonymous name are no credentials (declinedBasic)
+//     but there, where they answer 401 too (accessAnonymous). An expired
 //     password may still change itself (legacyPasswordChange), and a
 //     registry token is good for the registry alone (decision 0005).
 //  4. The exception is an expired Bearer access token on refreshRoute
@@ -316,10 +318,10 @@ func accessBasic(ctx context.Context, a *authn.Authenticator, user, secret strin
 // name. 7.161.26's open source chain reads Basic only as "Basic " followed
 // by a value neither blank nor "Og==" (accessapi.IgnoredAuthorization),
 // Bearer only as the props filter and RequestUtils read it
-// (accessapi.BearerToken), and no other scheme. Its Basic filter also
-// declines the anonymous user name while anonymous access is off
-// (ArtifactoryBasicAuthenticationFilter.acceptFilter). Cargo's and
-// RubyGems' bare tokens are read on their own paths.
+// (accessapi.BearerToken), and no other scheme. Basic credentials of the
+// anonymous user name are declined too (declinedBasic), but for the Access
+// API's refusal of them (accessAnonymous). Cargo's and RubyGems' bare
+// tokens are read on their own paths.
 func credentials(
 	ctx context.Context,
 	o AuthnOptions,
@@ -344,14 +346,15 @@ func credentials(
 		if !ok {
 			return kernel.Principal{}, true, kernel.ErrBadCredentials
 		}
-		declined, err := declinedBasic(ctx, a, user)
-		if err != nil {
-			return kernel.Principal{}, true, err
-		}
-		if !declined && !o.takesBasic(r) {
+		declined := declinedBasic(user)
+		switch {
+		case declined && !o.takesBasic(r):
+			if err := accessAnonymous(ctx, a, password); err != nil {
+				return kernel.Principal{}, true, err
+			}
+		case !o.takesBasic(r):
 			return kernel.Principal{}, true, accessBasic(ctx, a, user, password)
-		}
-		if !declined {
+		case !declined:
 			p, err = basicCredentials(ctx, a, user, password)
 			return p, true, refusedNuGetPassword(r, password, err)
 		}
@@ -493,25 +496,43 @@ func uiRequest(r *http.Request) bool {
 		r.Header.Get("Request-Agent") == "artifactoryUI"
 }
 
-// declinedBasic reports whether 7.x's Basic filter declines Basic
-// credentials naming user, which then count as none: the anonymous user
-// name, in any case, while anonymous access is off. 7.161.26's
-// ArtifactoryBasicAuthenticationFilter.acceptFilter accepts only when
-// "securityService.isAnonAccessEnabled() || !UserInfo.isAnonymous(username)",
-// and UserInfo.isAnonymous matches the name lower-cased. The filter also
-// declines a password that fails the password policy, but only while
-// Access's security.authentication.verify-password-policy is on, which the
-// supported Access configurations page documents as off by default and
-// artifactweave has no setting for.
-func declinedBasic(ctx context.Context, a *authn.Authenticator, user string) (bool, error) {
-	if !accessapi.SameUsername(user, kernel.AnonymousUser) {
-		return false, nil
-	}
+// declinedBasic reports whether Basic credentials naming user count as none:
+// those of the anonymous user name, in any case. The request then goes on as
+// one without credentials does, whatever the password is: as anonymous, with
+// anonymous's rights alone, while anonymous access is on, which build tools
+// that must send a user name rely on, and refused while it is off. Nothing is
+// verified, so nothing is counted as a failed login and no name is suspended.
+// While anonymous access is on, this is as captured on JFrog 7.184.0. While
+// it is off, 7.161.26's ArtifactoryBasicAuthenticationFilter.acceptFilter
+// accepts only when "securityService.isAnonAccessEnabled() ||
+// !UserInfo.isAnonymous(username)", and UserInfo.isAnonymous matches the name
+// lower-cased. The filter also declines a password that fails the password
+// policy, but only while Access's security.authentication.verify-password-policy
+// is on, which the supported Access configurations page documents as off by
+// default and artifactweave has no setting for.
+func declinedBasic(user string) bool {
+	return accessapi.SameUsername(user, kernel.AnonymousUser)
+}
+
+// accessAnonymous is the Access API's refusal of Basic credentials naming the
+// anonymous user, 401 while anonymous access is on, as captured on JFrog
+// 7.184.0. Without it declinedBasic would let them through there, its public
+// ping included, where no other Basic credentials pass (accessBasic). The
+// password is not verified: the name has none, and a request must not count
+// toward a lock or a suspension here when it does not on any other route.
+// While anonymous access is off it refuses nothing, and the request goes on
+// without credentials.
+func accessAnonymous(ctx context.Context, a *authn.Authenticator, secret string) error {
 	on, err := a.AnonymousAllowed(ctx)
-	if err != nil {
-		return false, fmt.Errorf("basic authorization: %w", err)
+	switch {
+	case err != nil:
+		return fmt.Errorf("basic authorization: %w", err)
+	case !on:
+		return nil
+	case accessapi.LooksLikeToken(secret):
+		return errAccessBasicToken
 	}
-	return !on, nil
+	return kernel.ErrBadCredentials
 }
 
 // packageToken verifies the bare token a package client sends as the whole

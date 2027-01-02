@@ -1528,12 +1528,12 @@ https://docs.jfrog.com/user-management/docs/identity-tokens.
    `RequestUtils.getBearerAuthenticationValue` takes `bearer ` in any case followed by a value
    that is not blank. No filter of the open source chain reads another scheme, and the props
    filter skips a blank `X-JFrog-Art-Api` for `X-Api-Key` (`getApiKeyTokenKeyValue`). The Basic filter also declines the anonymous user name, in any case, while
-   anonymous access is off (`isAnonAccessEnabled() || !UserInfo.isAnonymous(username)`). So
+   anonymous access is off (`isAnonAccessEnabled() || !UserInfo.isAnonymous(username)`), and
+   JFrog 7.184.0 serves that name with any password as anonymous while it is on, as captured. So
    `AccessFilter.useAnonymousIfPossible` serves `Basic Og==`, a blank `Basic`, the Basic scheme
    in another case (`basic`, `BASIC`) or followed by a tab, `Bearer` with no token, another
    scheme (`Negotiate`, `Token`, `Digest`) or a bare value, a blank `X-JFrog-Art-Api` without
-   `X-Api-Key`, and,
-   while anonymous access is off, Basic credentials naming `anonymous` as a request without
+   `X-Api-Key`, and Basic credentials naming `anonymous` as a request without
    credentials: anonymous while
    anonymous access is on, 401 "Authentication is required" while it is off, and a ping
    either way (`AnonymousPingInterceptor`). JFrog settled it for `Og==` in 3.4.0: "Artifactory
@@ -1812,9 +1812,10 @@ records.
   the open source chain serves them as anonymous (item 8 of
   [Authentication](#authentication-accepted-on-every-endpoint)), on the Docker, OCI, NuGet
   and Vagrant paths too, and `X-NuGet-ApiKey` is read beside them.
-- What Access answers Basic credentials naming `anonymous` while anonymous access is on,
-  which the Basic filter reads and passes to Access. **[I]** 401 "Bad Credentials", counted
-  as a failed login: the anonymous user has no password.
+- What an `X-NuGet-ApiKey` naming `anonymous` answers while anonymous access is on. **[I]** 401
+  "Bad Credentials", counted as a failed login: the anonymous user has no password. The same
+  name in Basic credentials was captured on 7.184.0: it is served as anonymous, and answers 401
+  on the Access API ([#2880](https://github.com/weaveplatform/artifactweave/issues/2880)).
 - The legacy delete of the built-in `admin` or `anonymous` user. **[I]** 400 with
   `the built-in user "admin" cannot be deleted`, the message of Access v2's 403. Access, which refuses
   it in 7.x, is closed; the UI's `DeleteUserService` answers 403 "Action cancelled. " followed

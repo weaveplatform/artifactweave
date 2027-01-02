@@ -168,13 +168,20 @@ func TestAccAuthenticateStoreFailures(t *testing.T) {
 			t.Error("the request reached the handler")
 		}),
 	)
-	for name, headers := range map[string]map[string]string{
-		"credentials": basic("admin", "pw"),
-		"none":        nil,
+	const ping = "/artifactory/api/system/ping"
+	for name, c := range map[string]struct {
+		path    string
+		headers map[string]string
+	}{
+		"credentials": {ping, basic("admin", "pw")},
+		"none":        {ping, nil},
+		// Whether anonymous access is on decides the answer, so a setting
+		// that cannot be read must not let the request through.
+		"the anonymous name on the Access API": {"/access/api/v1/system/ping", basic("anonymous", "x")},
 	} {
 		rec := httptest.NewRecorder()
-		r := httptest.NewRequest("GET", "/artifactory/api/system/ping", nil)
-		for k, v := range headers {
+		r := httptest.NewRequest("GET", c.path, nil)
+		for k, v := range c.headers {
 			r.Header.Set(k, v)
 		}
 		h.ServeHTTP(rec, r)

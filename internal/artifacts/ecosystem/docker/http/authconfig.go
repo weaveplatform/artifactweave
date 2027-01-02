@@ -129,8 +129,8 @@ func registryURL(r *http.Request) string {
 // accessapi.BearerToken: a lower-case "basic" value, a blank "Bearer" or
 // another scheme authenticates nothing in 7.x. Nor is the password of
 // Basic credentials naming another user, such as the anonymous name the
-// authentication declines while anonymous access is off; an empty name is
-// the token's subject (authn.Authenticator.Token).
+// authentication declines; an empty name is the token's subject
+// (authn.Authenticator.Token).
 func presented(r *http.Request, name string) string {
 	if key, ok := accessapi.APIKey(r.Header); ok {
 		return key

@@ -45,10 +45,12 @@ request has no `Authorization` header (decision [0038](0038-nuget.md),
 exactly `Basic `, and Bearer is `bearer ` in any case followed by a token, or `Bearer ` exactly
 in a value of nine characters or more: `Basic Og==`, a blank `Basic`, the Basic scheme in
 another case, `Bearer` without a token, any other scheme and a blank `X-JFrog-Art-Api` beside no `X-Api-Key` carry
-no credential, as in 7.x, and neither do Basic credentials naming `anonymous` while anonymous
-access is off. They count as no `Authorization` header and no failed login
+no credential, as in 7.x, and neither do Basic credentials naming `anonymous`, whatever the
+password. They count as no `Authorization` header and no failed login, so the request is served
+as anonymous, with the rights of anonymous alone, only while anonymous access is on
 ([research 05](../05-platform-identity-and-security-apis.md#authentication-accepted-on-every-endpoint),
-item 8; [#1451](https://github.com/weaveplatform/artifactweave/issues/1451)). Basic auth can be
+item 8; [#1451](https://github.com/weaveplatform/artifactweave/issues/1451),
+[#2880](https://github.com/weaveplatform/artifactweave/issues/2880)). Basic auth can be
 disabled platform-wide through the Access configuration endpoint.
 
 **The Access API takes no Basic credentials**, on any route under `/access/`, its public ping
@@ -63,6 +65,9 @@ key header, stay good there.
 - The password is verified first. So a wrong one counts as a failed login, and it, a locked
   account, an expired password and a suspended login answer as they do on every other route
   **[I]**.
+- The name `anonymous` answers 401 there while anonymous access is on, as captured on JFrog
+  7.184.0. Its password is not verified and counts nothing. While anonymous access is off it is no
+  credential, as on every other route.
 - `token.allow_basic_auth` opens `POST /access/api/v1/tokens` alone (**Token API** below).
 - A fresh installation's first token comes from the legacy `POST /api/security/token`, which is
   Artifactory's own route and takes a password.

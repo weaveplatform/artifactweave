@@ -209,15 +209,22 @@ func TestAccMavenForceAuthenticationOnAVirtual(t *testing.T) {
 	// While anonymous access is on, the anonymous user's Basic credentials
 	// and a Bearer token that does not verify count as none, as in 7.x's
 	// filter (OssForceAuthenticationFilter.checkIfAuthenticationShouldBeIgnored,
-	// 7.161.26). On an unforced repository the authentication answers them,
-	// as before.
-	const badCredentials = `"message":"Bad Credentials"`
+	// 7.161.26). On an unforced repository the authentication answers them:
+	// it serves the first as anonymous (#2880) and refuses the second.
 	open := "/artifactory/mvn-open/org/a/1.0/a-1.0.jar"
-	for _, value := range []string{basic("anonymous", "")["Authorization"], "Bearer not-a-token"} {
-		wantForced(t, http.MethodGet, forcedJar+" as "+value,
-			w.do(http.MethodGet, forcedJar, "", "", "Authorization", value))
-		rec := w.do(http.MethodGet, open, "", "", "Authorization", value)
-		wantAnswer(t, "unforced, "+value, rec, http.StatusUnauthorized, badCredentials)
+	for _, tc := range []struct {
+		value string
+		code  int
+		body  string
+	}{
+		{basic("anonymous", "")["Authorization"], http.StatusOK, "jar"},
+		{basic("anonymous", "x")["Authorization"], http.StatusOK, "jar"},
+		{"Bearer not-a-token", http.StatusUnauthorized, `"message":"Bad Credentials"`},
+	} {
+		wantForced(t, http.MethodGet, forcedJar+" as "+tc.value,
+			w.do(http.MethodGet, forcedJar, "", "", "Authorization", tc.value))
+		rec := w.do(http.MethodGet, open, "", "", "Authorization", tc.value)
+		wantAnswer(t, "unforced, "+tc.value, rec, tc.code, tc.body)
 	}
 	// A Basic value that does not decode to a user name, as Commons Codec
 	// decodes it, counts as none too: the filter classes it as Basic and

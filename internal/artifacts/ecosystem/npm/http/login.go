@@ -84,9 +84,8 @@ type npmCredentialKey struct{}
 // (accessapi.BasicCredentials, accessapi.BearerToken), not
 // Request.BasicAuth: a lower-case "basic" value, a blank "Bearer" or
 // another scheme authenticates nothing in 7.x. Nor do Basic credentials
-// naming another user, such as the anonymous name the middleware declines
-// while anonymous access is off; an empty name is the token's subject
-// (authn.Authenticator.Token).
+// naming another user, such as the anonymous name the middleware declines;
+// an empty name is the token's subject (authn.Authenticator.Token).
 func KeepNPMCredential(ctx context.Context, r *http.Request, p kernel.Principal) context.Context {
 	if p.TokenID == "" || !NPMOperation(r.URL.Path) {
 		return ctx
