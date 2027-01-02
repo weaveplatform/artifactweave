@@ -809,8 +809,9 @@ The Go package acceptance job, "Go acceptance tests (Linux packages)", has a
 **120-minute** job deadline. Each Go test package keeps its own 50-minute
 watchdog (the `accept-go` target in the Makefile), so a hung package still fails fast.
 The job deadline was raised from 90 minutes on 2027-01-01, when runs on a newer
-hosted runner image took 74 to 84 minutes, against 43 on the image before it.
-Both had been raised on 2026-12-24, from 60 and 15 minutes: on slow hosted runners
+hosted runner image took between 46 and 84 minutes, against about 43 on the image
+before it. The job deadline and the watchdog had both been raised on 2026-12-24, from
+60 and 15 minutes: on slow hosted runners
 every package took about twice as long, the job reached 60 minutes with all
 146 packages passing, and `test/server/access` ran for 871 s in one run and
 reached its 15-minute watchdog in another. The watchdog was raised again, from 25

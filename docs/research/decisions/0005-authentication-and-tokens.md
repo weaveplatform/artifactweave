@@ -284,7 +284,7 @@ stored in their wire form so the jfrog/platform provider reads back what it wrot
   with nothing. `username_pattern` combines with neither `username` nor an
   `applied-permissions/user` scope, and `groups_pattern` does not combine with a groups
   scope. Every other pair is accepted, so a user or a user pattern may come with a groups
-  pattern. `resource_pattern` also refuses artifact entries in the mapping's own scope,
+  pattern. `resource_scope_pattern` also refuses artifact entries in the mapping's own scope,
   because a token's artifact entries allow their union and a claim's entry would widen
   them. A mapping without `username` or `username_pattern` needs a groups scope, a project
   roles scope or `groups_pattern`, and its scope may hold nothing but groups and project
@@ -301,7 +301,7 @@ stored in their wire form so the jfrog/platform provider reads back what it wrot
   projects answers 400 rather than filing the mapping under one of them (#493). Several roles
   entries in one project are one project key and are accepted.
 - **Patterns** ("Dynamic Mapping" and "Advanced Dynamic Mappings"). `username_pattern`,
-  `groups_pattern` and `resource_pattern` name one claim as `{{claim}}`, followed by at
+  `groups_pattern` and `resource_scope_pattern` name one claim as `{{claim}}`, followed by at
   most 15 more parts separated by `|`.
   - The first part is a regular expression, its whitespace dropped, in which `{{claim}}`
     is a capture group, and the claim must match it whole. So `jf{{actor}}jf|$1` turns
@@ -327,7 +327,7 @@ stored in their wire form so the jfrog/platform provider reads back what it wrot
     the request. The finished scope must read back as itself, within the 500-character
     scope limit, so no claim can add a scope entry.
 - **Resource scope** ("Add a Resource Scope to an Identity Mapping"). Each value of
-  `resource_pattern` becomes one artifact entry. A bare repository key is normalised to
+  `resource_scope_pattern` becomes one artifact entry. A bare repository key is normalised to
   `artifact:<repo>/**:r`, and any other value must be one `artifact:` entry. Its
   repository must be named exactly, without `*` or `?`. A wildcard repository, a second
   entry or another resource type fails the request with 400. The entries only narrow:
@@ -336,7 +336,9 @@ stored in their wire form so the jfrog/platform provider reads back what it wrot
   reaches a repository the mapping's user or groups cannot. 7.x grants a resource scope
   without permissions, a deviation that
   [DV-092](../../implementation/deviations.md#security) records with its reason. That is why
-  a mapping with `resource_pattern` needs a user, groups or project roles as well.
+  a mapping with `resource_scope_pattern` needs a user, groups or project roles as well.
+  The field has the name 7.184.0 reads back. `resource_pattern`, its name here before,
+  answers 400, and a stored mapping that holds only that name keeps its limit.
 - **The token.** Its lifetime is `token_spec.expires_in`, one hour when unset, at most
   24 hours. Its scope is the mapping's `scope`, then the groups and artifact entries its
   patterns yield, then `applied-permissions/user` whenever the mapping names a user. So a
@@ -870,7 +872,6 @@ never grants anything on its own here
 repository, another resource type or several entries fails the request. The details no
 source states are inferred and listed on
 [#216](https://github.com/weaveplatform/artifactweave/issues/216):
-- the field that carries the pattern, `token_spec.resource_pattern`;
 - the template read as a regular expression with its whitespace dropped, which the page's
   `({{actor}}) @jfrog.com|$1` example needs, and limited to one claim;
 - which parts of a long chain are expressions and which replacements, operators replacing

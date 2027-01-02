@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
@@ -121,7 +122,8 @@ func TestAccJFHelmPushRequests(t *testing.T) {
 // through which cosign and notation find signatures, with the policy's 404
 // in Artifactory's envelope, naming the chart as a blacked-out remote's
 // refusal does. The read permission is checked first: a caller who may not
-// read the chart is refused as before, 403 or 401.
+// read the chart gets 404 for the tags list, 403 for the referrers and, with
+// no credentials, 401.
 func TestAccBlackedOutChartListings(t *testing.T) {
 	w := registryfixture.New(t, false)
 	_, _, manifest := pushChart(t, w)
@@ -155,7 +157,11 @@ func TestAccBlackedOutChartListings(t *testing.T) {
 				t.Fatalf("%s as %s: %d %s, want %s", target, as, rec.Code, rec.Body, want)
 			}
 		}
-		wantStatus(t, w.Do(http.MethodGet, target, "user", ""), http.StatusForbidden)
+		refused := http.StatusForbidden
+		if strings.HasSuffix(target, "/tags/list") {
+			refused = http.StatusNotFound
+		}
+		wantStatus(t, w.Do(http.MethodGet, target, "user", ""), refused)
 		wantStatus(t, w.Do(http.MethodGet, target, "", ""), http.StatusUnauthorized)
 	}
 }

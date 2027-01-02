@@ -10,7 +10,7 @@
 // composite metadata stores (app/adapters/sql and app/adapters/inmem) put
 // around every root transaction; Applier is the IdentityApplier binding
 // (access.IdentityApplierOf). The package imports the standard library, the
-// kernel, access/api, core/model, core/port and core/project.
+// kernel, access/api, core/model, core/port, core/project and artifacts/api.
 //
 // # Inputs
 //
@@ -106,5 +106,7 @@
 //   - faults_test.go: TestUnitApplierSurfacesEveryStoreFailure.
 //
 // The tests run on the composite in-memory store; the composite store suite
-// (app/storetest) covers transactional publish on SQLite and PostgreSQL.
+// (app/storetest) covers transactional publish on SQLite and PostgreSQL, and
+// TestAccSyncedProjectDeleteUnassignsRepositories (internal/app) the
+// repositories a deleted project leaves, through the built application.
 package identitysync

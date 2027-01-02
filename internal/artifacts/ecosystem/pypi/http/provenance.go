@@ -14,7 +14,6 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/artifacts/adapters/http/pkgroute"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/remote/source"
-	"github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem/generic"
 	pypifmt "github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem/pypi"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/apierror"
@@ -205,11 +204,8 @@ func provenanceResource(r *http.Request, f remoteFile) source.Resource {
 	resource.Validate = validateProvenance
 	resource.PermissionFolder = true
 	resource.PermissionPath, _, _ = strings.Cut(f.path, "/")
-	resource.PolicyPath = filePolicyPath(f)
-	if resource.PolicyPath == "" {
-		resource.PolicyPath = f.path
-	}
-	return resource
+	resource.PolicyPath = f.path
+	return f.judged(resource)
 }
 
 // provenanceMissing reports whether err is the upstream's 404 for a
@@ -290,7 +286,7 @@ func (h handler) memberProvenance(r *http.Request, f provenanceFile) (remoteFile
 	}
 	// The remote's own policy refuses the file's download, which then comes
 	// from a later member. Its document must come from there too.
-	if generic.CheckDownload(c, provenanceResource(r, file).PolicyPath, false) != nil {
+	if provenanceResource(r, file).CheckPolicy(c, file.path) != nil {
 		return remoteFile{}, false, nil
 	}
 	return file, true, nil

@@ -452,6 +452,9 @@ func protocolDocuments() []protocolDocument {
 		{
 			name: "docker tags list", repo: local("docker-local", repo.Docker),
 			route: "api/docker/docker-local/v2/team/app/tags/list", document: "team/app",
+			// A caller who may read no tag is told that the image is
+			// unknown, as 7.184.0 does.
+			denied: http.StatusNotFound,
 		},
 		{
 			name: "helm index", repo: local("helm-local", repo.Helm),

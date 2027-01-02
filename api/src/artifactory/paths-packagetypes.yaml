@@ -810,7 +810,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: The caller lacks Delete on the image; the body carries the error envelope.
+          description: The caller lacks Delete on the tag's folder or on the folder of a platform manifest that would
+            go with it; the body carries the error envelope.
         '404':
           content:
             application/json:

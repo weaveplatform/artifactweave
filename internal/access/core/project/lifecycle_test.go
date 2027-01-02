@@ -45,6 +45,10 @@ func (r lifecycleRepositories) Create(ctx context.Context, c repo.Config) error 
 	return nil
 }
 
+func (r lifecycleRepositories) CheckEnvironments(ctx context.Context, c *repo.Config) error {
+	return support.Repositories(r.db).CheckEnvironments(ctx, c)
+}
+
 func lifecycleWorld() (project.Service, *inmem.Store) {
 	db := inmem.New()
 	return project.Service{Store: db, Repositories: lifecycleRepositories{db: db}}, db

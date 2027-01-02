@@ -18,6 +18,7 @@ import (
 	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/downloadadmission"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/core/format"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/item"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/model"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem/generic"
@@ -416,7 +417,11 @@ func (s ArtifactoryAPI) downloadFolderArchive(w http.ResponseWriter, r *http.Req
 		httpkit.WriteErr(w, r, httpkit.BadRequestf("%s is a file, not a folder", p))
 		return
 	}
-	files, total := archiveFiles(c, tree, acc)
+	files, total, err := archiveFiles(ctx, st, c, tree, acc)
+	if err != nil {
+		httpkit.WriteErr(w, r, s.InternalError(ctx, "folder download policy", err))
+		return
+	}
 	if len(files) > fd.MaxFiles || total > int64(fd.MaxDownloadSizeMB)<<20 {
 		httpkit.WriteErr(w, r, httpkit.BadRequestf(
 			"The folder exceeds the download limits: %d files and %d MB at most",
@@ -463,7 +468,13 @@ func (s ArtifactoryAPI) downloadFolderArchive(w http.ResponseWriter, r *http.Req
 // total size: each one the caller may read and a download of it would serve.
 // A file the patterns reject is left out, as a folder listing leaves it out
 // [I], and so is a file a protocol keeps private.
-func archiveFiles(c repo.Config, tree []model.Item, acc itemkit.Access) ([]model.Item, int64) {
+func archiveFiles(
+	ctx context.Context,
+	st itemkit.Store,
+	c repo.Config,
+	tree []model.Item,
+	acc itemkit.Access,
+) ([]model.Item, int64, error) {
 	var files []model.Item
 	var total int64
 	for _, it := range tree {
@@ -473,10 +484,16 @@ func archiveFiles(c repo.Config, tree []model.Item, acc itemkit.Access) ([]model
 			generic.CheckDownload(c, p, false) != nil {
 			continue
 		}
+		if err := itemkit.CheckCached(ctx, st, c, it); err != nil {
+			if errors.As(err, new(*format.RejectionError)) {
+				continue
+			}
+			return nil, 0, fmt.Errorf("cached policy: %w", err)
+		}
 		files = append(files, it)
 		total += it.Size
 	}
-	return files, total
+	return files, total, nil
 }
 
 // takeFolderSlot reserves a place among the folder downloads that may run

@@ -61,11 +61,40 @@ func (s *remoteSession) legacyCollect(target, id string) ([]remoteV2Version, err
 	return out, nil
 }
 
-func (s *remoteSession) legacyEntries(id string) ([]remoteV2Version, error) {
-	target, err := s.legacyTarget(
+// ownFeed is legacyCollect of a request for one package, which the remote's
+// excludes refuse by the package's name: as asked before the upstream is,
+// and as published after.
+func (s *remoteSession) ownFeed(target, asked string) ([]remoteV2Version, error) {
+	c := pkgroute.RequestFrom(s.r).Repo
+	if err := checkFeed(c, asked, target); err != nil {
+		return nil, err
+	}
+	id := nugetfmt.PackageName(asked)
+	all, err := s.legacyCollect(target, id)
+	if err != nil {
+		return nil, err
+	}
+	names := []string{id}
+	if len(all) > 0 {
+		names = append(names, all[0].entry.meta.ID)
+	}
+	for _, name := range names {
+		if err := checkFeed(c, name, target); err != nil {
+			return nil, err
+		}
+	}
+	return all, nil
+}
+
+func (s *remoteSession) legacyEntriesTarget(id string) (string, error) {
+	return s.legacyTarget(
 		"FindPackagesById()",
 		url.Values{"id": {"'" + id + "'"}, "semVerLevel": {"2.0.0"}},
 	)
+}
+
+func (s *remoteSession) legacyEntries(id string) ([]remoteV2Version, error) {
+	target, err := s.legacyEntriesTarget(id)
 	if err != nil {
 		return nil, err
 	}
@@ -78,8 +107,14 @@ func (s *remoteSession) legacyEntry(w http.ResponseWriter, id, ver string) {
 		s.h.k.Error(w, s.r, notFound(s.r))
 		return
 	}
+	asked := id
 	id = nugetfmt.PackageName(id)
-	entries, err := s.legacyEntries(id)
+	target, err := s.legacyEntriesTarget(id)
+	if err != nil {
+		s.h.k.Error(w, s.r, err)
+		return
+	}
+	entries, err := s.ownFeed(target, asked)
 	if err != nil {
 		s.h.k.Error(w, s.r, err)
 		return
@@ -117,7 +152,11 @@ func (s *remoteSession) legacyFeed(w http.ResponseWriter, endpoint string, count
 		s.h.k.Error(w, s.r, err)
 		return
 	}
-	all, err := s.legacyCollect(target, q.id)
+	collect := s.legacyCollect
+	if q.id != "" {
+		collect = s.ownFeed
+	}
+	all, err := collect(target, q.id)
 	if err != nil {
 		s.h.k.Error(w, s.r, err)
 		return

@@ -66,10 +66,15 @@
 //     request's path, while search, autocomplete, the v2 listing and the
 //     service documents keep their answers. A .nuspec takes its .nupkg's
 //     check, and a symbol file the policy refuses answers the refusal
-//     rather than NuGet's own 404. A remote's documents and feeds check its
-//     blackout alone, so a pattern on a .nupkg refuses only the .nupkg and
-//     its .nuspec and leaves the version listed. A local or federated
-//     repository leaves such a version out of every list, feed and search
+//     rather than NuGet's own 404. A remote's patterns judge its .nupkg at
+//     the root, where 7.184.0 caches it, so one on a .nupkg refuses only the
+//     .nupkg and its .nuspec and leaves the version listed, and an exclude
+//     that names the package refuses its registration and its own v2 feed
+//     too (remote_policy.go). An exclude also judges the .nupkg at its
+//     permission path, <id>/<version>/, where no include admits it. Its
+//     searches, listings and flat container version lists check its blackout
+//     alone. A local or federated repository leaves a version whose .nupkg
+//     the patterns reject out of every list, feed and search
 //     (handler.visible), as captured on JFrog 7.184.0.
 //   - A repository with forceNugetAuthentication on answers an anonymous
 //     request 401 with the Basic challenge before routing, because the

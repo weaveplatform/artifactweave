@@ -161,11 +161,12 @@ func projectRepositoryLifetime(t *testing.T, db harness.Store) {
 		t.Fatal("the project was not recreated with a fresh lifetime")
 	}
 	configuration := storekit.Get[repo.Config](t)(db.Repos().Get(ctx, key))
-	if configuration.ProjectKey != "" || len(configuration.Environments) != 0 {
+	// DEV, which the attachment gave it, is global and stays (decision 0013).
+	if configuration.ProjectKey != "" || len(configuration.Environments) != 1 || configuration.Environments[0] != "DEV" {
 		t.Fatalf("recreated project inherited the obsolete canonical attachment: %+v", configuration)
 	}
 	status := storekit.Get[accesstest.RepositoryAssignment](t)(s.RepositoryStatus(ctx, key))
-	if status.ProjectKey != "" || len(status.Environments) != 0 || len(status.SharedWith) != 0 {
+	if status.ProjectKey != "" || len(status.Environments) != 1 || status.Environments[0] != "DEV" || len(status.SharedWith) != 0 {
 		t.Fatalf("Access status retained an obsolete owner or target share: %+v", status)
 	}
 }

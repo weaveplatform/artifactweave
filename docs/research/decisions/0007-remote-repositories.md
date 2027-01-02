@@ -151,7 +151,8 @@ Read on a remote serves only what its cache holds. Fetching a file the cache doe
 hold, or a copy the upstream has changed since it expired, also needs Deploy/Cache on
 `<remote>-cache:<path>`, at the path 7.x keeps the file (an npm package document's
 `.npm/<name>/package.json`, a PyPI page's `.pypi/<name>.html`), or Annotate for a
-`<file>:<metadata>` path. JFrog's
+`<file>:<metadata>` path. The same right at the path artifactweave keeps the file also
+fills the cache, since a permission target names that path [I]. JFrog's
 [Permissions](https://docs.jfrog.com/administration/docs/permissions) page: Read on a
 remote "only allows downloading from the remote cache", and "the Deploy/ Cache Permission
 allows caching artifacts from the upstream". In 7.161.26, `RemoteRepoBase.getInfo` asks

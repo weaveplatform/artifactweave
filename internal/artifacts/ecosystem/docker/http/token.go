@@ -185,10 +185,10 @@ func requested(acts string) []string {
 
 // allowedOn is what the caller may do with the image a scope's name
 // names: pull with Read, push with Deploy, delete with Delete on the
-// image's folder (research 23 section 4). Under a realm the name may be
-// the image alone (the Artifactory prefix, a subdomain) or begin with the
-// realm's key (the repository path, whose challenge names the realm too),
-// so both readings count; the registry checks the caller's permissions on
+// image's folder or anything in it (research 23 section 4). Under a realm
+// the name may be the image alone (the Artifactory prefix, a subdomain) or
+// begin with the realm's key (the repository path, whose challenge names the
+// realm too), so both readings count; the registry checks the caller's permissions on
 // the image it actually addresses on every request, whichever it was.
 func (g *Registry) allowedOn(ctx context.Context, realm, name string) ([]string, error) {
 	type target struct{ key, image string }
@@ -223,7 +223,7 @@ func (g *Registry) allowedOn(ctx context.Context, realm, name string) ([]string,
 			if c.Class == repo.Virtual {
 				switch a {
 				case actionPull:
-					ok, err = virtualReadable(ctx, g.store.Repos(), c, t.image, d)
+					ok, err = virtualAllows(ctx, g.store.Repos(), c, func(m repo.Config) bool { return readsInImage(d, m, t.image) })
 				case actionPush:
 					var target repo.Config
 					target, err = virtual.DeployTarget(ctx, g.store.Repos(), c)
