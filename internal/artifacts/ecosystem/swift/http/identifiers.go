@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"net/url"
 	"slices"
 
 	"github.com/weaveplatform/artifactweave/internal/access/api"
@@ -132,13 +131,18 @@ func parseIdentifiers(body io.Reader) ([]string, error) {
 func (h handler) remoteIdentifiers(mr *http.Request, repositoryURL string) ([]string, error) {
 	// A URL is no path, so its digest names the cached document.
 	digest := sha256.Sum256([]byte(repositoryURL))
+	external, err := upstreamURL(pkgroute.RequestFrom(mr).Repo, "identifiers", "url", repositoryURL)
+	if err != nil {
+		return nil, err
+	}
 	result, err := h.k.Read(mr, source.Resource{
-		Kind:         source.ResourceKindMetadata,
-		Path:         ".swift-identifiers/" + hex.EncodeToString(digest[:]) + ".json",
-		UpstreamPath: "identifiers",
-		Query:        "url=" + url.QueryEscape(repositoryURL),
-		Method:       http.MethodGet,
-		Accept:       "application/vnd.swift.registry.v1+json, application/json",
+		Kind:              source.ResourceKindMetadata,
+		Path:              ".swift-identifiers/" + hex.EncodeToString(digest[:]) + ".json",
+		ExternalURL:       external,
+		CheckURL:          withinRegistry(external),
+		NoCrossOriginAuth: true,
+		Method:            http.MethodGet,
+		Accept:            "application/vnd.swift.registry.v1+json, application/json",
 		ExpectedContentTypes: []string{
 			"application/vnd.swift.registry.v1+json",
 			"application/json",

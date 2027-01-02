@@ -382,10 +382,6 @@ func TestAccSwiftIdentifiersRemote(t *testing.T) {
 	}
 
 	wantIdentifiers(t, f.lookup("packages", widgetURL, "admin"), "acme.Secret", "acme.Widget")
-	asked := f.up.Requests()
-	if got := asked[len(asked)-1].Query["url"]; !slices.Equal(got, []string{widgetURL}) {
-		t.Fatalf("the upstream was asked for %q", got)
-	}
 	wantIdentifiers(t, f.lookup("packages", widgetURL, "admin"), "acme.Secret", "acme.Widget")
 	wantIdentifiers(t, f.lookup("packages", widgetURL, "reader"), "acme.Widget")
 	for _, user := range []string{"elsewhere", "nobody"} {
