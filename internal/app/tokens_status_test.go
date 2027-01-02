@@ -152,9 +152,8 @@ func tokenStatusRows() []statusCase {
 		{create, tokens, "user-token", `{"refreshable":true}`, 200},
 		{create, tokens, "user-token", `{"username":"admin"}`, 403},
 		{create, tokens, "user-token", `{"scope":"applied-permissions/admin"}`, 403},
-		// A token that never expires is the administrator's alone, and a
-		// refused expires_in is 403, as createtoken documents (#406).
-		{create, tokens, "user-token", `{"expires_in":0}`, 403},
+		// From a user, expires_in 0 means the default lifetime (#2880).
+		{create, tokens, "user-token", `{"expires_in":0}`, 200},
 		// A token acting as its user needs that user to exist, whoever asks.
 		{create, tokens, "admin-token", `{"username":"no-such-user"}`, 400},
 		{create, tokens, "admin-token", `{"username":"no-such-user","scope":"applied-permissions/user"}`, 400},

@@ -215,6 +215,14 @@ func (t tokenAPI) mintCurrent(ctx context.Context, svc *token.Service, m mintReq
 		}
 	}
 	switch {
+	case m.expiresIn != nil && *m.expiresIn == 0 && !p.Admin:
+		// JFrog 7.184.0 answers 0 from anyone but an administrator with the
+		// default lifetime, as captured, and Terraform's
+		// artifactory_scoped_token always sends the field, 0 when it is not
+		// set. ExpiresIn stays nil, so Issue applies the default and its
+		// limits, and refuses when that default is itself 0: the token never
+		// outlives what the same request without the field gives. Only the
+		// Access route gets here, as legacyNonAdminRefusal has refused 0.
 	case m.expiresIn != nil:
 		if *m.expiresIn < 0 {
 			return token.Issued{}, httpkit.BadRequestf("expires_in must not be negative")
@@ -599,11 +607,11 @@ func (t tokenAPI) transientRefusal(ctx context.Context, m mintRequest, p kernel.
 	return unknownUser(p.Name)
 }
 
-// errNeverExpires answers a non-administrator's token that would never
-// expire. createtoken documents 403, "The requested token details are
-// forbidden", for an expires_in the caller may not have, and marks 0 as
-// admin only. Whether 7.x refuses it at all while token.max-expiry is 0 is
-// on #216.
+// errNeverExpires answers a non-administrator whose token would never expire
+// because an administrator set the default lifetime to 0: an expires_in of 0
+// means that default for such a caller (mintCurrent). The status and message
+// are those createtoken documents for token details the caller may not have.
+// JFrog's answer with such a default was not captured [I].
 var errNeverExpires = apierror.New(
 	http.StatusForbidden,
 	"The requested token details are forbidden: only an administrator can create a token that never expires",

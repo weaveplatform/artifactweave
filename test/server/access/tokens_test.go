@@ -2,6 +2,7 @@ package access_test
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -327,13 +328,13 @@ func TestAccTokenCreateRules(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("an admin identity token mints for others: %d %s", rec.Code, rec.Body)
 	}
-	// Only an administrator may mint a token that never expires; anyone
-	// else is refused 403 in createtoken's words on the Access route.
+	// Only an administrator may mint a token that never expires: 0 from
+	// anyone else means the default lifetime (TestAccUserZeroExpiryIsTheDefault).
 	rec = do(t, h, http.MethodPost, "/access/api/v1/tokens", jsonAs(basic("user", "pw")),
 		`{"expires_in":0}`)
-	if rec.Code != http.StatusForbidden ||
-		!strings.Contains(rec.Body.String(), "The requested token details are forbidden") {
-		t.Fatalf("a user's never-expiring token: %d %s", rec.Code, rec.Body)
+	if got := decodeObject(t, rec.Body.String())["expires_in"]; rec.Code != http.StatusOK ||
+		got != float64(31536000) {
+		t.Fatalf("a user's token for 0 s: %d %s", rec.Code, rec.Body)
 	}
 	// The legacy route holds a non-administrator to more than 0 and at most
 	// 365 days, refused as 7.161.26's TokenResource turns
@@ -729,6 +730,8 @@ func TestAccTransientSelfMint(t *testing.T) {
 		"access route, user": {access, jsonAs(bearerAuth(caller)), `{"scope":"applied-permissions/user"}`},
 		"legacy route":       {legacy, formAs(bearerAuth(caller)), "username=ghost&expires_in=86400"},
 		"token as password":  {access, jsonAs(basic("ghost", caller)), `{}`},
+		// 0 means the default lifetime, which the caller's own token caps.
+		"never expiring": {access, jsonAs(bearerAuth(caller)), `{"expires_in":0}`},
 	} {
 		rec := do(t, h, http.MethodPost, c.path, c.headers, c.body)
 		mustStatus(t, rec, http.StatusOK, name)
@@ -749,7 +752,6 @@ func TestAccTransientSelfMint(t *testing.T) {
 		"refreshable from a token that is not": `{"refreshable":true}`,
 		"for another user":                     `{"username":"admin"}`,
 		"another scope":                        `{"scope":"applied-permissions/groups:readers"}`,
-		"never expiring":                       `{"expires_in":0}`,
 	} {
 		mustStatus(t, do(t, h, http.MethodPost, access, jsonAs(bearerAuth(caller)), body),
 			http.StatusForbidden, name)
@@ -822,6 +824,55 @@ func TestAccDefaultExpiryApplies(t *testing.T) {
 			got != float64(31536000) {
 			t.Fatalf("%s's legacy default: %d %s", who, rec.Code, rec.Body)
 		}
+	}
+}
+
+// TestAccUserZeroExpiryIsTheDefault: on the Access route expires_in 0 from
+// anyone but an administrator is the default lifetime, as captured on JFrog
+// 7.184.0 with the default of one year; that it follows a changed default is
+// [I]. It gives what the same request without the field gives and never more,
+// so while the default is itself 0 both are refused. An administrator's 0
+// still means never, and the legacy route still refuses a user's.
+func TestAccUserZeroExpiryIsTheDefault(t *testing.T) {
+	h := tokenFixture(t, allowBasicTokens)
+	const access = "/access/api/v1/tokens"
+	user := basic("user", "pw")
+	for _, c := range []struct {
+		name       string
+		set, want  float64
+		wantStatus int
+	}{
+		{"one year", 31536000, 31536000, http.StatusOK},
+		{"two hours", 7200, 7200, http.StatusOK},
+		{"never", 0, 0, http.StatusForbidden},
+	} {
+		mustStatus(t, do(t, h, http.MethodPut, "/access/api/v1/config/token/default_expiry",
+			jsonAs(basic("admin", "pw")), fmt.Sprintf(`{"default_token_expiration":%.0f}`, c.set)),
+			http.StatusOK, "set the default to "+c.name)
+		for _, body := range []string{`{"expires_in":0}`, `{}`, `{"expires_in":0,"refreshable":true}`} {
+			rec := do(t, h, http.MethodPost, access, jsonAs(user), body)
+			mustStatus(t, rec, c.wantStatus, "a user's "+body+", default "+c.name)
+			if c.wantStatus != http.StatusOK {
+				continue
+			}
+			if got := decodeObject(t, rec.Body.String())["expires_in"]; got != c.want {
+				t.Errorf("a user's %s, default %s: expires_in %v, want %v", body, c.name, got, c.want)
+			}
+		}
+		if got := mintAdmin(t, h, `{"expires_in":0}`)["expires_in"]; got != float64(0) {
+			t.Errorf("an administrator's 0, default %s: expires_in %v", c.name, got)
+		}
+		// 0 changes the lifetime alone: what else a user may not ask for
+		// stays refused.
+		for _, body := range []string{
+			`{"expires_in":0,"username":"admin"}`,
+			`{"expires_in":0,"scope":"applied-permissions/admin"}`,
+			`{"expires_in":0,"scope":"applied-permissions/groups:readers"}`,
+		} {
+			mustStatus(t, do(t, h, http.MethodPost, access, jsonAs(user), body), http.StatusForbidden, body)
+		}
+		mustStatus(t, do(t, h, http.MethodPost, legacyTokenPath, formAs(user), "expires_in=0"),
+			http.StatusBadRequest, "a user's legacy token for 0 s")
 	}
 }
 

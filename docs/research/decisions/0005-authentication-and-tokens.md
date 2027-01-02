@@ -80,7 +80,8 @@ makes an administrator's token whatever its subject
 - The legacy `POST /api/security/token` keeps its own default, one year: 7.161.26's
   `TokenResource.getExpiryDefault` reads `access.token.expiresIn.default` (`ConstantValues`,
   365 days), not `default_expiry`. Its refresh keeps the refreshed token's lifetime.
-- `0` means never. Only an administrator may ask for it; anyone else is answered 403.
+- `0` from an administrator means never. From anyone else `POST /access/api/v1/tokens` reads it
+  as the default lifetime, as if the field was not sent, and the legacy route answers 400.
 - Tokens shorter than the 21600 second revocable threshold are non-revocable unless
   `force_revocable` or `refreshable`.
 
@@ -689,16 +690,18 @@ legacy route keeps its own one-year default, and the OIDC exchange and the regis
 their own one-hour defaults.
 
 **Tokens:**
-- A non-administrator's `expires_in: 0` on `POST /access/api/v1/tokens` answers 403, "The
-  requested token details are forbidden". That is the status and message createtoken gives a
-  refused request, and its field note reads "0 for non-expirable (admin only)"
-  ([createtoken](https://docs.jfrog.com/administration/reference/createtoken);
-  [#406](https://github.com/weaveplatform/artifactweave/issues/406)).
-  The recommended configurations page says that while `token.max-expiry` is at its default 0
-  "users can set the `expires_in` parameter to any value"
-  ([recommended configurations](https://docs.jfrog.com/administration/reference/recommended-configurations)).
-  Access is closed, so whether 7.x refuses it there at all is inferred **[I]**, and on
-  [#216](https://github.com/weaveplatform/artifactweave/issues/216).
+- A non-administrator's `expires_in: 0` on `POST /access/api/v1/tokens` gives a token of the
+  default lifetime, 31536000 seconds, as captured on JFrog 7.184.0
+  ([#2880](https://github.com/weaveplatform/artifactweave/issues/2880)). It was refused with 403
+  before ([#406](https://github.com/weaveplatform/artifactweave/issues/406)), from the field note
+  "0 for non-expirable (admin only)"
+  ([createtoken](https://docs.jfrog.com/administration/reference/createtoken)). Terraform's
+  `artifactory_scoped_token` always sends the field, and 0 when it is not set.
+  - It follows a changed `default_expiry` **[I]**. While an administrator has set that to 0, a
+    non-administrator is answered 403, "The requested token details are forbidden", with the
+    field or without it, and gets no token that never expires **[I]**.
+  - A project administrator who asks for project roles, and a caller known only from a token, get
+    the default too, and the token they present still caps it **[I]**.
 - On the legacy `POST /api/security/token` a non-administrator's `expires_in` must be more
   than 0 and at most 31536000 seconds. Anything else answers 400 with an OAuth error body,
   `{"error":"invalid_request","error_description":"The user: '<name>' can only create user

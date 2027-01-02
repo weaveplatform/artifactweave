@@ -416,9 +416,11 @@ configuration reference gives one year (`token.default-expiry: 31536000`,
 as does the JFrog CLI, while the
 [access-tokens page](https://docs.jfrog.com/administration/docs/access-tokens) says 3600 s;
 decision 0005's [7.x check](decisions/0005-authentication-and-tokens.md#artifactory-7x-check)
-records the maintainer's choice of one year. `0` means never expires: "0 for non-expirable
-(admin only)", and a refused `expires_in` is 403, "The requested token details are forbidden"
-([createtoken](https://docs.jfrog.com/administration/reference/createtoken)), although the
+records the maintainer's choice of one year. `0` from an administrator means never expires:
+"0 for non-expirable (admin only)"
+([createtoken](https://docs.jfrog.com/administration/reference/createtoken)). From anyone else
+it gives the default lifetime, as captured on JFrog 7.184.0
+([#2880](https://github.com/weaveplatform/artifactweave/issues/2880)). The
 [recommended configurations](https://docs.jfrog.com/administration/reference/recommended-configurations)
 page says users may set any value while `token.max-expiry` is 0. The legacy
 `POST /api/security/token` holds a non-administrator to more than 0 and at most 31536000
@@ -1709,9 +1711,9 @@ records.
 - The default lifetime of an Access token. **[D]** The configuration reference and the JFrog
   CLI say one year, which artifactweave follows; the access-tokens page says 3600 s (Access
   tokens v1).
-- Whether a non-administrator's `expires_in: 0` succeeds on the Access route while
-  `token.max-expiry` is at its default 0. **[I]** It is refused 403, as createtoken's field
-  note and its 403 describe; recommended configurations says users may then set any value.
+- Whether a non-administrator's `expires_in: 0` on the Access route, which gives the default
+  lifetime on JFrog 7.184.0, follows a changed `default_expiry`. **[I]** It does; while that
+  setting is 0 the request is refused 403.
   The legacy route is settled: 400 `invalid_request` for 0, a negative value or more than
   31536000 seconds, from 7.161.26's `AccessServiceImpl.assertValidExpiresInForNonAdmin`; its
   other non-administrator refusals, and its 400 for a caller that presents a reference token

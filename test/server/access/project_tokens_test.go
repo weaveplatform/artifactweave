@@ -79,9 +79,14 @@ func TestAccProjectAdministratorMintsCurrentOwnProjectRoles(t *testing.T) {
 		{raw: "applied-permissions/roles:alpha:missing", expires: 600, want: http.StatusBadRequest},
 		{raw: selection + " applied-permissions/user", expires: 600, want: http.StatusForbidden},
 		{raw: selection, user: "admin", expires: 600, want: http.StatusForbidden},
-		{raw: selection, expires: 0, want: http.StatusForbidden},
+		{raw: "applied-permissions/roles:beta:Viewer", expires: 0, want: http.StatusForbidden},
 	} {
 		mint(basic("owner", "pw"), tc.raw, tc.user, tc.expires, tc.want)
+	}
+	// 0 from a project administrator is the default lifetime, never a token
+	// without an end [I].
+	if got := mint(basic("owner", "pw"), selection, "", 0, http.StatusOK)["expires_in"]; got != float64(31536000) {
+		t.Fatalf("project-role token for 0 s lives %v s, want a year", got)
 	}
 	// A transient identity that currently resolves to this stored project
 	// administrator retains its explicit selection and parent's expiry ceiling.
@@ -90,11 +95,14 @@ func TestAccProjectAdministratorMintsCurrentOwnProjectRoles(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	child := mint(bearerAuth(parent.AccessToken), selection, "", 3600, http.StatusOK)
-	childRaw, _ := child["access_token"].(string)
-	record, err := tokens.Verify(ctx, childRaw)
-	if err != nil || record.Scope.String() != selection || record.ExpiresAt.After(parent.Record.ExpiresAt) {
-		t.Fatal("project-role child lost its selection or inherited lifetime ceiling", err)
+	for _, expires := range []int{3600, 0} {
+		child := mint(bearerAuth(parent.AccessToken), selection, "", expires, http.StatusOK)
+		childRaw, _ := child["access_token"].(string)
+		record, err := tokens.Verify(ctx, childRaw)
+		if err != nil || record.Scope.String() != selection ||
+			record.ExpiresAt.IsZero() || record.ExpiresAt.After(parent.Record.ExpiresAt) {
+			t.Fatal("project-role child lost its selection or inherited lifetime ceiling", expires, err)
+		}
 	}
 	// Native content ceilings cannot become a new project-role delegation.
 	ceiling := mintAdmin(t, h, `{"scope":"applied-permissions/user artifact:*:r","expires_in":600}`)

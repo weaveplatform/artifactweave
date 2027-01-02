@@ -634,8 +634,8 @@ components:
           type: string
         expires_in:
           description: Optional within this object. Lifetime in seconds. Defaults to the default expiry setting
-            (31536000 until an admin changes it). 0 means the token never expires and is allowed for admins only;
-            anyone else is answered 403. Tokens shorter than 21600 seconds are not revocable unless force_revocable
+            (31536000 until an admin changes it). From an admin, 0 means the token never expires; from
+            anyone else it means the default. Tokens shorter than 21600 seconds are not revocable unless force_revocable
             or refreshable is set.
           minimum: 0
           type: integer
@@ -1758,8 +1758,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: 'The requested token details are forbidden: the caller may not mint a token with this
-            username or scope, a non-admin asked for expires_in 0, a token that never expires, or the refresh token
-            belongs to another user.'
+            username or scope, a non-admin''s token would never expire because the default expiry setting is 0, or the
+            refresh token belongs to another user.'
       summary: Create or refresh an access token
       tags:
       - tokens

@@ -2312,7 +2312,7 @@ type TokenCreateRequest struct {
 	// Description Optional within this object. Free text stored with the token metadata.
 	Description *string `json:"description,omitempty"`
 
-	// ExpiresIn Optional within this object. Lifetime in seconds. Defaults to the default expiry setting (31536000 until an admin changes it). 0 means the token never expires and is allowed for admins only; anyone else is answered 403. Tokens shorter than 21600 seconds are not revocable unless force_revocable or refreshable is set.
+	// ExpiresIn Optional within this object. Lifetime in seconds. Defaults to the default expiry setting (31536000 until an admin changes it). From an admin, 0 means the token never expires; from anyone else it means the default. Tokens shorter than 21600 seconds are not revocable unless force_revocable or refreshable is set.
 	ExpiresIn *int `json:"expires_in,omitempty"`
 
 	// ForceRevocable Optional within this object. Makes a short-lived token revocable at the cost of a server-side record. Defaults to false.
