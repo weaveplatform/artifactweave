@@ -208,6 +208,7 @@ func (h handler) remoteP2(r *http.Request, name string) ([]release, error) {
 		return nil, err
 	}
 	var all []release
+	var refused error
 	for _, dev := range []bool{false, true} {
 		suffix := ""
 		if dev {
@@ -233,6 +234,12 @@ func (h handler) remoteP2(r *http.Request, name string) ([]release, error) {
 			},
 		}
 		result, e := h.k.Read(r, resource)
+		if pkgroute.IsFillRefusal(e) {
+			// The other document may be cached and list the package, so
+			// the refusal answers only when neither was read.
+			refused = fmt.Errorf("read composer package metadata %s: %w", name, e)
+			continue
+		}
 		var api *apierror.Error
 		if errors.Is(e, kernel.ErrNotFound) ||
 			errors.As(e, &api) && api.Status == http.StatusNotFound {
@@ -274,6 +281,9 @@ func (h handler) remoteP2(r *http.Request, name string) ([]release, error) {
 			rel.revalidate = result.Revalidate
 			all = append(all, *rel)
 		}
+	}
+	if len(all) == 0 && refused != nil {
+		return nil, refused
 	}
 	return all, nil
 }

@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/weaveplatform/artifactweave/internal/access/api"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/adapters/http/pkgroute"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/remote/source"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem/cargo"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
@@ -202,7 +203,7 @@ func (h handler) remoteCrate(w http.ResponseWriter, r *http.Request, name, versi
 	}
 	configRaw, configResult, err := h.remoteDocument(r, "index/config.json", "", true)
 	if err != nil {
-		h.replyError(w, r, err)
+		h.replyError(w, r, pkgroute.FillRefusedAt(err, path))
 		return
 	}
 	cfg, err := parseConfig(configRaw)
@@ -217,7 +218,7 @@ func (h handler) remoteCrate(w http.ResponseWriter, r *http.Request, name, versi
 		true,
 	)
 	if err != nil {
-		h.replyError(w, r, err)
+		h.replyError(w, r, pkgroute.FillRefusedAt(err, path))
 		return
 	}
 	records, err := parseIndex(indexRaw, strings.ToLower(name))

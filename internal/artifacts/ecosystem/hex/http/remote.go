@@ -267,7 +267,7 @@ func (h handler) remoteResult(r *http.Request, path string) (source.Result, erro
 	}
 	entries, metadata, err := h.remotePackagesWithAuthority(r, "packages/"+name, true)
 	if err != nil {
-		return source.Result{}, err
+		return source.Result{}, pkgroute.FillRefusedAt(err, path)
 	}
 	reg, ok := entries[name]
 	if !ok {

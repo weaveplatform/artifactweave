@@ -85,6 +85,7 @@ func (h handler) replyError(w http.ResponseWriter, r *http.Request, err error) {
 		h.k.Error(w, r, pkgroute.SourceError(err, false))
 		return
 	}
+	err = pkgroute.FillAnswer(r, err)
 	var api *apierror.Error
 	if errors.As(err, &api) {
 		w.Header().Set("Content-Type", "application/json")

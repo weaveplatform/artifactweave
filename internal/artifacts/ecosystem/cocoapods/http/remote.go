@@ -487,7 +487,7 @@ func (h handler) remoteArchive(w http.ResponseWriter, r *http.Request, name, ver
 	}
 	specResult, err := h.remoteResult(r, podfmt.SpecPath(name, version), true)
 	if err != nil {
-		h.k.Error(w, r, err)
+		h.k.Error(w, r, pkgroute.FillRefusedAt(err, sourcePath(name, version, ext)))
 		return
 	}
 	if specResult.Stream == nil {

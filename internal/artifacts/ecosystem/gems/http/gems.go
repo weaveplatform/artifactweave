@@ -806,7 +806,7 @@ func (h handler) remoteRead(r *http.Request, path string) (source.Result, error)
 	// used for resolution. A missing version never authorizes a cold fetch.
 	p, err := h.remotePackage(r, path)
 	if err != nil {
-		return source.Result{}, err
+		return source.Result{}, pkgroute.FillRefusedAt(err, path)
 	}
 	expected := p.SHA256
 	resource := pkgroute.Resource(r, path, "")

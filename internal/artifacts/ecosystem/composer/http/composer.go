@@ -541,7 +541,7 @@ func (h handler) dist(w http.ResponseWriter, r *http.Request) {
 			h.notFound(w, r)
 			return
 		}
-		h.fail(w, r, err)
+		h.fail(w, r, pkgroute.FillRefusedAt(err, name+"/"+version+".zip"))
 		return
 	}
 	for _, rel := range releases {

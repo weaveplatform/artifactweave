@@ -557,6 +557,9 @@ func TestUnitPassedOver(t *testing.T) {
 		{"upstream 403", fmt.Errorf("read: %w", &source.HTTPError{Status: http.StatusForbidden}), true},
 		{"upstream 429", &source.HTTPError{Status: http.StatusTooManyRequests}, false},
 		{"answered miss", pkgroute.SourceError(kernel.ErrNotFound, false), true},
+		{"cache fill refused", &source.CacheFillDenied{User: "u", Repo: "r", Path: "p"}, true},
+		{"answered cache fill refusal", fmt.Errorf("read: %w", pkgroute.SourceError(
+			&source.CacheFillDenied{User: "u", Repo: "r", Path: "p"}, false)), true},
 		{"answered unreachable", pkgroute.SourceError(source.ErrUnavailable, false), true},
 		{"answered timeout", pkgroute.SourceError(context.DeadlineExceeded, false), true},
 		{"answered upstream 503", pkgroute.SourceError(

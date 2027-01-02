@@ -166,11 +166,19 @@ and refuses a file it would send. The item route answers the refusal as
 `DownloadServiceImpl.respondFoundResource` does (1006-1022): 403 `Rejected artifact
 download request: User <user> is not permitted to deploy '<path>' into
 '<remote>-cache:<path>'.`, or the 401 challenge for an anonymous caller. A format route
-answers its own miss, since JFrog's KB says installing packages without Deploy "will
-result in a 404 error - even if the artifact exists in the upstream repository", and a
-virtual repository passes over the member, as
-[RTFACT-30824](https://jfrog.atlassian.net/browse/RTFACT-30824) shows for PyPI; the
-bodies are [I]. A remote that stores nothing, a checksum request, a folder listing and a
+answers a request to the remote itself the same: a package file, a Docker manifest and an
+index answer the 403 with its reason, as captured on JFrog 7.184.0
+([#2878](https://github.com/weaveplatform/artifactweave/issues/2878)), which overrides
+JFrog's KB, where installing packages without Deploy "will result in a 404 error - even if
+the artifact exists in the upstream repository". A file found through an index that is not
+cached either is named itself, not its index [I]. The npm package document and the PyPI
+project page stay 404, as captured there and as
+[RTFACT-30824](https://jfrog.atlassian.net/browse/RTFACT-30824) shows for PyPI; PyPI's
+project list and JSON document, npm's signing keys and attestations, PyPI's provenance and
+a registry's tag and referrers lists follow them [I], and every other package document
+answers 403 [I]. Docker answers an anonymous caller 403 too, as it does for want of Read
+[I]. A virtual repository passes over the member, and answers its own 404 when no member
+serves the file. A remote that stores nothing, a checksum request, a folder listing and a
 search's metadata read keep Read alone, since 7.x saves nothing for them. The seeded
 **Anything** permission gives the readers group Read only, and **Any Remote** grants no
 one anything, as 7.x has shipped them since 7.84.3, so a new user or anonymous fills no

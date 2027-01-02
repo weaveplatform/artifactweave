@@ -170,7 +170,7 @@ func (h handler) remoteRock(r *http.Request, path string) (source.Result, error)
 	}
 	metadata, manifest, err := h.upstreamManifest(r, luafmt.ManifestPath, true)
 	if err != nil {
-		return source.Result{}, err
+		return source.Result{}, pkgroute.FillRefusedAt(err, path)
 	}
 	if !manifest.has(path) {
 		return source.Result{}, kernel.ErrNotFound

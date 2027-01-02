@@ -378,7 +378,7 @@ func (h handler) remoteBinary(w http.ResponseWriter, r *http.Request, name, vers
 	owner := refsOwner(pkgroute.RequestFrom(r).Repo)
 	refs, _, err := h.remoteRefs(r, name)
 	if err != nil {
-		h.k.Error(w, r, pkgroute.SourceError(err, false))
+		h.k.Error(w, r, pkgroute.FillRefusedAt(pkgroute.SourceError(err, false), remoteArchivePath(name, version)))
 		return
 	}
 	found := false

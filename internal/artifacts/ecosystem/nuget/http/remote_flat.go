@@ -137,7 +137,7 @@ func (s *remoteSession) packageFile(
 	}
 	p, err := s.packageTarget(id, key)
 	if err != nil {
-		s.h.k.Error(w, s.r, err)
+		s.h.k.Error(w, s.r, pkgroute.FillRefusedAt(err, path))
 		return
 	}
 	s.deliverPackage(ctx, w, id, key, p, nuspec)

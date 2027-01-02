@@ -197,7 +197,7 @@ func (h handler) remoteArchive(r *http.Request, p swiftfmt.Package) (source.Resu
 	}
 	info, metadata, err := h.remoteInfo(r, p)
 	if err != nil {
-		return source.Result{}, err
+		return source.Result{}, pkgroute.FillRefusedAt(err, path)
 	}
 	if metadata.CheckRead == nil {
 		return source.Result{}, remoteInvalid()
