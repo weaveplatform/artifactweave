@@ -18,6 +18,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/artifacts/adapters/upstream/fakeupstream"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/format"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/core/remote/source"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/apierror"
 )
@@ -293,7 +294,8 @@ func TestAccBowerDependencyDownloadPolicy(t *testing.T) {
 
 // A remote's refs lookup refused by the download policy is the repository's
 // answer, not a missing package, though both are 404: the blackout can be
-// set between the route's own check and the lookup.
+// set between the route's own check and the lookup. Nor is the refusal to fill
+// the cache a missing package: the archive's route answers it 403.
 func TestUnitBowerMissingPackageKeepsPolicyRefusal(t *testing.T) {
 	refusal := pkgroute.SourceError(fmt.Errorf(
 		"bower remote refs: %w",
@@ -311,6 +313,7 @@ func TestUnitBowerMissingPackageKeepsPolicyRefusal(t *testing.T) {
 		{fmt.Errorf("lookup: %w", kernel.ErrNotFound), true},
 		{apierror.New(http.StatusNotFound, "Not Found"), true},
 		{apierror.New(http.StatusBadGateway, "Bad Gateway"), false},
+		{pkgroute.SourceError(&source.CacheFillDenied{User: "viewer", Repo: "bower-remote"}, false), false},
 	} {
 		if got := missingPackage(tc.err); got != tc.missing {
 			t.Fatalf("missingPackage(%v) = %t, want %t", tc.err, got, tc.missing)

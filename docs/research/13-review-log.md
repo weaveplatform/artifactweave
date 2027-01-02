@@ -89,7 +89,7 @@ Wrong in the draft and corrected in documents 02 to 04:
 
 Gaps filled: repository create and update return 200 with a text body; repository delete
 status codes; the existence response shape; `RELEASE_BUNDLE` in the configurations
-listing; `?lastModified` needs deploy permission; properties `recursive` defaults to 1;
+listing; `?lastModified` needs deploy permission (Read is enough on 7.184.0, captured 2027-01-01); properties `recursive` defaults to 1;
 PATCH property values may be string, array or null; the folder-download setting; trash
 status codes and permissions; the latest-by-properties response shape; AQL `distinct`
 default and the admin-only `builds` domain; `$rf` unverified; `terraformType` case

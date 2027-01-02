@@ -71,8 +71,11 @@ answers 502. It caches a `.ddeb` whatever `ddebSupported`
 says, since that setting governs a local repository's indexing. It also
 asks its upstream for an installer's
 Packages index and for any `by-hash/SHA256` file, checked against the
-SHA-256 its name gives; a Packages or Sources index's by-hash copy is served
-to a caller who may read every package it lists, as the index is. Any other
+SHA-256 its name gives. Read on an index's path decides the index: it may name
+packages that the caller may not download, and only their GET is refused, as
+captured on JFrog 7.184.0 for `Packages` (#2878); `Sources` and the by-hash
+copies follow it, since apt needs them to agree **[I]**. Put packages whose
+names are secret in a repository of their own. Any other
 file under `dists/` that a local repository would derive, such as a
 component's Release in a `binary-<arch>` or `source` folder, a
 `Packages.diff/Index`, or the Release of a distribution named with a slash
@@ -83,7 +86,8 @@ by-hash copy and those files once the remote has cached them, without
 asking the upstream, and before that answers 404 "File not found.; Path:
 '<remote>-cache:<path>'" (#1382, #1572), as it serves a Packages or Sources
 index and its by-hash copy.
-A virtual repository merges authorized package records in 7.x's resolution
+A virtual repository merges the package records of the members whose indexes
+the caller may read in 7.x's resolution
 order and signs its own view, in plain and gzip forms and the forms its own
 `optionalIndexCompressionFormats` names (#1552). Nested virtual members are
 walked once, so a cycle or a virtual that lists itself adds nothing. A

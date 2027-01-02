@@ -119,10 +119,11 @@ served and made fresh again, and a file it would send is refused. The item route
 answers that refusal 403 `Rejected artifact download request: User <user> is not
 permitted to deploy '<path>' into '<remote>-cache:<path>'.`
 (`DownloadServiceImpl.respondFoundResource`), or the 401 challenge for an anonymous
-caller; a format route answers its own miss, as JFrog's KB article "Why Am I Getting
-Random 404 Errors When Downloading From a Remote Repository" says package installs
-do, and a virtual repository passes over the member ([RTFACT-30824](https://jfrog.atlassian.net/browse/RTFACT-30824));
-each format's body is [I]. Delete/Overwrite is not asked: 7.x checks it only to replace a
+caller, and so does a format route for a request to the remote itself (captured on
+JFrog 7.184.0). The npm package document, the PyPI project page, NuGet's v3 service
+index and registration, and Conda's `repodata.json` answer 404, and a
+virtual repository passes over the member ([RTFACT-30824](https://jfrog.atlassian.net/browse/RTFACT-30824));
+[decision 0007](../research/decisions/0007-remote-repositories.md) lists what is [I]. Delete/Overwrite is not asked: 7.x checks it only to replace a
 file it does not treat as expirable without a forced expiry check
 (`DbStoringRepoMixin.assertOverride`), and neither 7.x nor this policy refreshes such a
 file. A read that stores nothing (R13), a checksum request, a folder listing and a

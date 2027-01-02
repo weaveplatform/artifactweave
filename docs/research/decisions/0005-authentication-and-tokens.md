@@ -106,9 +106,11 @@ construction, with no search.
   at rotation, or for ever when one never expires. The retirement record is the
   `token.signing_keys` setting.
 - **Issuer and subject:** the issuer is `jfac@<uuid>`, taken from the instance id `jfrt@<uuid>`
-  created at first start. `GET /artifactory/api/system/service_id` returns that id to
-  administrators, and the legacy scope `jfrt@<id>:admin` that `jf rt atc --grant-admin` builds
-  from it is `applied-permissions/admin` (#391). As captured on JFrog 7.184.0, another
+  created at first start. `GET /artifactory/api/system/service_id` returns that id to every
+  caller, without credentials and with anonymous access off too, as captured on JFrog
+  7.184.0 ([#2878](https://github.com/weaveplatform/artifactweave/issues/2878)). It is no
+  secret, as every token's issuer carries it, and the route returns nothing else. The legacy scope `jfrt@<id>:admin` that `jf rt atc --grant-admin` builds
+  from it is `applied-permissions/admin` (#391), which only an administrator may ask for. As captured on JFrog 7.184.0, another
   instance's id is refused with 400 `invalid_request`, "Admin can create token with admin
   privileges only on this Artifactory instance: <own id> (requested: <id>)", and `jfrt@*:admin`
   with "Unaccepted scope: 'jfrt@*:admin'". On a copy that `artifactweave instance

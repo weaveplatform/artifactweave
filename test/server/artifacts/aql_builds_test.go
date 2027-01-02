@@ -178,12 +178,7 @@ func TestAccSearchAQLBuilds(t *testing.T) {
 		t.Fatalf("build artifacts %q", rows)
 	}
 
-	// Without a build-scoped token a non-admin queries items only.
 	const named = `builds.find().include("name","number","repo")`
-	rec = do(t, h, http.MethodPost, aqlURL, basic("dev", "pw"), named)
-	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "build:") {
-		t.Fatalf("basic auth builds query %d %s", rec.Code, rec.Body)
-	}
 	scoped := bearerFor(t, tokens, "build:artifactory-build-info/**:r")
 	// The defaults carry name, number and repo; an include must name them.
 	wantStatus(t, do(t, h, http.MethodPost, aqlURL, scoped,
@@ -226,6 +221,88 @@ func TestAccSearchAQLBuilds(t *testing.T) {
 	if rows, _ := buildRows(t, h, scan, desc); !slices.Equal(rows, []string{"app/1"}) {
 		t.Fatalf("scan factor %q", rows)
 	}
+}
+
+// TestAccSearchAQLBuildsByReader: a caller with a right to read some builds
+// queries the builds domain without a build-scoped token, as captured on
+// JFrog 7.184.0, and sees those runs only, in the rows, their order, the
+// total and the rows an include nests. A caller without such a right, and a
+// token that reaches artifacts alone, get no row; a promotions query keeps
+// asking for the scope.
+func TestAccSearchAQLBuildsByReader(t *testing.T) {
+	h, tokens := buildsAQLWorld(t, func(c *Config) {
+		ctx := context.Background()
+		for _, name := range []string{"nobody", "one"} {
+			if err := c.Store.Users().Create(ctx, accesstest.User{Name: name, PasswordHash: cheapHash}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := c.Store.Permissions().Create(ctx, accesstest.Permission{
+			Name: "one-run", Resources: map[api.ResourceType]accesstest.Resource{
+				api.ResourceBuild: {
+					Actions: accesstest.Grants{Users: map[string]api.Actions{"one": api.ActionRead}},
+					Targets: map[string]accesstest.Target{
+						"artifactory-build-info": {Include: []string{"app/2-*"}},
+					},
+				},
+			},
+		}); err != nil {
+			t.Fatal(err)
+		}
+	})
+	const named = `builds.find().include("name","number","repo")`
+	dev, one, nobody := basic("dev", "pw"), basic("one", "pw"), basic("nobody", "pw")
+	for _, c := range []struct {
+		name     string
+		as       map[string]string
+		query    string
+		expected []string
+	}{
+		{"reader of app", dev, named, []string{"app/1", "app/2"}},
+		{"default fields", dev, `builds.find()`, []string{"app/1", "app/2"}},
+		{"sorted", dev, named + `.sort({"$desc":["number"]})`, []string{"app/2", "app/1"}},
+		{"limited", dev, `builds.find({"name":"app"}).include("name","number","repo").sort({"$asc":["number"]}).limit(1)`, []string{"app/1"}},
+		{"a run it may not read, by name", dev, `builds.find({"name":"tool"}).include("name","number","repo")`, []string{}},
+		{"reader of one run", one, named, []string{"app/2"}},
+		{"no right", nobody, named, []string{}},
+		{"ordinary token", bearerFor(t, tokens, "applied-permissions/user"), named, []string{"app/1", "app/2"}},
+		{"build scope", bearerFor(t, tokens, "build:artifactory-build-info/app/1-*:r"), named, []string{"app/1"}},
+		{"artifact scope alone", bearerFor(t, tokens, "artifact:libs-local/**:r"), named, []string{}},
+	} {
+		rows, rng := buildRows(t, h, c.as, c.query)
+		if !slices.Equal(rows, c.expected) {
+			t.Errorf("%s: %q, want %q", c.name, rows, c.expected)
+		}
+		if total, _ := rng["total"].(float64); int(total) != len(c.expected) || rng["notification"] != nil {
+			t.Errorf("%s: range %v, want a total of %d", c.name, rng, len(c.expected))
+		}
+	}
+
+	// An include nests the jar for a caller who may read it, and leaves it
+	// out for one who may read the run alone.
+	const related = `builds.find().include("name","number","repo","module.artifact.item.repo")`
+	for _, c := range []struct {
+		name     string
+		as       map[string]string
+		hasNamed bool
+	}{{"reader of the jar", dev, true}, {"reader of the run alone", one, false}} {
+		rec := do(t, h, http.MethodPost, aqlURL, c.as, related)
+		wantStatus(t, rec, http.StatusOK)
+		if body := rec.Body.String(); strings.Contains(body, "libs-local") != c.hasNamed || strings.Contains(body, "tool") {
+			t.Errorf("%s: an include nests %s", c.name, body)
+		}
+	}
+
+	// Without repo a row cannot be checked.
+	rec := do(t, h, http.MethodPost, aqlURL, dev, `builds.find().include("name","number")`)
+	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "name, number and repo") {
+		t.Errorf("without repo: %d %s", rec.Code, rec.Body)
+	}
+	rec = do(t, h, http.MethodPost, aqlURL, dev, `build.promotions.find()`)
+	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "build:") {
+		t.Errorf("promotions without the scope: %d %s", rec.Code, rec.Body)
+	}
+	wantStatus(t, do(t, h, http.MethodPost, aqlURL, nil, named), http.StatusUnauthorized)
 }
 
 func TestAccSearchAQLBuildsCap(t *testing.T) {

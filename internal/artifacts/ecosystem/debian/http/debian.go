@@ -169,8 +169,7 @@ func (s DebianAPI) serveDebianIndex(
 			// body, whether it fetched the index or found it cached, so
 			// the length a GET's body has is the stream's Size, which
 			// 7.161.26's sendHeadResponse sends as Content-Length; read,
-			// the empty body answered 0 (#1478). Nothing is read, so the
-			// files the index lists are checked by a GET alone, as before.
+			// the empty body answered 0 (#1478).
 			_ = result.Stream.Body.Close()
 			head = result.Stream
 		case result.Stream != nil:
@@ -202,15 +201,16 @@ func (s DebianAPI) serveDebianIndex(
 		)
 		return
 	}
-	paths, err := remoteDebianIndexPaths(ctx, req.Path, body, c)
-	if err != nil {
+	if err := ownDebianIndexDecodes(ctx, req.Path, body, c); err != nil {
 		httpkit.WriteErr(w, r, s.InternalError(ctx, "Debian index", err))
 		return
 	}
-	// A listed file the caller may not read refuses the index as its own
-	// path would be refused; 7.x serves an index by its path's permission
-	// alone, so no 7.x text names this refusal [I].
-	if err := s.debianIndexReadable(ctx, paths, checkPermission, p, acc, c); err != nil {
+	// The index path's own Read decides the index: it may name files that
+	// the caller may not download, as JFrog 7.184.0 serves Packages, since a
+	// signed Release gives the digest of the whole index and it cannot be
+	// filtered for each caller. Sources and the by-hash copies follow it [I],
+	// as apt needs them all to agree. Each file's GET keeps its own check.
+	if err := s.debianIndexReadable(ctx, req.Path, checkPermission, p, acc, c); err != nil {
 		httpkit.WriteErr(w, r, itemkit.ReadAnswer(c, cached, req, p, err))
 		return
 	}
@@ -237,33 +237,27 @@ func headDebianIndex(w http.ResponseWriter, r *http.Request, path string, size i
 	writeDebianIndex(w, r, path, io.NewSectionReader(strings.NewReader(""), 0, size), nil)
 }
 
-// debianIndexReadable returns nil when the caller may read each of paths,
-// the files an index lists, in every one of repos and, for an index a
-// remote source returned, by that source's permission-only check
-// (checkPermission, nil for any other). Otherwise it returns the error to
-// answer: 403, 401 to an anonymous caller, or the check's own fault. Each
-// file is checked for read permission alone. 7.x keeps a package whose file
-// the patterns reject in its Debian metadata and refuses only that file's
-// GET (RTFACT-30830), so the policy refusing a listed file neither refuses
-// nor filters the index.
+// debianIndexReadable returns nil when the caller may still read the index at
+// path in c once its bytes were read and, for an index a remote source
+// returned, by that source's permission-only check (checkPermission, nil
+// for any other): a right revoked while the upstream was streaming refuses
+// the index. Otherwise it returns the error to answer: 403, 401 to an
+// anonymous caller, or the check's own fault. The files the index lists are
+// not asked.
 func (s DebianAPI) debianIndexReadable(
-	ctx context.Context, paths []string, checkPermission func(context.Context, string) error,
-	p kernel.Principal, acc itemkit.Access, repos ...repo.Config,
+	ctx context.Context, path string, checkPermission func(context.Context, string) error,
+	p kernel.Principal, acc itemkit.Access, c repo.Config,
 ) error {
-	for _, path := range paths {
-		for _, c := range repos {
-			if !acc.File(c, path, accessapi.ActionRead) {
-				return httpkit.Denied(p)
-			}
-		}
-		if checkPermission == nil {
-			continue
-		}
-		if err := checkPermission(ctx, path); errors.Is(err, source.ErrDenied) {
-			return httpkit.Denied(p)
-		} else if err != nil {
-			return s.ItemError(ctx, "Debian package read authority", err)
-		}
+	if !acc.File(c, path, accessapi.ActionRead) {
+		return httpkit.Denied(p)
+	}
+	if checkPermission == nil {
+		return nil
+	}
+	if err := checkPermission(ctx, path); errors.Is(err, source.ErrDenied) {
+		return httpkit.Denied(p)
+	} else if err != nil {
+		return s.ItemError(ctx, "Debian index read authority", err)
 	}
 	return nil
 }
@@ -289,26 +283,22 @@ func setDebianIndexHeaders(h http.Header) {
 	h.Set("Cache-Control", "private, no-store")
 }
 
-// remoteDebianIndexPaths is debianIndexPaths for the index at path that
-// repository c holds. A remote repository caches its upstream's index as
-// fetched, one that does not decode included (#1356): 7.x does not check an
-// upstream Packages index before caching it (RTFACT-27303, an open request
-// that it should). Such an index names no package the server can read, so
-// it lists none here, and a caller who may read the index's own path is
-// served it, as 7.x serves Debian metadata by path permission [I]. Apt
-// then refuses it, and any package GET is still checked on its own path. A
-// local or federated repository's index is the server's own, so one that
-// does not decode stays a fault.
-func remoteDebianIndexPaths(
-	ctx context.Context, path string, body []byte, c repo.Config,
-) ([]string, error) {
-	paths, err := debianIndexPaths(ctx, path, body)
-	if err != nil && c.Class == repo.Remote {
-		return nil, nil
+// ownDebianIndexDecodes returns an error when the index at path that
+// repository c holds is the server's own, as a local or federated
+// repository's is, and does not decode: a fault. A remote repository caches
+// its upstream's index as fetched, one that does not decode included
+// (#1356): 7.x does not check an upstream Packages index before caching it
+// (RTFACT-27303, an open request that it should). A caller who may read the
+// index's path is served it, and apt then refuses it.
+func ownDebianIndexDecodes(ctx context.Context, path string, body []byte, c repo.Config) error {
+	if c.Class == repo.Remote {
+		return nil
 	}
-	return paths, err
+	_, err := debianIndexPaths(ctx, path, body)
+	return err
 }
 
+// debianIndexPaths returns the files that the index at path lists.
 func debianIndexPaths(ctx context.Context, path string, body []byte) ([]string, error) {
 	paths := []string{}
 	_, byHash := debian.ByHashMetadataPath(path)

@@ -45,8 +45,8 @@
 //     keeps what it fetches, and its refusal CacheFillDenied, with
 //     MetadataPath, the paths it asks Annotate for; and ErrAssumedOffline,
 //     a remote's miss while its upstream is assumed offline. Both are
-//     kernel.ErrNotFound, which the item route words as 7.x does (#1587,
-//     #1601).
+//     kernel.ErrNotFound, which the routes word as 7.x does (#1587,
+//     #1601, #2878).
 //   - Resource.CheckPolicy, the policy rule Service.Read applies, which the
 //     application's Revalidate fences a result with too.
 //   - A Result's descendant checks: CheckRead and CheckFolder, which apply
@@ -76,7 +76,7 @@
 //     too, in
 //     the store's words, so a router answers it as a server fault rather
 //     than as ErrUnavailable (#1269, #1692). A *CacheFillDenied and
-//     ErrAssumedOffline leave as they are, for the item route's reasons,
+//     ErrAssumedOffline leave as they are, for the routes' reasons,
 //     and so does a storage quota's refusal of a cache fill
 //     (kernel.ErrDiskQuota, kernel.ErrStorageQuota, #2497), 7.x's 413.
 //   - The package opens no store transaction and propagates none.

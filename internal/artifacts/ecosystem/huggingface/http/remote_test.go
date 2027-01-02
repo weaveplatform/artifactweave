@@ -491,7 +491,13 @@ func TestUnitRemoteMetadataDoesNotListFilesOutsideReadGrant(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	r := f.requestAs(http.MethodGet, "api/models/acme/demo/revision/main", "", nil, "metadata-only")
+	// The caller may not fill the cache, so an administrator does: the answer
+	// must come from the document, and not from the missing right.
+	r := f.requestAs(http.MethodGet, "api/models/acme/demo/revision/main", "", nil, "")
+	if b := readResponse(t, r); r.StatusCode != http.StatusOK || !strings.Contains(string(b), "config.json") {
+		t.Fatalf("administrator: %d %s", r.StatusCode, b)
+	}
+	r = f.requestAs(http.MethodGet, "api/models/acme/demo/revision/main", "", nil, "metadata-only")
 	b := readResponse(t, r)
 	if r.StatusCode != http.StatusNotFound || strings.Contains(string(b), "config.json") {
 		t.Fatalf("file outside grant disclosed: %d %s", r.StatusCode, b)

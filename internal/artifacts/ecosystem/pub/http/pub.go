@@ -256,7 +256,7 @@ func (h handler) archive(w http.ResponseWriter, r *http.Request) {
 	}
 	releases, err := h.lookup(r, name, true)
 	if err != nil {
-		h.k.Error(w, r, err)
+		h.k.Error(w, r, pkgroute.FillRefusedAt(err, path))
 		return
 	}
 	for _, release := range releases {

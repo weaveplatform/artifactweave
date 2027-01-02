@@ -15,6 +15,8 @@ import (
 	"strings"
 	"testing"
 
+	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
+	"github.com/weaveplatform/artifactweave/internal/access/api/accessapitest"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/adapters/http/itemkit"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/adapters/http/itemkit/kittest"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
@@ -557,37 +559,23 @@ func TestAccOpkgRemoteIndexRejectsFaultsAndRevokedAuthority(t *testing.T) {
 	}
 	backendResult.Revalidate = nil
 	// The source boundary replaces backend-supplied CheckRead with its own
-	// current-path authority check. Revoke only the second indexed package.
+	// current-path authority check. Revoke only the second indexed package:
+	// the feed still names it.
 	sources.Revalidate = func(_ context.Context, q source.Request, _ source.Permit) error {
 		if strings.Contains(q.Resource.Path, "6in4") {
 			return source.ErrDenied
 		}
 		return nil
 	}
-	if status := serve(); status == http.StatusOK || used != 1 {
-		t.Errorf("direct feed leaked unreadable package: status=%d used=%d", status, used)
+	if status := serve(); status != http.StatusOK || used != 2 {
+		t.Errorf("a feed with an unreadable package was not served: status=%d used=%d", status, used)
 	}
 	freshStream()
 	listed, err := virtualFeedOf(t, svc, w.db, virtual)
-	if err != nil || len(listed) != 1 || listed[0].Name != "464xlat" {
-		t.Errorf("virtual feed did not filter unreadable package: listed=%v err=%v", listed, err)
+	if err != nil || len(listed) != 2 {
+		t.Errorf("virtual feed left out an unreadable package: listed=%v err=%v", listed, err)
 	}
-	sources.Revalidate = func(_ context.Context, q source.Request, _ source.Permit) error {
-		if strings.Contains(q.Resource.Path, "6in4") {
-			return source.ErrUnavailable
-		}
-		return nil
-	}
-	if status := serve(); status == http.StatusOK || used != 1 {
-		t.Errorf("unavailable descendant authority exposed feed: status=%d used=%d", status, used)
-	}
-	freshStream()
-	// A member whose source cannot check a listed package's authority is
-	// passed over as any member fault is (decision 0008, R3) [I]: its feed
-	// lists nothing, and no other package leaks.
-	if listed, err := virtualFeedOf(t, svc, w.db, virtual); err != nil || len(listed) != 0 {
-		t.Errorf("virtual feed kept a member whose authority failed: %v, %v", listed, err)
-	}
+	used = 1
 	feedChecks := 0
 	sources.Revalidate = func(_ context.Context, q source.Request, _ source.Permit) error {
 		if q.Resource.Path == "feed/Packages" {
@@ -1041,6 +1029,77 @@ func TestAccOpkgFeedKeepsAPackageThePatternsReject(t *testing.T) {
 	if rec.Code != http.StatusOK || !bytes.Equal(rec.Body.Bytes(), ipk) {
 		t.Errorf("IPK behind a rejected feed answered %d with %d bytes, want the IPK",
 			rec.Code, rec.Body.Len())
+	}
+}
+
+// TestAccOpkgIndexServedWithUnreadablePackage: a caller who may read a feed
+// but not an IPK it lists gets the feed with that IPK named, its bytes
+// unchanged from a local or remote repository, as captured on JFrog 7.184.0,
+// and is refused the IPK alone. A virtual feed, which 7.184.0 does not have,
+// does the same [I]. A caller without Read on the feed's path is refused the
+// feed. A virtual repository refuses a path that the caller may read in no
+// member (decision 0008, R3), and where another member is readable takes
+// nothing from the one that is not.
+func TestAccOpkgIndexServedWithUnreadablePackage(t *testing.T) {
+	index, ipk := opkgUpstreamFixture(t)
+	w := newItemWorld(t, withSource(feedOf(t, index, ipk)))
+	w.opkgRepos(
+		repo.Config{Key: "opkg-local", Class: repo.Local},
+		repo.Config{Key: "opkg-remote", Class: repo.Remote},
+		repo.Config{Key: "opkg-over-local", Class: repo.Virtual, Repositories: []string{"opkg-local"}},
+		repo.Config{Key: "opkg-over-remote", Class: repo.Virtual, Repositories: []string{"opkg-remote"}},
+		repo.Config{Key: "opkg-open", Class: repo.Local},
+		repo.Config{
+			Key: "opkg-over-open", Class: repo.Virtual,
+			Repositories: []string{"opkg-local", "opkg-remote", "opkg-open"},
+		},
+	)
+	w.put("opkg-local", opkgFeed, index)
+	w.put("opkg-local", opkgXlat, ipk)
+	// The open member's feed lists one package that no other member has.
+	first, _, _ := strings.Cut(string(index), "\n\n")
+	w.put("opkg-open", opkgFeed, []byte(strings.ReplaceAll(first, "464xlat", "open")+"\n\n"))
+	// getWithout refuses the path refused in every repository but those open.
+	getWithout := func(key, path, refused string, open ...string) *httptest.ResponseRecorder {
+		d := &accessapitest.Decider{Admin: true, AllowsFunc: func(
+			_ accessapi.ResourceType, r accessapi.Repo, path string, _ accessapi.Actions,
+		) bool {
+			return path != refused || slices.Contains(open, r.Key)
+		}}
+		r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/artifactory/"+key+"/"+path, nil)
+		r = r.WithContext(accessapi.WithCaller(r.Context(), kernel.Principal{Name: "reader"}, d))
+		rec := httptest.NewRecorder()
+		w.kit.GetItem(rec, r)
+		return rec
+	}
+	for _, key := range []string{"opkg-local", "opkg-remote"} {
+		rec := getWithout(key, opkgFeed, opkgXlat)
+		if rec.Code != http.StatusOK || !bytes.Equal(rec.Body.Bytes(), index) {
+			t.Errorf("%s feed answered %d with %d bytes, want the feed as it is", key, rec.Code, rec.Body.Len())
+		}
+		for _, path := range []string{opkgXlat, opkgFeed} {
+			if rec := getWithout(key, path, path); rec.Code != http.StatusForbidden {
+				t.Errorf("%s/%s answered %d %s, want 403", key, path, rec.Code, rec.Body)
+			}
+		}
+	}
+	for _, key := range []string{"opkg-over-local", "opkg-over-remote"} {
+		rec := getWithout(key, opkgFeed, opkgXlat)
+		if rec.Code != http.StatusOK || !slices.Contains(feedPaths(t, rec), opkgXlat) {
+			t.Errorf("%s feed answered %d %s, want the unreadable IPK listed", key, rec.Code, rec.Body)
+		}
+		for _, path := range []string{opkgXlat, opkgFeed} {
+			wantError(t, getWithout(key, path, path), http.StatusForbidden, "Forbidden")
+		}
+	}
+	// The readable member lets the caller past the virtual repository's own
+	// check, so each answer is the walk's.
+	got := feedPaths(t, getWithout("opkg-over-open", opkgFeed, opkgFeed, "opkg-open"))
+	if want := []string{"feed/open_13_x86_64.ipk"}; !slices.Equal(got, want) {
+		t.Errorf("feed over two unreadable feeds lists %v, want the readable member's %v", got, want)
+	}
+	if rec := getWithout("opkg-over-open", opkgXlat, opkgXlat, "opkg-open"); rec.Code != http.StatusNotFound {
+		t.Errorf("IPK no readable member lists answered %d %s, want 404", rec.Code, rec.Body)
 	}
 }
 

@@ -43,7 +43,7 @@ func (s *remoteSession) queryTarget(route string) (string, error) {
 func (s *remoteSession) search(w http.ResponseWriter) {
 	target, err := s.queryTarget("query")
 	if err != nil {
-		s.h.k.Error(w, s.r, err)
+		s.documentError(w, err)
 		return
 	}
 	d, result, err := s.document(
@@ -54,7 +54,7 @@ func (s *remoteSession) search(w http.ResponseWriter) {
 		"",
 	)
 	if err != nil {
-		s.h.k.Error(w, s.r, err)
+		s.documentError(w, err)
 		return
 	}
 	entries := arrayField(d, "data")
@@ -96,7 +96,7 @@ func (s *remoteSession) search(w http.ResponseWriter) {
 func (s *remoteSession) autocomplete(w http.ResponseWriter) {
 	target, err := s.queryTarget("autocomplete")
 	if err != nil {
-		s.h.k.Error(w, s.r, err)
+		s.documentError(w, err)
 		return
 	}
 	id := s.r.URL.Query().Get("id")
@@ -117,7 +117,7 @@ func (s *remoteSession) autocomplete(w http.ResponseWriter) {
 		id,
 	)
 	if err != nil {
-		s.h.k.Error(w, s.r, err)
+		s.documentError(w, err)
 		return
 	}
 	var values []string
@@ -135,7 +135,7 @@ func (s *remoteSession) autocomplete(w http.ResponseWriter) {
 		}
 		versions, owner, versionErr := s.versions(value)
 		if versionErr != nil {
-			s.h.k.Error(w, s.r, versionErr)
+			s.documentError(w, versionErr)
 			return
 		}
 		for _, v := range versions {

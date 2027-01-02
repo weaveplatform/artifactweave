@@ -101,7 +101,8 @@ func (s VCSAPI) vcsRead(
 		return source.Result{}, s.ItemError(
 			ctx,
 			"VCS source",
-			pkgroute.SourceError(err, a.principal.Anonymous),
+			pkgroute.DirectFillAnswer(
+				pkgroute.SourceError(err, a.principal.Anonymous), a.principal.Anonymous),
 		)
 	}
 	return result, nil

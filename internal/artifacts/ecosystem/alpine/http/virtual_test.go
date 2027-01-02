@@ -75,9 +75,9 @@ func TestAccAlpineVirtualWalksNestedMembersOnce(t *testing.T) {
 // TestAccAlpineVirtualIndexPassesOverMembers: a member that cannot serve
 // the index is passed over and the index lists the others' packages: one
 // of another package type (R11), a remote whose upstream misses, fails or
-// cannot check a listed package's authority, which 7.x passes over as any
-// unfound resource (R3, RTFACT-30422) [I], and a remote the caller may not
-// read.
+// cannot check the caller's authority on the index once it is read, which
+// 7.x passes over as any unfound resource (R3, RTFACT-30422) [I], and a
+// remote the caller may not read.
 func TestAccAlpineVirtualIndexPassesOverMembers(t *testing.T) {
 	index := apkIndex(t, "remote")
 	for _, tc := range []struct {
@@ -99,10 +99,10 @@ func TestAccAlpineVirtualIndexPassesOverMembers(t *testing.T) {
 			members: []string{alpineRemote, alpineLocal},
 		},
 		{
-			name: "remote whose listed package cannot be checked",
+			name: "remote whose index cannot be checked once read",
 			tune: []func(*Config){withSource(upstream(map[string]func() (source.Result, error){
 				apkIndexPath: streamed(index, func() func(context.Context) error {
-					return failsOnCall(3, source.ErrUnavailable)
+					return failsOnCall(2, source.ErrUnavailable)
 				}),
 			}))},
 			members: []string{alpineRemote, alpineLocal},
@@ -131,6 +131,32 @@ func TestAccAlpineVirtualIndexPassesOverMembers(t *testing.T) {
 			if got := listed(t, rec); !slices.Equal(got, []string{"hello"}) {
 				t.Errorf("index lists %v, want the local member's [hello]", got)
 			}
+		})
+	}
+}
+
+// TestAccAlpineVirtualPackageThatCannotBeCheckedIsNotServed: the virtual
+// index names a remote member's package by the right on the member's index
+// alone, so the package's own GET is where its right is checked: one whose
+// check fails or refuses is not found, and the source is never asked for it.
+func TestAccAlpineVirtualPackageThatCannotBeCheckedIsNotServed(t *testing.T) {
+	for name, fault := range map[string]error{
+		"check fails": source.ErrUnavailable, "right revoked": source.ErrDenied,
+	} {
+		t.Run(name, func(t *testing.T) {
+			w := newItemWorld(t, withSource(upstream(map[string]func() (source.Result, error){
+				// The third check is the package's: the source and the overlay
+				// make one each of the index's.
+				apkIndexPath: streamed(apkIndex(t, "hello"), func() func(context.Context) error {
+					return failsOnCall(3, fault)
+				}),
+				apkHelloPath: func() (source.Result, error) {
+					t.Error("the source was asked for a package whose right was not established")
+					return streamed(apkBody, nil)()
+				},
+			})))
+			w.repos(alpineRepo(alpineRemote, repo.Remote), alpineRepo(alpineVirtual, repo.Virtual, alpineRemote))
+			wantError(t, w.get(alpineVirtual, apkHelloPath), http.StatusNotFound, "Could not find resource")
 		})
 	}
 }

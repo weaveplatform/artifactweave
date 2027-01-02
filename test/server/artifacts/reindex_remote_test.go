@@ -119,10 +119,11 @@ func (c reindexSourceCache) Source(
 }
 
 // A remote Cargo repository's reindex, named by its key or its cache's,
-// needs an administrator and expires the cached upstream config.json, which
-// 7.x re-creates (RTFACT-29403), whatever async says. The cached index file
-// keeps its validation [I]. A remote Pub repository's reindex answers 501:
-// no source says what 7.x rebuilds there.
+// needs Manage and expires the cached upstream config.json, which 7.x
+// re-creates (RTFACT-29403), whatever async says; a caller without Manage
+// expires nothing. The cached index file keeps its validation [I]. A remote
+// Pub repository's reindex answers 501 to a manager too: no source says what
+// 7.x rebuilds there.
 func TestAccCargoAndPubRemoteReindex(t *testing.T) {
 	ctx := context.Background()
 	w, _ := reindexWorld(t, ecosystem.For, true)
@@ -142,7 +143,10 @@ func TestAccCargoAndPubRemoteReindex(t *testing.T) {
 	if err := w.db.Permissions().Create(ctx, accesstest.Permission{
 		Name: "manage-remotes",
 		Resources: map[api.ResourceType]accesstest.Resource{api.ResourceArtifact: {
-			Actions: accesstest.Grants{Users: map[string]api.Actions{"deployer": api.ActionManage}},
+			Actions: accesstest.Grants{Users: map[string]api.Actions{
+				"deployer": api.ActionManage,
+				"user":     api.ActionRead | api.ActionAnnotate | api.ActionWrite | api.ActionDelete,
+			}},
 			Targets: targets,
 		}},
 	}); err != nil {
@@ -179,18 +183,21 @@ func TestAccCargoAndPubRemoteReindex(t *testing.T) {
 		for _, query := range []string{"", "?async=false", "?async=true"} {
 			path := "/artifactory/api/cargo/" + key + "/reindex" + query
 			before := read("index/config.json")
-			got := w.do(http.MethodPost, path, "deployer", "")
+			got := w.do(http.MethodPost, path, "user", "")
 			if got.Code != http.StatusForbidden || got.Body.String() != forbidden {
-				t.Errorf("%s as a manager: %d %q, want 403 %q", path, got.Code, got.Body, forbidden)
+				t.Errorf("%s without Manage: %d %q, want 403 %q", path, got.Code, got.Body, forbidden)
 			}
 			if !reflect.DeepEqual(read("index/config.json"), before) {
 				t.Errorf("%s: a refused reindex expired config.json", path)
 			}
-			wantText(t, w.do(http.MethodPost, path, "admin", ""),
-				"Recalculating index for Cargo repository "+key+" scheduled to run.")
-			after := read("index/config.json")
-			if !after.ValidatedAt.IsZero() || after.Token.Epoch <= before.Token.Epoch {
-				t.Errorf("%s: config.json not expired: %+v", path, after.Token)
+			for _, as := range []string{"deployer", "admin"} {
+				wantText(t, w.do(http.MethodPost, path, as, ""),
+					"Recalculating index for Cargo repository "+key+" scheduled to run.")
+				after := read("index/config.json")
+				if !after.ValidatedAt.IsZero() || after.Token.Epoch <= before.Token.Epoch {
+					t.Errorf("%s as %s: config.json not expired: %+v", path, as, after.Token)
+				}
+				before = after
 			}
 		}
 	}
@@ -199,15 +206,17 @@ func TestAccCargoAndPubRemoteReindex(t *testing.T) {
 	}
 	for _, key := range []string{"pub-remote", "pub-remote-cache"} {
 		path := "/artifactory/api/pub/" + key + "/reindex"
-		got := w.do(http.MethodPost, path, "deployer", "")
+		got := w.do(http.MethodPost, path, "user", "")
 		if got.Code != http.StatusForbidden || got.Body.String() != forbidden {
-			t.Errorf("%s as a manager: %d %q, want 403 %q", path, got.Code, got.Body, forbidden)
+			t.Errorf("%s without Manage: %d %q, want 403 %q", path, got.Code, got.Body, forbidden)
 		}
 		want := `{"errors":[{"message":"'` + key +
 			`' is a remote repository, which artifactweave does not reindex yet","status":501}]}` + "\n"
-		got = w.do(http.MethodPost, path, "admin", "")
-		if got.Code != http.StatusNotImplemented || got.Body.String() != want {
-			t.Errorf("%s as admin: %d %q, want 501 %q", path, got.Code, got.Body, want)
+		for _, as := range []string{"deployer", "admin"} {
+			got = w.do(http.MethodPost, path, as, "")
+			if got.Code != http.StatusNotImplemented || got.Body.String() != want {
+				t.Errorf("%s as %s: %d %q, want 501 %q", path, as, got.Code, got.Body, want)
+			}
 		}
 	}
 	for _, key := range []string{"cargo-remote", "pub-remote"} {

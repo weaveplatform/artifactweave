@@ -43,16 +43,19 @@ structure before caching. A virtual index walks its members as the package
 handlers do (decision 0008): nested virtual repositories are flattened in
 7.x's order, a cycle is skipped, and a member of another type, one that
 misses, one the caller may not read and one whose upstream fails are passed
-over, so the index lists the rest. Records are filtered by the caller's Read
-in the member that lists them, merged first member first, and signed with the
+over, so the index lists the rest. Records are merged first member first and
+signed with the
 virtual repository's own `keyPair`; members' keys are ignored and a virtual
 repository with no `keyPair` serves an unsigned index. A caller who may read
 only the members reads the index and packages through the virtual repository;
 while it hides unauthorized resources a refusal is 404 `Resource not found`.
 The merged index is kept for the virtual repository's
 `virtualRetrievalCachePeriodSecs` (-1 builds it on every read), one entry per
-set of members the caller can read. A caller with index-only permission
-cannot read an index that lists packages they may not fetch.
+set of members the caller can read. Read on the index's path decides the
+index of a local, remote or virtual repository: it may name packages that the
+caller may not download, and only their GET is refused, as captured on JFrog
+7.184.0 (#2878). Put packages whose names are secret in a repository of their
+own.
 
 A GET of an `APKINDEX.tar.gz` or a package takes the query parameters Artifactory documents for any
 file, such as `skipUpdateStats`, and matrix parameters, matched against the

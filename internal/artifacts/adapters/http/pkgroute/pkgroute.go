@@ -693,8 +693,10 @@ func (k *Kit) isReserved(rel string) bool {
 
 // Error answers err in the protocol's envelope. An error that is not an
 // *apierror.Error is a fault: it goes to the access log and the client
-// gets a bare 500.
+// gets a bare 500. A remote's refused cache fill answers the missing right
+// (FillAnswer).
 func (k *Kit) Error(w http.ResponseWriter, r *http.Request, err error) {
+	err = FillAnswer(r, err)
 	var typed *apierror.Error
 	if !errors.As(err, &typed) && k.o.Fault != nil {
 		k.o.Fault(r, err)

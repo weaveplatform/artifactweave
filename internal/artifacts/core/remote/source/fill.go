@@ -32,14 +32,13 @@ var ErrAssumedOffline = fmt.Errorf("source: remote assumed offline: %w", kernel.
 // RepositoryServiceImpl.assertValidDeployPathAndPermissions on the cache
 // path before it downloads.
 //
-// It is kernel.ErrNotFound for every route but the item route, which
-// answers Message as 7.x's download does (403 "Rejected artifact download
-// request: ..."). JFrog's KB article "Why Am I Getting Random 404 Errors
-// When Downloading From a Remote Repository" says installing packages
-// without Deploy "will result in a 404 error - even if the artifact exists
-// in the upstream repository", and RTFACT-30824 shows a PyPI page answered
-// 404 for a read-only user; which body each native route sends is closed
-// code, inferred to be its own miss [I].
+// It is kernel.ErrNotFound, so that a virtual repository passes over the
+// member, but a request to the remote itself is answered Message as 7.x's
+// download answers it: 403 "Rejected artifact download request: ...", as
+// captured on JFrog 7.184.0 for a package file, a Docker manifest and the
+// indexes of Maven, Helm and Cargo. The npm package document, the PyPI
+// project page, NuGet's v3 service index and registration, and Conda's
+// repodata.json answer 404 there. Decision 0007 lists the rest.
 type CacheFillDenied struct {
 	// User is the caller's name, "anonymous" for an anonymous one.
 	User string
@@ -67,8 +66,8 @@ func (e *CacheFillDenied) Message() string {
 		e.User, verb, e.Path, preposition, e.Repo, model.CacheSuffix, e.Path)
 }
 
-// Unwrap is kernel.ErrNotFound, the answer of every route but the item
-// route.
+// Unwrap is kernel.ErrNotFound, by which a virtual repository passes over
+// the member. A direct request is answered Message instead.
 func (e *CacheFillDenied) Unwrap() error { return kernel.ErrNotFound }
 
 // AuthorizeFill checks that q's caller may fill the remote's cache with

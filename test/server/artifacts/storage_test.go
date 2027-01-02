@@ -754,17 +754,96 @@ func TestAccStorageStatsAndLastModified(t *testing.T) {
 	if decodeObject(t, rec.Body.String())["uri"] != "https://reg.example/artifactory/api/storage/libs-local/top.txt" {
 		t.Fatal("lastModified of a file names another item")
 	}
-	// lastModified needs deploy rights; reader only reads.
-	wantStatus(
-		t,
-		w.do(http.MethodGet, api+"libs-local/dir?lastModified", "reader", ""),
-		http.StatusForbidden,
-	)
+	// Read is enough, as captured on JFrog 7.184.0, for a file and a folder,
+	// and a reader gets the administrator's answer.
+	for _, target := range []string{"libs-local/top.txt", "libs-local/dir"} {
+		got := w.do(http.MethodGet, api+target+"?lastModified", "reader", "")
+		wantStatus(t, got, http.StatusOK)
+		want := w.do(http.MethodGet, api+target+"?lastModified", "admin", "")
+		if got.Body.String() != want.Body.String() {
+			t.Fatalf("%s: a reader got %s, an administrator %s", target, got.Body, want.Body)
+		}
+		wantStatus(t, w.do(http.MethodGet, api+target+"?lastModified", "user", ""), http.StatusForbidden)
+		wantStatus(t, w.do(http.MethodGet, api+target+"?lastModified", "", ""), http.StatusUnauthorized)
+	}
+	// A reader of the text files below dir is refused every other path
+	// alike, whether or not it exists, and dir names no file that the
+	// caller may not read.
+	wantStatus(t, w.do(http.MethodPut, "/artifactory/libs-local/dir/newer.bin", "admin", "newer"), http.StatusCreated)
+	storageGrant(t, w, "text-below-dir", "user", accessapi.ActionRead, "dir/**/*.txt", "dir/*.txt")
+	for _, target := range []string{"libs-local/top.txt", "libs-local/dir/newer.bin", "libs-local/dir/missing.bin"} {
+		wantStatus(t, w.do(http.MethodGet, api+target+"?lastModified", "user", ""), http.StatusForbidden)
+	}
+	rec = w.do(http.MethodGet, api+"libs-local/dir?lastModified", "user", "")
+	wantStatus(t, rec, http.StatusOK)
+	if strings.Contains(rec.Body.String(), "newer.bin") {
+		t.Fatalf("lastModified names an unreadable file: %s", rec.Body)
+	}
+	wantStatus(t, w.do(http.MethodGet, api+"libs-local/dir/a.txt?lastModified", "user", ""), http.StatusOK)
 	wantStatus(
 		t,
 		w.do(http.MethodGet, api+"server-local?lastModified", "admin", ""),
 		http.StatusNotFound,
 	)
+}
+
+// storageGrant gives user actions on the paths of libs-local that include
+// names.
+func storageGrant(t *testing.T, w *itemWorld, name, user string, actions accessapi.Actions, include ...string) {
+	t.Helper()
+	if err := w.db.Permissions().Create(t.Context(), accesstest.Permission{
+		Name: name, Resources: map[accessapi.ResourceType]accesstest.Resource{
+			accessapi.ResourceArtifact: {
+				Actions: accesstest.Grants{Users: map[string]accessapi.Actions{user: actions}},
+				Targets: map[string]accesstest.Target{"libs-local": {Include: include}},
+			},
+		},
+	}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// TestAccStoragePermissionsForAManager: a caller with Manage and Read on the
+// path reads who may reach it, with the administrator's body, as captured on
+// JFrog 7.184.0. Every other right, Manage without Read [I], Manage on other
+// paths and Manage below the folder asked for answer 403.
+func TestAccStoragePermissionsForAManager(t *testing.T) {
+	const (
+		view    = "/artifactory/api/storage/libs-local/"
+		content = accessapi.ActionRead | accessapi.ActionAnnotate | accessapi.ActionWrite | accessapi.ActionDelete
+	)
+	for _, c := range []struct {
+		name     string
+		actions  accessapi.Actions
+		include  string
+		target   string
+		expected int
+	}{
+		{"manager", accessapi.ActionManage | accessapi.ActionRead, "**", "top.txt", http.StatusOK},
+		{"manager of the folder", accessapi.ActionManage | accessapi.ActionRead, "dir/**", "dir", http.StatusOK},
+		{"manager of the folder, its file", accessapi.ActionManage | accessapi.ActionRead, "dir/**", "dir/a.txt", http.StatusOK},
+		{"every right but Manage", content, "**", "top.txt", http.StatusForbidden},
+		{"Manage without Read", accessapi.ActionManage, "**", "top.txt", http.StatusForbidden},
+		{"manager of another path", accessapi.ActionManage | accessapi.ActionRead, "dir/**", "top.txt", http.StatusForbidden},
+		{"manager below the folder", accessapi.ActionManage | accessapi.ActionRead, "dir/sub/**", "dir", http.StatusForbidden},
+		{"manager below the root", accessapi.ActionManage | accessapi.ActionRead, "dir/**", "", http.StatusForbidden},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			w := storageWorld(t, false)
+			storageGrant(t, w, "granted", "user", c.actions, c.include)
+			got := w.do(http.MethodGet, view+c.target+"?permissions", "user", "")
+			wantStatus(t, got, c.expected)
+			if c.expected != http.StatusOK {
+				return
+			}
+			want := w.do(http.MethodGet, view+c.target+"?permissions", "admin", "")
+			if got.Body.String() != want.Body.String() {
+				t.Fatalf("a manager got %s, an administrator %s", got.Body, want.Body)
+			}
+		})
+	}
+	w := storageWorld(t, false)
+	wantStatus(t, w.do(http.MethodGet, view+"top.txt?permissions", "", ""), http.StatusUnauthorized)
 }
 
 func TestAccStoragePermissions(t *testing.T) {

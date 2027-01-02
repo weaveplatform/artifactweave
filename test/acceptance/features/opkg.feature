@@ -247,7 +247,7 @@ Feature: Native Opkg feeds and client installs
     When I run opkg "install alpha"
     Then the command succeeds
 
-  Scenario: a virtual feed excludes packages from unreadable members
+  Scenario: a virtual feed names packages the caller may not download
     Given the registry is running
     When I PUT "/artifactory/api/repositories/opkg-visible" as admin with body:
       """
@@ -294,7 +294,7 @@ Feature: Native Opkg feeds and client installs
     When I GET "/artifactory/opkg-filtered/feed/Packages" as "opkg-reader" with password "Opkg-pass1"
     Then the response status is 200
     And the response body contains "alpha_1.0_all.ipk"
-    And the response body does not contain "beta_1.0_all.ipk"
+    And the response body contains "beta_1.0_all.ipk"
     When I GET "/artifactory/opkg-filtered/feed/beta_1.0_all.ipk" as "opkg-reader" with password "Opkg-pass1"
     Then the response status is 403
 

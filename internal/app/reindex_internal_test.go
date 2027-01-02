@@ -146,12 +146,92 @@ func recording(f *reindexRecorder) func(repo.PackageType) format.Handler {
 	}
 }
 
+// managedReindexTypes are the types TestAccReindexRefusals names.
+var managedReindexTypes = []repo.PackageType{
+	repo.Cargo, repo.CocoaPods, repo.Pub, repo.Conan, repo.Conda, repo.Swift, repo.Terraform,
+}
+
+func managedReindexRefusals(t *testing.T) {
+	t.Helper()
+	f := &reindexRecorder{}
+	w, _ := reindexWorld(t, func(pt repo.PackageType) format.Handler {
+		if slices.Contains(managedReindexTypes, pt) {
+			return f
+		}
+		return ecosystem.For(pt)
+	}, true)
+	everywhere, onePath := map[string]accesstest.Target{}, map[string]accesstest.Target{}
+	create := func(c repo.Config) {
+		t.Helper()
+		if err := w.db.Repos().Create(t.Context(), *repo.Defaults(&c)); err != nil {
+			t.Fatal(err)
+		}
+		everywhere[c.Key] = accesstest.Target{Include: []string{"**"}}
+		onePath[c.Key] = accesstest.Target{Include: []string{"team/**"}}
+	}
+	for _, pt := range managedReindexTypes {
+		c := repo.Config{Key: "managed-" + string(pt), Class: repo.Local, PackageType: pt}
+		if pt == repo.Terraform {
+			c.TerraformType = repo.TerraformModule
+		}
+		create(c)
+	}
+	create(repo.Config{Key: "managed-cran", Class: repo.Local, PackageType: repo.Cran})
+	for name, grant := range map[string]struct {
+		user    string
+		actions api.Actions
+		targets map[string]accesstest.Target
+	}{
+		"managers": {"deployer", api.ActionManage, everywhere},
+		"content":  {"user", api.ActionRead | api.ActionAnnotate | api.ActionWrite | api.ActionDelete, everywhere},
+		"one-path": {"reader", api.ActionManage, onePath},
+	} {
+		if err := w.db.Permissions().Create(t.Context(), accesstest.Permission{
+			Name: name, Resources: map[api.ResourceType]accesstest.Resource{api.ResourceArtifact: {
+				Actions: accesstest.Grants{Users: map[string]api.Actions{grant.user: grant.actions}},
+				Targets: grant.targets,
+			}},
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, pt := range managedReindexTypes {
+		key := "managed-" + string(pt)
+		path := "/artifactory/api/" + string(pt) + "/" + key + "/reindex"
+		for _, c := range []struct {
+			as       string
+			expected int
+		}{
+			{"admin", http.StatusOK},
+			{"deployer", http.StatusOK},
+			{"user", http.StatusForbidden},
+			{"reader", http.StatusForbidden},
+			{"", http.StatusUnauthorized},
+		} {
+			rec := w.do("POST", path, c.as, "")
+			if rec.Code != c.expected {
+				t.Errorf("%s as %q: %d, want %d: %s", path, c.as, rec.Code, c.expected, rec.Body)
+			}
+		}
+	}
+	rec := w.do("GET", "/artifactory/api/cran/managed-cran/move-archives", "deployer", "")
+	if rec.Code != http.StatusForbidden {
+		t.Errorf("CRAN archive migration as a manager: %d, want 403: %s", rec.Code, rec.Body)
+	}
+}
+
 // Each operation refuses as 7.x does: a missing repository 404, a caller
 // without the right 401 or 403, a repository of another type, or of a
 // class 7.x does not reindex, 400. Each
 // answers in its path's envelope.
+//
+// The seven types whose archived reference asks for an administrator take
+// Manage on the repository alone, as captured on JFrog 7.184.0, and refuse
+// every other right together and Manage on one path alone. The CRAN archive migration
+// beside them stays with administrators.
 func TestAccReindexRefusals(t *testing.T) {
 	w, _ := reindexWorld(t, recording(&reindexRecorder{}), true)
+	managedReindexRefusals(t)
 	for _, c := range []struct {
 		path, as string
 		expected int
@@ -171,7 +251,7 @@ func TestAccReindexRefusals(t *testing.T) {
 		{"helm/helm-virtual/reindex", "admin", http.StatusBadRequest},
 		{"helm/helmoci-local/reindex", "admin", http.StatusBadRequest},
 		{"helm/missing/reindex", "admin", http.StatusNotFound},
-		{"terraform/terraform-local/reindex", "deployer", http.StatusForbidden},
+		{"terraform/terraform-local/reindex", "user", http.StatusForbidden},
 		{"terraform/terraform-local/reindex", "", http.StatusUnauthorized},
 		{"terraform/helm-local/reindex", "admin", http.StatusBadRequest},
 	} {

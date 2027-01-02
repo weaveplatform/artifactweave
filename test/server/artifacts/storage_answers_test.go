@@ -135,10 +135,10 @@ func TestAccStorageAnswersMissAndRefusal(t *testing.T) {
 		// The add-on's views: 403 to a user, 401 "Unauthorized" with the
 		// challenge to anonymous, a miss named under the cache's key, and
 		// only local repositories and caches served.
-		{"reader", "libs-local/a/file.bin?lastModified", 403, "Forbidden"},
+		{"user", "libs-local/a/file.bin?lastModified", 403, "Forbidden"},
 		{"", "libs-local/a/file.bin?lastModified", 401, "Unauthorized"},
 		{
-			"deployer", "libs-local/a/missing.bin?lastModified", 404,
+			"reader", "libs-local/a/missing.bin?lastModified", 404,
 			"Could not find item: libs-local:a/missing.bin",
 		},
 		{
@@ -154,6 +154,14 @@ func TestAccStorageAnswersMissAndRefusal(t *testing.T) {
 			"Item libs-local:a/missing.bin does not exist",
 		},
 		{"user", "missing/x?permissions", 400, notLocal},
+		// A path the caller could not read is refused, missing or not.
+		{"user", "other-local/a/gone.bin?lastModified", 403, "Forbidden"},
+		{
+			"user", "other-local/a/gone.txt?lastModified", 404,
+			"Could not find item: other-local:a/gone.txt",
+		},
+		{"user", "other-local/a/gone.bin?permissions", 403, "Forbidden"},
+		{"user", "other-local/a/gone.txt?permissions", 403, "Forbidden"},
 		{"admin", "nostore?permissions", 400, notLocal},
 		// The file list names a file it cannot list by FolderExpectedException;
 		// its refusal, miss and missing repository keep their answers.

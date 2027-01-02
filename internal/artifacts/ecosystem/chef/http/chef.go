@@ -311,6 +311,9 @@ func (h handler) resolve(w http.ResponseWriter, r *http.Request, download bool) 
 	}
 	rel, err := h.find(r, name, version)
 	if err != nil {
+		if version != "latest" {
+			err = pkgroute.FillRefusedAt(err, cheffmt.Path(name, version))
+		}
 		h.k.Error(w, r, err)
 		return release{}, false
 	}
