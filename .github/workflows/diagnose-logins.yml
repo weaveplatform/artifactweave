@@ -1,0 +1,33 @@
+# Temporary: runs the tests a change touches, and is deleted with its branch.
+name: Diagnose logins
+on:
+  push:
+    branches: [ci/diagnose-logins]
+permissions:
+  contents: read
+env:
+  GOWORK: 'off'
+  TESTCONTAINERS_RYUK_DISABLED: 'true'
+jobs:
+  packages:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: access, run: "./internal/access/... ./internal/layout/... ./internal/releases/... ./internal/platform/... ./tools/..."}
+          - {name: app, run: "./internal/app/..."}
+          - {name: server-access, run: "./test/server/access/..."}
+          - {name: server-artifacts, run: "./test/server/artifacts/..."}
+          - {name: server-others, run: "./test/server/configuration/... ./test/server/federation/... ./test/server/notifications/... ./test/server/releases/... ./test/server/evidence/..."}
+          - {name: peers, run: "./test/peers/..."}
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 70
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - run: go test -timeout=60m ${{ matrix.run }}
