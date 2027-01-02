@@ -138,7 +138,7 @@ func TestAccAdmissionNeedsNoSignIn(t *testing.T) {
 	poolReady(db, size)
 	w := newItemWorld(t, false, func(c *RouterConfig) {
 		o := apilimit.Default()
-		o.BudgetTimeout = 30 * time.Second
+		o.BudgetTimeout = 5 * time.Second // the most it may be
 		if c.RequestLimits, err = apilimit.New(store, o, time.Now); err != nil {
 			t.Fatal(err)
 		}
