@@ -466,7 +466,9 @@ Terraform federated scenario that reuses them (QUA-02):
   SQLite the database lies there; with PostgreSQL the cluster starts a
   container of its own (`containertest.RunPostgres`, pinned by digest with
   mirror.gcr.io as its second source) and gives each instance a database of its
-  own on it.
+  own on it. Each instance keeps 25 connections open, 75 for a
+  cluster of three, so that server allows 256 connections and the one that
+  other tests share (`sqltest.PostgresDSN`) 512.
 - **SQLite admission.** The fixtures run with the production admission
   defaults. They once set `api.budget_timeout` to five seconds
   ([#1974](https://github.com/weaveplatform/artifactweave/issues/1974)),
@@ -475,7 +477,9 @@ Terraform federated scenario that reuses them (QUA-02):
   ([#2045](https://github.com/weaveplatform/artifactweave/issues/2045)), and
   `TestAccPeerFixtureAdmissionWithMetadataWriter` shows a read answered beside
   a held writer and a write admitted behind one held for six seconds.
-  On PostgreSQL a loaded host can still make a charge miss the deadline, which
+  On PostgreSQL an instance keeps its connections ready
+  ([#2902](https://github.com/weaveplatform/artifactweave/issues/2902)), but a
+  loaded host can still make a charge miss the deadline, which
   answers 503 with `Retry-After: 1`. The harness sends its own setup request
   again then, at most three times in all, and logs each retry
   ([#2744](https://github.com/weaveplatform/artifactweave/issues/2744)); a

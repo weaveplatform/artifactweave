@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"crypto/x509"
+	"database/sql"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -49,6 +50,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/platform/observe"
 	"github.com/weaveplatform/artifactweave/internal/platform/revocation"
 	"github.com/weaveplatform/artifactweave/internal/platform/schedule"
+	pgdrv "github.com/weaveplatform/artifactweave/internal/platform/sql/postgres"
 	"github.com/weaveplatform/artifactweave/internal/platform/work"
 	"github.com/weaveplatform/artifactweave/internal/platform/xzfile"
 	releasesapi "github.com/weaveplatform/artifactweave/internal/releases/api"
@@ -265,7 +267,7 @@ func openRuntime(
 	// work queue's workers included, so it is set before they start.
 	xzfile.SetBudget(int64(cfg.XZ.DictionaryBudget))
 	settings := cfg.Artifacts()
-	st, err := openStore(ctx, cfg, appsql.Options{Keyring: keys})
+	st, err := openStore(ctx, cfg, appsql.Options{Keyring: keys}, log)
 	if err != nil {
 		return nil, err
 	}
@@ -360,7 +362,7 @@ func openRuntime(
 	if telemetry.Enabled() {
 		meter := telemetry.Meters().Meter(artifactMetricsScope)
 		observe.RegisterRuntime(meter, started)
-		observe.RegisterDatabase(meter, st.DB())
+		observe.RegisterDatabase(meter, func() sql.DBStats { return pgdrv.Stats(st.DB()) })
 		sampler = usage.NewSampler(st, hotTier.location(), logs.Logger("artifactweave.artifacts"))
 		gcOnPass = gc.NewPassRecorder(telemetry.Meters()) //nolint:contextcheck // The recorder's lifetime is independent of startup's context.
 	}

@@ -47,7 +47,7 @@ func newPrivacyWorld(t *testing.T, backend string) *privacyWorld {
 		c.Bootstrap.AdminPassword = "pw"
 		c.MasterKey = "0123456789abcdef0123456789abcdef"
 		if dsn != "" {
-			c.Database = config.Database{Driver: "postgres", DSN: dsn}
+			c.Database.Driver, c.Database.DSN = "postgres", dsn
 		}
 	})
 	if err := w.rt.Store.Users().Create(t.Context(), accesstest.User{Name: "reader", PasswordHash: support.CheapHash}); err != nil {

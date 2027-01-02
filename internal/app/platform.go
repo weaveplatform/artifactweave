@@ -457,7 +457,8 @@ func Keyring(cfg config.Config) (*crypt.Keyring, error) {
 
 // OpenStore opens the configured metadata store. The SQLite file's
 // directory is created when missing, so a first start needs nothing but a
-// data directory path.
+// data directory path. It is for commands that do one task: on PostgreSQL it
+// opens connections as they are needed, where the server keeps them ready.
 func OpenStore(
 	ctx context.Context,
 	cfg config.Config,
@@ -466,7 +467,7 @@ func OpenStore(
 	if err := prepareStoreDirectory(cfg); err != nil {
 		return nil, err
 	}
-	return openStore(ctx, cfg, o)
+	return openStore(ctx, cfg, o, nil)
 }
 
 func prepareStoreDirectory(cfg config.Config) error {
@@ -478,7 +479,11 @@ func prepareStoreDirectory(cfg config.Config) error {
 	return nil
 }
 
-func openStore(ctx context.Context, cfg config.Config, o appsql.Options) (*appsql.Store, error) {
+// openStore opens the metadata store. serverLog is the server's logger, nil
+// for a command. The server keeps its PostgreSQL connections ready, because its
+// requests have deadlines shorter than a slow sign-in (#2902), and logs when it
+// cannot. SQLite ignores it.
+func openStore(ctx context.Context, cfg config.Config, o appsql.Options, serverLog *slog.Logger) (*appsql.Store, error) {
 	if o.Capacity == nil {
 		o.Capacity = storageCapacity(cfg)
 	}
@@ -489,6 +494,8 @@ func openStore(ctx context.Context, cfg config.Config, o appsql.Options) (*appsq
 			MaxIdleConns:    cfg.Database.MaxIdleConns,
 			ConnMaxLifetime: cfg.Database.ConnMaxLifetime,
 			ConnMaxIdleTime: cfg.Database.ConnMaxIdleTime,
+			KeepReady:       serverLog != nil,
+			Log:             serverLog,
 		})
 		if err != nil {
 			return nil, fmt.Errorf("open store: %w", err)

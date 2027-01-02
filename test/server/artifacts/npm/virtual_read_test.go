@@ -39,7 +39,7 @@ func virtualNPMWorld(t *testing.T, rules npmfmt.Settings, mutate ...func(*config
 			change(c)
 		}
 		if dsn := os.Getenv("ARTIFACTWEAVE_TEST_POSTGRES_DSN"); dsn != "" {
-			c.Database = config.Database{Driver: "postgres", DSN: sqltest.ScratchDSN(t, dsn)}
+			c.Database.Driver, c.Database.DSN = "postgres", sqltest.ScratchDSN(t, dsn)
 		}
 	})
 	w.Repo.PackageType = repo.NPM

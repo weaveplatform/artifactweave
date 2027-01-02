@@ -27,7 +27,7 @@ func ldapWorldConfig(t *testing.T, backend string) config.Config {
 	cfg := harness.AppConfig(t)
 	cfg.Bootstrap.AdminPassword = "pw"
 	if backend == "postgres" {
-		cfg.Database = config.Database{Driver: "postgres", DSN: sqltest.ScratchDSN(t, sqltest.PostgresDSN(t))}
+		cfg.Database.Driver, cfg.Database.DSN = "postgres", sqltest.ScratchDSN(t, sqltest.PostgresDSN(t))
 	}
 	return cfg
 }

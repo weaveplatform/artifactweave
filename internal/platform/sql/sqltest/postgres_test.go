@@ -57,8 +57,8 @@ func TestAccPostgresDSN(t *testing.T) {
 		const query = "SELECT current_database(), current_user, current_setting('max_connections')::integer"
 		var maxConnections int
 		err := db.QueryRowContext(t.Context(), query).Scan(&database, &user, &maxConnections)
-		if err != nil || database != "artifactweave" || user != "aw" || maxConnections != 256 {
-			t.Fatalf("shared server database/user/connections = %q/%q/%d (%v), want artifactweave/aw/256",
+		if err != nil || database != "artifactweave" || user != "aw" || maxConnections != 512 {
+			t.Fatalf("shared server database/user/connections = %q/%q/%d (%v), want artifactweave/aw/512",
 				database, user, maxConnections, err)
 		}
 	}

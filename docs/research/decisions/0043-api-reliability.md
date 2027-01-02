@@ -832,6 +832,40 @@ There is no local fallback that silently gives each replica a fresh shared quota
 a PostgreSQL deployment never counts in memory, and SQLite's memory counters are
 its only counters, not a fallback for a failing database.
 
+On PostgreSQL the deadline also has to cover getting a connection. database/sql
+opens one only for the caller that finds none free, with that caller's context, so a
+sign-in slower than 500 ms was refused and its connection thrown away, and the next
+request started another: on a loaded runner a server that had been up for 78 seconds
+answered 503 while its pool grew (#2902). database/sql stays the pool, and the server
+gives it a connector that has connections open before they are asked for. Once the
+first sign-in has succeeded, the connector opens the rest of
+`database.max_idle_conns` in the background, 25 by default and as many as the pool may
+open. It replaces those that break or expire, and keeps one whose caller gave up. A
+start still needs one free connection, and a server with too few runs with what it
+gets. The deadline, the refusal and the bound on open connections are unchanged, and
+a request that the pool cannot serve in time is still refused.
+
+A request that finds no connection waits for an abandoned sign-in that is under way
+before it starts one of its own, for as long as that sign-in is younger than two
+seconds. On a slow host that saves sign-ins. After a silent failover it costs: the
+sign-in may be waiting for the old server, and the requests that wait for it in those
+two seconds are refused at their deadline, although a new sign-in might have
+succeeded. Where such sign-ins hold every place, one of them is ended every two
+seconds for a new attempt, never the oldest, so that a host that is only slow still
+finishes some. Each ends after ten seconds at the latest.
+
+Five alternatives were rejected. pgxpool behind the same `*sql.DB` gives up a whole
+round of background sign-ins at the first that fails, so a server short of
+connections fills slowly or not at all, and it holds the place of a broken connection
+for up to 15 seconds while it cleans up. A longer deadline hides the sign-in. Opening the
+connections once at the start lasts only until the idle timeout closes them or the
+database restarts. A pool of its own for admission adds connections to every server,
+and the project, repository and restriction reads that admission makes would have to
+move to it. Topping the pool up through database/sql means holding every idle
+connection until a new one is open, which takes them from requests exactly while
+sign-ins are slow. The cost is that a quiet server no longer hands its connections
+back: an operator who needs that lowers `max_idle_conns`.
+
 Rate rejections return 429 and the ceiling of the remaining blocked window in
 `Retry-After`. Responses after principal admission expose only the caller's
 selected allowance, for example `RateLimit-Policy: "api";q=6000;w=60` and
@@ -987,6 +1021,13 @@ profile, as admission's storage failures do. Other store failures there stay 500
   every processor of the test process spins and a write transaction stays open
   (`RequestBudgetUnderLoad`, #2060). The case fails on the guard-row design, where
   13 to 15 of 16 PostgreSQL charges timed out.
+- `TestAccAdmissionNeedsNoSignIn` stops PostgreSQL sign-ins behind a relay, borrows
+  all connections of a full pool but one, and admits 64 requests at once; then it
+  closes the relay and requires 503 with `Retry-After: 1`. The `TestAccReadyPool`
+  tests hold the pool to its bounds, to starting on a server with few free
+  connections, to keeping an abandoned sign-in, and to replacing lost and expired
+  connections. `TestUnitReadyPoolKeepsItsLimit` counts connections under many callers
+  with short deadlines and random failures (#2902).
 - Admission tests cover shared service instances, principal/resource isolation,
   429 metadata, backend failure and cancellation without leaked permits.
 - Restriction tests cover audited concurrent updates, rollback, deletion/recreation,

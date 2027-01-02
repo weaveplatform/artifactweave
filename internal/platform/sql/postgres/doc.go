@@ -25,7 +25,8 @@
 //     "postgres: parse dsn: " for one pgx cannot parse.
 //   - Dialect, PostgreSQL's dialect.Dialect, and IsUniqueViolation, the
 //     unique-violation test it carries.
-//   - Options and ErrDSNRequired.
+//   - Stats: the pool's sql.DBStats, whichever way OpenDB opened it.
+//   - Options, ErrDSNRequired and ErrReadyBounds.
 //
 // # Invariants
 //
@@ -33,6 +34,14 @@
 //     layer works on a plain *sql.DB for either engine (decision 0004).
 //   - OpenDB does not connect: a DSN that parses but names a server that
 //     cannot be reached fails at the caller's first ping or statement.
+//   - With Options.KeepReady database/sql stays the pool over a connector that
+//     opens connections ahead of its callers: after the first caller's sign-in
+//     succeeded, it keeps MaxIdleConns open in the background. Ready ones and
+//     sign-ins count toward MaxOpenConns, which is never passed;
+//     readyConnector states why. A caller that gives up does not cancel its
+//     sign-in, and a caller gets no error but its own sign-in's.
+//   - Closing such a *sql.DB ends the sign-ins and waits for none of them, nor
+//     for borrowed connections, which close when they are returned.
 //   - A zero MaxOpenConns or ConnMaxLifetime keeps the database/sql default:
 //     a pool without a size limit whose connections are not recycled for age.
 //   - Dialect writes $1 placeholders and locks rows inside transactions with
@@ -53,6 +62,8 @@
 //   - Decision 0015: docs/research/decisions/0015-testing-and-acceptance.md
 //     (the contract suites run on PostgreSQL in a container, and skip with a
 //     message where Docker is unreachable).
+//   - Decision 0043: docs/research/decisions/0043-api-reliability.md (why the
+//     server keeps its connections ready).
 //   - Decision 0044: docs/research/decisions/0044-modular-monolith-migration.md
 //     ("Persistence": the platform drivers open the engines, and
 //     app/adapters/sql/postgres opens the composite store over them; "Names the
@@ -77,6 +88,12 @@
 //
 // # Testing
 //
+//   - The TestAccReadyPool tests and TestUnitReadyPoolRefusals hold
+//     Options.KeepReady to the invariants above. They tell an open connection
+//     from a new one with sqltest.Gate, which stops sign-ins, not with a clock.
+//   - The TestUnitReadyPool tests hold the connector to its limit, its fill,
+//     its errors and its checks against a stand-in server that counts its
+//     connections exactly. A real one still shows a closed session for a while.
 //   - TestUnitOpenDBRefusesAnEmptyDSN, TestUnitOpenDBRejectsAMalformedDSN,
 //     TestUnitOpenDBSetsThePool and TestAccIsUniqueViolation run the driver
 //     alone, without a server, because OpenDB does not connect.

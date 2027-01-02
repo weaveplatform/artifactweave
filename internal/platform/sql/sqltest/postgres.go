@@ -51,8 +51,10 @@ func PostgresDSN(t *testing.T) string {
 			tcpostgres.WithUsername("aw"),
 			tcpostgres.WithPassword("aw"),
 			// Federation scenarios share this server across parallel tests, each
-			// with scratch schemas and multiple application connection pools.
-			testcontainers.WithCmdArgs("-c", "max_connections=256"),
+			// with scratch schemas and multiple application connection pools. A
+			// server keeps 25 connections from its start (#2902), so four
+			// scenarios at once, each with three servers, hold 300.
+			testcontainers.WithCmdArgs("-c", "max_connections=512"),
 			tcpostgres.BasicWaitStrategies(),
 		)
 		if err != nil {

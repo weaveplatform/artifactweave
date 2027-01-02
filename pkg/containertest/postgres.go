@@ -76,6 +76,10 @@ func runPostgres(ctx context.Context, image string) (PostgresEndpoint, func(), e
 		tcpostgres.WithDatabase("postgres"),
 		tcpostgres.WithUsername("aw"),
 		tcpostgres.WithPassword("aw"),
+		// Each artifactweave server keeps 25 connections open from its start, and
+		// PostgreSQL's default of 100 would leave a cluster of three with a
+		// fourth, a restored clone, nothing for the scenario's own queries.
+		testcontainers.WithCmdArgs("-c", "max_connections=256"),
 		tcpostgres.BasicWaitStrategies(),
 	)
 	stop := func() { _ = testcontainers.TerminateContainer(ctr) }

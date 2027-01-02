@@ -113,7 +113,7 @@ func newKeyPairWorld(t *testing.T, backend string, tune ...func(*Config)) *keyPa
 		c.Bootstrap.AdminPassword = "pw"
 		c.MasterKey = "0123456789abcdef0123456789abcdef"
 		if dsn != "" {
-			c.Database = config.Database{Driver: "postgres", DSN: dsn}
+			c.Database.Driver, c.Database.DSN = "postgres", dsn
 		}
 	})
 	ctx := t.Context()

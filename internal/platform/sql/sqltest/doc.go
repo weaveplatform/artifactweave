@@ -38,6 +38,8 @@
 //   - OpenSQLite: one fresh in-memory store.
 //   - PostgresDSN, the DSN of the shared server, and ScratchDSN, a DSN whose
 //     connections start in an empty schema of their own.
+//   - Gate, over a DSN: a loopback relay to its server that a test shuts, so
+//     that new sign-ins hang while the open connections keep working.
 //   - Template: a database prepared once, and for each test that asks a
 //     DSN of a copy of it of its own.
 //   - Reset: the tables of the given modules emptied.
@@ -56,7 +58,7 @@
 //     shares it. pkg/containertest owns its digest pin and checked pull,
 //     trying Docker Hub and then the byte-identical mirror.gcr.io source.
 //     PostgreSQL releases cannot change behaviour under the suites; a bump
-//     is deliberate. The managed server allows 256 connections for the
+//     is deliberate. The managed server allows 512 connections for the
 //     scratch schemas and pools used by parallel tests.
 //   - Unless ARTIFACTWEAVE_TEST_POSTGRES_DSN names a server, PostgresDSN skips
 //     the calling test in a -short run and where no Docker engine that runs

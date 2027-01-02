@@ -55,9 +55,9 @@ artifactweave has three configuration layers (decision
 | `database.driver` | | `ARTIFACTWEAVE_DATABASE_DRIVER` | `sqlite` | `sqlite` or `postgres` |
 | `database.dsn` | | `ARTIFACTWEAVE_DATABASE_DSN` | `<data_dir>/artifactweave.db` | SQLite file path (an optional `file:` prefix is ignored) or PostgreSQL connection URL |
 | `database.max_open_conns` | | `ARTIFACTWEAVE_DATABASE_MAX_OPEN_CONNS` | `25` | Most PostgreSQL connections one process opens; at least 1. Past it a statement waits for a connection within its request's deadline instead of opening one the server refuses. See [Sizing the PostgreSQL pool](#sizing-the-postgresql-pool). SQLite ignores it |
-| `database.max_idle_conns` | | `ARTIFACTWEAVE_DATABASE_MAX_IDLE_CONNS` | `25` | Idle PostgreSQL connections kept open for reuse; at least 1. A value above `max_open_conns` is lowered to it. SQLite ignores it |
-| `database.conn_max_lifetime` | | `ARTIFACTWEAVE_DATABASE_CONN_MAX_LIFETIME` | `0s` (keep) | Closes a PostgreSQL connection this old when it is next returned to the pool, for example behind a pooler or a failover DNS name; not negative. SQLite ignores it |
-| `database.conn_max_idle_time` | | `ARTIFACTWEAVE_DATABASE_CONN_MAX_IDLE_TIME` | `5m` | Closes a PostgreSQL connection idle this long, so a quiet replica hands its connections back to the server; `0s` keeps them; not negative. SQLite ignores it |
+| `database.max_idle_conns` | | `ARTIFACTWEAVE_DATABASE_MAX_IDLE_CONNS` | `25` | PostgreSQL connections the server keeps open, so that a request does not wait for a sign-in; at least 1. It opens them in the background once the first one works, and replaces those that break or expire. A value above `max_open_conns` is lowered to it. Commands such as `migrate` open connections only as they need them. SQLite ignores it |
+| `database.conn_max_lifetime` | | `ARTIFACTWEAVE_DATABASE_CONN_MAX_LIFETIME` | `0s` (keep) | Closes a PostgreSQL connection this old, for example behind a pooler or a failover DNS name; not negative. One in use closes when it is returned. Connections opened together also expire together, and the server opens their replacements in the background, two at a time. SQLite ignores it |
+| `database.conn_max_idle_time` | | `ARTIFACTWEAVE_DATABASE_CONN_MAX_IDLE_TIME` | `5m` | Closes a PostgreSQL connection idle this long while more than `max_idle_conns` are open, so a quiet replica hands back what a burst added. It can close some below that number too, which are opened again at once in the background; no effect at the defaults, where the two limits are equal; `0s` keeps them; not negative. SQLite ignores it |
 | `blob.backend` | | `ARTIFACTWEAVE_BLOB_BACKEND` | `fs` | `fs`, `s3`, `gcs`, `azure` or `mirror` (decisions [0027](../research/decisions/0027-cloud-blob-backends.md) and [0028](../research/decisions/0028-blob-mirroring.md)) |
 | `blob.fs.root` | | `ARTIFACTWEAVE_BLOB_FS_ROOT` | `<data_dir>/blobs` | Local blob directory |
 | `blob.s3.bucket`, `prefix`, `endpoint`, `region`, `path_style` | | `ARTIFACTWEAVE_BLOB_S3_*`; credentials `AWS_*` | | S3-compatible store; `bucket` required |
@@ -251,15 +251,50 @@ refuses connections past its `max_connections` (default 100, of which
 
 where the headroom covers CLI runs, monitoring and interactive sessions. The default
 of 25 lets three replicas share a default server (75 of 97) with 22 to spare; with
-more replicas, lower `max_open_conns` or raise the server's `max_connections`. A
+more replicas, lower `max_open_conns` or raise the server's `max_connections`. Count
+in full the extra replicas that a rolling update runs beside the old ones: a fourth
+replica needs 100 connections and does not fit those 97. A
 process needs fewer connections than its `api.max_concurrent` request permits: most
 requests hold a connection for one statement or one short transaction, a running
 `work.workers` item can hold two (its transaction and its lease heartbeat), and a
 request that finds the pool busy waits for a connection rather than failing. Keep
-`max_open_conns` above twice `work.workers`. `max_idle_conns`
-defaults to the same 25, so a steady load reuses its connections instead of
-reconnecting for every burst, and `conn_max_idle_time` returns a quiet replica's
-connections to the server after five minutes ([#2061](https://github.com/weaveplatform/artifactweave/issues/2061)).
+`max_open_conns` above twice `work.workers`.
+
+A server keeps `max_idle_conns` connections open, quiet or not. Admission must
+decide within `api.budget_timeout` (500 ms), and a PostgreSQL sign-in on a loaded
+host can take longer than that
+([#2902](https://github.com/weaveplatform/artifactweave/issues/2902)). The default is
+the same 25 as `max_open_conns`, so no request waits for a sign-in once the pool is
+full. Before you upgrade from a version that handed idle connections back, check
+that `max_connections` has room for every replica, or lower `max_idle_conns`. Behind
+a pooler in session mode each of these connections also holds one of the pooler's
+server connections all the time.
+
+A start needs one free connection. The others follow in the background, two at a
+time. While the server cannot open them all, it runs with those it has, logs
+`cannot keep the configured number of PostgreSQL connections open` at most once a
+minute, and tries again after one second to thirty.
+
+To let quiet replicas hold fewer, lower `max_idle_conns`: the pool still grows to
+`max_open_conns` under load, a request that finds no free connection then waits for a
+sign-in, and `conn_max_idle_time` hands the extra connections back after five
+minutes. That timeout closes every connection that has been used and then lay idle
+that long, also below `max_idle_conns`. The server opens those again in the
+background, so for a moment fewer than `max_idle_conns` are open, and a request in
+that moment may wait for a sign-in.
+
+The sign-in at the start has no time limit of its own. A host that does not answer
+fails the start when the operating system gives up on the connection, about two
+minutes on Linux, and a host that accepts the connection and then stays silent does
+not fail it at all. Set `connect_timeout` in the DSN, or `PGCONNECT_TIMEOUT`, to bound
+every sign-in; the limit applies to each address in turn. A sign-in that no request
+waits for ends after ten seconds in any case, all addresses together. So when the DSN
+or its host name gives several addresses, set `connect_timeout` well below ten seconds
+divided by their number, for example 3 for two. Otherwise one silent address uses up
+the ten seconds, and the background never reaches the next.
+
+Commands that do one task, such as `migrate` and `keys rotate`, open connections as
+they need them ([#2061](https://github.com/weaveplatform/artifactweave/issues/2061)).
 
 ### Recovering from a future event
 

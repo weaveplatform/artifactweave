@@ -177,7 +177,7 @@ func newRemoteWorld(t *testing.T) *remoteWorld {
 		// A protocol runtime owns its schema; other test processes may share
 		// the same PostgreSQL server while this runtime's workers run.
 		scratch := sqltest.ScratchDSN(t, dsn)
-		mutate = append(mutate, func(c *config.Config) { c.Database = config.Database{Driver: "postgres", DSN: scratch} })
+		mutate = append(mutate, func(c *config.Config) { c.Database.Driver, c.Database.DSN = "postgres", scratch })
 	}
 	w := harness.NewRemoteWorld(t, mutate...)
 	return &remoteWorld{t: w.T, rt: w.Runtime, h: w.H, up: w.Upstream, c: w.Repo}
