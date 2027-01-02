@@ -40,9 +40,9 @@
 //     repository; a release's metadata, with its source archive's SHA-256
 //     and the metadata its publisher gave; a manifest, Package.swift or the
 //     one for a swift-version, with Link headers to the alternates, or 303
-//     to Package.swift when that version has none; the source archive; 404
-//     for every identifier lookup, since no mapping is recorded; and 201
-//     with the release's URL for a publish.
+//     to Package.swift when that version has none; the source archive; the
+//     identifiers of the packages that declare a repository URL, or 404;
+//     and 201 with the release's URL for a publish.
 //
 // # Invariants
 //
@@ -56,16 +56,26 @@
 //     needs write permission on the archive's path in the repository the
 //     release lands in. The multipart form carries one source-archive part,
 //     binary or base64, of at most 512 MiB (413), and an optional metadata
-//     JSON object of at most 64 KiB; a signed release is refused (422)
-//     until signatures are validated, an invalid archive, an empty one
-//     included, is refused (422), and a stored release is never replaced
-//     (409).
+//     JSON object of at most 64 KiB, of which a release keeps 900
+//     characters: a longer description is cut, and longer metadata without
+//     it is refused (400), as captured on JFrog 7.184.0; a signed release is
+//     refused (422) until signatures are validated, an invalid archive, an
+//     empty one included, is refused (422), and a stored release is never
+//     replaced (409).
 //   - Release lists show only the releases the caller may read; a stored
 //     release whose archive is gone is not listed.
 //   - A remote filters upstream release lists by the caller's permissions,
 //     takes release metadata only with exactly one valid source-archive
 //     resource, delivers an archive only when it validates and matches that
 //     resource's SHA-256, and rechecks the caller's read when it delivers.
+//   - The identifier lookup compares URLs exactly and names a package only
+//     to a caller who may read a release that declares the URL, or, on a
+//     remote, the package's folder. An unknown URL and a package the caller
+//     may not read get one 404. Where the caller may read nothing in a
+//     repository that is not virtual, it answers, 401 to an anonymous
+//     caller, before any search or upstream request. An upstream's answer
+//     loses what is no valid identifier. One answer names at most
+//     swiftfmt.MaxIdentifiers packages.
 //   - A virtual repository reads its members through the package
 //     handlers' walk (pkgroute.Collect, decision 0008): nested virtual
 //     repositories flattened, cycles and duplicates skipped, in 7.x's
@@ -119,6 +129,10 @@
 //     errors' Content-Version) and
 //     https://github.com/weaveplatform/artifactweave/issues/1235 (an empty
 //     archive).
+//   - https://github.com/weaveplatform/artifactweave/issues/2885 (the
+//     identifier lookup) and
+//     https://github.com/weaveplatform/artifactweave/issues/2901 (the
+//     length of metadata).
 //
 // # Status
 //
@@ -147,12 +161,19 @@
 //   - policy_test.go: the download policy on local, remote and virtual
 //     reads: blackout, patterns on one archive, members passed over or
 //     left out, and the virtual repository's own patterns.
+//   - metadata_test.go: metadata of more than 900 characters, shortened or
+//     refused.
 //   - problem_test.go: Content-Version 1 on the errors of the handlers,
 //     the authentication middleware and the request limiter through the
 //     production router, and none on the reindex operation's; an empty
 //     archive refused as invalid; the archive size limit at its boundary;
 //     and SwiftPM printing a refused publish's detail
 //     (TestAccSwiftPMPrintsProblemDetails).
+//   - identifiers_test.go: the identifier lookup on local, federated,
+//     remote and virtual repositories: after a delete, restore, copy, move
+//     and reindex, by permission, warm and offline, and with a failing
+//     member. remote_test.go's TestAccSwiftPMVirtualLocalRemoteAndPublish
+//     resolves a Git URL through it with SwiftPM.
 //
 // The TestAccSwiftPM tests skip unless ARTIFACTWEAVE_SWIFT_IMAGE names the
 // SwiftPM client image or ARTIFACTWEAVE_SWIFT_CLIENT_LOCAL=1 is set with
