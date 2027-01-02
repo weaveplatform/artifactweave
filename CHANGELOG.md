@@ -1,5 +1,48 @@
 # Changelog
 
+## [0.10.0](https://github.com/weaveplatform/artifactweave/compare/v0.9.0...v0.10.0) (2027-01-02)
+
+
+### Features
+
+* **access:** serve lifecycle stages and project lifecycles ([#2867](https://github.com/weaveplatform/artifactweave/issues/2867)) ([cfb2319](https://github.com/weaveplatform/artifactweave/commit/cfb23193fe18af6fe2f6fd67841a10ed11a77167))
+* **artifacts:** manage repository primary and secondary key pairs ([#2804](https://github.com/weaveplatform/artifactweave/issues/2804)) ([6335557](https://github.com/weaveplatform/artifactweave/commit/6335557027cbf9df6492a5aa3be4147f2cd87cce))
+* **artifacts:** resolve a package version to its lead file ([#2805](https://github.com/weaveplatform/artifactweave/issues/2805)) ([cf31b1d](https://github.com/weaveplatform/artifactweave/commit/cf31b1d197c96e02cc8cb6aa3c9ce3ea828e5455))
+* **evidence:** add the evidence contract, its records and the reserved .evidence folder ([#2790](https://github.com/weaveplatform/artifactweave/issues/2790)) ([0c9ff9b](https://github.com/weaveplatform/artifactweave/commit/0c9ff9baae3461317b09c7bb75c50d4d9e9eae33))
+* **evidence:** attach evidence to entities and share it across a federation ([#2822](https://github.com/weaveplatform/artifactweave/issues/2822)) ([837f7d5](https://github.com/weaveplatform/artifactweave/commit/837f7d58e81e4cfeb4aea704b931f1c67e106d5d))
+* **evidence:** attach, find, revoke and prepare signed evidence over REST ([#2808](https://github.com/weaveplatform/artifactweave/issues/2808)) ([cbc76d6](https://github.com/weaveplatform/artifactweave/commit/cbc76d6e13568cfc13061b0403fb8c6bc19845ed))
+* **evidence:** keep evidence with its subject ([#2813](https://github.com/weaveplatform/artifactweave/issues/2813)) ([97c736d](https://github.com/weaveplatform/artifactweave/commit/97c736d7440b06e81b34ca7d126a501e38993b87))
+* **evidence:** read and verify evidence over GraphQL and jf ([#2814](https://github.com/weaveplatform/artifactweave/issues/2814)) ([fd03633](https://github.com/weaveplatform/artifactweave/commit/fd0363398c74880128264206c20b88cb69296e2d))
+* **evidence:** verify evidence signatures, Sigstore bundles and EC trusted keys ([#2806](https://github.com/weaveplatform/artifactweave/issues/2806)) ([c4ea5a5](https://github.com/weaveplatform/artifactweave/commit/c4ea5a53720f074de185b1baf2a0fd9b2bee1f3a))
+* **evidence:** verify Sigstore bundles from trusted signers ([#2809](https://github.com/weaveplatform/artifactweave/issues/2809)) ([ff60dda](https://github.com/weaveplatform/artifactweave/commit/ff60ddafb4ba902427ca4a6ed330ba4510cd1fbb))
+* **go:** proxy the checksum database through remote and virtual repositories ([#2792](https://github.com/weaveplatform/artifactweave/issues/2792)) ([812637c](https://github.com/weaveplatform/artifactweave/commit/812637ce30c6b8fcf7c40082b90b1a6ac0ed1da0))
+* **npm:** serve package attestations from every repository class ([#2787](https://github.com/weaveplatform/artifactweave/issues/2787)) ([1b70c71](https://github.com/weaveplatform/artifactweave/commit/1b70c71337faf2323e68d940c909424cb446ef35)), refs [#2775](https://github.com/weaveplatform/artifactweave/issues/2775)
+* **onemodel:** serve the release bundle version queries ([#2905](https://github.com/weaveplatform/artifactweave/issues/2905)) ([e0f8864](https://github.com/weaveplatform/artifactweave/commit/e0f8864b81aa9954b374609312074b19db9d945c))
+* **pypi:** pass on provenance from remote repositories ([#2795](https://github.com/weaveplatform/artifactweave/issues/2795)) ([1ac187d](https://github.com/weaveplatform/artifactweave/commit/1ac187d6e5fb824bbf07e80a6a633b5ba70df455))
+* **releases:** create signed release bundles v2 ([#2869](https://github.com/weaveplatform/artifactweave/issues/2869)) ([9868c4d](https://github.com/weaveplatform/artifactweave/commit/9868c4dc4425df9a510a41c19c89204b2592743b))
+* **releases:** lay the release bundle v2 contract, stores and storing repositories ([#2865](https://github.com/weaveplatform/artifactweave/issues/2865)) ([041021a](https://github.com/weaveplatform/artifactweave/commit/041021a487f3a95146937c3acc929ecd91910af6))
+* **releases:** promote release bundles v2 through stages ([#2890](https://github.com/weaveplatform/artifactweave/issues/2890)) ([e41576a](https://github.com/weaveplatform/artifactweave/commit/e41576a0399f707b8e0422262a3e67efbd30d847))
+* **releases:** read, draft and delete release bundles v2 ([#2870](https://github.com/weaveplatform/artifactweave/issues/2870)) ([268b30c](https://github.com/weaveplatform/artifactweave/commit/268b30ca8c903f552209772d3f572146136966c1))
+* **retention:** run cleanup policies for item types other than packages ([#2864](https://github.com/weaveplatform/artifactweave/issues/2864)) ([5627d6d](https://github.com/weaveplatform/artifactweave/commit/5627d6d32fd21b98b37afd0a3cf39a77db80050f))
+* **swift:** look up package identifiers by repository URL ([#2903](https://github.com/weaveplatform/artifactweave/issues/2903)) ([a9e3d6e](https://github.com/weaveplatform/artifactweave/commit/a9e3d6e339f0b5c9f8f2604cd6c2410546b1a517))
+
+
+### Bug Fixes
+
+* **access:** answer readers, deployers and managers as JFrog 7.184.0 does ([#2911](https://github.com/weaveplatform/artifactweave/issues/2911)) ([2951a9a](https://github.com/weaveplatform/artifactweave/commit/2951a9a0f92f622f76ce32796344b5bae6be96b1))
+* **access:** evaluate permissions beside SQLite's writer ([#2894](https://github.com/weaveplatform/artifactweave/issues/2894)) ([1e17590](https://github.com/weaveplatform/artifactweave/commit/1e175902666b37875c82187f2c2b99f875653ed5))
+* **access:** refuse to delete a project that holds repositories ([#2900](https://github.com/weaveplatform/artifactweave/issues/2900)) ([a35f646](https://github.com/weaveplatform/artifactweave/commit/a35f646cfe5edc7ced0f5cffd9938ee4c377cab6))
+* **api:** follow JFrog's moved reference pages in the spec oracle ([#2789](https://github.com/weaveplatform/artifactweave/issues/2789)) ([c890dbf](https://github.com/weaveplatform/artifactweave/commit/c890dbfe4fc9fc43fc979140c2a82a74c4570ad5)), refs [#2788](https://github.com/weaveplatform/artifactweave/issues/2788)
+* **artifacts:** answer a refused copy with an error and align searches with JFrog ([#2896](https://github.com/weaveplatform/artifactweave/issues/2896)) ([a3e7c45](https://github.com/weaveplatform/artifactweave/commit/a3e7c454e05f5a7d28e9aed8bc61481e32dad195))
+* **artifacts:** never answer a cancelled project read with an empty file ([#2818](https://github.com/weaveplatform/artifactweave/issues/2818)) ([40591a8](https://github.com/weaveplatform/artifactweave/commit/40591a88f7ae32e2ec0b2e5e5cf7653c70fc805d))
+* **artifacts:** refuse a project-scoped remote's cached files once the share is gone ([#1771](https://github.com/weaveplatform/artifactweave/issues/1771)) ([#2871](https://github.com/weaveplatform/artifactweave/issues/2871)) ([7601d82](https://github.com/weaveplatform/artifactweave/commit/7601d8219cc88a422506289df3531b2d355743d7))
+* **federation:** keep a recovered stream recovered when a stale poll arrives ([#2810](https://github.com/weaveplatform/artifactweave/issues/2810)) ([#2812](https://github.com/weaveplatform/artifactweave/issues/2812)) ([47ad6f5](https://github.com/weaveplatform/artifactweave/commit/47ad6f5cb3a103a143e94fc7fb7e38b1a7a2c3f0))
+* match JFrog 7.184.0 on access rights and on keeping data ([#2874](https://github.com/weaveplatform/artifactweave/issues/2874)) ([8c36762](https://github.com/weaveplatform/artifactweave/commit/8c36762da5cec4e78cbc38da43989abdddec1755))
+* match JFrog 7.184.0 on package formats ([#2888](https://github.com/weaveplatform/artifactweave/issues/2888)) ([865addc](https://github.com/weaveplatform/artifactweave/commit/865addc9019d65552f3a18f5577e64058ab06f0e))
+* match JFrog 7.184.0 on where permissions and patterns are checked ([#2895](https://github.com/weaveplatform/artifactweave/issues/2895)) ([4925af5](https://github.com/weaveplatform/artifactweave/commit/4925af571fbddccfbef79bbd1f9a599b40de221e))
+* store error texts that PostgreSQL accepts ([#2907](https://github.com/weaveplatform/artifactweave/issues/2907)) ([3b6bb37](https://github.com/weaveplatform/artifactweave/commit/3b6bb37228095e654211255223f46156fd054ca3))
+* **work:** record a run's outcome again when the store is busy ([#2899](https://github.com/weaveplatform/artifactweave/issues/2899)) ([adf77a6](https://github.com/weaveplatform/artifactweave/commit/adf77a6d4002f3eead9b577f51b283197a52e7b8))
+
 ## [0.9.0](https://github.com/weaveplatform/artifactweave/compare/v0.8.0...v0.9.0) (2026-12-27)
 
 
