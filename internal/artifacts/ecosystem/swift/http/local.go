@@ -181,7 +181,7 @@ func (h handler) localReleaseInfo(
 		h.k.Error(w, r, err)
 		return
 	}
-	if value := props["swift.metadata"]; len(value) == 1 {
+	if value := props[swiftfmt.MetadataProperty]; len(value) == 1 {
 		if err := json.Unmarshal([]byte(value[0]), &metadata); err != nil || metadata == nil {
 			h.k.Error(w, r, bad(http.StatusInternalServerError, "invalid stored Swift metadata"))
 			return

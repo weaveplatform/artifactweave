@@ -792,13 +792,13 @@ func TestUnitSwiftRegistryReadAliasesAndAuthorization(t *testing.T) {
 		!strings.Contains(rec.Body.String(), `"version":"1.0.0"`) {
 		t.Fatalf("release JSON alias: %d %s", rec.Code, rec.Body)
 	}
-	if rec := f.do(
+	// JFrog 7.184.0 answers a caller without Read as it answers an unknown
+	// URL, so the lookup does not say that the package is there (#2885).
+	wantProblem(t, f.do(
 		http.MethodGet,
 		base+"identifiers?url=https%3A%2F%2Fexample.com",
 		nil,
 		"",
 		"reader",
-	); rec.Code != http.StatusForbidden {
-		t.Fatalf("unprivileged identifier lookup: %d %s", rec.Code, rec.Body)
-	}
+	), http.StatusNotFound, "Swift package identifier mapping not found")
 }

@@ -70,7 +70,7 @@ func (h handler) localPublish(w http.ResponseWriter, r *http.Request, p swiftfmt
 	}
 	props := model.Properties{}
 	if len(metadata) > 0 {
-		props["swift.metadata"] = []string{string(metadata)}
+		props[swiftfmt.MetadataProperty] = []string{string(metadata)}
 	}
 	_, err = h.k.StoreNew(r, path, info, props, kernel.Checksums{}, func() error {
 		return bad(http.StatusConflict, "Swift release already exists")

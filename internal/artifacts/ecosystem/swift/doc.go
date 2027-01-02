@@ -45,6 +45,10 @@
 //   - The identity and archive rules: Package with ID, ArchivePath and
 //     IsValid, ValidScope, ValidName, ValidVersion, ParseArchivePath,
 //     InspectArchive, Archive and MaxArchiveBytes.
+//   - The repository URLs a release declares, kept on its archive as the
+//     property RepositoryURLProperty, derived from MetadataProperty; and
+//     FindIdentifiers and ParseIdentifier, which the identifiers lookup
+//     reads them with, and Identifiers, its virtual.Merger.
 //   - Releases, the virtual.Merger of a virtual repository's release list:
 //     the union of its members' versions (decision 0008, "Per-format
 //     merges").
@@ -62,6 +66,11 @@
 //     release's path is refused (409), while the same content passes.
 //   - Reindex omits an archive that no longer validates rather than
 //     advertising it.
+//   - RepositoryURLProperty says what the release's metadata declares:
+//     Admit, Deployed, Annotated and Reindex derive it, so a client's own
+//     value does not stay. It lives on the archive, so a delete, restore,
+//     copy, move or repository deletion needs no upkeep of its own. A change
+//     of the metadata alone counts from the next reindex.
 //
 // # References
 //
@@ -82,7 +91,9 @@
 //     and #p9d-modular-monolith-migration, epic ECO
 //     (https://github.com/weaveplatform/artifactweave/issues/943).
 //   - https://github.com/weaveplatform/artifactweave/issues/766 and
-//     https://github.com/weaveplatform/artifactweave/issues/1048
+//     https://github.com/weaveplatform/artifactweave/issues/1048, and
+//     https://github.com/weaveplatform/artifactweave/issues/2885 (the
+//     identifiers lookup)
 //
 // # Status
 //
@@ -100,5 +111,7 @@
 //   - coverage_test.go: unsafe members and cancelled inspection, the bounds
 //     and every member's checks, admission of corrupt and changed archives,
 //     and a reindex that restores only valid stored archives.
+//   - identifiers_test.go: the URLs read from metadata, the paged search,
+//     its bounds and faults, and the derived property's hooks.
 //   - virtual_test.go: the merge of a virtual repository's release list.
 package swift
