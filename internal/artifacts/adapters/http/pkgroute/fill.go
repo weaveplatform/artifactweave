@@ -90,9 +90,10 @@ func FillRefusedAt(err error, path string) error {
 }
 
 // FillMissed is err with a refused cache fill answered as the plain 404 of
-// a document the remote does not have, for the few JFrog 7.184.0 answers so:
-// the npm package document and the PyPI project page. Any other err is
-// returned as it is.
+// a document the remote does not have, for those JFrog 7.184.0 answers so:
+// the npm package document, the PyPI project page, NuGet's v3 service index
+// and registration, and Conda's repodata.json. Any other err is returned as
+// it is.
 func FillMissed(err error) error {
 	if !IsFillRefusal(err) {
 		return err

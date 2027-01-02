@@ -3,8 +3,10 @@
 Configure a `nuget` remote with its upstream `url` and `v3FeedUrl`, then point .NET at
 `/artifactory/api/nuget/v3/<repository>/index.json`. Upstream credentials belong to the
 repository configuration. A client uses its own artifactweave credentials and needs
-Read permission, and Deploy to fill the cache with an archive not yet in it. `forceNugetAuthentication`
-challenges anonymous clients before discovery, so NuGet can supply its credentials.
+Read permission, and Deploy to fill the cache with an archive not yet in it. Without Deploy, an
+index or registration that is not cached answers 404 and a `.nupkg` 403 with the missing right.
+`forceNugetAuthentication` challenges anonymous clients before discovery, so NuGet can supply its
+credentials.
 
 The service index discovers the upstream flat container, registration hives, search,
 autocomplete and repository-signature resources. Responses advertise only supported

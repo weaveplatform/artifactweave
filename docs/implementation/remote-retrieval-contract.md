@@ -120,7 +120,8 @@ answers that refusal 403 `Rejected artifact download request: User <user> is not
 permitted to deploy '<path>' into '<remote>-cache:<path>'.`
 (`DownloadServiceImpl.respondFoundResource`), or the 401 challenge for an anonymous
 caller, and so does a format route for a request to the remote itself (captured on
-JFrog 7.184.0). The npm package document and the PyPI project page answer 404, and a
+JFrog 7.184.0). The npm package document, the PyPI project page, NuGet's v3 service
+index and registration, and Conda's `repodata.json` answer 404, and a
 virtual repository passes over the member ([RTFACT-30824](https://jfrog.atlassian.net/browse/RTFACT-30824));
 [decision 0007](../research/decisions/0007-remote-repositories.md) lists what is [I]. Delete/Overwrite is not asked: 7.x checks it only to replace a
 file it does not treat as expirable without a forced expiry check

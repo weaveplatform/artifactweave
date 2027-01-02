@@ -35,10 +35,10 @@ var ErrAssumedOffline = fmt.Errorf("source: remote assumed offline: %w", kernel.
 // It is kernel.ErrNotFound, so that a virtual repository passes over the
 // member, but a request to the remote itself is answered Message as 7.x's
 // download answers it: 403 "Rejected artifact download request: ...", as
-// captured on JFrog 7.184.0 for a package file, a Docker manifest and an
-// index. The npm package document and the PyPI project page answer 404
-// there, which RTFACT-30824 shows too; that other package documents answer
-// 403 is inferred [I].
+// captured on JFrog 7.184.0 for a package file, a Docker manifest and the
+// indexes of Maven, Helm and Cargo. The npm package document, the PyPI
+// project page, NuGet's v3 service index and registration, and Conda's
+// repodata.json answer 404 there. Decision 0007 lists the rest.
 type CacheFillDenied struct {
 	// User is the caller's name, "anonymous" for an anonymous one.
 	User string

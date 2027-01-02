@@ -33,7 +33,7 @@ func (s *remoteSession) signatureDocument(version string) (remoteDoc, error) {
 func (s *remoteSession) signatures(w http.ResponseWriter, version string) {
 	d, err := s.signatureDocument(version)
 	if err != nil {
-		s.h.k.Error(w, s.r, err)
+		s.documentError(w, err)
 		return
 	}
 	certs := arrayField(d, "signingCertificates")
@@ -51,7 +51,7 @@ func (s *remoteSession) signatures(w http.ResponseWriter, version string) {
 func (s *remoteSession) certificate(w http.ResponseWriter, version, hash string) {
 	d, err := s.signatureDocument(version)
 	if err != nil {
-		s.h.k.Error(w, s.r, err)
+		s.documentError(w, err)
 		return
 	}
 	for _, cert := range arrayField(d, "signingCertificates") {
@@ -87,7 +87,7 @@ func (s *remoteSession) certificate(w http.ResponseWriter, version, hash string)
 			},
 		})
 		if readErr != nil {
-			s.h.k.Error(w, s.r, readErr)
+			s.documentError(w, readErr)
 			return
 		}
 		current := result.Revalidate

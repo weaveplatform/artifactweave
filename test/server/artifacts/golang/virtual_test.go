@@ -10,6 +10,8 @@ import (
 
 	"golang.org/x/mod/module"
 
+	"github.com/weaveplatform/artifactweave/internal/access/accesstest"
+	"github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/app/config"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/adapters/upstream/fakeupstream"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
@@ -110,6 +112,53 @@ func TestAccGoVirtualReads(t *testing.T) {
 		res = w.Request("GET", base+"/@v/v1.2.0."+ext, "admin", "")
 		if res.Code != 200 {
 			t.Fatalf("warm %s: %d %s", ext, res.Code, res.Body.String())
+		}
+	}
+}
+
+// TestAccGoVirtualMissesWhatTheCallerMayNotCache (#2878): a virtual
+// repository passes over a remote whose cache the caller may not fill, and
+// answers its own 404, where JFrog 7.184.0 answers the remote's 403 for a
+// version's files. The go command goes on to the next entry of a
+// comma-separated GOPROXY after a 404 and stops at a 403. A direct Go remote
+// request answers 501 to everyone (TestAccGoVirtualMissesAndGuards).
+func TestAccGoVirtualMissesWhatTheCallerMayNotCache(t *testing.T) {
+	w := goVirtualWorld(t)
+	if err := w.Runtime.Store.Users().
+		Create(t.Context(), accesstest.User{Name: "viewer", PasswordHash: cheapHash}); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.Runtime.Store.Permissions().Create(t.Context(), accesstest.Permission{
+		Name: "remote-view",
+		Resources: map[api.ResourceType]accesstest.Resource{api.ResourceArtifact: {
+			Actions: accesstest.Grants{Users: map[string]api.Actions{"viewer": api.ActionRead}},
+			Targets: map[string]accesstest.Target{"remote": {}},
+		}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	const m = "example.com/team/mod"
+	seedVirtualModule(t, w, m, "v1.0.0", "remote")
+	w.Upstream.Set("/"+m+"/@v/list", fakeupstream.Resource{Body: []byte("v1.0.0\n")})
+	paths := []string{"/@v/list", "/@latest", "/@v/v1.0.0.info", "/@v/v1.0.0.mod", "/@v/v1.0.0.zip"}
+	base := "/artifactory/api/go/virtual/" + m
+	for _, path := range paths {
+		rec := w.Request(http.MethodGet, base+path, "viewer", "")
+		if rec.Code != http.StatusNotFound || strings.Contains(rec.Body.String(), "not permitted to deploy") {
+			t.Errorf("read alone, %s: %d %s, want the virtual's own 404", path, rec.Code, rec.Body)
+		}
+	}
+	for _, q := range w.Upstream.Requests() {
+		if q.Method != http.MethodHead {
+			t.Errorf("a caller who may not fill the cache downloaded: %s %s", q.Method, q.Path)
+		}
+	}
+	// Once a caller with the right has filled the cache, Read is enough.
+	for _, user := range []string{"reader", "viewer"} {
+		for _, path := range paths {
+			if rec := w.Request(http.MethodGet, base+path, user, ""); rec.Code != http.StatusOK {
+				t.Errorf("%s, %s: %d %s, want 200", user, path, rec.Code, rec.Body)
+			}
 		}
 	}
 }

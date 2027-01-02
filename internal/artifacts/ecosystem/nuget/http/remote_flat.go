@@ -53,7 +53,7 @@ func (s *remoteSession) flat(ctx context.Context, w http.ResponseWriter, p []str
 		id := nugetfmt.PackageName(p[0])
 		vs, result, err := s.versions(id)
 		if err != nil {
-			s.h.k.Error(w, s.r, err)
+			s.documentError(w, err)
 			return
 		}
 		out := make([]string, 0, len(vs))

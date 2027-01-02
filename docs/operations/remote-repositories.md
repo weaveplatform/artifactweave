@@ -22,9 +22,12 @@ A caller needs Read on the remote and requested path to read what its cache hold
 and Deploy/Cache on that path as well to fill the cache with new or changed bytes,
 as Artifactory 7.x requires ([#1587](https://github.com/weaveplatform/artifactweave/issues/1587)).
 A caller with Read alone gets 403 with the missing right for a file the cache does not
-hold yet, from a package client too. An npm package document and a PyPI project page
-answer 404 instead, and so does a virtual repository that has no other member to serve
-the file. Repository blackout and include/exclude rules still apply. Requests
+hold yet, from a package client too. Some index documents answer 404 instead: the npm
+package document, the PyPI project page, NuGet's v3 index and registration, Conda's
+`repodata.json`, a Docker tag list and Bower's package document. So does a virtual
+repository that has no other member to serve the file, which lets a comma-separated
+`GOPROXY` go on to its next entry. [Decision 0007](../research/decisions/0007-remote-repositories.md)
+has the full list. Repository blackout and include/exclude rules still apply. Requests
 recheck current user/token state, permissions, source identity, configuration and
 upstream credential revisions before publication and delivery. Uploads to remotes
 and cache aliases remain refused.

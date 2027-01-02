@@ -89,7 +89,7 @@ func (h handler) packageByName(w http.ResponseWriter, r *http.Request) {
 	}
 	versions, err := h.versions(r, name)
 	if err != nil {
-		h.k.Error(w, r, pkgroute.SourceError(err, false))
+		h.k.Error(w, r, pkgroute.FillMissed(pkgroute.SourceError(err, false)))
 		return
 	}
 	if len(versions) == 0 {
@@ -198,6 +198,11 @@ func (h handler) listed(r *http.Request, query string, catalog bool) ([]string, 
 			continue
 		}
 		vs, err := h.versions(r, name)
+		if pkgroute.IsFillRefusal(err) {
+			// One package whose tags this caller may not cache must not fail the
+			// whole list, so it is left out as one without a version [I].
+			continue
+		}
 		if err != nil {
 			return nil, err
 		}
@@ -232,7 +237,7 @@ func (h handler) refs(w http.ResponseWriter, r *http.Request) {
 	}
 	versions, err := h.versions(r, name)
 	if err != nil {
-		h.k.Error(w, r, pkgroute.SourceError(err, false))
+		h.k.Error(w, r, pkgroute.FillMissed(pkgroute.SourceError(err, false)))
 		return
 	}
 	if len(versions) == 0 {
@@ -288,6 +293,16 @@ func (h handler) binary(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	versions, err := h.versions(r, name)
+	if pkgroute.IsFillRefusal(err) {
+		// The manifest's Read, checked above, can be granted without the
+		// archive's, and only a caller who may read the archive is told which
+		// right its download needs.
+		archive := remoteArchivePath(name, version)
+		if h.k.Require(w, r, archive, api.ActionRead) {
+			h.k.Error(w, r, pkgroute.FillRefusedAt(err, archive))
+		}
+		return
+	}
 	if err != nil {
 		h.k.Error(w, r, pkgroute.SourceError(err, false))
 		return
