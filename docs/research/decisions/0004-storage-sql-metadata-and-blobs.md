@@ -34,11 +34,12 @@ migrations per dialect. An in-memory store exists for unit tests.
 
 **Error texts.** A text column that records why something failed holds the error's text
 with each NUL and each invalid UTF-8 sequence replaced by U+FFFD (`kernel.StoredErrorText`).
-PostgreSQL refuses both, so the record of the failure would otherwise fail too. Every store
-adapter does this as it writes the row, the in-memory and SQLite ones included, so the text
-reads back the same from each. A text that is also cut to a length is cut afterwards, between
-two characters. Other stored content stays as it was given, and JSON columns need nothing,
-since the encoding escapes both (#2898).
+PostgreSQL refuses both, so the record of the failure would otherwise fail too. The store
+adapters do this as they write the row, the in-memory and SQLite ones included, so the text
+reads back the same from each. The work queue is the one exception: it cleans the text itself
+before it calls `WorkQueue.Fail`, whose adapters store what they are given. A text that is
+also cut to a length is cut afterwards, between two characters. Other stored content stays as
+it was given, and JSON kept as text needs nothing, since the encoding escapes both (#2898).
 
 **Item canonical form.** The items table stores `repo_key`, `path` (the parent directory,
 `.` for the root), `name`, `depth`, `type`, `cached`, `size`, `mime_type`, timestamps and
