@@ -263,7 +263,7 @@ https://docs.jfrog.com/projects/docs/create-a-project.
 | POST | `/access/api/v1/projects` | **201** | 409 on conflict |
 | GET | `/access/api/v1/projects/{projectKey}` | 200 | platform or project admin |
 | PUT | `/access/api/v1/projects/{projectKey}` | 200 | `project_key` is immutable and absent from the body |
-| DELETE | `/access/api/v1/projects/{projectKey}` | 204 | |
+| DELETE | `/access/api/v1/projects/{projectKey}` | 204 | 400 while a repository belongs to the project, its own build-info and release bundle ones aside (captured on JFrog 7.184.0, [0013](decisions/0013-projects-and-environments.md)) |
 | GET | `/access/api/v2/projects?role_name=&limit&descending_order&cursor` | 200 | projects for a global role: `{"projects":[{name,projectKey}],"cursor":"..."}` |
 | GET | `/access/api/v1/projects/{k}/users` | 200 | or scope `project:<k>/members/users:r`; `{"members":[{name,roles[]}]}` |
 | GET / PUT / DELETE | `/access/api/v1/projects/{k}/users/{user}` | 200 / 204 | PUT `{"roles":[...]}` |
@@ -271,7 +271,7 @@ https://docs.jfrog.com/projects/docs/create-a-project.
 | GET / PUT / DELETE | `/access/api/v1/projects/{k}/groups/{group}` | 200 / 204 | PUT `{"roles":[...]}` |
 | GET / POST | `/access/api/v1/projects/{k}/roles` | 200 / 201 | scope `project:<k>/roles:r`; POST `{name,type,description,environments[],actions[]}` |
 | GET / PUT / DELETE | `/access/api/v1/projects/{k}/roles/{role}` | 200 / 204 | PUT requires `type: "CUSTOM"` |
-| PUT | `/access/api/v1/projects/_/attach/repositories/{repo}/{targetProjectKey}?force=` | **204** | the `project_repository` resource then polls `GET /artifactory/api/repositories/{repo}` until `projectKey` equals the project, so the attach must be reflected in repository configuration synchronously |
+| PUT | `/access/api/v1/projects/_/attach/repositories/{repo}/{targetProjectKey}?force=` | **204** | the `project_repository` resource then polls `GET /artifactory/api/repositories/{repo}` until `projectKey` equals the project, so the attach must be reflected in repository configuration synchronously; with `force` the repository keeps its global environments and loses the old project's own (captured on JFrog 7.184.0) |
 | DELETE | `/access/api/v1/projects/_/attach/repositories/{repo}` | 204 | unassign |
 | GET | `/access/api/v1/projects/_/repositories/{repo}` | 200 | `{resource_name, assigned_to, environments[], shared_with_projects[], shared_with_all_projects, shared_read_only, share_permissions}`; `share_permissions` (7.174.0) is the effective mode, `shared_read_only` is deprecated and true only for `READ_ONLY` |
 | PUT / DELETE | `/access/api/v1/projects/_/share/repositories/{repo}?mode=&readOnly=` | 204 | share or unshare with all projects; a missing repository is 400, and a repository already shared with all projects cannot switch to or from `READ_ONLY` (400) |

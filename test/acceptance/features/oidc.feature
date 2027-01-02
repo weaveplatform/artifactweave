@@ -190,12 +190,18 @@ Feature: OIDC token exchange
        "token_spec":{"scope":"applied-permissions/roles:other-project:Developer"}}
       """
     Then the response status is 400
+    # A project that repositories belong to is not deleted.
+    When I DELETE "/access/api/v1/projects/my-project" as admin
+    Then the response status is 400
+    And the response body contains "Project containing resources can't be removed: [repo/my-project-local]"
+    When I DELETE "/access/api/v1/projects/_/attach/repositories/my-project-local" as admin
+    Then the response status is 204
     When I DELETE "/access/api/v1/projects/my-project" as admin
     Then the response status is 204
     When I run jf "rt dl my-project-local/a.txt revoked/ --flat --fail-no-op --url {url} --access-token {roles-token}"
     Then the command fails
     And the server answered no request with 500 since the last command
-    # Project deletion retains repositories; free its empty build-info key.
+    # Project deletion retains the build-info repository; free its empty build-info key.
     When I DELETE "/artifactory/api/repositories/my-project-build-info" as admin
     Then the response status is 200
     When I POST "/access/api/v1/projects" as admin with body:

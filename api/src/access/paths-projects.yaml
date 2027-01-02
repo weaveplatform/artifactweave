@@ -586,7 +586,8 @@ paths:
         Makes targetProjectKey the owner of the repository, moving it from its current project when
         force is true. The assignment is visible synchronously: when the call returns, the repository's
         configuration (GET /artifactory/api/repositories/{key}) already carries projectKey. The
-        repository key is not renamed. Requires a platform admin.
+        repository key is not renamed. The repository keeps its global environments and loses those
+        the project it leaves defined; with none left it is in DEV. Requires a platform admin.
       operationId: attachRepositoryToProject
       parameters:
         - description: Required path parameter. Key of the repository.
@@ -989,9 +990,11 @@ paths:
   /api/v1/projects/{projectKey}:
     delete:
       description: >-
-        Deletes the project, its custom roles and memberships. The project's repositories are
-        not deleted: they are unassigned and keep their keys. Deleting a project that still owns
-        repositories is allowed. Requires a platform admin.
+        Deletes the project, its custom roles and memberships. A project that repositories belong
+        to is not deleted: the answer is 400 and names them, and nothing changes. Detach, move or
+        delete them first. The project's own build-info and release bundle repositories do not
+        count: they stay with their content and belong to no project afterwards. Repositories that
+        other projects share with it do not count either. Requires a platform admin.
       operationId: deleteProject
       parameters:
         - description: Required path parameter. Key of the project.
@@ -1003,6 +1006,14 @@ paths:
       responses:
         '204':
           description: The project was deleted.
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: >-
+            Repositories belong to the project. The message names them in alphabetical order, as
+            in "Project containing resources can't be removed: [repo/a-local, repo/b-remote]".
         '401':
           content:
             application/json:

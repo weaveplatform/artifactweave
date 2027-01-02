@@ -33,6 +33,12 @@ func (s Service) RepositoryStatus(ctx context.Context, key string) (model.Reposi
 // AttachRepository binds the existing key without renaming it. Configuration,
 // canonical environments and assignment publication share the same transaction;
 // a validation or persistence failure leaves both representations unchanged.
+//
+// A repository that force takes from another project leaves that project first,
+// as DetachRepository does it, so it keeps the global environments and loses
+// the old project's own, captured on JFrog 7.184.0. Checked in the new project
+// alone, they would be unknown names there and refuse the move. With none left
+// it takes DEV, as any repository given to a project without one does [I].
 func (s Service) AttachRepository(ctx context.Context, key, projectKey string, force bool) error {
 	return s.repositoryTransaction(ctx, key, true, func(ctx context.Context, c repo.Config, _ model.RepositoryAssignment) error {
 		if err := s.requireProject(ctx, projectKey); err != nil {
@@ -40,6 +46,12 @@ func (s Service) AttachRepository(ctx context.Context, key, projectKey string, f
 		}
 		if c.ProjectKey != "" && c.ProjectKey != projectKey && !force {
 			return fmt.Errorf("repository %q already belongs to project %q: %w", key, c.ProjectKey, ErrInvalid)
+		}
+		if c.ProjectKey != "" && c.ProjectKey != projectKey {
+			c.ProjectKey = ""
+			if err := s.Repositories.CheckEnvironments(ctx, &c); err != nil {
+				return fmt.Errorf("project: environments repository %q keeps: %w", key, err)
+			}
 		}
 		c.ProjectKey = projectKey
 		if err := s.Repositories.CheckEnvironments(ctx, &c); err != nil {
@@ -66,6 +78,12 @@ func (s Service) DetachRepository(ctx context.Context, key string) error {
 	})
 }
 
+// storesForProject reports a repository the server keeps for a project, for
+// its builds or its release bundles, rather than one a user gave it.
+func storesForProject(c repo.Config) bool {
+	return c.PackageType == repo.BuildInfo || c.PackageType == repo.ReleaseBundles
+}
+
 // leaveProject takes the owned repository c out of a project that goes, whose
 // own environments the check drops as it does for DetachRepository. A
 // build-info or release bundle repository loses the global ones too, as on
@@ -73,7 +91,7 @@ func (s Service) DetachRepository(ctx context.Context, key string) error {
 // transaction.
 func (s Service) leaveProject(ctx context.Context, c repo.Config) error {
 	c.ProjectKey = ""
-	if c.PackageType == repo.BuildInfo || c.PackageType == repo.ReleaseBundles {
+	if storesForProject(c) {
 		c.Environments = nil
 	}
 	if err := s.Repositories.CheckEnvironments(ctx, &c); err != nil {

@@ -22,8 +22,11 @@
 // explicitly selected definitions. These lookups do not themselves grant access.
 //
 // Creation allocates project settings and its server-owned build-info repository
-// together. Deletion removes administration and unassigns repositories while
-// retaining their contents. UnassignMissingProjects does the same at start-up for
+// together. DeleteProject refuses a project that repositories belong to
+// (HoldsRepositoriesError). Otherwise deletion removes administration and releases
+// the build-info and release bundle repositories, retaining their contents.
+// RemoveProject, for a project that its source instance deleted, refuses nothing and
+// releases every repository, and UnassignMissingProjects does so at start-up for
 // repositories whose project is already gone. Environment rename updates role, assignment and
 // repository references atomically; deletion refuses references still in use.
 // InUseError and LimitError carry what refused a change, which the stage

@@ -11,6 +11,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/access/core/project"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
+	"github.com/weaveplatform/artifactweave/test/server/support"
 )
 
 func TestUnitProjectEnvironmentRenameAndDeleteReferences(t *testing.T) {
@@ -113,6 +114,56 @@ func TestUnitProjectEnvironmentRejectsCollisionPrefixAndLimit(t *testing.T) {
 	}
 }
 
+// TestUnitProjectDeletionNamesWhatItHolds: the repositories a user gave the
+// project are named in alphabetical order, whatever their class; the
+// project's own build-info and release bundle repositories, and those of other
+// projects and of none, are not. A removal that a synchronised project's
+// source asks for releases them all.
+func TestUnitProjectDeletionNamesWhatItHolds(t *testing.T) {
+	s, db := lifecycleWorld()
+	ctx := t.Context()
+	for _, key := range []string{"alpha", "beta"} {
+		must(t, s.CreateProject(ctx, model.Project{Key: key, DisplayName: key}))
+	}
+	held := []string{"a-virtual", "b-local", "c-remote"}
+	for _, c := range []repo.Config{
+		{Key: held[2], Class: repo.Remote, PackageType: repo.Generic, ProjectKey: "alpha", URL: "https://upstream.example"},
+		{Key: held[0], Class: repo.Virtual, PackageType: repo.Generic, ProjectKey: "alpha"},
+		{Key: held[1], Class: repo.Local, PackageType: repo.Generic, ProjectKey: "alpha"},
+		{Key: "alpha-release-bundles-v2", Class: repo.Local, PackageType: repo.ReleaseBundles, ProjectKey: "alpha"},
+		{Key: "alpha-elsewhere", Class: repo.Local, PackageType: repo.Generic, ProjectKey: "beta"},
+		{Key: "alpha-nowhere", Class: repo.Local, PackageType: repo.Generic},
+	} {
+		if c.ProjectKey != "" {
+			c.Environments = []string{"PROD"}
+		}
+		must(t, db.Repos().Create(ctx, *repo.Defaults(&c)))
+	}
+	err := s.DeleteProject(ctx, "alpha")
+	var holds *project.HoldsRepositoriesError
+	if !errors.As(err, &holds) || !slices.Equal(holds.Repositories, held) {
+		t.Fatalf("refusal: %v", err)
+	}
+	must(t, s.RemoveProject(ctx, "alpha"))
+	if _, err := s.Project(ctx, "alpha"); !errors.Is(err, project.ErrNotFound) {
+		t.Fatalf("project survived its removal: %v", err)
+	}
+	for key, want := range map[string]struct {
+		owner        string
+		environments []string
+	}{
+		"a-virtual": {"", []string{"PROD"}}, "b-local": {"", []string{"PROD"}}, "c-remote": {"", []string{"PROD"}},
+		"alpha-build-info": {}, "alpha-release-bundles-v2": {}, "alpha-nowhere": {},
+		"alpha-elsewhere": {"beta", []string{"PROD"}},
+	} {
+		got, err := db.Repos().Get(ctx, key)
+		must(t, err)
+		if got.ProjectKey != want.owner || !slices.Equal(got.Environments, want.environments) {
+			t.Errorf("%s belongs to %q in %v, want %+v", key, got.ProjectKey, got.Environments, want)
+		}
+	}
+}
+
 func TestUnitProjectRenameAndDeletionRollBackRepositoryUpdates(t *testing.T) {
 	s, db := lifecycleWorld()
 	ctx := t.Context()
@@ -137,16 +188,40 @@ func TestUnitProjectRenameAndDeletionRollBackRepositoryUpdates(t *testing.T) {
 	if len(all) != 1 || all[0].Name != "alpha-stage" {
 		t.Fatalf("environment rename survived rollback: %+v", all)
 	}
-	if err := s.DeleteProject(ctx, "alpha"); !errors.Is(err, errStoreFailure) {
+	unchanged := func(when string, want map[string][]string) {
+		t.Helper()
+		_, err := s.Project(ctx, "alpha")
+		must(t, err)
+		for key, environments := range want {
+			got, err := db.Repos().Get(ctx, key)
+			must(t, err)
+			if got.ProjectKey != "alpha" || !slices.Equal(got.Environments, environments) {
+				t.Fatalf("%s: the repository did not stay in the project: %+v", when, got)
+			}
+		}
+	}
+	storing := map[string][]string{"alpha-build-info": {"DEV"}, "alpha-release-bundles-v2": {"DEV"}}
+	// The project holds a repository, so nothing is released and no update
+	// is tried. What the source of a synchronised project deleted is not
+	// refused, and fails whole.
+	var holds *project.HoldsRepositoriesError
+	if err := s.DeleteProject(ctx, "alpha"); !errors.As(err, &holds) || !slices.Equal(holds.Repositories, []string{c.Key}) {
+		t.Fatalf("deletion of a project that holds a repository: %v", err)
+	}
+	unchanged("refused", map[string][]string{c.Key: c.Environments})
+	unchanged("refused", storing)
+	if err := s.RemoveProject(ctx, "alpha"); !errors.Is(err, errStoreFailure) {
 		t.Fatalf("unassignment failure: %v", err)
 	}
-	_, err = s.Project(ctx, "alpha")
-	must(t, err)
-	got, err := db.Repos().Get(ctx, c.Key)
-	must(t, err)
-	if got.ProjectKey != "alpha" || !slices.Equal(got.Environments, c.Environments) {
-		t.Fatalf("repository ownership survived partial deletion: %+v", got)
+	unchanged("failed removal", map[string][]string{c.Key: c.Environments})
+	unchanged("failed removal", storing)
+
+	must(t, project.Service{Store: db, Repositories: support.Repositories(db)}.DetachRepository(ctx, c.Key))
+	s.Repositories = lifecycleRepositories{db: db, failUpdate: "alpha-build-info"}
+	if err := s.DeleteProject(ctx, "alpha"); !errors.Is(err, errStoreFailure) {
+		t.Fatalf("release of the build-info repository: %v", err)
 	}
+	unchanged("failed deletion", storing)
 	s.Repositories = lifecycleRepositories{db: db}
 	must(t, s.DeleteProject(ctx, "alpha"))
 	if _, err := s.Project(ctx, "alpha"); !errors.Is(err, project.ErrNotFound) {

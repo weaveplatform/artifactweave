@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -154,7 +155,15 @@ func projectRepositoryLifetime(t *testing.T, db harness.Store) {
 	case <-ctx.Done():
 		t.Fatal("guarded attachment did not complete")
 	}
-	storekit.Must(t, s.DeleteProject(ctx, "beta"))
+	// The deletion that waited finds the repository the attachment gave the
+	// project, and refuses.
+	if err := s.DeleteProject(ctx, "beta"); err == nil ||
+		!strings.Contains(err.Error(), "Project containing resources can't be removed: [repo/"+key+"]") {
+		t.Fatalf("deletion of the project the repository was attached to: %v", err)
+	}
+	// One that arrives from the project's source instance is not refused, and
+	// has to take the new ownership back itself.
+	storekit.Must(t, s.RemoveProject(ctx, "beta"))
 	storekit.Must(t, s.CreateProject(ctx, accesstest.Project{Key: "beta", DisplayName: "replacement"}))
 	after := storekit.Get[accesstest.ProjectAuthority](t)(db.Projects().Authority(ctx, "beta"))
 	if after.Incarnation == before.Incarnation {
