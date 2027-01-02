@@ -69,6 +69,20 @@ may run it.
 - **Fencing.** Each lease increments the item's generation. A worker whose lease ran out
   cannot complete, fail or extend the run another worker took over; the store answers
   `ErrConflict`.
+- **Recording a run's end.** A run ends with one store write (complete, fail or release),
+  given ten seconds. While the store fails, the worker writes it again after a short wait
+  that doubles from 100 ms to 5 s; otherwise the item would stay leased to nobody, and could
+  not run, until the lease ends.
+  - The attempts stop when the run no longer holds the item, when the lease runs out, or
+    after a minute. The lease is not extended for them: at its end the item is due again.
+    The minute bounds what one item's refused record can take from the worker pool. A run
+    that a reader made in `EnsureFresh` tries for ten seconds, since the reader waits.
+  - The wait before a failed item's next run counts from the end of the run, not from the
+    attempt that recorded it.
+  - A repeat first checks that the item is the one the run leased, by its generation and the
+    time it was enqueued. Generations start again when an item is deleted and asked for
+    afresh, so the generation alone could match a later item's run after a completion whose
+    answer was lost. Such a run counts as `lost`, though its record stands.
 - **Nodes.** On PostgreSQL, nodes lease with `SELECT ... FOR UPDATE SKIP LOCKED`, so they
   share the work without waiting on each other. SQLite's single-writer transaction does the
   same for one node.
@@ -85,7 +99,8 @@ may run it.
 
 **Shutdown.** A stopping node cancels its runs and hands their leases back without
 counting the attempt, after the HTTP server has drained, so another node or the next start
-takes them at once.
+takes them at once. A worker that is still recording a run's end when the node stops makes
+at most one more attempt, so stopping takes no longer than for a run that ends then.
 
 **Readers.** A reader that must see derived data up to date calls `EnsureFresh`:
 - a pending item is run there and then, in the reader's context;
@@ -240,7 +255,8 @@ These assignments describe planned work, not current runtime support.
 - `internal/platform/store/sql/work_test.go`: driver-failure paths.
 - `internal/platform/work/work_test.go`: the worker pool, retries, parking, panics,
   heartbeats, lost leases, shutdown, `EnsureFresh`, `WaitIdle` and the metrics;
-  `periodic_test.go`: periodic kinds, their timer and `RunDue`.
+  `periodic_test.go`: periodic kinds, their timer and `RunDue`;
+  `settle_test.go`: a run's end recorded again while the store fails.
 - `internal/artifacts/ecosystem/npm/work_test.go` and
   `test/server/artifacts/npm/npm_operations_test.go`: npm's queued reindex and conversion, a
   conversion that fails and is parked, and its resume.

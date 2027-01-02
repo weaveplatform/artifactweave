@@ -85,6 +85,15 @@
 //     enqueued again; a panic counts as a failure. A run cut short because
 //     the queue stops is handed back without counting the attempt and runs
 //     again, so handlers must be idempotent.
+//   - A run's end is recorded again after a short wait while the store
+//     fails, or the item would stay leased to nobody until its lease ends.
+//     Attempts stop when the run no longer holds the item, when its lease
+//     runs out (it is not extended for them), or after a minute; after ten
+//     seconds for a run that EnsureFresh made, whose reader waits. A queue
+//     that stops makes at most one more attempt. A repeat checks that the
+//     item is still the one the run leased, and does not write otherwise.
+//     A run is logged and counted once, whatever the number of attempts; it
+//     counts as lost when only the answer to an earlier attempt was lost.
 //   - Kinds are code constants, so the kind label of every metric stays
 //     bounded (decision 0016).
 //   - The meter scope is the package's path after promotion,
@@ -144,6 +153,9 @@
 //     asked for again during their run, ties on a clock that stands still,
 //     a pass cut short, a held item whose lease runs out, and a hand-back or
 //     a store that fails.
+//   - settle_test.go: a run's end recorded again over a store that fails, an
+//     item taken over or asked for afresh between two attempts, the bounds
+//     on the attempts, and a queue stopped during them.
 //   - types_test.go: TestUnitLeaseHeld.
 //
 // The queue's tests run over the platform's in-memory store. The platform's
