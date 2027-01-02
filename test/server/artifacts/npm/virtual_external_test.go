@@ -434,7 +434,7 @@ func TestAccNPMVirtualExternalRestartRetainsTagsAndCache(t *testing.T) {
 	cfg := harness.AppConfig(t)
 	cfg.Bootstrap.AdminPassword = "pw"
 	if dsn := os.Getenv("ARTIFACTWEAVE_TEST_POSTGRES_DSN"); dsn != "" {
-		cfg.Database = config.Database{Driver: "postgres", DSN: sqltest.ScratchDSN(t, dsn)}
+		cfg.Database.Driver, cfg.Database.DSN = "postgres", sqltest.ScratchDSN(t, dsn)
 	}
 	open := func() *app.Runtime {
 		t.Helper()

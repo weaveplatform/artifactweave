@@ -107,7 +107,7 @@ func nugetBackend(t *testing.T) []func(*config.Config) {
 	t.Helper()
 	if dsn := os.Getenv("ARTIFACTWEAVE_TEST_POSTGRES_DSN"); dsn != "" {
 		scratch := sqltest.ScratchDSN(t, dsn)
-		return []func(*config.Config){func(c *config.Config) { c.Database = config.Database{Driver: "postgres", DSN: scratch} }}
+		return []func(*config.Config){func(c *config.Config) { c.Database.Driver, c.Database.DSN = "postgres", scratch }}
 	}
 	return nil
 }

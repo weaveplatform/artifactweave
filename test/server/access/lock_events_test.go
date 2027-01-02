@@ -22,7 +22,7 @@ func TestAccAccountLockProducerPreservesAuthenticationRefusals(t *testing.T) {
 			rt := harness.App(t, func(cfg *config.Config) {
 				cfg.Bootstrap.AdminPassword = "pw"
 				if backend == "postgres" {
-					cfg.Database = config.Database{Driver: "postgres", DSN: sqltest.ScratchDSN(t, sqltest.PostgresDSN(t))}
+					cfg.Database.Driver, cfg.Database.DSN = "postgres", sqltest.ScratchDSN(t, sqltest.PostgresDSN(t))
 				}
 			})
 			ctx := t.Context()

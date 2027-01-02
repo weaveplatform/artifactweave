@@ -27,7 +27,7 @@ func TestAccOIDCGroupPatternsSQL(t *testing.T) {
 			rt := harness.App(t, func(cfg *config.Config) {
 				cfg.Bootstrap.AdminPassword = "pw"
 				if backend == "postgres" {
-					cfg.Database = config.Database{Driver: backend, DSN: sqltest.ScratchDSN(t, sqltest.PostgresDSN(t))}
+					cfg.Database.Driver, cfg.Database.DSN = backend, sqltest.ScratchDSN(t, sqltest.PostgresDSN(t))
 				}
 			})
 			issuer, err := idtokentest.New()

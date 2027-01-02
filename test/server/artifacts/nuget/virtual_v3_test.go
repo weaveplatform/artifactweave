@@ -112,7 +112,7 @@ func TestAccNuGetVirtualV3Backends(t *testing.T) {
 			var mutate []func(*config.Config)
 			if backend == "sqlite" {
 				mutate = append(mutate, func(c *config.Config) {
-					c.Database = config.Database{Driver: "sqlite", DSN: t.TempDir() + "/nuget.sqlite"}
+					c.Database.Driver, c.Database.DSN = "sqlite", t.TempDir()+"/nuget.sqlite"
 				})
 			}
 			if backend == "postgres" {

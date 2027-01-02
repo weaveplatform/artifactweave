@@ -163,6 +163,6 @@ func openRuntime(ctx context.Context, cfg config.Config, log *slog.Logger) (*app
 func mavenTestBackend(t *testing.T, c *config.Config) {
 	t.Helper()
 	if dsn := os.Getenv("ARTIFACTWEAVE_TEST_POSTGRES_DSN"); dsn != "" {
-		c.Database = config.Database{Driver: "postgres", DSN: sqltest.ScratchDSN(t, dsn)}
+		c.Database.Driver, c.Database.DSN = "postgres", sqltest.ScratchDSN(t, dsn)
 	}
 }

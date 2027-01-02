@@ -64,7 +64,7 @@ func metadataFaultWorld(t *testing.T, kind repo.PackageType, backend string) *ha
 	}
 	dsn := sqltest.ScratchDSN(t, sqltest.PostgresDSN(t))
 	return metadataWorld(t, kind, func(c *config.Config) {
-		c.Database = config.Database{Driver: "postgres", DSN: dsn}
+		c.Database.Driver, c.Database.DSN = "postgres", dsn
 	})
 }
 

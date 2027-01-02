@@ -23,7 +23,7 @@ func remoteFolderWorld(t *testing.T, backend string) *harness.RemoteWorld {
 	var mutate []func(*config.Config)
 	if backend == "postgres" {
 		dsn := sqltest.ScratchDSN(t, sqltest.PostgresDSN(t))
-		mutate = append(mutate, func(c *config.Config) { c.Database = config.Database{Driver: "postgres", DSN: dsn} })
+		mutate = append(mutate, func(c *config.Config) { c.Database.Driver, c.Database.DSN = "postgres", dsn })
 	}
 	w := harness.NewRemoteWorld(t, mutate...)
 	w.Repo.ListRemoteFolderItems = repo.Flex(true)
