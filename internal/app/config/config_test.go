@@ -212,7 +212,7 @@ func TestUnitFileCoversEveryKey(t *testing.T) {
 		Token:        Token{AllowBasicAuth: true},
 		MFA:          MFA{Enabled: true},
 		Deploy:       Deploy{EnforceIdenticalChecksumDeploy: true},
-		Environments: Environments{GlobalLimit: 30},
+		Environments: Environments{GlobalLimit: 40},
 		AQLTimeout:   AQLTimeout{Query: 10 * time.Minute, Streamed: time.Hour},
 		Maven:        Maven{SnapshotCleanupInterval: 2 * time.Minute},
 		NuGet:        NuGet{SnapshotCleanupInterval: 3 * time.Minute},

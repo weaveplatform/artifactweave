@@ -95,10 +95,10 @@ func TestUnitForcedAttachLeavesTheOldProjectsStages(t *testing.T) {
 		name, to  string
 		had, want []string
 	}{
-		{"both", "beta", []string{"alpha-stage", "QA", "PROD"}, []string{"QA", "PROD"}},
-		{"own-only", "beta", []string{"alpha-stage"}, []string{"DEV"}},
-		{"global-only", "beta", []string{"PROD"}, []string{"PROD"}},
-		{"same-project", "alpha", []string{"alpha-stage", "PROD"}, []string{"alpha-stage", "PROD"}},
+		{"alpha-both", "beta", []string{"alpha-stage", "QA", "PROD"}, []string{"QA", "PROD"}},
+		{"alpha-own-only", "beta", []string{"alpha-stage"}, []string{"DEV"}},
+		{"alpha-global-only", "beta", []string{"PROD"}, []string{"PROD"}},
+		{"alpha-same-project", "alpha", []string{"alpha-stage", "PROD"}, []string{"alpha-stage", "PROD"}},
 	} {
 		c := *repo.Defaults(&repo.Config{
 			Key: tc.name, Class: repo.Local, PackageType: repo.Generic, ProjectKey: "alpha", Environments: tc.had,
