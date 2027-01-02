@@ -25,7 +25,7 @@ stream, archive paths and member types before it indexes the version. The
 generated CDN podspec points `source.http` back to the checked archive with
 its SHA-256. Delete, restore, and
 `POST /artifactory/api/cocoapods/<repo>/reindex` rebuild the local view. The
-reindex needs an administrator, as 7.x's reference says, and is queued.
+reindex needs Manage on the repository, as on JFrog 7.184.0, and is queued.
 
 Add the CDN to a clean CocoaPods client home:
 

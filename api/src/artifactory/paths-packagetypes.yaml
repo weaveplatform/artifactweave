@@ -121,7 +121,7 @@ paths:
       description: Validates and rebuilds the metadata of a local or one-node federated Cargo repository. Waits
         for the work to finish unless async is true. On a remote repository, named by its key or its cache's,
         expires the cached upstream config.json before it answers, so that the next read fetches it again.
-        Requires an administrator. Answers "Recalculating index for Cargo repository <repoKey> scheduled to
+        Requires Manage on the repository. Answers "Recalculating index for Cargo repository <repoKey> scheduled to
         run."
       operationId: calculateCargoRepositoryMetadata
       parameters:
@@ -162,7 +162,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: The caller is not an administrator; the body carries the error envelope.
+          description: The caller lacks Manage on the repository; the body carries the error envelope.
         '404':
           content:
             application/json:
@@ -186,7 +186,7 @@ paths:
   /api/cocoapods/{repoKey}/reindex:
     post:
       description: Schedule a rebuild of the CocoaPods CDN package index from local or federated tar.gz
-        archives. Requires an administrator. Answers "Reindexing of CocoaPods repository <repoKey> was
+        archives. Requires Manage on the repository. Answers "Reindexing of CocoaPods repository <repoKey> was
         scheduled to run."
       operationId: calculateCocoaPodsIndex
       parameters:
@@ -218,7 +218,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: The caller is not an administrator; the body carries the error envelope.
+          description: The caller lacks Manage on the repository; the body carries the error envelope.
         '404':
           content:
             application/json:
@@ -242,8 +242,8 @@ paths:
   /api/conan/{repoKey}/reindex:
     post:
       description: Rebuilds the package index of a local or federated Conan repository from its completed
-        recipe and package revisions. Waits for the work to finish unless async is true. Requires an
-        administrator; other package types and classes are rejected with 400.
+        recipe and package revisions. Waits for the work to finish unless async is true. Requires Manage on
+        the repository; other package types and classes are rejected with 400.
       operationId: calculateConanRepositoryMetadata
       parameters:
       - description: Required path parameter. Key of the repository to act on. The repository's package
@@ -282,7 +282,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: The caller is not an administrator; the body carries the error envelope.
+          description: The caller lacks Manage on the repository; the body carries the error envelope.
         '404':
           content:
             application/json:
@@ -306,7 +306,7 @@ paths:
   /api/conda/{repoKey}/reindex:
     post:
       description: Rebuilds the channel indexes of a local or federated Conda repository from its stored package
-        archives. Waits for the work to finish unless async is true. Requires an administrator; other package
+        archives. Waits for the work to finish unless async is true. Requires Manage on the repository; other package
         types and classes are rejected with 400. Answers "Recalculating index for Conda repository <repoKey>
         scheduled to run."
       operationId: calculateCondaRepositoryMetadata
@@ -347,7 +347,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: The caller is not an administrator; the body carries the error envelope.
+          description: The caller lacks Manage on the repository; the body carries the error envelope.
         '404':
           content:
             application/json:
@@ -1580,8 +1580,8 @@ paths:
   /api/pub/{repoKey}/reindex:
     post:
       description: Queues a rebuild of the local or one-node federated Dart pub package index from stored
-        archives and returns once it is queued; async=false waits for the work to finish. Requires an
-        administrator. Reindexing a remote repository or its cache is not implemented and answers 501.
+        archives and returns once it is queued; async=false waits for the work to finish. Requires Manage on
+        the repository. Reindexing a remote repository or its cache is not implemented and answers 501.
       operationId: calculatePubRepositoryMetadata
       parameters:
       - description: Required path parameter. Key of the repository to act on. The repository's package
@@ -1620,7 +1620,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: The caller is not an administrator; the body carries the error envelope.
+          description: The caller lacks Manage on the repository; the body carries the error envelope.
         '404':
           content:
             application/json:
@@ -2268,7 +2268,7 @@ paths:
   /api/swift/{repoKey}/reindex:
     post:
       description: Schedule a rebuild of local or federated Swift package release metadata from stored source
-        archives. Requires an administrator. Answers "Reindexing of Swift repository <repoKey> was scheduled
+        archives. Requires Manage on the repository. Answers "Reindexing of Swift repository <repoKey> was scheduled
         to run."
       operationId: calculateSwiftIndex
       parameters:
@@ -2300,7 +2300,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: The caller is not an administrator; the body carries the error envelope.
+          description: The caller lacks Manage on the repository; the body carries the error envelope.
         '404':
           content:
             application/json:
@@ -2324,7 +2324,7 @@ paths:
   /api/terraform/{repoKey}/reindex:
     post:
       description: Queues a rebuild of the package metadata index of a local or federated Terraform
-        repository. The terraformType selects module or provider packages. Requires an administrator.
+        repository. The terraformType selects module or provider packages. Requires Manage on the repository.
         Returns 200 with a plain-text acknowledgement once queued, without waiting for the rebuild. Other
         package types, remote repositories, remote caches and virtual repositories are rejected with 400.
       operationId: calculateTerraformIndex
@@ -2363,7 +2363,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: The caller is not an administrator.
+          description: The caller lacks Manage on the repository.
         '404':
           content:
             application/json:
