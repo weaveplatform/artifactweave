@@ -100,7 +100,7 @@ mfa:
 deploy:
   enforce_permission_check_on_identical_checksum_deploy: true
 environments:
-  global_limit: 30
+  global_limit: 40
 aql_timeout:
   query: 10m
   streamed: 1h

@@ -738,6 +738,7 @@
       "draft_test.go",
       "evidence_test.go",
       "foundation_test.go",
+      "onemodel_test.go",
       "promote_test.go",
       "promotion_concurrency_test.go",
       "promotion_evidence_test.go",

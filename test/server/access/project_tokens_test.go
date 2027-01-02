@@ -104,6 +104,9 @@ func TestAccProjectAdministratorMintsCurrentOwnProjectRoles(t *testing.T) {
 	wantStatus(t, do(t, h, http.MethodGet, "/artifactory/api/repositories/alpha-local", bearerAuth(access), ""), http.StatusForbidden)
 	projectRequest(t, h, http.MethodDelete, "/alpha/users/owner", "admin", "", http.StatusNoContent)
 	mint(basic("owner", "pw"), selection, "", 600, http.StatusForbidden)
+	// The project holds alpha-local, which has to leave it first.
+	projectRequest(t, h, http.MethodDelete, "/alpha", "admin", "", http.StatusBadRequest)
+	projectRequest(t, h, http.MethodDelete, "/_/attach/repositories/alpha-local", "admin", "", http.StatusNoContent)
 	projectRequest(t, h, http.MethodDelete, "/alpha", "admin", "", http.StatusNoContent)
 	// Lifecycle deliberately retains the old build-info repository. Dispose of
 	// this empty fixture repository explicitly before recreating its project;

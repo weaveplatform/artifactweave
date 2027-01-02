@@ -79,6 +79,7 @@ func selects(q evidenceapi.Query, ev evidenceapi.Evidence) bool {
 	at := ev.CreatedAt.UnixMicro()
 	switch {
 	case q.Folder != nil && port.SubjectFolder(s.Path) != *q.Folder,
+		len(q.Subjects) > 0 && !slices.Contains(q.Subjects, evidenceapi.SubjectRef{Repository: s.Repository, Path: s.Path, SHA256: s.SHA256}),
 		len(q.PredicateCategories) > 0 && !slices.Contains(q.PredicateCategories, ev.PredicateCategory),
 		len(q.Types) > 0 && !slices.Contains(q.Types, s.Type),
 		q.Verified != nil && ev.Verdict.Verified() != *q.Verified,

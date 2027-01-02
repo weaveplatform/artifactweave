@@ -104,7 +104,7 @@
 // # Testing
 //
 // TestAccEvidenceConfig, TestAccEvidenceErrorShape,
-// TestAccEvidenceAuthorityIsCurrent
+// TestAccEvidenceAuthorityIsCurrent, TestAccEvidenceBySubjects
 // and TestAccEvidenceReaderFilters each run over the in-memory store
 // and, through sqltest.RunModule with owned scratch schemas, SQLite and
 // PostgreSQL. So do subject_test.go's: TestAccEvidenceCreateAndReadBySubject,

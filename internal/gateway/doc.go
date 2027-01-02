@@ -14,8 +14,9 @@
 // # Outputs
 //
 // None. The target layout names no code for this directory itself (lines
-// 364-366); its subpackages are onemodel (the evidence queries since P23,
-// the other subgraphs in P24 to P26) and console (P39).
+// 364-366); its subpackages are onemodel (the evidence queries since P23
+// and release bundles since P24, the other subgraphs in P25 and P26) and
+// console (P39).
 //
 // # References
 //
@@ -36,5 +37,6 @@
 // # Status
 //
 // Placeholder: implemented by P39. onemodel has served the evidence
-// queries since P23 (#2778).
+// queries since P23 (#2778) and the release bundle queries since P24
+// (#2859).
 package gateway

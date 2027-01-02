@@ -359,11 +359,6 @@ func TestUnitProjectServiceStorageFailuresKeepTheirCause(t *testing.T) {
 		}},
 		{"update project names", "List", 0, updateAlpha},
 		{"update project write", "Update", 0, updateAlpha},
-		{"delete project read", "Get", 0, func(s project.Service) error { return s.DeleteProject(ctx, "alpha") }},
-		{"delete project repositories", "Repositories.List", 0, func(s project.Service) error { return s.DeleteProject(ctx, "alpha") }},
-		{"delete project environments", "Repositories.CheckEnvironments", 0, func(s project.Service) error { return s.DeleteProject(ctx, "alpha") }},
-		{"delete project unassign", "Repositories.Update", 0, func(s project.Service) error { return s.DeleteProject(ctx, "alpha") }},
-		{"delete project write", "Delete", 0, func(s project.Service) error { return s.DeleteProject(ctx, "alpha") }},
 		{"roles project", "Get", 0, func(s project.Service) error { _, err := s.Roles(ctx, "alpha"); return err }},
 		{"role project", "Get", 0, func(s project.Service) error { _, err := s.Role(ctx, "alpha", "Viewer"); return err }},
 		{"create role project", "Get", 0, func(s project.Service) error { return s.CreateRole(ctx, "alpha", custom("writer")) }},
@@ -381,17 +376,38 @@ func TestUnitProjectServiceStorageFailuresKeepTheirCause(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			f := &storeFault{method: tc.method, skip: tc.skip}
 			s, db := faultWorld(t, f)
-			before, err := db.Projects().Authority(ctx, "alpha")
-			must(t, err)
-			if err := tc.run(s); !errors.Is(err, errStoreFailure) || !f.reached() {
-				t.Fatalf("storage failure at %s#%d was hidden or not reached: reached=%v err=%v", tc.method, tc.skip+1, f.reached(), err)
-			}
-			after, err := db.Projects().Authority(ctx, "alpha")
-			must(t, err)
-			if before != after {
-				t.Fatal("a failed operation rotated project authority")
-			}
+			storageFailureKeepsItsCause(t, s, db, f, tc.run)
 		})
+	}
+	// A project that repositories belong to is refused before the last three
+	// of these, so this one has the build-info repository alone.
+	for _, method := range []string{"Get", "Repositories.List", "Repositories.CheckEnvironments", "Repositories.Update", "Delete"} {
+		t.Run("delete project "+method, func(t *testing.T) {
+			f := &storeFault{method: method}
+			s, db := faultWorld(t, f)
+			must(t, db.Repos().Delete(ctx, "alpha-owned"))
+			must(t, db.Repos().Create(ctx, *repo.Defaults(&repo.Config{
+				Key: "alpha-build-info", Class: repo.Local, PackageType: repo.BuildInfo, ProjectKey: "alpha", Environments: []string{"DEV"},
+			})))
+			storageFailureKeepsItsCause(t, s, db, f, func(s project.Service) error { return s.DeleteProject(ctx, "alpha") })
+		})
+	}
+}
+
+// storageFailureKeepsItsCause runs the operation into f and checks that it
+// reports the store's failure and leaves the project's authority alone.
+func storageFailureKeepsItsCause(t *testing.T, s project.Service, db *inmem.Store, f *storeFault, run func(project.Service) error) {
+	t.Helper()
+	ctx := t.Context()
+	before, err := db.Projects().Authority(ctx, "alpha")
+	must(t, err)
+	if err := run(s); !errors.Is(err, errStoreFailure) || !f.reached() {
+		t.Fatalf("storage failure at %s#%d was hidden or not reached: reached=%v err=%v", f.method, f.skip+1, f.reached(), err)
+	}
+	after, err := db.Projects().Authority(ctx, "alpha")
+	must(t, err)
+	if before != after {
+		t.Fatal("a failed operation rotated project authority")
 	}
 }
 

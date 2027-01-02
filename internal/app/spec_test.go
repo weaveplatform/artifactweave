@@ -230,7 +230,7 @@ func generatedMuxes() []generatedMux {
 			)
 		}},
 		{"onemodel.openapi.yaml", func(r chi.Router) {
-			onemodelgen.HandlerWithOptions(onemodel.New(nil, nil), onemodelgen.ChiServerOptions{BaseRouter: r})
+			onemodelgen.HandlerWithOptions(onemodel.New(nil, nil, nil), onemodelgen.ChiServerOptions{BaseRouter: r})
 		}},
 		{peerSpec, func(r chi.Router) {
 			peergen.HandlerWithOptions(

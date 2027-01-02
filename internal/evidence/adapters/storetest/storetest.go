@@ -227,6 +227,18 @@ func testFilters(t *testing.T, s port.Store) {
 		{"a folder and a file name", evidenceapi.Query{Folder: folder("org/app"), Name: "app.jar"}, []string{"f2"}},
 		{"a folder without that file", evidenceapi.Query{Folder: folder("org/app"), Name: "readme.md"}, nil},
 		{"a folder of another repository", evidenceapi.Query{Repository: "other-local", Folder: folder("org")}, nil},
+		{"one subject", evidenceapi.Query{Subjects: []evidenceapi.SubjectRef{{Repository: "libs-local", Path: "app.jar", SHA256: "s1"}}}, []string{"f3"}},
+		{"two subjects and some that nothing is about", evidenceapi.Query{Subjects: []evidenceapi.SubjectRef{
+			{Repository: "libs-local", Path: "org/app.jar", SHA256: "s1"},
+			{Repository: "libs-local", Path: "org/app/app.jar", SHA256: "s1"},
+			{Repository: "libs-local", Path: "app.jar", SHA256: "s2"},
+			{Repository: "other-local", Path: "app.jar", SHA256: "s1"},
+			{Repository: "libs-local", Path: "app.jar"},
+		}}, []string{"f4", "f2"}},
+		{"two subjects and a filter", evidenceapi.Query{Stage: "PROD", Subjects: []evidenceapi.SubjectRef{
+			{Repository: "libs-local", Path: "org/app.jar", SHA256: "s1"},
+			{Repository: "libs-local", Path: "org/app/app.jar", SHA256: "s1"},
+		}}, []string{"f2"}},
 		{"entity type", evidenceapi.Query{EntityType: "service"}, []string{"f4"}},
 		{"entity id", evidenceapi.Query{EntityID: "checkout"}, []string{"f4"}},
 		{"another entity id", evidenceapi.Query{EntityType: "service", EntityID: "billing"}, nil},

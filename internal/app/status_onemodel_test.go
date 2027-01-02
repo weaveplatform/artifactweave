@@ -2,8 +2,9 @@ package app
 
 import "strings"
 
-// OneModel's one served operation, the GraphQL query of #2778 (GQL-01).
-// test/server/evidence proves what it answers on SQLite and PostgreSQL.
+// OneModel's one served operation, the GraphQL query of #2778 and #2859.
+// test/server/evidence and test/server/releases prove what it answers on
+// SQLite and PostgreSQL.
 
 const (
 	stGraphQL = "POST /onemodel/api/v1/graphql"
@@ -14,6 +15,9 @@ const (
 // the evidence they may read.
 const graphQLSearch = `{"query":"{ evidence { searchEvidence(where: { hasSubjectWith: { repositoryKey: \"libs-local\" } }) { totalCount } } }"}`
 
+// graphQLVersion asks for a release bundle version that does not exist.
+const graphQLVersion = `{"query":"{ releaseBundleVersion { getVersion(name: \"none\", version: \"1\") { createdBy } } }"}`
+
 var oneModelStatusPart = statusPart{
 	generated: map[string]bool{stGraphQL: true},
 	rows: func() []statusCase {
@@ -21,6 +25,8 @@ var oneModelStatusPart = statusPart{
 			{stGraphQL, graphQL, "admin", graphQLSearch, 200},
 			{stGraphQL, graphQL, "admin-token", graphQLSearch, 200},
 			{stGraphQL, graphQL, "user", graphQLSearch, 200},
+			{stGraphQL, graphQL, "admin", graphQLVersion, 200},
+			{stGraphQL, graphQL, "user", graphQLVersion, 200},
 			// A GraphQL error is an answer, not a refused request.
 			{stGraphQL, graphQL, "admin", `{"query":"{ nosuch }"}`, 200},
 			{stGraphQL, graphQL, "admin", `{"query":"{"}`, 200},

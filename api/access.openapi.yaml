@@ -753,7 +753,7 @@ paths:
       x-pagination: complete
       x-pagination-next: none
     post:
-      description: Creates an environment and returns it with status 201. Names are case-insensitive and at most 32 characters; a name that differs from an existing one only by case answers 409. At most 10 global environments may exist by default, DEV and PROD among them; once that many exist, another answers 400. Admin only.
+      description: Creates an environment and returns it with status 201. Names are case-insensitive and at most 32 characters; a name that differs from an existing one only by case answers 409. At most 30 global environments may exist by default, DEV and PROD among them; once that many exist, another answers 400. Admin only.
       operationId: createGlobalEnvironment
       requestBody:
         content:
@@ -2467,7 +2467,7 @@ paths:
   /api/v1/projects/_/attach/repositories/{repoName}/{targetProjectKey}:
     put:
       description: >-
-        Makes targetProjectKey the owner of the repository, moving it from its current project when force is true. The assignment is visible synchronously: when the call returns, the repository's configuration (GET /artifactory/api/repositories/{key}) already carries projectKey. The repository key is not renamed. Requires a platform admin.
+        Makes targetProjectKey the owner of the repository, moving it from its current project when force is true. The assignment is visible synchronously: when the call returns, the repository's configuration (GET /artifactory/api/repositories/{key}) already carries projectKey. The repository key is not renamed. The repository keeps its global environments and loses those the project it leaves defined; with none left it is in DEV. Requires a platform admin.
       operationId: attachRepositoryToProject
       parameters:
         - description: Required path parameter. Key of the repository.
@@ -2860,7 +2860,7 @@ paths:
   /api/v1/projects/{projectKey}:
     delete:
       description: >-
-        Deletes the project, its custom roles and memberships. The project's repositories are not deleted: they are unassigned and keep their keys. Deleting a project that still owns repositories is allowed. Requires a platform admin.
+        Deletes the project, its custom roles and memberships. A project that repositories belong to is not deleted: the answer is 400 and names them, and nothing changes. Detach, move or delete them first. The two repositories the server keeps for the project, {projectKey}-build-info and {projectKey}-release-bundles-v2, do not count: they stay with their content and belong to no project afterwards. Repositories that other projects share with it do not count either. Requires a platform admin.
       operationId: deleteProject
       parameters:
         - description: Required path parameter. Key of the project.
@@ -2872,6 +2872,13 @@ paths:
       responses:
         '204':
           description: The project was deleted.
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: >-
+            Repositories belong to the project. The message names them in alphabetical order, as in "Project containing resources can't be removed: [repo/a-local, repo/b-remote]".
         '401':
           content:
             application/json:
@@ -3062,7 +3069,7 @@ paths:
       x-pagination: complete
       x-pagination-next: none
     post:
-      description: Creates an environment scoped to the project and returns it with status 201. A project may hold at most ten environments by default. The name must not collide with a global environment. Requires a platform admin or an admin of the project.
+      description: Creates an environment scoped to the project and returns it with status 201. A project may hold at most 30 environments of its own. The name must not collide with a global environment. Requires a platform admin or an admin of the project.
       operationId: createProjectEnvironment
       parameters:
         - $ref: '#/components/parameters/projectKey'
@@ -7453,7 +7460,7 @@ paths:
       x-pagination: complete
       x-pagination-next: none
     post:
-      description: Creates a global stage, or with `project_key` in the body a stage of that project. A stage is also an environment, and the two share the limits of 10 global and 10 project environments. Requires a platform administrator, or with `project_key` an administrator of that project.
+      description: Creates a global stage, or with `project_key` in the body a stage of that project. A stage is also an environment, and the two share the limits of 30 global environments by default and 30 in each project. Requires a platform administrator, or with `project_key` an administrator of that project.
       operationId: createLifecycleStage
       requestBody:
         content:

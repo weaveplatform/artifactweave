@@ -22,8 +22,8 @@ type Settings struct {
 	// refuses it, as Artifactory 7.x does by default.
 	AllowBasicAuthTokens bool
 	// GlobalEnvironmentLimit caps the global environments, DEV and PROD
-	// included (environments.global_limit); zero or less means Access's
-	// default of 10.
+	// included (environments.global_limit); zero or less means the
+	// default of 30.
 	GlobalEnvironmentLimit int
 	// SCIMSignInProvider is scim.sign_in_provider: "ldap", or kind:name of
 	// the one external provider that may sign in a user SCIM created who has

@@ -4053,7 +4053,7 @@ type ClientInterface interface {
 
 	// CreateGlobalEnvironmentWithBody Create a global environment
 	//
-	// Creates an environment and returns it with status 201. Names are case-insensitive and at most 32 characters; a name that differs from an existing one only by case answers 409. At most 10 global environments may exist by default, DEV and PROD among them; once that many exist, another answers 400. Admin only.
+	// Creates an environment and returns it with status 201. Names are case-insensitive and at most 32 characters; a name that differs from an existing one only by case answers 409. At most 30 global environments may exist by default, DEV and PROD among them; once that many exist, another answers 400. Admin only.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -4062,7 +4062,7 @@ type ClientInterface interface {
 
 	// CreateGlobalEnvironment Create a global environment
 	//
-	// Creates an environment and returns it with status 201. Names are case-insensitive and at most 32 characters; a name that differs from an existing one only by case answers 409. At most 10 global environments may exist by default, DEV and PROD among them; once that many exist, another answers 400. Admin only.
+	// Creates an environment and returns it with status 201. Names are case-insensitive and at most 32 characters; a name that differs from an existing one only by case answers 409. At most 30 global environments may exist by default, DEV and PROD among them; once that many exist, another answers 400. Admin only.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -4503,7 +4503,7 @@ type ClientInterface interface {
 
 	// AttachRepositoryToProject Assign a repository to a project
 	//
-	// Makes targetProjectKey the owner of the repository, moving it from its current project when force is true. The assignment is visible synchronously: when the call returns, the repository's configuration (GET /artifactory/api/repositories/{key}) already carries projectKey. The repository key is not renamed. Requires a platform admin.
+	// Makes targetProjectKey the owner of the repository, moving it from its current project when force is true. The assignment is visible synchronously: when the call returns, the repository's configuration (GET /artifactory/api/repositories/{key}) already carries projectKey. The repository key is not renamed. The repository keeps its global environments and loses those the project it leaves defined; with none left it is in DEV. Requires a platform admin.
 	//
 	// Corresponds with PUT /api/v1/projects/_/attach/repositories/{repoName}/{targetProjectKey} (the `AttachRepositoryToProject` operationId).
 	AttachRepositoryToProject(ctx context.Context, repoName string, targetProjectKey string, params *AttachRepositoryToProjectParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -4545,7 +4545,7 @@ type ClientInterface interface {
 
 	// DeleteProject Delete a project
 	//
-	// Deletes the project, its custom roles and memberships. The project's repositories are not deleted: they are unassigned and keep their keys. Deleting a project that still owns repositories is allowed. Requires a platform admin.
+	// Deletes the project, its custom roles and memberships. A project that repositories belong to is not deleted: the answer is 400 and names them, and nothing changes. Detach, move or delete them first. The two repositories the server keeps for the project, {projectKey}-build-info and {projectKey}-release-bundles-v2, do not count: they stay with their content and belong to no project afterwards. Repositories that other projects share with it do not count either. Requires a platform admin.
 	//
 	// Corresponds with DELETE /api/v1/projects/{projectKey} (the `DeleteProject` operationId).
 	DeleteProject(ctx context.Context, projectKey string, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -4584,7 +4584,7 @@ type ClientInterface interface {
 
 	// CreateProjectEnvironmentWithBody Create a project environment
 	//
-	// Creates an environment scoped to the project and returns it with status 201. A project may hold at most ten environments by default. The name must not collide with a global environment. Requires a platform admin or an admin of the project.
+	// Creates an environment scoped to the project and returns it with status 201. A project may hold at most 30 environments of its own. The name must not collide with a global environment. Requires a platform admin or an admin of the project.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -4593,7 +4593,7 @@ type ClientInterface interface {
 
 	// CreateProjectEnvironment Create a project environment
 	//
-	// Creates an environment scoped to the project and returns it with status 201. A project may hold at most ten environments by default. The name must not collide with a global environment. Requires a platform admin or an admin of the project.
+	// Creates an environment scoped to the project and returns it with status 201. A project may hold at most 30 environments of its own. The name must not collide with a global environment. Requires a platform admin or an admin of the project.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -5528,7 +5528,7 @@ type ClientInterface interface {
 
 	// CreateLifecycleStageWithBody Create a stage
 	//
-	// Creates a global stage, or with `project_key` in the body a stage of that project. A stage is also an environment, and the two share the limits of 10 global and 10 project environments. Requires a platform administrator, or with `project_key` an administrator of that project.
+	// Creates a global stage, or with `project_key` in the body a stage of that project. A stage is also an environment, and the two share the limits of 30 global environments by default and 30 in each project. Requires a platform administrator, or with `project_key` an administrator of that project.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -5537,7 +5537,7 @@ type ClientInterface interface {
 
 	// CreateLifecycleStage Create a stage
 	//
-	// Creates a global stage, or with `project_key` in the body a stage of that project. A stage is also an environment, and the two share the limits of 10 global and 10 project environments. Requires a platform administrator, or with `project_key` an administrator of that project.
+	// Creates a global stage, or with `project_key` in the body a stage of that project. A stage is also an environment, and the two share the limits of 30 global environments by default and 30 in each project. Requires a platform administrator, or with `project_key` an administrator of that project.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -6154,7 +6154,7 @@ func (c *Client) GetGlobalEnvironments(ctx context.Context, reqEditors ...Reques
 
 // CreateGlobalEnvironmentWithBody Create a global environment
 //
-// Creates an environment and returns it with status 201. Names are case-insensitive and at most 32 characters; a name that differs from an existing one only by case answers 409. At most 10 global environments may exist by default, DEV and PROD among them; once that many exist, another answers 400. Admin only.
+// Creates an environment and returns it with status 201. Names are case-insensitive and at most 32 characters; a name that differs from an existing one only by case answers 409. At most 30 global environments may exist by default, DEV and PROD among them; once that many exist, another answers 400. Admin only.
 //
 // Takes any type of body and a specified content type.
 //
@@ -6173,7 +6173,7 @@ func (c *Client) CreateGlobalEnvironmentWithBody(ctx context.Context, contentTyp
 
 // CreateGlobalEnvironment Create a global environment
 //
-// Creates an environment and returns it with status 201. Names are case-insensitive and at most 32 characters; a name that differs from an existing one only by case answers 409. At most 10 global environments may exist by default, DEV and PROD among them; once that many exist, another answers 400. Admin only.
+// Creates an environment and returns it with status 201. Names are case-insensitive and at most 32 characters; a name that differs from an existing one only by case answers 409. At most 30 global environments may exist by default, DEV and PROD among them; once that many exist, another answers 400. Admin only.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -7144,7 +7144,7 @@ func (c *Client) UnassignProjectFromRepository(ctx context.Context, repoName str
 
 // AttachRepositoryToProject Assign a repository to a project
 //
-// Makes targetProjectKey the owner of the repository, moving it from its current project when force is true. The assignment is visible synchronously: when the call returns, the repository's configuration (GET /artifactory/api/repositories/{key}) already carries projectKey. The repository key is not renamed. Requires a platform admin.
+// Makes targetProjectKey the owner of the repository, moving it from its current project when force is true. The assignment is visible synchronously: when the call returns, the repository's configuration (GET /artifactory/api/repositories/{key}) already carries projectKey. The repository key is not renamed. The repository keeps its global environments and loses those the project it leaves defined; with none left it is in DEV. Requires a platform admin.
 //
 // Corresponds with PUT /api/v1/projects/_/attach/repositories/{repoName}/{targetProjectKey} (the `AttachRepositoryToProject` operationId).
 func (c *Client) AttachRepositoryToProject(ctx context.Context, repoName string, targetProjectKey string, params *AttachRepositoryToProjectParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -7246,7 +7246,7 @@ func (c *Client) ShareRepositoryWithTargetProject(ctx context.Context, repoName 
 
 // DeleteProject Delete a project
 //
-// Deletes the project, its custom roles and memberships. The project's repositories are not deleted: they are unassigned and keep their keys. Deleting a project that still owns repositories is allowed. Requires a platform admin.
+// Deletes the project, its custom roles and memberships. A project that repositories belong to is not deleted: the answer is 400 and names them, and nothing changes. Detach, move or delete them first. The two repositories the server keeps for the project, {projectKey}-build-info and {projectKey}-release-bundles-v2, do not count: they stay with their content and belong to no project afterwards. Repositories that other projects share with it do not count either. Requires a platform admin.
 //
 // Corresponds with DELETE /api/v1/projects/{projectKey} (the `DeleteProject` operationId).
 func (c *Client) DeleteProject(ctx context.Context, projectKey string, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -7335,7 +7335,7 @@ func (c *Client) GetProjectEnvironments(ctx context.Context, projectKey ProjectK
 
 // CreateProjectEnvironmentWithBody Create a project environment
 //
-// Creates an environment scoped to the project and returns it with status 201. A project may hold at most ten environments by default. The name must not collide with a global environment. Requires a platform admin or an admin of the project.
+// Creates an environment scoped to the project and returns it with status 201. A project may hold at most 30 environments of its own. The name must not collide with a global environment. Requires a platform admin or an admin of the project.
 //
 // Takes any type of body and a specified content type.
 //
@@ -7354,7 +7354,7 @@ func (c *Client) CreateProjectEnvironmentWithBody(ctx context.Context, projectKe
 
 // CreateProjectEnvironment Create a project environment
 //
-// Creates an environment scoped to the project and returns it with status 201. A project may hold at most ten environments by default. The name must not collide with a global environment. Requires a platform admin or an admin of the project.
+// Creates an environment scoped to the project and returns it with status 201. A project may hold at most 30 environments of its own. The name must not collide with a global environment. Requires a platform admin or an admin of the project.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -9439,7 +9439,7 @@ func (c *Client) GetLifecycleStages(ctx context.Context, params *GetLifecycleSta
 
 // CreateLifecycleStageWithBody Create a stage
 //
-// Creates a global stage, or with `project_key` in the body a stage of that project. A stage is also an environment, and the two share the limits of 10 global and 10 project environments. Requires a platform administrator, or with `project_key` an administrator of that project.
+// Creates a global stage, or with `project_key` in the body a stage of that project. A stage is also an environment, and the two share the limits of 30 global environments by default and 30 in each project. Requires a platform administrator, or with `project_key` an administrator of that project.
 //
 // Takes any type of body and a specified content type.
 //
@@ -9458,7 +9458,7 @@ func (c *Client) CreateLifecycleStageWithBody(ctx context.Context, contentType s
 
 // CreateLifecycleStage Create a stage
 //
-// Creates a global stage, or with `project_key` in the body a stage of that project. A stage is also an environment, and the two share the limits of 10 global and 10 project environments. Requires a platform administrator, or with `project_key` an administrator of that project.
+// Creates a global stage, or with `project_key` in the body a stage of that project. A stage is also an environment, and the two share the limits of 30 global environments by default and 30 in each project. Requires a platform administrator, or with `project_key` an administrator of that project.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -17173,7 +17173,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateGlobalEnvironmentWithBodyWithResponse Create a global environment
 	//
-	// Creates an environment and returns it with status 201. Names are case-insensitive and at most 32 characters; a name that differs from an existing one only by case answers 409. At most 10 global environments may exist by default, DEV and PROD among them; once that many exist, another answers 400. Admin only.
+	// Creates an environment and returns it with status 201. Names are case-insensitive and at most 32 characters; a name that differs from an existing one only by case answers 409. At most 30 global environments may exist by default, DEV and PROD among them; once that many exist, another answers 400. Admin only.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -17182,7 +17182,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateGlobalEnvironmentWithResponse Create a global environment
 	//
-	// Creates an environment and returns it with status 201. Names are case-insensitive and at most 32 characters; a name that differs from an existing one only by case answers 409. At most 10 global environments may exist by default, DEV and PROD among them; once that many exist, another answers 400. Admin only.
+	// Creates an environment and returns it with status 201. Names are case-insensitive and at most 32 characters; a name that differs from an existing one only by case answers 409. At most 30 global environments may exist by default, DEV and PROD among them; once that many exist, another answers 400. Admin only.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -17659,7 +17659,7 @@ type ClientWithResponsesInterface interface {
 
 	// AttachRepositoryToProjectWithResponse Assign a repository to a project
 	//
-	// Makes targetProjectKey the owner of the repository, moving it from its current project when force is true. The assignment is visible synchronously: when the call returns, the repository's configuration (GET /artifactory/api/repositories/{key}) already carries projectKey. The repository key is not renamed. Requires a platform admin.
+	// Makes targetProjectKey the owner of the repository, moving it from its current project when force is true. The assignment is visible synchronously: when the call returns, the repository's configuration (GET /artifactory/api/repositories/{key}) already carries projectKey. The repository key is not renamed. The repository keeps its global environments and loses those the project it leaves defined; with none left it is in DEV. Requires a platform admin.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -17713,7 +17713,7 @@ type ClientWithResponsesInterface interface {
 
 	// DeleteProjectWithResponse Delete a project
 	//
-	// Deletes the project, its custom roles and memberships. The project's repositories are not deleted: they are unassigned and keep their keys. Deleting a project that still owns repositories is allowed. Requires a platform admin.
+	// Deletes the project, its custom roles and memberships. A project that repositories belong to is not deleted: the answer is 400 and names them, and nothing changes. Detach, move or delete them first. The two repositories the server keeps for the project, {projectKey}-build-info and {projectKey}-release-bundles-v2, do not count: they stay with their content and belong to no project afterwards. Repositories that other projects share with it do not count either. Requires a platform admin.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -17758,7 +17758,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateProjectEnvironmentWithBodyWithResponse Create a project environment
 	//
-	// Creates an environment scoped to the project and returns it with status 201. A project may hold at most ten environments by default. The name must not collide with a global environment. Requires a platform admin or an admin of the project.
+	// Creates an environment scoped to the project and returns it with status 201. A project may hold at most 30 environments of its own. The name must not collide with a global environment. Requires a platform admin or an admin of the project.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -17767,7 +17767,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateProjectEnvironmentWithResponse Create a project environment
 	//
-	// Creates an environment scoped to the project and returns it with status 201. A project may hold at most ten environments by default. The name must not collide with a global environment. Requires a platform admin or an admin of the project.
+	// Creates an environment scoped to the project and returns it with status 201. A project may hold at most 30 environments of its own. The name must not collide with a global environment. Requires a platform admin or an admin of the project.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -18802,7 +18802,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateLifecycleStageWithBodyWithResponse Create a stage
 	//
-	// Creates a global stage, or with `project_key` in the body a stage of that project. A stage is also an environment, and the two share the limits of 10 global and 10 project environments. Requires a platform administrator, or with `project_key` an administrator of that project.
+	// Creates a global stage, or with `project_key` in the body a stage of that project. A stage is also an environment, and the two share the limits of 30 global environments by default and 30 in each project. Requires a platform administrator, or with `project_key` an administrator of that project.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -18811,7 +18811,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateLifecycleStageWithResponse Create a stage
 	//
-	// Creates a global stage, or with `project_key` in the body a stage of that project. A stage is also an environment, and the two share the limits of 10 global and 10 project environments. Requires a platform administrator, or with `project_key` an administrator of that project.
+	// Creates a global stage, or with `project_key` in the body a stage of that project. A stage is also an environment, and the two share the limits of 30 global environments by default and 30 in each project. Requires a platform administrator, or with `project_key` an administrator of that project.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -24436,6 +24436,8 @@ type DeleteProjectResponse503Headers struct {
 type DeleteProjectResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *ErrorResponse
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *ErrorResponse
 	// JSON403 the response for an HTTP 403 `application/json` response
@@ -24450,6 +24452,11 @@ type DeleteProjectResponse struct {
 	Headers429 *DeleteProjectResponse429Headers
 	// Headers503 the parsed response headers for an HTTP 503 response
 	Headers503 *DeleteProjectResponse503Headers
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r DeleteProjectResponse) GetJSON400() *ErrorResponse {
+	return r.JSON400
 }
 
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
@@ -34325,7 +34332,7 @@ func (c *ClientWithResponses) GetGlobalEnvironmentsWithResponse(ctx context.Cont
 
 // CreateGlobalEnvironmentWithBodyWithResponse Create a global environment
 //
-// Creates an environment and returns it with status 201. Names are case-insensitive and at most 32 characters; a name that differs from an existing one only by case answers 409. At most 10 global environments may exist by default, DEV and PROD among them; once that many exist, another answers 400. Admin only.
+// Creates an environment and returns it with status 201. Names are case-insensitive and at most 32 characters; a name that differs from an existing one only by case answers 409. At most 30 global environments may exist by default, DEV and PROD among them; once that many exist, another answers 400. Admin only.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -34340,7 +34347,7 @@ func (c *ClientWithResponses) CreateGlobalEnvironmentWithBodyWithResponse(ctx co
 
 // CreateGlobalEnvironmentWithResponse Create a global environment
 //
-// Creates an environment and returns it with status 201. Names are case-insensitive and at most 32 characters; a name that differs from an existing one only by case answers 409. At most 10 global environments may exist by default, DEV and PROD among them; once that many exist, another answers 400. Admin only.
+// Creates an environment and returns it with status 201. Names are case-insensitive and at most 32 characters; a name that differs from an existing one only by case answers 409. At most 30 global environments may exist by default, DEV and PROD among them; once that many exist, another answers 400. Admin only.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -35135,7 +35142,7 @@ func (c *ClientWithResponses) UnassignProjectFromRepositoryWithResponse(ctx cont
 
 // AttachRepositoryToProjectWithResponse Assign a repository to a project
 //
-// Makes targetProjectKey the owner of the repository, moving it from its current project when force is true. The assignment is visible synchronously: when the call returns, the repository's configuration (GET /artifactory/api/repositories/{key}) already carries projectKey. The repository key is not renamed. Requires a platform admin.
+// Makes targetProjectKey the owner of the repository, moving it from its current project when force is true. The assignment is visible synchronously: when the call returns, the repository's configuration (GET /artifactory/api/repositories/{key}) already carries projectKey. The repository key is not renamed. The repository keeps its global environments and loses those the project it leaves defined; with none left it is in DEV. Requires a platform admin.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -35225,7 +35232,7 @@ func (c *ClientWithResponses) ShareRepositoryWithTargetProjectWithResponse(ctx c
 
 // DeleteProjectWithResponse Delete a project
 //
-// Deletes the project, its custom roles and memberships. The project's repositories are not deleted: they are unassigned and keep their keys. Deleting a project that still owns repositories is allowed. Requires a platform admin.
+// Deletes the project, its custom roles and memberships. A project that repositories belong to is not deleted: the answer is 400 and names them, and nothing changes. Detach, move or delete them first. The two repositories the server keeps for the project, {projectKey}-build-info and {projectKey}-release-bundles-v2, do not count: they stay with their content and belong to no project afterwards. Repositories that other projects share with it do not count either. Requires a platform admin.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -35300,7 +35307,7 @@ func (c *ClientWithResponses) GetProjectEnvironmentsWithResponse(ctx context.Con
 
 // CreateProjectEnvironmentWithBodyWithResponse Create a project environment
 //
-// Creates an environment scoped to the project and returns it with status 201. A project may hold at most ten environments by default. The name must not collide with a global environment. Requires a platform admin or an admin of the project.
+// Creates an environment scoped to the project and returns it with status 201. A project may hold at most 30 environments of its own. The name must not collide with a global environment. Requires a platform admin or an admin of the project.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -35315,7 +35322,7 @@ func (c *ClientWithResponses) CreateProjectEnvironmentWithBodyWithResponse(ctx c
 
 // CreateProjectEnvironmentWithResponse Create a project environment
 //
-// Creates an environment scoped to the project and returns it with status 201. A project may hold at most ten environments by default. The name must not collide with a global environment. Requires a platform admin or an admin of the project.
+// Creates an environment scoped to the project and returns it with status 201. A project may hold at most 30 environments of its own. The name must not collide with a global environment. Requires a platform admin or an admin of the project.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -37040,7 +37047,7 @@ func (c *ClientWithResponses) GetLifecycleStagesWithResponse(ctx context.Context
 
 // CreateLifecycleStageWithBodyWithResponse Create a stage
 //
-// Creates a global stage, or with `project_key` in the body a stage of that project. A stage is also an environment, and the two share the limits of 10 global and 10 project environments. Requires a platform administrator, or with `project_key` an administrator of that project.
+// Creates a global stage, or with `project_key` in the body a stage of that project. A stage is also an environment, and the two share the limits of 30 global environments by default and 30 in each project. Requires a platform administrator, or with `project_key` an administrator of that project.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -37055,7 +37062,7 @@ func (c *ClientWithResponses) CreateLifecycleStageWithBodyWithResponse(ctx conte
 
 // CreateLifecycleStageWithResponse Create a stage
 //
-// Creates a global stage, or with `project_key` in the body a stage of that project. A stage is also an environment, and the two share the limits of 10 global and 10 project environments. Requires a platform administrator, or with `project_key` an administrator of that project.
+// Creates a global stage, or with `project_key` in the body a stage of that project. A stage is also an environment, and the two share the limits of 30 global environments by default and 30 in each project. Requires a platform administrator, or with `project_key` an administrator of that project.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -43923,6 +43930,13 @@ func ParseDeleteProjectResponse(rsp *http.Response) (*DeleteProjectResponse, err
 	switch {
 	case rsp.StatusCode == 204:
 		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest ErrorResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
 		var dest ErrorResponse

@@ -460,15 +460,15 @@ func stagesErrors(t *testing.T, w *stageWorld) {
 		w.refused(c.method, c.path, c.body, c.status, c.code, c.message)
 	}
 
-	// DEV, PROD, QA and GATE leave room for six; alpha has two of its ten.
-	for n := range 6 {
+	// DEV, PROD, QA and GATE leave room for 26; alpha has two of its 30.
+	for n := range 26 {
 		w.admin("POST", stagesURL, fmt.Sprintf(`{"name":"G%d"}`, n), 201)
 	}
-	w.refused("POST", "", `{"name":"G6"}`, 400, badRequest, "at most 10 global environments may exist")
-	for n := range 8 {
+	w.refused("POST", "", `{"name":"G26"}`, 400, badRequest, "at most 30 global environments may exist")
+	for n := range 28 {
 		w.admin("POST", stagesURL, fmt.Sprintf(`{"name":"alpha-P%d","project_key":"alpha"}`, n), 201)
 	}
-	w.refused("POST", "", `{"name":"alpha-P8","project_key":"alpha"}`, 400, badRequest, "at most 10 project environments may exist")
+	w.refused("POST", "", `{"name":"alpha-P28","project_key":"alpha"}`, 400, badRequest, "at most 30 project environments may exist")
 }
 
 func stagesAuthorisation(t *testing.T, w *stageWorld) {

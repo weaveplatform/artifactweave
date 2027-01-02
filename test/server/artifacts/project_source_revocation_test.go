@@ -412,9 +412,10 @@ func TestAccProjectScopedRemoteWithholdsItsCacheWhenTheSourceChanges(t *testing.
 
 // TestAccProjectScopedRemoteOutlivesItsProject: the reading project deleted
 // and created again is another project. Its share went with it, so nothing
-// its remote cached is read, before or after the remote is attached to the
-// new project, and once that project is given a share of its own the
-// remote's read fetches what the shared repository holds now.
+// its remote cached is read, from the time the remote is detached for the
+// deletion until after it is attached to the new project, and once that
+// project is given a share of its own the remote's read fetches what the
+// shared repository holds now.
 func TestAccProjectScopedRemoteOutlivesItsProject(t *testing.T) {
 	w := newProjectSourceWorld(t)
 	w.want("PUT", "/artifactory/api/repositories/copies", "admin", `{"rclass":"local","packageType":"generic"}`, 200)
@@ -422,6 +423,8 @@ func TestAccProjectScopedRemoteOutlivesItsProject(t *testing.T) {
 	w.publish(c)
 	w.served("while shared", c)
 
+	w.detach(c.remote(), c.virtual())
+	w.withheld("the remote detached from the reading project", c)
 	w.want("DELETE", "/access/api/v1/projects/beta", "admin", "", 204)
 	w.withheld("the reading project deleted", c)
 	// As in testProjectScopedRemoteRevoked, the new project needs the key
@@ -457,10 +460,15 @@ func (w *projectSourceWorld) put(c cachedPackage) {
 	w.want("PUT", "/artifactory/"+c.producer()+"/"+c.path(), "admin", c.content, 201)
 }
 
-// anotherProject deletes the project key and creates it again with repos.
-func (w *projectSourceWorld) anotherProject(key string, repos ...string) {
+// anotherProject detaches repos from the project key, deletes it and creates it
+// again with them. No route gives c's cached file once they are detached, nor
+// once the project is gone.
+func (w *projectSourceWorld) anotherProject(c cachedPackage, key string, repos ...string) {
 	w.t.Helper()
+	w.detach(repos...)
+	w.absent("detached from "+key, c)
 	w.want("DELETE", "/access/api/v1/projects/"+key, "admin", "", 204)
+	w.absent(key+" deleted", c)
 	// As in testProjectScopedRemoteRevoked, the new project needs the key of
 	// the build-info repository the old one left behind.
 	w.want("DELETE", "/artifactory/api/repositories/"+key+"-build-info", "admin", "", 200)
@@ -499,12 +507,12 @@ func TestAccProjectScopedRemoteForgetsARecreatedSource(t *testing.T) {
 		"owning project": func(w *projectSourceWorld, c, gone cachedPackage) {
 			// The shares stay with the repository, as a detach leaves them
 			// (testProjectScopedRemoteRevoked reads through such a one).
-			w.anotherProject("alpha", c.producer())
+			w.anotherProject(c, "alpha", c.producer())
 			w.unshare(c.producer())
 			w.drop(c, gone)
 		},
 		"reading project": func(w *projectSourceWorld, c, gone cachedPackage) {
-			w.anotherProject("beta", c.remote(), c.virtual())
+			w.anotherProject(c, "beta", c.remote(), c.virtual())
 			w.drop(c, gone)
 		},
 	}

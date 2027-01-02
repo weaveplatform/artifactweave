@@ -502,7 +502,7 @@ padding (`cliSafe`, `internal/auth/token/jwt.go`; decision 0005, "As implemented
 | POST | `/access/api/v1/roles` | **201** | body `{name,description,type:"CUSTOM_GLOBAL",environments[],actions[]}`; response `{code,message}`, not the role |
 | GET | `/access/api/v1/roles` | 200 | `type` enum `ADMIN | PREDEFINED | CUSTOM_GLOBAL` |
 | GET / PUT / DELETE | `/access/api/v1/roles/{role}` | 200 | |
-| POST | `/access/api/v1/environments` | **201** | `{"name":"..."}`, at most 32 characters, case-insensitive; built-ins `DEV`, `PROD`; at most 10 global environments by default (`environments.global-limit` in [supported Access configurations](https://docs.jfrog.com/installation/docs/supported-access-configurations)), and the next answers 400 **[I]** |
+| POST | `/access/api/v1/environments` | **201** | `{"name":"..."}`, at most 32 characters, case-insensitive; built-ins `DEV`, `PROD`; at most 30 global environments by default, as counted on JFrog 7.184.0 (`environments.global-limit`, documented as 10 in [supported Access configurations](https://docs.jfrog.com/installation/docs/supported-access-configurations)), and the next answers 400 |
 | GET | `/access/api/v1/environments` | 200 | |
 | POST | `/access/api/v1/environments/{name}/rename` | 200 | `{"new_name":"..."}` |
 | DELETE | `/access/api/v1/environments/{name}` | 204 | 404 when absent |
@@ -1621,9 +1621,11 @@ the password policy. Every read path and status the two Terraform providers chec
 - the JWT payload quirk, which described padding the payload rather than escaping it;
 - three deprecated password endpoints missing from the legacy table.
 
-**Settled by [#408](https://github.com/weaveplatform/artifactweave/issues/408).** At most 10
-global environments exist by default
-([createglobalenvironment](https://docs.jfrog.com/administration/reference/createglobalenvironment):
+**Settled by [#408](https://github.com/weaveplatform/artifactweave/issues/408)**, and its limit
+corrected by [#2879](https://github.com/weaveplatform/artifactweave/issues/2879). At most 30
+global environments exist by default, `DEV` and `PROD` among them, and at most 30 more in each
+project: both counted on JFrog 7.184.0, where the next one is 400. The API page and the configuration
+reference still give 10 ([createglobalenvironment](https://docs.jfrog.com/administration/reference/createglobalenvironment):
 "By default, Artifactory supports up to 10 global environments"; `global-limit: 10` in
 [supported Access configurations](https://docs.jfrog.com/installation/docs/supported-access-configurations)),
 and artifactweave refuses the next with 400; `environments.global_limit` changes the limit. The
@@ -1758,12 +1760,14 @@ records.
   list.
 - How an exclude pattern meets an include pattern in a permission target.
 - The characters allowed in environment names; only the length and case are documented.
-- The global environment limit. **[I]** It counts `DEV` and `PROD`, and the one past it
-  answers 400 "at most 10 global environments may exist", the page's only status for invalid
-  input; the page gives no message. The
+- The global environment limit. Answered on JFrog 7.184.0: it is 30, `DEV` and `PROD` among
+  them, and the one past it is 400 `Cannot create stage/environment, max number of
+  stages/environments is reached. Allowed Limit is 30`. A project may have 30 of its own beside
+  them, with the same answer. The
   [custom global environment guide](https://docs.jfrog.com/administration/docs/create-a-custom-global-environment)
-  says 30 from 7.111.0, against 10 on the API page and in the Access configuration reference,
-  which artifactweave follows.
+  says 30 from 7.111.0, against 10 on the API page and in the Access configuration reference.
+  artifactweave has both limits and keeps its own text, "at most 30 global environments may
+  exist".
 - The temporary login suspension's growth and scope. **[I]** The delay doubles from the base
   at each failure past `maxLoginDelayIncorrectAttempts` (2), as in 6.x; failures are forgotten
   a day after the last one; a threshold of 0 or 1 suspends from the first failure; only Basic

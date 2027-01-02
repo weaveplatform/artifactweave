@@ -10,16 +10,15 @@ import (
 	"github.com/graph-gophers/graphql-go"
 	gqlerrors "github.com/graph-gophers/graphql-go/errors"
 
+	evidenceapi "github.com/weaveplatform/artifactweave/internal/evidence/api"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 )
 
-// serviceName is extensions.serviceName of an evidence resolver's error.
-const serviceName = "evidence"
-
-// The documented error codes the resolvers send.
+// The members of extensions, captured on JFrog 7.184.0: every refusal there
+// has the one code, whatever was wrong, and names the one service.
 const (
-	codeInvalidInput = "INVALID_INPUT"
-	codeAccessDenied = "ACCESS_DENIED"
+	serviceName = "jfevd"
+	codeRefused = "DOWNSTREAM_SERVICE_ERROR"
 )
 
 // internalError is what a client reads of a fault of the server.
@@ -27,18 +26,18 @@ const internalError = "internal error"
 
 // refusal is a resolver's error that the client is meant to read. Any
 // other error is a fault: finish hides its text.
-type refusal struct{ code, message string }
+type refusal struct{ message string }
 
 func (r *refusal) Error() string { return r.message }
 
 // Extensions gives the response error its extensions; the library copies
 // them.
 func (r *refusal) Extensions() map[string]any {
-	return map[string]any{"serviceName": serviceName, "code": r.code}
+	return map[string]any{"serviceName": serviceName, "code": codeRefused}
 }
 
 func invalid(format string, a ...any) error {
-	return &refusal{code: codeInvalidInput, message: fmt.Sprintf(format, a...)}
+	return &refusal{message: fmt.Sprintf(format, a...)}
 }
 
 // refused turns the reader's errors that the caller caused into refusals
@@ -47,8 +46,12 @@ func refused(err error) error {
 	switch {
 	case errors.Is(err, kernel.ErrInvalidCursor):
 		return invalid("after is not a cursor of this list")
+	case errors.Is(err, evidenceapi.ErrSubjectNotFound):
+		return invalid("subject not found")
+	case errors.Is(err, evidenceapi.ErrTooManyRecords):
+		return overBudget()
 	case errors.Is(err, kernel.ErrForbidden):
-		return &refusal{code: codeAccessDenied, message: "access denied"}
+		return invalid("access denied")
 	}
 	return err
 }

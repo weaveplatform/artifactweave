@@ -4,7 +4,7 @@ info:
   title: OneModel GraphQL API
   version: 0.1.0
   description: >-
-    One GraphQL endpoint over the platform's services, served under /onemodel. It answers the evidence queries.
+    One GraphQL endpoint over the platform's services, served under /onemodel. It answers the evidence and the release bundle queries.
 servers:
   - url: /onemodel
     description: The OneModel service prefix on the single listener.
@@ -16,7 +16,7 @@ paths:
     post:
       operationId: querySupergraph
       summary: Execute a GraphQL query
-      description: Executes a GraphQL query and answers 200 whether or not the query has errors, which the body then lists. The schema holds the evidence queries `getEvidenceById`, `getEvidence` and `searchEvidence`, and introspection. Requires credentials, whether or not anonymous access is enabled. A caller is shown the evidence of the subjects they may read; a record they may not read is answered as one that does not exist. There is no mutation. A query over a limit on its length, depth, selections or reads is answered with an error.
+      description: Executes a GraphQL query and answers 200 whether or not the query has errors, which the body then lists. The schema holds the evidence queries `getEvidenceById`, `getEvidence` and `searchEvidence`, the release bundle query `releaseBundleVersion { getVersion }`, and introspection. Requires credentials, whether or not anonymous access is enabled. A caller is shown the evidence of the subjects they may read; a record they may not read is answered as one that does not exist. A release bundle version needs Read on it, and a caller without it gets the same error whether or not the version exists. There is no mutation. A query over a limit on its length, depth, selections or reads is answered with an error.
       tags: [onemodel]
       x-idempotency: safe
       x-cost: expensive
@@ -167,7 +167,7 @@ components:
             description: A response name, or a position in a list counted from 0.
         extensions:
           type: object
-          description: Optional within this object. `serviceName` names the service that failed, and `code` is `INVALID_INPUT` or `ACCESS_DENIED` for a refusal. Absent for a query that is not valid.
+          description: Optional within this object. `serviceName` is `jfevd`, and `code` is `DOWNSTREAM_SERVICE_ERROR` for a refusal; a failure of the server has no `code`. Absent for a query that is not valid.
           additionalProperties: true
     GraphQLRequest:
       type: object

@@ -47,7 +47,7 @@ func TestUnitModuleSettingsFromConfig(t *testing.T) {
 	if diff := cmp.Diff(
 		accessapi.Settings{
 			AllowBasicAuthTokens:   true,
-			GlobalEnvironmentLimit: 30,
+			GlobalEnvironmentLimit: 40,
 			NativeLoginTokenExpiry: 48 * time.Hour,
 			NativeLoginEnabled:     true,
 			NativeLoginOrigin:      "https://login.example.com",

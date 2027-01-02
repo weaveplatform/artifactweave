@@ -1,6 +1,8 @@
-# The evidence queries of OneModel, exact in names, arguments and nullability as
-# 7.x answers them by introspection (docs/research/46-evidence.md, "GraphQL").
-# TestUnitEvidenceSchema holds both to that page. There is no mutation.
+# The evidence and release bundle queries of OneModel, exact in names, arguments,
+# defaults and nullability as 7.x answers them by introspection (docs/research/46-evidence.md
+# and docs/research/47-release-lifecycle.md, "GraphQL" in each).
+# TestUnitEvidenceSchema and TestUnitReleaseBundleSchema hold them to those pages.
+# There is no mutation.
 
 schema {
   query: Query
@@ -13,9 +15,10 @@ scalar JSON
 scalar Date
 scalar Cursor
 
-# 7.x has the other services' fields here too (P24 to P26).
+# 7.x has the other services' fields here too (P25 and P26).
 type Query {
   evidence: EvidenceQueries!
+  releaseBundleVersion: ReleaseBundleVersionQueries!
 }
 
 type PageInfo {
@@ -31,20 +34,20 @@ enum SortOrderDirection {
 }
 
 type EvidenceQueries {
-  getEvidenceById(id: String!, includeRevoked: Boolean): Evidence
+  getEvidenceById(id: String!, includeRevoked: Boolean = false): Evidence
   getEvidence(
     repositoryKey: String!
     path: String!
     name: String!
     sha256: Sha256
-    includeRevoked: Boolean
+    includeRevoked: Boolean = false
   ): Evidence
   searchEvidence(where: EvidenceWhereInput, first: Int, after: Cursor): EvidenceConnection!
 }
 
 input EvidenceWhereInput {
   hasSubjectWith: EvidenceSubjectWhereInput!
-  includeRevoked: Boolean
+  includeRevoked: Boolean = false
 }
 
 input EvidenceSubjectWhereInput {
@@ -68,12 +71,12 @@ input EvidenceSubjectToEvidenceWhereInput {
   stageName: String
   createdAfter: Date
   createdBefore: Date
-  includeRevoked: Boolean
+  includeRevoked: Boolean = false
 }
 
 input EvidenceOrderInput {
   field: EvidenceOrderField!
-  direction: SortOrderDirection!
+  direction: SortOrderDirection! = ASC
 }
 
 enum EvidenceOrderField {
@@ -100,6 +103,10 @@ type Evidence {
   downloadPath: String
   name: String
   sha256: Sha256
+  repositoryKey: String @deprecated(reason: "Use subject.repositoryKey.")
+  # The subject's path with its name, as captured on JFrog 7.184.0, and not
+  # the evidence file's, which downloadPath has.
+  path: String @deprecated(reason: "Use subject.path and subject.name.")
   subject: EvidenceSubject
   predicateCategory: String
   predicateType: String
@@ -150,4 +157,92 @@ type EvidenceAttachment {
 type EvidenceSigningKey {
   alias: String
   publicKey: String
+}
+
+type ReleaseBundleVersionQueries {
+  getVersion(
+    repositoryKey: String
+    projectKey: String
+    name: String!
+    version: String!
+  ): ReleaseBundleVersion
+}
+
+type ReleaseBundleVersion {
+  createdBy: String
+  createdAt: Date
+  artifactsConnection(
+    first: Int
+    after: Cursor
+    where: ReleaseBundleVersionArtifactWhereInput
+  ): ReleaseBundleVersionArtifactConnection
+  evidenceConnection(
+    first: Int
+    after: Cursor
+    where: ReleaseBundleVersionToEvidenceWhereInput
+  ): EvidenceConnection
+  # Null for a version made from no build.
+  fromBuilds: [ReleaseBundleVersionBuild!]
+}
+
+input ReleaseBundleVersionArtifactWhereInput {
+  hasEvidence: Boolean
+}
+
+input ReleaseBundleVersionToEvidenceWhereInput {
+  includeRevoked: Boolean = false
+}
+
+input ReleaseBundleVersionArtifactToEvidenceWhereInput {
+  includeRevoked: Boolean = false
+}
+
+input ReleaseBundleVersionBuildToEvidenceWhereInput {
+  includeRevoked: Boolean = false
+}
+
+type ReleaseBundleVersionArtifactConnection {
+  edges: [ReleaseBundleVersionArtifactEdge!]
+  pageInfo: PageInfo!
+  totalCount: Int!
+}
+
+type ReleaseBundleVersionArtifactEdge {
+  node: ReleaseBundleVersionArtifact
+  cursor: Cursor
+}
+
+type ReleaseBundleVersionArtifact {
+  path: String
+  name: String
+  sha256: Sha256
+  sourceRepositoryPath: String
+  packageType: String
+  packageName: String
+  packageVersion: String
+  # An Int has 32 bits: a file of 2 GiB or more is an error on this field.
+  size: Int
+  properties: [ReleaseBundleVersionArtifactProperty!]
+  evidenceConnection(
+    first: Int
+    after: Cursor
+    where: ReleaseBundleVersionArtifactToEvidenceWhereInput
+  ): EvidenceConnection
+}
+
+type ReleaseBundleVersionArtifactProperty {
+  key: String
+  values: [String]
+}
+
+type ReleaseBundleVersionBuild {
+  name: String
+  number: String
+  startedAt: Date
+  repositoryKey: String
+  evidenceConnection(
+    first: Int
+    after: Cursor
+    where: ReleaseBundleVersionBuildToEvidenceWhereInput
+  ): EvidenceConnection
 }

@@ -6,6 +6,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/graph-gophers/graphql-go"
+
 	evidenceapi "github.com/weaveplatform/artifactweave/internal/evidence/api"
 )
 
@@ -45,9 +47,11 @@ func (c *cursorText) UnmarshalGraphQL(v any) error {
 	return nil
 }
 
+// An includeRevoked has a default in the schema, for which the library takes
+// no pointer, and a client may still write null.
 type evidenceWhere struct {
 	HasSubjectWith subjectWhere
-	IncludeRevoked *bool
+	IncludeRevoked graphql.NullBool
 }
 
 type subjectWhere struct {
@@ -62,7 +66,7 @@ type subjectEvidenceWhere struct {
 	Verified                                        *bool
 	CreatedBy, ProviderID, StageName                *string
 	CreatedAfter, CreatedBefore                     *dateText
-	IncludeRevoked                                  *bool
+	IncludeRevoked                                  graphql.NullBool
 }
 
 type evidenceOrder struct{ Field, Direction string }
@@ -139,7 +143,7 @@ func (w *evidenceWhere) query() (evidenceapi.Query, error) {
 			SHA256:         a.digest("sha256", s.SHA256),
 			EntityType:     a.text("entityType", s.EntityType),
 			EntityID:       a.text("entityId", s.EntityID),
-			IncludeRevoked: isTrue(w.IncludeRevoked),
+			IncludeRevoked: isTrue(w.IncludeRevoked.Value),
 		}
 	)
 	if s.Path != nil {
@@ -149,12 +153,13 @@ func (w *evidenceWhere) query() (evidenceapi.Query, error) {
 	if a.err != nil {
 		return q, a.err
 	}
-	return q, scope(q)
+	return q, scope(q, s.EntityID != nil)
 }
 
 // scope refuses a query whose subject type does not take the scope given.
-// Without a type the subject is a file, as jf asks for one.
-func scope(q evidenceapi.Query) error {
+// Without a type the subject is a file, as jf asks for one. named is whether
+// an entityId was given, which may be empty.
+func scope(q evidenceapi.Query, named bool) error {
 	var (
 		inRepository = q.Repository != ""
 		elsewhere    = q.Project != "" || q.Application != ""
@@ -181,7 +186,18 @@ func scope(q evidenceapi.Query) error {
 	case "application-version":
 		return invalid("application-version subjects are not supported before phase P25")
 	case "release-bundle-version":
-		return invalid("release-bundle-version subjects are not supported before phase P24")
+		// The texts are captured on JFrog 7.184.0.
+		name, version, two := strings.Cut(q.EntityID, "/")
+		switch {
+		case inRepository || q.Application != "":
+			return invalid(`use project= (or omit for default); repo and application are not allowed for entity type "release-bundle-version"`)
+		case !named:
+			return nil
+		case q.EntityID == "":
+			return invalid("entity id must not be empty")
+		case !two || name == "" || version == "" || strings.Contains(version, "/"):
+			return invalid("release-bundle-version entity id must be {name}/{version}")
+		}
 	default:
 		if inRepository && elsewhere || q.Project != "" && q.Application != "" {
 			return invalid("a %s subject takes one of repositoryKey, projectKey and applicationKey", q.EntityType)
@@ -205,7 +221,7 @@ func (w *subjectEvidenceWhere) narrow(q *evidenceapi.Query) error {
 	q.ProviderID = a.text("providerId", w.ProviderID)
 	q.Stage = a.text("stageName", w.StageName)
 	q.Verified = w.Verified
-	q.IncludeRevoked = isTrue(w.IncludeRevoked)
+	q.IncludeRevoked = isTrue(w.IncludeRevoked.Value)
 	q.CreatedAfter = a.date("createdAfter", w.CreatedAfter)
 	q.CreatedBefore = a.date("createdBefore", w.CreatedBefore)
 	// A Date is answered to the millisecond and stored to the microsecond.

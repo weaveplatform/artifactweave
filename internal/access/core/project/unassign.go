@@ -11,8 +11,8 @@ import (
 )
 
 // UnassignMissingProjects clears the project of every repository whose
-// project does not exist, as DeleteProject leaves them, so that a project
-// made later under the key does not own them. The environments DeleteProject
+// project does not exist, as RemoveProject leaves them, so that a project
+// made later under the key does not own them. The environments RemoveProject
 // leaves them, their content, the rest of their configuration and their shares
 // stay. It logs one line for each and changes nothing on a second run.
 //

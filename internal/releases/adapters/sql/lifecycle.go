@@ -463,6 +463,24 @@ func (f versionFileStore) Replace(ctx context.Context, k model.VersionKey, files
 }
 
 func (f versionFileStore) List(ctx context.Context, k model.VersionKey, w port.Window) ([]model.VersionFile, int, error) {
+	return f.list(ctx, k, w, "position, package_type, path")
+}
+
+// ListByPath sorts the version's own rows: a create bounds how many there
+// are, so the order has no index.
+func (f versionFileStore) ListByPath(ctx context.Context, k model.VersionKey, w port.Window) ([]model.VersionFile, int, error) {
+	source := "source_repository"
+	if f.s.Dialect().Dollar {
+		// The one column of the order PostgreSQL keeps in the database's
+		// locale.
+		source += ` COLLATE "C"`
+	}
+	return f.list(ctx, k, w, "path, "+source+", package_type")
+}
+
+func (f versionFileStore) list(
+	ctx context.Context, k model.VersionKey, w port.Window, order string,
+) ([]model.VersionFile, int, error) {
 	if err := w.Check(); err != nil {
 		return nil, 0, err //nolint:wrapcheck // already a store sentinel
 	}
@@ -476,7 +494,7 @@ func (f versionFileStore) List(ctx context.Context, k model.VersionKey, w port.W
 	var out []model.VersionFile
 	err = f.s.Rows(ctx, "list release bundle v2 files",
 		"SELECT "+strings.Join(versionFileCols[3:], ", ")+" FROM release_bundle_v2_files WHERE "+keyWhere+
-			" ORDER BY position, package_type, path LIMIT ? OFFSET ?",
+			" ORDER BY "+order+" LIMIT ? OFFSET ?",
 		append(keyArgs(k), w.Limit, w.Offset),
 		func(r *sql.Rows) error {
 			var (

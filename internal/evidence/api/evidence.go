@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"time"
 
 	"github.com/weaveplatform/artifactweave/internal/kernel"
@@ -116,6 +117,9 @@ func (v Verdict) Verified() bool {
 // that are set narrow the selection together.
 type Query struct {
 	Repository, Path, SHA256 string // the subject; empty matches any
+	// Subjects keeps the evidence about one of these files; empty keeps
+	// all. Reader.BySubjects sets it.
+	Subjects []SubjectRef
 	// Folder is the folder of the subject's path: nil matches any, "" is
 	// the repository's root. A subject directly in the folder matches, one
 	// further below does not.
@@ -145,6 +149,9 @@ type Query struct {
 	IncludeRevoked              bool
 	Order                       Order
 }
+
+// SubjectRef names a file with the content it must have.
+type SubjectRef struct{ Repository, Path, SHA256 string }
 
 // OrderField is what a list is ordered by.
 type OrderField string
@@ -197,8 +204,25 @@ type Document struct {
 // whichever of the two alphabets the client sent.
 type Signature struct{ KeyID, Sig string }
 
-// MaxDocuments is the most ids one Documents call takes.
+// MaxDocuments is the most ids one Documents call takes, and the most
+// subjects one BySubjects call does.
 const MaxDocuments = 100
+
+// MaxSubjectRecords is the most records one BySubjects call returns: a
+// hundred for each of as many subjects as it takes. All of them are held at
+// once, where a search holds one page.
+const MaxSubjectRecords = 100 * MaxDocuments
+
+// ErrTooManyRecords refuses a BySubjects call that would return more than
+// MaxSubjectRecords. Only records the caller may read count, so it tells
+// nothing of any other.
+var ErrTooManyRecords = errors.New("the subjects have too many evidence records to read at once")
+
+// ErrSubjectNotFound refuses a search for the evidence of a release bundle
+// version the caller may not read. It does not say whether the version
+// exists, which an empty answer to it and another to an unknown one would.
+// The text is captured on JFrog 7.184.0.
+var ErrSubjectNotFound = errors.New("subject not found")
 
 // Reader reads evidence for the caller in ctx: every method answers only
 // with records whose subject that caller may read, and refuses with
@@ -219,13 +243,25 @@ const MaxDocuments = 100
 //     Repository.
 //   - build-version: the document of "<name>/<number>[/<timestamp>]" in
 //     Project, the default project when it is empty.
+//   - release-bundle-version: the signed statement of "<name>/<version>" in
+//     the storing repository of Project, the default project's when it is
+//     empty.
 //
 // An empty EntityID selects every subject of the type in that scope:
-// evidence stored with the type artifact or package, package, or build. An
-// EntityID that names nothing, or nothing the caller may read, selects
-// nothing, and so does a scope the type does not take. Any other EntityType
-// is compared with the record's, as every field is.
+// evidence stored with the type artifact or package, package, build, or
+// release_bundle. An EntityID that names nothing, or nothing the caller may
+// read, selects nothing, and so does a scope the type does not take; but a
+// release bundle version the caller may not read is ErrSubjectNotFound,
+// whether or not it exists. Any other EntityType is compared with the
+// record's, as every field is.
 type Reader interface {
+	// BySubjects returns the evidence of each of subjects that q's other
+	// filters keep and the caller may read, in q.Order; a subject without
+	// any has no entry. The records are read together, in as many pages as
+	// they fill, so the cost does not grow with the number of subjects.
+	// More than MaxDocuments subjects is kernel.ErrInvalid, and more than
+	// MaxSubjectRecords records is ErrTooManyRecords, without any of them.
+	BySubjects(ctx context.Context, subjects []SubjectRef, q Query) (map[SubjectRef][]Evidence, error)
 	// ByID returns one record, with its subject's Name and Version filled
 	// where they are known: a build's and a release bundle's from the path
 	// of its document, another file's from the package index when it belongs

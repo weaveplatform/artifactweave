@@ -267,18 +267,19 @@ func TestUnitCustomRoleLimit(t *testing.T) {
 }
 
 // TestUnitGlobalEnvironmentLimit checks at most GlobalLimit global
-// environments exist, DEV and PROD among them, ten unless set
-// (createglobalenvironment), and project environments do not count.
+// environments exist, DEV and PROD among them, 30 unless set as on JFrog
+// 7.184.0, and project environments do not count. The number is written here
+// rather than read from the constant.
 func TestUnitGlobalEnvironmentLimit(t *testing.T) {
 	ctx := context.Background()
 	s, _ := world(t)
-	for i := range roles.DefaultGlobalEnvironmentLimit - 2 {
+	for i := range 28 {
 		must(t, s.CreateEnvironment(ctx, fmt.Sprintf("E%d", i)))
 	}
-	err := s.CreateEnvironment(ctx, "ELEVENTH")
+	err := s.CreateEnvironment(ctx, "OVER")
 	if !errors.Is(err, roles.ErrInvalid) ||
-		err.Error() != "at most 10 global environments may exist: invalid" {
-		t.Fatalf("the 11th global environment: %v", err)
+		err.Error() != "at most 30 global environments may exist: invalid" {
+		t.Fatalf("the 31st global environment: %v", err)
 	}
 	// A name in use is still a conflict at the limit.
 	if err := s.CreateEnvironment(ctx, "e0"); !errors.Is(err, roles.ErrConflict) {
@@ -286,7 +287,7 @@ func TestUnitGlobalEnvironmentLimit(t *testing.T) {
 	}
 	// Deleting one makes room again.
 	must(t, s.DeleteEnvironment(ctx, "E0"))
-	must(t, s.CreateEnvironment(ctx, "ELEVENTH"))
+	must(t, s.CreateEnvironment(ctx, "OVER"))
 
 	_, db := world(t)
 	small := roles.Service{Store: db, GlobalLimit: 3}

@@ -1050,7 +1050,7 @@ paths:
       x-pagination-next: none
     post:
       description: Creates an environment and returns it with status 201. Names are case-insensitive and at most 32
-        characters; a name that differs from an existing one only by case answers 409. At most 10 global
+        characters; a name that differs from an existing one only by case answers 409. At most 30 global
         environments may exist by default, DEV and PROD among them; once that many exist, another answers 400.
         Admin only.
       operationId: createGlobalEnvironment
@@ -1232,7 +1232,7 @@ paths:
       x-pagination-next: none
     post:
       description: Creates an environment scoped to the project and returns it with status 201. A project may hold
-        at most ten environments by default. The name must not collide with a global environment. Requires a platform
+        at most 30 environments of its own. The name must not collide with a global environment. Requires a platform
         admin or an admin of the project.
       operationId: createProjectEnvironment
       parameters:
