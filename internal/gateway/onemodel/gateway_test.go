@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -47,6 +48,8 @@ type fakeReader struct {
 	pages     []kernel.Page
 	counts    []evidenceapi.Query
 	documents [][]string
+	subjects  [][]evidenceapi.SubjectRef
+	batches   []evidenceapi.Query
 	ids       []string
 	revoked   []bool
 }
@@ -88,6 +91,26 @@ func (f *fakeReader) Count(_ context.Context, q evidenceapi.Query) (int, error) 
 	defer f.mu.Unlock()
 	f.counts = append(f.counts, q)
 	return len(f.records), f.lateErr
+}
+
+// BySubjects gives each subject the records about it, whatever the query.
+func (f *fakeReader) BySubjects(
+	_ context.Context, subjects []evidenceapi.SubjectRef, q evidenceapi.Query,
+) (map[evidenceapi.SubjectRef][]evidenceapi.Evidence, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.subjects, f.batches = append(f.subjects, subjects), append(f.batches, q)
+	if f.err != nil {
+		return nil, f.err
+	}
+	out := map[evidenceapi.SubjectRef][]evidenceapi.Evidence{}
+	for _, r := range f.records {
+		s := evidenceapi.SubjectRef{Repository: r.Subject.Repository, Path: r.Subject.Path, SHA256: r.Subject.SHA256}
+		if slices.Contains(subjects, s) {
+			out[s] = append(out[s], r)
+		}
+	}
+	return out, nil
 }
 
 func (f *fakeReader) Documents(_ context.Context, ids []string) (map[string]evidenceapi.Document, error) {

@@ -21,7 +21,9 @@
 //     server's decision about a document's signature.
 //   - Query, Order and Reader: the read contract, which core/reader
 //     implements. Match is a found record with the cursor that continues
-//     after it; Document and Signature are what only the signed file
+//     after it; SubjectRef is a file BySubjects is asked about;
+//     ErrSubjectNotFound refuses a release bundle version the caller may
+//     not read; Document and Signature are what only the signed file
 //     holds, the predicate and the signatures.
 //   - API: what the module publishes, a Reader.
 //
@@ -43,7 +45,8 @@
 //   - Every Order ends with the id, so it is total; the zero Order is by
 //     creation time, newest first. A cursor continues only the order it
 //     was made in.
-//   - Documents takes at most MaxDocuments ids.
+//   - Documents takes at most MaxDocuments ids, and BySubjects at most as
+//     many subjects.
 //   - This package owns the types: a ticket that needs another field adds
 //     it here and nowhere else.
 //
@@ -67,7 +70,8 @@
 // Document and Reader.Documents (EVD-04, #2772); the reason of an unjudged
 // bundle removed (SIG-04, #2768). P24 PRO-03 (#2847): the subject type
 // release_bundle, bundles.go with BundleVersions, which the releases module
-// answers, and Recorder, and Evidence.Generated. The subject type
+// answers, and Recorder, and Evidence.Generated. GQL-01 (#2859):
+// Reader.BySubjects, and the reserved type release-bundle-version. The subject type
 // application_version arrives with P25. Planned: the module's events
 // (LIFE-01, #2780).
 //

@@ -23,8 +23,8 @@
 //
 // # Outputs
 //
-//   - ByID, Search, Count and Documents, as evidence/api's Reader
-//     describes them.
+//   - ByID, Search, Count, BySubjects and Documents, as evidence/api's
+//     Reader describes them.
 //
 // # Invariants
 //
@@ -55,11 +55,15 @@
 //     standard base64 and leaves the predicate's bytes as uploaded. A
 //     record whose file is gone has no document; a stored file that does
 //     not parse is kernel.ErrStore.
+//   - BySubjects reads the evidence of all its subjects as one list, never
+//     one by one, and judges each record as Search does.
 //   - A query by a reserved entity type (artifact, package-version,
-//     build-version) selects the evidence of the file its id names, however
-//     it was created, and without an id every subject of that kind in the
-//     scope. An id that names no file selects nothing. Any other type is
-//     compared with the record.
+//     build-version, release-bundle-version) selects the evidence of the
+//     file its id names, however it was created, and without an id every
+//     subject of that kind in the scope. An id that names no file selects nothing. A release bundle
+//     version the caller may not read is evidenceapi.ErrSubjectNotFound,
+//     whether or not it exists: the permission is asked and nothing is
+//     looked up. Any other type is compared with the record.
 //   - A failure to read the store, a repository, a subject's content or
 //     the package index is an error, never an empty answer.
 //
@@ -83,7 +87,8 @@
 // cursor for each match, the subject's name and version by id, and
 // Documents (EVD-04, #2772); the reserved entity types (EVD-06, #2774).
 // P24 PRO-03 (#2847): release bundle subjects, read by the right on the
-// bundle and named by their version.
+// bundle and named by their version. GQL-01 (#2859): BySubjects, and the
+// reserved type release-bundle-version.
 //
 // # Testing
 //
@@ -93,10 +98,12 @@
 //     TestUnitReaderHidesEvidenceOfOverwrittenContent,
 //     TestUnitReaderMatchesCarryTheirCursors,
 //     TestUnitReaderNamesSubjectsReadByID,
-//     TestUnitReaderResolvesReservedTypes and TestUnitReaderDocuments.
+//     TestUnitReaderResolvesReservedTypes, TestUnitReaderBySubjects and
+//     TestUnitReaderDocuments.
 //   - test/server/evidence: TestAccEvidenceReaderFilters,
 //     TestAccEvidenceSearchAfterOverwrite,
 //     TestAccEvidenceSearchOrdersAndCursors, TestAccEvidenceByIDDocuments,
-//     TestAccEvidenceByIDSubjectNames and TestAccEntityQuery, with the real
-//     access and artifacts modules on both databases.
+//     TestAccEvidenceByIDSubjectNames, TestAccEvidenceBySubjects and
+//     TestAccEntityQuery, with the real access and artifacts modules on
+//     both databases.
 package reader

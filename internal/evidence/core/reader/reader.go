@@ -195,7 +195,8 @@ func (v *view) scoped(q evidenceapi.Query) (evidenceapi.Query, error) {
 // stands for: with an id the file it names, and without one the types its
 // subjects are stored with, in the scope. matches is false when nothing can
 // match. What the type does not use of the scope stays in q, where it
-// matches no record of a file.
+// matches no record of a file. A release bundle version the caller may not
+// read is evidenceapi.ErrSubjectNotFound.
 func (v *view) reserved(q evidenceapi.Query) (_ evidenceapi.Query, matches bool, err error) {
 	entityType, id := q.EntityType, q.EntityID
 	var types []evidenceapi.SubjectType
@@ -206,6 +207,8 @@ func (v *view) reserved(q evidenceapi.Query) (_ evidenceapi.Query, matches bool,
 		types = []evidenceapi.SubjectType{evidenceapi.SubjectPackage}
 	case register.TypeBuildVersion:
 		types = []evidenceapi.SubjectType{evidenceapi.SubjectBuild}
+	case register.TypeReleaseBundleVersion:
+		return v.bundle(q)
 	default:
 		return q, true, nil
 	}
@@ -236,6 +239,32 @@ func (v *view) reserved(q evidenceapi.Query) (_ evidenceapi.Query, matches bool,
 	}
 	q.Repository, q.Path = subject.Repository, subject.Path
 	return q, true, nil
+}
+
+// bundle is reserved for a release bundle version. Its statement's address
+// follows from its name alone, so nothing is looked up: a version that is
+// not recorded has no statement stored, and no evidence is shown about a
+// file that is not there.
+func (v *view) bundle(q evidenceapi.Query) (_ evidenceapi.Query, matches bool, err error) {
+	repository, path, id := artifactsapi.StoringRepositoryKey(q.Project), q.Path, q.EntityID
+	if q.Repository != "" && q.Repository != repository {
+		return q, false, nil
+	}
+	q.EntityType, q.EntityID, q.Project, q.Repository = "", "", "", repository
+	if id == "" {
+		q.Types = []evidenceapi.SubjectType{evidenceapi.SubjectReleaseBundle}
+		return q, true, nil
+	}
+	name, version, ok := register.ReleaseBundleVersion(id)
+	if !ok {
+		return q, false, nil
+	}
+	q.Path = artifactsapi.ManifestPath(name, version)
+	target := accessapi.Repo{Key: repository, Class: string(artrepo.Local)}
+	if v.r.Authority.Allow(v.ctx, accessapi.ResourceReleaseBundle, target, q.Path, authority.Read) != nil {
+		return q, false, evidenceapi.ErrSubjectNotFound
+	}
+	return q, path == "" || path == q.Path, nil
 }
 
 // each calls take with every record q selects that the caller is shown, in
@@ -371,6 +400,59 @@ func (r Reader) Count(ctx context.Context, q evidenceapi.Query) (int, error) {
 		return true
 	})
 	return n, err
+}
+
+// BySubjects reads the evidence of up to MaxDocuments files as one list.
+func (r Reader) BySubjects(
+	ctx context.Context, subjects []evidenceapi.SubjectRef, q evidenceapi.Query,
+) (map[evidenceapi.SubjectRef][]evidenceapi.Evidence, error) {
+	if len(subjects) > evidenceapi.MaxDocuments {
+		return nil, fmt.Errorf("%w: the evidence of %d subjects asked for, at most %d at once",
+			kernel.ErrInvalid, len(subjects), evidenceapi.MaxDocuments)
+	}
+	v, err := r.open(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := map[evidenceapi.SubjectRef][]evidenceapi.Evidence{}
+	if len(subjects) == 0 {
+		return out, nil
+	}
+	// A record carries the key of a remote repository and not of its cache,
+	// which a caller may name too: asked maps what is stored to each form
+	// it was asked for in.
+	asked := map[evidenceapi.SubjectRef][]evidenceapi.SubjectRef{}
+	keys := map[string]string{}
+	q.Subjects = nil
+	for _, s := range subjects {
+		key, seen := keys[s.Repository]
+		if !seen {
+			scoped, err := v.scoped(evidenceapi.Query{Repository: s.Repository})
+			if err != nil {
+				return nil, err
+			}
+			key = scoped.Repository
+			keys[s.Repository] = key
+		}
+		stored := evidenceapi.SubjectRef{Repository: key, Path: s.Path, SHA256: s.SHA256}
+		if len(asked[stored]) == 0 {
+			q.Subjects = append(q.Subjects, stored)
+		}
+		if !slices.Contains(asked[stored], s) {
+			asked[stored] = append(asked[stored], s)
+		}
+	}
+	err = v.each(q, kernel.Page{Limit: kernel.MaxLimit}, func(e evidenceapi.Evidence) bool {
+		about := evidenceapi.SubjectRef{Repository: e.Subject.Repository, Path: e.Subject.Path, SHA256: e.Subject.SHA256}
+		for _, s := range asked[about] {
+			out[s] = append(out[s], e)
+		}
+		return true
+	})
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 // Documents reads the signed file of each record ids names that ByID
