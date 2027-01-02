@@ -20,4 +20,10 @@ var (
 	// ErrInvalid) and from a refusal by its own code. Its text is never
 	// shown: an error that carries it reads as the driver's.
 	ErrStore = errors.New("store: failure")
+	// ErrStoreBusy marks a store that refused because other work held it for
+	// as long as the store waits. The same call can succeed a moment later.
+	// A failed statement carries ErrStore beside it; a transaction that could
+	// not begin or commit does not.
+	// Like ErrStore its text is never shown.
+	ErrStoreBusy = errors.New("store: busy")
 )

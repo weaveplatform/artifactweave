@@ -50,6 +50,9 @@ func inTx(ctx context.Context, db *sql.DB) bool {
 // query returns the transaction ctx carries for db, or db itself.
 func query(ctx context.Context, db *sql.DB) Queryer {
 	if u := currentUnit(ctx); u != nil && u.db == db {
+		if isReadOnly(ctx, db) {
+			return readQueryer{u.tx}
+		}
 		return u.tx
 	}
 	return db
@@ -92,7 +95,7 @@ func runTx(ctx context.Context, db *sql.DB, d Dialect, fn func(context.Context) 
 	}
 	tx, err := db.BeginTx(ctx, opts)
 	if err != nil {
-		return fmt.Errorf("%w: begin: %w", ErrTransaction, errors.Join(err, ctx.Err()))
+		return beginFailed(ctx, d, err)
 	}
 	u := &unit{db: db, tx: tx}
 	committed := false
@@ -123,7 +126,7 @@ func runTx(ctx context.Context, db *sql.DB, d Dialect, fn func(context.Context) 
 		return err
 	}
 	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("%w: commit: %w", ErrTransaction, errors.Join(err, ctx.Err()))
+		return fmt.Errorf("%w: commit: %w", ErrTransaction, errors.Join(d.markBusy(err), ctx.Err()))
 	}
 	committed = true
 	return nil

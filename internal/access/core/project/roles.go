@@ -58,6 +58,12 @@ func (s Service) tx(ctx context.Context, fn func(context.Context) error) error {
 	return s.Store.Tx(ctx, fn) //nolint:wrapcheck // each operation supplies its own context
 }
 
+// readTx is tx for what a permission evaluation reads: the evaluation runs in
+// a transaction that refuses tx.
+func (s Service) readTx(ctx context.Context, fn func(context.Context) error) error {
+	return s.Store.ReadTx(ctx, fn) //nolint:wrapcheck // each operation supplies its own context
+}
+
 func (s Service) requireProject(ctx context.Context, key string) error {
 	_, err := s.Store.Projects().Get(ctx, key)
 	if errors.Is(err, kernel.ErrNotFound) {

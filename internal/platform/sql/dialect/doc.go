@@ -24,7 +24,7 @@
 //
 //   - An open *sql.DB and the engine's Dialect: its placeholder style, its
 //     row-lock suffix, its query for a table's columns and its test for a
-//     unique violation.
+//     unique violation and for a busy store.
 //   - A *crypt.Keyring for the sealed columns, or nil.
 //   - Each module's registration, in the canonical module order: its
 //     migration stream, the sealed columns its store writes, a hook to run
@@ -36,11 +36,13 @@
 //
 // # Outputs
 //
-//   - Store and New. The unit of work: Tx, AfterCommit and InTx. Statements:
+//   - Store and New. The unit of work: Tx, ReadTx, AfterCommit and InTx.
+//     Statements:
 //     Q, Exec, ExecOne, InsertID, Exists, Rows, Wrap and LockClause. Wrap
 //     marks a driver error that is no verdict and no ended context as
 //     kernel.ErrStore, the store's own failure, and keeps its text
-//     (https://github.com/weaveplatform/artifactweave/issues/1470). Sealed
+//     (https://github.com/weaveplatform/artifactweave/issues/1470), and as
+//     kernel.ErrStoreBusy too when Dialect.IsBusy recognises it. Sealed
 //     columns: Seal and Unseal. And DB, Dialect and Close.
 //   - Module registration and key rotation: SealedColumn, FirstKey, Module
 //     and Reseal, which re-seals the columns the modules register under the
@@ -71,6 +73,13 @@
 //     returns fails the outer transaction even when the outer function drops
 //     it. platform/tx/memtx commits in that case, as tx.Runner records, so
 //     callers return inner errors.
+//   - ReadTx on SQLite begins without the write lock, so it runs beside a
+//     writer. Writes are refused by the store's helpers and, for a query
+//     that writes, by PRAGMA query_only, which is taken back before the
+//     connection returns to the pool; a connection that cannot be reset is
+//     dropped. On PostgreSQL ReadTx is Tx with the helpers' refusals alone,
+//     because its callers hold their state still with a row lock, which a
+//     READ ONLY transaction may not take.
 //   - AfterCommit runs its functions in order once the transaction has
 //     committed, never after a rollback or a failed commit, and at once
 //     outside a transaction.
@@ -89,7 +98,7 @@
 //   - A store that embeds *Store gets its methods promoted, and a method the
 //     store declares under the same name hides the promoted one without a
 //     compile error. So Store exports no method named like an accessor of a
-//     composite store (Keys, Items, Repos, ...) other than Tx, AfterCommit
+//     composite store (Keys, Items, Repos, ...) other than Tx, ReadTx, AfterCommit
 //     and Close, or like a method an embedding store declares, such as
 //     Reseal, which is why the layer's Reseal is a function.
 //     TestUnitDialectStoreShadowsNoAccessor checks it.
@@ -185,6 +194,10 @@
 //     TestAccWithoutTxLeavesACommittedTransaction: a context kept past its
 //     transaction fails with sql.ErrTxDone, and platformtx.WithoutTx gives
 //     it the pool and a new root under the middleware.
+//   - readtx_test.go: TestAccReadTxSeesOneStateBesideAWriter,
+//     TestAccReadTxRefusesWrites, TestAccReadTxLeavesAWritableConnection,
+//     TestAccReadTxJoinsATransaction, TestAccReadTxRunsNoWritingHooks and
+//     TestAccReadTxReportsAClosedPool.
 //   - TestAccMigratorStopsAtAFailingStep,
 //     TestAccMigratorRecordsEachStepInItsTransaction,
 //     TestAccMigratorReportsAnUnreadableVersionTable,

@@ -17,7 +17,7 @@ import (
 // ambiguous names abort the entire result, never return partial permissions.
 func (s Service) AssignedRoles(ctx context.Context, key, user string, groups []string) ([]model.Role, error) {
 	var out []model.Role
-	err := s.tx(ctx, func(ctx context.Context) error {
+	err := s.readTx(ctx, func(ctx context.Context) error {
 		if err := s.requireProject(ctx, key); err != nil {
 			return err
 		}
@@ -68,7 +68,7 @@ func (s Service) AssignedRoles(ctx context.Context, key, user string, groups []s
 // time, so role changes and deletion take effect without reissuing the token.
 func (s Service) NamedRoles(ctx context.Context, key string, names []string) ([]model.Role, error) {
 	var out []model.Role
-	err := s.tx(ctx, func(ctx context.Context) error {
+	err := s.readTx(ctx, func(ctx context.Context) error {
 		if err := s.requireProject(ctx, key); err != nil {
 			return err
 		}

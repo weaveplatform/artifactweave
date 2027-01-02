@@ -30,6 +30,7 @@
 //     metadata store's lifetime), Do, InTx and NextID.
 //     NewWithMiddleware additionally surrounds a new root's ordinary callback
 //     after snapshot/binding and before finalizers. Nested joins run it once.
+//     ReadTx (tx.ReadRunner) holds the gate like Tx and keeps no write.
 //   - Table, from TableOf, with Rows, Get, Has, Put, Del, All, Sorted,
 //     First, Page and DeleteWhere. Page is All and Paginate in one that
 //     copies only the page; First copies only the first n rows; Sorted
@@ -133,6 +134,8 @@
 //     TestUnitKeyStringsAndCompareKey; and TestUnitWithoutTxWaitsForTheGate
 //     (a context kept past its Tx skips the gate until platformtx.WithoutTx
 //     detaches it).
+//   - read_test.go: TestUnitReadTxKeepsNothing, TestUnitReadTxJoinsATransaction
+//     and TestUnitReadTxCancelled.
 //   - table_test.go: TestUnitTablePageCopiesOnlyThePage (every page in both
 //     directions at several limits copies only its own rows, where All
 //     copies every match); TestUnitTablePageFiltersAndKeepsAnswers (filter,

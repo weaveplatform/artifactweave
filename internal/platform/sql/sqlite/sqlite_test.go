@@ -16,6 +16,8 @@ import (
 	msqlite "modernc.org/sqlite"
 	sqlite3 "modernc.org/sqlite/lib"
 
+	"github.com/weaveplatform/artifactweave/internal/kernel"
+	"github.com/weaveplatform/artifactweave/internal/platform/sql/dialect"
 	"github.com/weaveplatform/artifactweave/internal/platform/sql/sqlite"
 )
 
@@ -336,5 +338,28 @@ func TestUnitDSNEscapesOnlyTheFilePath(t *testing.T) {
 				t.Fatal("query changed", q, err)
 			}
 		})
+	}
+}
+
+// A store that waited out the busy timeout is marked kernel.ErrStoreBusy, so
+// that a caller can answer that the same request may succeed a moment later.
+func TestAccBusyStoreIsMarked(t *testing.T) {
+	db := openDB(t, filepath.Join(t.TempDir(), "aw.db"), sqlite.Options{BusyTimeout: 50 * time.Millisecond})
+	mustExec(t, db, "CREATE TABLE t (id INTEGER PRIMARY KEY)")
+	s := dialect.New(db, sqlite.Dialect, nil)
+	if err := s.Tx(t.Context(), func(context.Context) error {
+		if err := s.Tx(t.Context(), func(context.Context) error { return nil }); !errors.Is(err, kernel.ErrStoreBusy) {
+			t.Errorf("a transaction that could not begin = %v; want kernel.ErrStoreBusy", err)
+		}
+		_, err := s.Exec(t.Context(), "add", "INSERT INTO t (id) VALUES (1)")
+		if !errors.Is(err, kernel.ErrStoreBusy) || !errors.Is(err, kernel.ErrStore) || code(err)&0xff != sqlite3.SQLITE_BUSY {
+			t.Errorf("a statement that could not write = %v; want kernel.ErrStoreBusy beside the driver's error", err)
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Exec(t.Context(), "add", "INSERT INTO missing (id) VALUES (1)"); err == nil || errors.Is(err, kernel.ErrStoreBusy) {
+		t.Errorf("another failure = %v; want it not marked busy", err)
 	}
 }
