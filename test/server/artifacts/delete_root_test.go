@@ -12,7 +12,9 @@ import (
 )
 
 // guardHook is a store whose project guard runs hook once armed, as a
-// change that commits while a request waits for the guard would.
+// change that commits while a write waits for the guard would. Only a guard
+// taken inside a Tx runs it: a permission evaluation takes the guard too, in a
+// read transaction of its own, before the write begins.
 type guardHook struct {
 	harness.Store
 	hook *func(context.Context) error
@@ -22,15 +24,26 @@ func (s guardHook) Projects() accesstest.ProjectStore {
 	return hookedProjects{s.Store.Projects(), s.hook}
 }
 
+// guardHookTx carries the context of the transaction that may run the hook.
+// The guard itself may be taken in a read joined to it, which refuses the
+// hook's write.
+type guardHookTx struct{}
+
+func (s guardHook) Tx(ctx context.Context, fn func(context.Context) error) error {
+	//nolint:wrapcheck // test double
+	return s.Store.Tx(ctx, func(ctx context.Context) error { return fn(context.WithValue(ctx, guardHookTx{}, ctx)) })
+}
+
 type hookedProjects struct {
 	accesstest.ProjectStore
 	hook *func(context.Context) error
 }
 
 func (p hookedProjects) Guard(ctx context.Context) error {
-	if run := *p.hook; run != nil {
+	write, writing := ctx.Value(guardHookTx{}).(context.Context)
+	if run := *p.hook; writing && run != nil {
 		*p.hook = nil
-		if err := run(ctx); err != nil {
+		if err := run(write); err != nil {
 			return err
 		}
 	}

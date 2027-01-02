@@ -6,26 +6,28 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptrace"
+	"strings"
 	"sync"
 	"testing"
 	"time"
 )
 
-// Admission must not wait for SQLite's writer. A request behind a held
-// writer is admitted, waits in its own handler, and answers 200 once the
-// writer commits, even when the writer is held past the default 500ms
-// budget deadline and past the five seconds these fixtures once allowed.
-// Before issue 2045 the budget charge itself took the writer, so the long
-// hold answered "API admission is temporarily unavailable" with 503.
+// Admission must not wait for SQLite's writer, and neither must the permission
+// evaluation that follows it (issue 2893). Behind a held writer a read answers
+// 200 before the release. A write is admitted, waits in its own handler, and
+// answers 200 once the writer commits, even when the writer is held past the
+// default 500ms budget deadline and past the five seconds these fixtures once
+// allowed. Before issue 2045 the budget charge itself took the writer, so the
+// long hold answered "API admission is temporarily unavailable" with 503.
 func TestAccPeerFixtureAdmissionWithMetadataWriter(t *testing.T) {
 	cluster := Start(t, Options{Instances: 1, Driver: SQLite})
 	instance := cluster.Instances[0]
 	store := instance.openStore(t)
 	for _, tc := range []struct {
-		name string
-		hold time.Duration
+		name, repository string
+		hold             time.Duration
 	}{
-		{"short_writer", time.Second}, {"long_writer", 6 * time.Second},
+		{"short_writer", "short-writer", time.Second}, {"long_writer", "long-writer", 6 * time.Second},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			locked := make(chan struct{})
@@ -65,16 +67,32 @@ func TestAccPeerFixtureAdmissionWithMetadataWriter(t *testing.T) {
 			// still gets the writer after the long hold.
 			ctx, cancel := context.WithTimeout(t.Context(), 9*time.Second)
 			defer cancel()
+			read, err := http.NewRequestWithContext(ctx, http.MethodGet, instance.URL+"/artifactory/api/repositories", nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			read.SetBasicAuth(AdminUser, instance.AdminPassword)
+			response, err := cluster.client.Do(read)
+			if err != nil {
+				t.Fatalf("a read beside the held writer: %v", err)
+			}
+			body, readErr := io.ReadAll(response.Body)
+			if err := errors.Join(readErr, response.Body.Close()); err != nil || response.StatusCode != http.StatusOK {
+				t.Fatalf("a read beside the held writer=%d %s (%v), want 200", response.StatusCode, body, err)
+			}
+
 			wrote := make(chan struct{})
 			var wroteOnce sync.Once
 			ctx = httptrace.WithClientTrace(ctx, &httptrace.ClientTrace{WroteRequest: func(httptrace.WroteRequestInfo) {
 				wroteOnce.Do(func() { close(wrote) })
 			}})
-			request, err := http.NewRequestWithContext(ctx, http.MethodGet, instance.URL+"/artifactory/api/repositories", nil)
+			request, err := http.NewRequestWithContext(ctx, http.MethodPut, instance.URL+"/artifactory/api/repositories/"+tc.repository,
+				strings.NewReader(`{"rclass":"local","packageType":"generic"}`))
 			if err != nil {
 				t.Fatal(err)
 			}
 			request.SetBasicAuth(AdminUser, instance.AdminPassword)
+			request.Header.Set("Content-Type", "application/json")
 			type result struct {
 				status int
 				body   string
@@ -100,7 +118,7 @@ func TestAccPeerFixtureAdmissionWithMetadataWriter(t *testing.T) {
 			}
 			select {
 			case got := <-responses:
-				t.Fatalf("the request returned while metadata work held the writer: %+v", got)
+				t.Fatalf("the write returned while metadata work held the writer: %+v", got)
 			case <-time.After(tc.hold):
 			}
 			unlock()

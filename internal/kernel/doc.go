@@ -22,7 +22,10 @@
 //   - Sentinel errors that store adapters wrap and callers test with
 //     errors.Is: ErrNotFound, ErrConflict, ErrInvalidCursor and ErrInvalid;
 //     and ErrStore, which marks the store's own failure beside the driver's
-//     error rather than a verdict on the record.
+//     error rather than a verdict on the record; and
+//     ErrStoreBusy, which marks a store that other work held for as long as
+//     it waits. A statement that waited carries both; a transaction that could
+//     not begin or commit carries ErrStoreBusy without ErrStore.
 //   - Keyset paging: Page with Normalize and Key, DefaultLimit, MaxLimit,
 //     Cursor and Trim; PageFunc, a store list with its other arguments
 //     bound, and Pages, from NewPages, which walks its pages in order for a

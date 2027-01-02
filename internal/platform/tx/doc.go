@@ -31,6 +31,8 @@
 // # Outputs
 //
 //   - Runner, with Tx and AfterCommit.
+//   - ReadRunner, with ReadTx: a unit of work that only reads one state of the
+//     store, and ErrReadOnly, which refuses a write in it.
 //   - BeforeCommit and Finalizers: ordered required work after business
 //     mutations finish, inside the same transaction and before commit.
 //   - WithoutTx and ScopedKey: a context without the transaction it carries,
@@ -54,6 +56,10 @@
 //     fails the outer transaction in the SQL unit of work and does not in
 //     the in-memory one, so callers return inner errors; the metadata
 //     store's contract suite checks that case on every store.
+//   - A ReadTx is for reading alone. It refuses a nested Tx and the writes it
+//     can recognise; ReadRunner lists those it cannot, some of which are kept.
+//     Inside a transaction it joins, so a decision read before a publication
+//     keeps what that transaction holds.
 //   - Deferred functions run in order after the commit, and never after a
 //     rollback; outside a transaction AfterCommit runs its function at once.
 //     So work that a change asks for is asked for exactly when the change

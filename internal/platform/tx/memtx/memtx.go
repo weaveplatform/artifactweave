@@ -52,6 +52,13 @@ type (
 // TransactionScoped lets platformtx.WithoutTx hide the transaction.
 func (txKey) TransactionScoped() {}
 
+// readOnlyKey marks a context ReadTx gave its function.
+type readOnlyKey struct{ s *Store }
+
+// TransactionScoped lets platformtx.WithoutTx hide the mark with the
+// transaction it belongs to.
+func (readOnlyKey) TransactionScoped() {}
+
 // AfterCommit implements tx.Runner. It defers fn until the Tx that ctx is
 // inside commits, or runs fn at once when ctx is outside a transaction of
 // this store. Deferred functions run in order once the transaction has
@@ -118,8 +125,11 @@ func (s *Store) lock(ctx context.Context) error {
 // context already inside this store's Tx, it runs fn in that transaction at
 // once: the outer Tx commits or rolls back both, and an inner error that the
 // outer fn drops rolls nothing back, unlike the SQL unit of work (see
-// tx.Runner).
+// tx.Runner). Inside ReadTx it refuses with platformtx.ErrReadOnly.
 func (s *Store) Tx(ctx context.Context, fn func(context.Context) error) error {
+	if ctx.Value(readOnlyKey{s}) != nil {
+		return platformtx.ErrReadOnly
+	}
 	if current, ok := ctx.Value(txKey{s}).(*transaction); ok {
 		return fn(current.before.Bind(ctx))
 	}
@@ -140,15 +150,11 @@ func (s *Store) Tx(ctx context.Context, fn func(context.Context) error) error {
 		}
 	}()
 	defer tx.before.Close()
-	tables := make(map[string]snapshotter, len(s.tables))
-	for name, t := range s.tables {
-		tables[name] = t.snapshot()
-	}
-	seqs := maps.Clone(s.seqs)
+	restore := s.saved()
 	// Restore before the earlier gate-release defer lets another caller in.
 	defer func() {
 		if !committed {
-			s.tables, s.seqs = tables, seqs
+			restore()
 		}
 	}()
 	ctx = tx.before.Bind(context.WithValue(ctx, txKey{s}, tx))
@@ -167,6 +173,45 @@ func (s *Store) Tx(ctx context.Context, fn func(context.Context) error) error {
 		return err
 	}
 	committed = true
+	return nil
+}
+
+// saved copies every table and sequence and returns what puts them back. Both
+// run with the gate held.
+func (s *Store) saved() (restore func()) {
+	tables := make(map[string]snapshotter, len(s.tables))
+	for name, t := range s.tables {
+		tables[name] = t.snapshot()
+	}
+	seqs := maps.Clone(s.seqs)
+	return func() { s.tables, s.seqs = tables, seqs }
+}
+
+// ReadTx implements platformtx.ReadRunner. It holds the gate for the whole of
+// fn, as Tx does, and runs no middleware. A nested Tx fails with
+// platformtx.ErrReadOnly. Do cannot tell a write from a read, so a root ReadTx
+// puts every table back when fn ends and a write made through Do is lost
+// rather than kept; inside a transaction it stands, as that transaction's.
+func (s *Store) ReadTx(ctx context.Context, fn func(context.Context) error) error {
+	if ctx.Value(readOnlyKey{s}) != nil {
+		return fn(ctx)
+	}
+	read := func(ctx context.Context) error { return fn(context.WithValue(ctx, readOnlyKey{s}, true)) }
+	if s.InTx(ctx) {
+		return s.Tx(ctx, read)
+	}
+	tx := &transaction{}
+	// Closed from the start: before-commit work exists to write.
+	tx.before.Close()
+	if err := s.Do(ctx, func() error {
+		defer s.saved()()
+		return read(tx.before.Bind(context.WithValue(ctx, txKey{s}, tx)))
+	}); err != nil {
+		return err
+	}
+	for _, f := range tx.after {
+		f()
+	}
 	return nil
 }
 
