@@ -287,8 +287,11 @@ The sign-in at the start has no time limit of its own. A host that does not answ
 fails the start when the operating system gives up on the connection, about two
 minutes on Linux, and a host that accepts the connection and then stays silent does
 not fail it at all. Set `connect_timeout` in the DSN, or `PGCONNECT_TIMEOUT`, to bound
-every sign-in; the limit applies to each address of the host in turn. A
-sign-in that no request waits for ends after ten seconds in any case.
+every sign-in; the limit applies to each address in turn. A sign-in that no request
+waits for ends after ten seconds in any case, all addresses together. So when the DSN
+or its host name gives several addresses, set `connect_timeout` well below ten seconds
+divided by their number, for example 3 for two. Otherwise one silent address uses up
+the ten seconds, and the background never reaches the next.
 
 Commands that do one task, such as `migrate` and `keys rotate`, open connections as
 they need them ([#2061](https://github.com/weaveplatform/artifactweave/issues/2061)).

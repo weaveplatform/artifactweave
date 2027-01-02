@@ -65,9 +65,9 @@ type Options struct {
 	// KeepReady keeps MaxIdleConns connections open, so that a caller with a
 	// short deadline does not pay for a sign-in. The first caller opens the
 	// first one; the rest follow in the background, a few at a time, and as
-	// many as the server has room for. ConnMaxIdleTime then hands back only
-	// what is above that number. Both bounds must be set. For a server; a
-	// command that runs one task has no use for it.
+	// many as the server has room for. What ConnMaxIdleTime closes below that
+	// number is opened again. Both bounds must be set. For a server; a command
+	// that runs one task has no use for it.
 	KeepReady bool
 	// Log receives a warning while KeepReady cannot open its connections, at
 	// most one a minute and without the DSN; nil logs nothing.
