@@ -127,6 +127,12 @@ func testReceipts(t *testing.T, s port.Store) {
 	}
 	storekit.Must(t, rs.PutReceipt(ctx, rc))
 	storekit.Same(t, "Receipt", storekit.Want(rc), storekit.Get[model.BundleReceipt](t)(rs.Receipt(ctx, rc.Origin, rc.Stream)))
+	// PostgreSQL refuses the text as it is, and the record with it (#2898).
+	rc.GeneralError = storekit.ErrorText
+	storekit.Must(t, rs.PutReceipt(ctx, rc))
+	rc.GeneralError = storekit.StoredErrorText
+	storekit.Same(t, "Receipt with the stored error text", storekit.Want(rc),
+		storekit.Get[model.BundleReceipt](t)(rs.Receipt(ctx, rc.Origin, rc.Stream)))
 	rc.Status, rc.GeneralError, rc.FileErrors = model.ImportCompleted, "", nil
 	rc.DistributedFiles, rc.DistributedBytes = 2, 30
 	storekit.Must(t, rs.PutReceipt(ctx, rc))

@@ -65,6 +65,15 @@ func testReplicas(t *testing.T, r port.ReplicaIndex) {
 	_, err := r.Get(ctx, failed.SHA256, "nowhere")
 	storekit.WantErr(t, err, kernel.ErrNotFound)
 
+	// PostgreSQL refuses the text as it is, and the record with it (#2898).
+	refused := failed
+	refused.LastError = storekit.ErrorText
+	storekit.Must(t, r.Put(ctx, refused))
+	refused.LastError = storekit.StoredErrorText
+	storekit.Same(t, "Get with the stored error text", refused,
+		storekit.Get[mirror.BlobReplica](t)(r.Get(ctx, failed.SHA256, "gcp")))
+	storekit.Must(t, r.Put(ctx, failed))
+
 	// Put replaces; an unset time comes back unset and sorts first.
 	repaired := fixtures[1]
 	repaired.State, repaired.Updated = mirror.ReplicaPresent, storekit.At(9)

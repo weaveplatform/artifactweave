@@ -494,6 +494,7 @@ func (f federationStore) CreateFullSync(
 	ctx context.Context,
 	r model.FullSyncRun,
 ) (model.FullSyncRun, error) {
+	r.Message = kernel.StoredErrorText(r.Message)
 	var err error
 	if r.ID, err = f.s.InsertID(
 		ctx,
@@ -518,6 +519,7 @@ func (f federationStore) FullSync(ctx context.Context, id int64) (model.FullSync
 }
 
 func (f federationStore) UpdateFullSync(ctx context.Context, r model.FullSyncRun) error {
+	r.Message = kernel.StoredErrorText(r.Message)
 	return f.s.ExecOne(ctx, fmt.Sprintf("update full sync %d", r.ID), "UPDATE full_sync_runs SET "+
 		"repo_key = ?, peer = ?, forced = ?, snapshot_seq = ?, started_at = ?, finished_at = ?, "+
 		"status = ?, result_paths = ?, stream = ?, phase = ?, page_cursor = ?, last_key = ?, message = ?, snapshot_pass = ? WHERE id = ?",
@@ -707,7 +709,7 @@ const heldCols = "origin, entity, entity_key, reason, override, change, message,
 func (p platformStore) HoldIdentityChange(ctx context.Context, h model.HeldIdentityChange) error {
 	_, err := p.s.Exec(ctx, "hold identity change "+h.Entity+" "+h.Key,
 		dialect.Upsert("access_federation_held", strings.Split(heldCols, ", "), []string{"origin", "entity", "entity_key"}),
-		h.Origin, h.Entity, h.Key, string(h.Reason), h.Override, string(h.Change), h.Message, dialect.Micros(h.Held))
+		h.Origin, h.Entity, h.Key, string(h.Reason), h.Override, string(h.Change), kernel.StoredErrorText(h.Message), dialect.Micros(h.Held))
 	return err
 }
 

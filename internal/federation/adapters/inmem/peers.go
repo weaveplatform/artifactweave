@@ -371,6 +371,7 @@ func (f federationStore) CreateFullSync(
 	var out model.FullSyncRun
 	err := f.s.Do(ctx, func() error {
 		r.ID = f.s.NextID(tFullSyncs)
+		r.Message = kernel.StoredErrorText(r.Message)
 		f.runs().Put(r.ID, r)
 		out, _ = f.runs().Get(r.ID)
 		return nil
@@ -395,6 +396,7 @@ func (f federationStore) UpdateFullSync(ctx context.Context, r model.FullSyncRun
 		if !f.runs().Has(r.ID) {
 			return memtx.NotFound("full sync run", r.ID)
 		}
+		r.Message = kernel.StoredErrorText(r.Message)
 		f.runs().Put(r.ID, r)
 		return nil
 	})
@@ -533,6 +535,7 @@ func (p platformStore) AccessSource(ctx context.Context, origin string) (model.A
 
 func (p platformStore) HoldIdentityChange(ctx context.Context, h model.HeldIdentityChange) error {
 	return p.s.Do(ctx, func() error {
+		h.Message = kernel.StoredErrorText(h.Message)
 		p.held().Put(heldKey{h.Origin, h.Entity, h.Key}, h)
 		return nil
 	})
