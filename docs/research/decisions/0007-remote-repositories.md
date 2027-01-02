@@ -175,14 +175,21 @@ cached either is named itself, not its index [I]. The npm package document and t
 project page stay 404, as captured there and as
 [RTFACT-30824](https://jfrog.atlassian.net/browse/RTFACT-30824) shows for PyPI; PyPI's
 project list and JSON document, npm's signing keys and attestations, PyPI's provenance and
-a registry's tag and referrers lists follow them [I], and every other package document
-answers 403 [I]. Docker answers an anonymous caller 403 too, as it does for want of Read
-[I]. A virtual repository passes over the member, and answers its own 404 when no member
-serves the file. A remote that stores nothing, a checksum request, a folder listing and a
-search's metadata read keep Read alone, since 7.x saves nothing for them. The seeded
-**Anything** permission gives the readers group Read only, and **Any Remote** grants no
-one anything, as 7.x has shipped them since 7.84.3, so a new user or anonymous fills no
-remote cache until an administrator grants Deploy/Cache.
+a registry's tag and referrers lists follow them [I]. Every other package document
+answers 403 [I], except where the client is served or answered without it, as when the
+upstream lacks it [I]: Conda's shard index, without which the channel is read from its plain
+repodata; Terraform's discovery document for modules and for providers, without which the
+default path is asked; a Terraform provider's platform document, without which a version
+that names no platforms, or a mirror's archive, is left out; one of Composer's two package
+documents, when the other lists a version; and Bower's tag list, without which the package
+and its archive answer 404. A caller who may not read a Composer or CocoaPods archive gets
+404, not the missing right. Docker answers an anonymous caller 403 too, as it does for want
+of Read [I]. A virtual repository passes over the member, and answers its own 404 when no
+member serves the file. A remote that stores nothing, a checksum request, a folder listing
+and a search's metadata read keep Read alone, since 7.x saves nothing for them. The seeded
+**Anything** permission gives the readers group Read only, and **Any Remote** grants no one
+anything, as 7.x has shipped them since 7.84.3, so a new user or anonymous fills no remote
+cache until an administrator grants Deploy/Cache.
 
 **A cache fill at the storage quota is refused ([#2497](https://github.com/weaveplatform/artifactweave/issues/2497)).**
 The deploy check that `downloadAndSave` runs on the cache path ends with

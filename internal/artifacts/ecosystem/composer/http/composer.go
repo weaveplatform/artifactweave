@@ -537,11 +537,16 @@ func (h handler) dist(w http.ResponseWriter, r *http.Request) {
 	}
 	releases, err := h.lookup(r, name)
 	if err != nil {
-		if errors.Is(err, kernel.ErrNotFound) {
+		// requireRead asked only for something below the package. A caller
+		// who may not read this archive gets the 404 of a version the
+		// metadata does not show them, not the right its fill lacks.
+		archive := name + "/" + version + ".zip"
+		if errors.Is(err, kernel.ErrNotFound) ||
+			pkgroute.IsFillRefusal(err) && !h.k.Can(r, archive, api.ActionRead) {
 			h.notFound(w, r)
 			return
 		}
-		h.fail(w, r, pkgroute.FillRefusedAt(err, name+"/"+version+".zip"))
+		h.fail(w, r, pkgroute.FillRefusedAt(err, archive))
 		return
 	}
 	for _, rel := range releases {
