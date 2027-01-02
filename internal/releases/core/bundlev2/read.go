@@ -11,6 +11,7 @@ import (
 
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/apierror"
+	releasesapi "github.com/weaveplatform/artifactweave/internal/releases/api"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/authority"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/model"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/port"
@@ -53,6 +54,77 @@ func (s Service) Files(ctx context.Context, k model.VersionKey, w port.Window) (
 		return nil, 0, fmt.Errorf("files of release bundle %s: %w", k, err)
 	}
 	return files, total, nil
+}
+
+// Visible returns the record of a version the caller may read, a draft too:
+// what the GraphQL reads show. kernel.ErrForbidden without Read, asked
+// before anything is looked up, so the refusal is the same whether or not
+// the version exists.
+//
+// kernel.ErrNotFound for a version that is not recorded and for one that is
+// not whole: still being created, FAILED or being deleted [I]. It is
+// releasesapi.ErrNoRepository when the storing repository does not exist
+// either, as captured. The default one is made by the first create, so that
+// it is missing only says that there is no version yet.
+func (s Service) Visible(ctx context.Context, k model.VersionKey) (model.Version, error) {
+	if err := s.Authority.Allow(ctx, k, authority.Read); err != nil {
+		return model.Version{}, err //nolint:wrapcheck // the kernel's sentinel
+	}
+	v, err := s.Store.Versions().Get(ctx, k)
+	switch {
+	case err == nil && (v.Status == model.VersionCompleted || v.Status == model.VersionDraft):
+		return v, nil
+	case err == nil:
+		return model.Version{}, fmt.Errorf("release bundle %s is %s: %w", k, v.Status, kernel.ErrNotFound)
+	case !errors.Is(err, kernel.ErrNotFound), s.Repositories == nil, k.Repository == model.DefaultRepository:
+		return model.Version{}, fmt.Errorf("read release bundle %s: %w", k, err)
+	}
+	switch _, found := s.Repositories.Get(ctx, k.Repository); {
+	case errors.Is(found, kernel.ErrNotFound):
+		return model.Version{}, fmt.Errorf("%s: %w", k.Repository, releasesapi.ErrNoRepository)
+	case found != nil:
+		return model.Version{}, fmt.Errorf("storing repository %s: %w", k.Repository, found)
+	}
+	return model.Version{}, fmt.Errorf("read release bundle %s: %w", k, err)
+}
+
+// FilesByPath returns one window of the files of a version the caller may
+// read, by path and then source repository, and how many it has.
+func (s Service) FilesByPath(ctx context.Context, k model.VersionKey, w port.Window) ([]model.VersionFile, int, error) {
+	if err := s.Authority.Allow(ctx, k, authority.Read); err != nil {
+		return nil, 0, err //nolint:wrapcheck // the kernel's sentinel
+	}
+	files, total, err := s.Store.VersionFiles().ListByPath(ctx, k, w)
+	if err != nil {
+		return nil, 0, fmt.Errorf("files of release bundle %s: %w", k, err)
+	}
+	return files, total, nil
+}
+
+// BuiltFrom returns the runs the BUILDS sources of a version the caller may
+// read name, in the statement's order. The statement is the only durable
+// list of them; a draft's is in its unsigned document.
+func (s Service) BuiltFrom(ctx context.Context, k model.VersionKey) ([]SourceBuild, error) {
+	v, err := s.Visible(ctx, k)
+	if err != nil {
+		return nil, err
+	}
+	var st Statement
+	if v.Draft() {
+		st, err = readDraft(ctx, s.Items, k)
+	} else {
+		st, _, err = storedStatement(ctx, s.Items, k)
+	}
+	if err != nil {
+		return nil, err
+	}
+	var out []SourceBuild
+	for _, source := range st.Predicate.Sources {
+		if source.Type == SourceBuilds {
+			out = append(out, source.Builds...)
+		}
+	}
+	return out, nil
 }
 
 // Exists reports whether a version is recorded and not FAILED: a draft is

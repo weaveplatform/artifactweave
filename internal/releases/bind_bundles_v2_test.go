@@ -22,7 +22,7 @@ type noStoring struct {
 // with the key pairs, the source reads, the content writes, the storing
 // repositories and the work queue, and without any one of them the
 // Lifecycle partial has none, so the create and the status read answer 501
-// rather than fail on a nil port. The signer takes the store's own probe
+// rather than fail on a nil port, and no version reader is published. The signer takes the store's own probe
 // for a transaction when the store has one. RegisterWork registers the
 // copy of a version's files, and reports a queue that already has it.
 func TestUnitBundlesV2Binding(t *testing.T) {
@@ -56,6 +56,9 @@ func TestUnitBundlesV2Binding(t *testing.T) {
 	if svc.Repositories != nil {
 		t.Fatal("the service reads repositories the module was not given")
 	}
+	if m.API().Versions == nil {
+		t.Fatal("the module publishes no version reader")
+	}
 	if _, _, l := m.HTTP(); l.Bundles == nil || l.Items == nil {
 		t.Fatalf("the Lifecycle partial is %+v", l)
 	}
@@ -87,6 +90,9 @@ func TestUnitBundlesV2Binding(t *testing.T) {
 		d := full()
 		strip(&d)
 		m := build(d)
+		if m.API().Versions != nil {
+			t.Errorf("a version reader is published without %s", name)
+		}
 		if m.bundlesV2() != nil {
 			t.Errorf("a service is built without %s", name)
 		}

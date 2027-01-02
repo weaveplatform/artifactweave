@@ -12,4 +12,8 @@ type API struct {
 	// (DIST-05), for DIST-04's stream kind; nil when the module was built
 	// without a DistributionTransport or DistributionPeers.
 	StatusSink StatusSink
+	// Versions reads release bundle v2 versions for the caller, for the
+	// OneModel gateway; nil when the module was built without what its
+	// release bundle v2 operations need, which then answer 501.
+	Versions VersionReader
 }

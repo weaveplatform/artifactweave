@@ -358,6 +358,25 @@ func (f versionFileStore) Replace(ctx context.Context, k model.VersionKey, files
 }
 
 func (f versionFileStore) List(ctx context.Context, k model.VersionKey, w port.Window) ([]model.VersionFile, int, error) {
+	// The rows are kept in List's order.
+	return f.list(ctx, k, w, nil)
+}
+
+func (f versionFileStore) ListByPath(ctx context.Context, k model.VersionKey, w port.Window) ([]model.VersionFile, int, error) {
+	return f.list(ctx, k, w, func(a, b model.VersionFile) int {
+		return cmp.Or(
+			strings.Compare(a.Path, b.Path),
+			strings.Compare(a.SourceRepository, b.SourceRepository),
+			strings.Compare(a.PackageType, b.PackageType),
+		)
+	})
+}
+
+// list is one window of the version's files in the order of compare, or as
+// they are kept when it is nil.
+func (f versionFileStore) list(
+	ctx context.Context, k model.VersionKey, w port.Window, compare func(a, b model.VersionFile) int,
+) ([]model.VersionFile, int, error) {
 	if err := w.Check(); err != nil {
 		return nil, 0, err //nolint:wrapcheck // already a store sentinel
 	}
@@ -369,7 +388,11 @@ func (f versionFileStore) List(ctx context.Context, k model.VersionKey, w port.W
 		if !f.s.v2Versions().Has(k) {
 			return memtx.NotFound("release bundle v2 version", k)
 		}
-		out, total = window(f.s.v2Files().Rows[k], w)
+		rows := f.s.v2Files().Rows[k]
+		if compare != nil {
+			rows = slices.SortedFunc(slices.Values(rows), compare)
+		}
+		out, total = window(rows, w)
 		return nil
 	})
 	return out, total, err

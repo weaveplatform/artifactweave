@@ -190,6 +190,9 @@ func New(ctx context.Context, d Deps) (*Module, error) {
 	if dist := m.distributor(); dist != nil {
 		m.api.StatusSink = dist
 	}
+	if bundles := m.bundlesV2(); bundles != nil {
+		m.api.Versions = versionReader{bundles}
+	}
 	return m, nil
 }
 

@@ -29,7 +29,9 @@
 //   - API: the module's releasesapi.API, whose Distribution is the edge's
 //     receiver (core/distribution) when its dependencies are given, and
 //     whose StatusSink is the source's distribution when the
-//     DistributionTransport and DistributionPeers are.
+//     DistributionTransport and DistributionPeers are. Its Versions reads
+//     release bundle v2 versions for a caller (bind_versions.go) where the
+//     release bundle v2 service is built.
 //   - RegisterWork: the receiver's completion handler on the work queue.
 //   - Authoriser: the destination check for distribution and its deletion,
 //     over the access module's DestinationPermissions.
@@ -136,6 +138,8 @@
 // versions as subjects (TestUnitEvidenceBinding and TestUnitBundleVersions).
 // PRO-04 (#2848): the release_bundle_v2 and release_bundle_v2_promotion
 // events, which internal/app's webhooks_bundles_v2_test.go receives.
+// GQL-01 (#2859): bind_versions.go, which the OneModel gateway reads
+// versions through (TestUnitVersionReader).
 //
 // P37 CLONE-01 (#2395): PrepareClone fails every source job that was not final
 // with GeneralCloned, "Instance was cloned" [I], through Distributor.Received
