@@ -101,9 +101,11 @@ func TestUnitBundlesV2Binding(t *testing.T) {
 		}
 	}
 
-	// A store without the probe: the signer cannot tell, and does not try.
+	// A store without the probe: the signer cannot tell, and does not try. The
+	// wrapper hides the probe and keeps the readers, which the module takes
+	// when it is built.
 	bare := full()
-	bare.Store = nothingStore{}
+	bare.Store = nothingStore{Store: db}
 	if s := build(bare).signer(); s.InTx != nil || s.Keys == nil {
 		t.Fatalf("the signer over a store without a probe is %+v", s)
 	}
