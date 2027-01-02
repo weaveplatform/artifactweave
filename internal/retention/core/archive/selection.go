@@ -15,7 +15,7 @@ import (
 
 // Selector reads hot metadata for the policy passed by an authorized caller.
 type Selector struct {
-	Tx           tx.Runner
+	Tx           tx.ReadRunner
 	Items        artifactsapi.ArchiveItemReader
 	PackageIndex artifactsapi.PackageIndex
 }
@@ -166,7 +166,7 @@ func (s Selector) walkItems(ctx context.Context, selection itemSelection, emit f
 	if s.Tx == nil || s.Items == nil {
 		return fmt.Errorf("archive item reader unavailable: %w", kernel.ErrStore)
 	}
-	if err := s.Tx.Tx(ctx, func(ctx context.Context) error {
+	if err := s.Tx.ReadTx(ctx, func(ctx context.Context) error {
 		visit := func(item artifactsapi.ArchiveItem) error {
 			if selection.pathMatches != nil && !selection.pathMatches(item.Parent) {
 				return nil

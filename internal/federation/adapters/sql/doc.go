@@ -56,6 +56,12 @@
 //     changes: both are authenticated with every value.
 //   - The SQL text, the table names and the error texts are those the
 //     metadata store's SQL store used before the module owned them.
+//   - A pull's Item, Items and NextPending, a push's Item and Items, and an
+//     execution's Effect
+//     only read, so they run in a read transaction (dialect.Store.ReadTx):
+//     on SQLite they return one state without waiting for the writer, and
+//     in a caller's transaction they join it and see its changes
+//     (https://github.com/weaveplatform/artifactweave/issues/2913).
 //
 // # References
 //
@@ -112,6 +118,9 @@
 //   - clone_test.go: TestAccPrepareClone (every peer table is emptied and
 //     each enabled replication is disabled and named, its schedule switched
 //     off) and TestAccPrepareCloneFails, on SQLite and PostgreSQL.
+//   - reads_test.go: TestAccReplicationReadsBesideTheWriter holds the read
+//     transactions to their rule
+//     through sqltest.RunReads.
 //   - sql_test.go: TestAccContract runs the federation contract
 //     (adapters/storetest.Run) on SQLite in memory and in a file through
 //     sqltest.RunModule, explicitly including PostgreSQL for the competing

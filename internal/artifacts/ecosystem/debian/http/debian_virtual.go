@@ -500,7 +500,7 @@ func (s DebianAPI) serveVirtualDebianSources(
 		return true
 	}
 	if err := s.debianIndexReadable(ctx, req.Path, checkPermission, p, acc, member); err != nil {
-		httpkit.WriteErr(w, r, err)
+		httpkit.WriteErr(w, r, httpkit.MarkBusy(err, err))
 		return true
 	}
 	writeDebianIndex(w, r, req.Path, bytes.NewReader(body), nil)

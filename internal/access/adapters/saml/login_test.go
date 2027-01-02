@@ -342,18 +342,32 @@ func TestUnitSAMLLoginOriginsUnusable(t *testing.T) {
 	}
 }
 
-// openTx is a tx.Runner that records whether a transaction is open.
-type openTx struct {
+// samlTransactions is what saml.Service.Tx takes.
+type samlTransactions interface {
 	tx.Runner
+	tx.ReadRunner
+}
+
+// openTx records whether a transaction of either kind is open.
+type openTx struct {
+	samlTransactions
 	open atomic.Int32
 }
 
 func (o *openTx) Tx(ctx context.Context, fn func(context.Context) error) error {
-	return o.Runner.Tx(ctx, func(ctx context.Context) error { //nolint:wrapcheck // the runner's own
+	return o.samlTransactions.Tx(ctx, o.during(fn)) //nolint:wrapcheck // the runner's own
+}
+
+func (o *openTx) ReadTx(ctx context.Context, fn func(context.Context) error) error {
+	return o.samlTransactions.ReadTx(ctx, o.during(fn)) //nolint:wrapcheck // the runner's own
+}
+
+func (o *openTx) during(fn func(context.Context) error) func(context.Context) error {
+	return func(ctx context.Context) error {
 		o.open.Add(1)
 		defer o.open.Add(-1)
 		return fn(ctx)
-	})
+	}
 }
 
 // TestUnitSAMLLoginNoTransactionDuringIO: the snapshot and the SP key are
@@ -366,7 +380,7 @@ func TestUnitSAMLLoginNoTransactionDuringIO(t *testing.T) {
 	var reads, inTx atomic.Int32
 	dir := &fakeDirectory{}
 	w := newWorld(t, func(d *Deps, w *world) {
-		runner = &openTx{Runner: w.runner}
+		runner = &openTx{samlTransactions: w.runner}
 		w.svc.Tx = runner
 		w.svc.LDAPGroups = func(context.Context, string) (bool, error) { return true, nil }
 		d.Settings = w.svc

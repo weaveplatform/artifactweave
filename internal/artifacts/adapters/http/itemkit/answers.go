@@ -205,7 +205,7 @@ func containedRefusal(c repo.Config, req ItemRequest, err error) error {
 	if policyRefusal(err) != nil && fileRequest(c, req) {
 		return lookupRefusal(c, req, err)
 	}
-	return ItemNotFound()
+	return httpkit.MarkBusy(err, ItemNotFound()) //nolint:wrapcheck // the answer the route writes
 }
 
 // mismatched answers req, whose file does not carry a mandatory matrix

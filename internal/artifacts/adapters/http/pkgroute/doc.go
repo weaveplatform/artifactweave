@@ -210,7 +210,9 @@
 //     internal fault, 500
 //     "internal error", whatever the store's error wraps, never as the
 //     upstream's 502 or 504
-//     (https://github.com/weaveplatform/artifactweave/issues/1269). A
+//     (https://github.com/weaveplatform/artifactweave/issues/1269), or, for
+//     a GET or HEAD that a busy store failed, as 503 with Retry-After
+//     (https://github.com/weaveplatform/artifactweave/issues/2913). A
 //     protocol that reads the copy the source service served it, the
 //     server's cached file or spool file, marks a failed read the same way
 //     (ReadServed, ServedReadFault), and keeps its own 502 for a copy that

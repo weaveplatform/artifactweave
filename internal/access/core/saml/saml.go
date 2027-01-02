@@ -149,8 +149,12 @@ type Service struct {
 	// LDAPGroups reports whether an LDAP group setting of that name exists,
 	// in ctx's transaction. Nil means none does.
 	LDAPGroups func(ctx context.Context, name string) (bool, error)
-	// Tx and Guard give Snapshot its own guarded transaction.
-	Tx    tx.Runner
+	// Tx and Guard give Snapshot its own guarded transaction, and SPKey one
+	// that may write the key.
+	Tx interface {
+		tx.Runner
+		tx.ReadRunner
+	}
 	Guard func(context.Context) error
 	// Now stamps writes; nil means time.Now.
 	Now func() time.Time

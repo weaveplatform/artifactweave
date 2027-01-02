@@ -134,7 +134,7 @@ func (s Service) snapshot(ctx context.Context, withGroups bool) (Snapshot, error
 		all    []stored
 		groups []storedGroup
 	)
-	err := s.Tx.Tx(ctx, func(ctx context.Context) error {
+	err := s.Tx.ReadTx(ctx, func(ctx context.Context) error {
 		if err := s.Guard(ctx); err != nil {
 			return fmt.Errorf("ldap: guard snapshot: %w", err)
 		}

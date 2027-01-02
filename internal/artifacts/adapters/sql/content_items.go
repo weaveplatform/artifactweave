@@ -70,13 +70,17 @@ func scanItem(row interface{ Scan(...any) error }) (model.Item, error) {
 // in a second query, after offset and limit, as decision 0012 requires.
 // The roots of q without a record are rows no table holds; q.WithRoots
 // merges in those that match.
+//
+// It reads in one ReadTx, so on SQLite a long search stops no writer. It holds
+// back the checkpoint instead, and the write-ahead log grows by what others
+// commit until it ends.
 func (i items) Search(ctx context.Context, q *aql.Query, o aql.Options) ([]aql.Hit, error) {
 	d := aql.SQLite
 	if i.s.Dialect().Name == "postgres" {
 		d = aql.PostgreSQL
 	}
 	var hits []aql.Hit
-	err := i.s.Tx(ctx, func(ctx context.Context) error {
+	err := i.s.ReadTx(ctx, func(ctx context.Context) error {
 		roots, err := i.missingRoots(ctx, q, o)
 		if err != nil {
 			return err
@@ -671,7 +675,7 @@ func (i items) requireItem(ctx context.Context, id int64) error {
 
 func (i items) Properties(ctx context.Context, id int64) (model.Properties, error) {
 	var out model.Properties
-	err := i.s.Tx(ctx, func(ctx context.Context) error {
+	err := i.s.ReadTx(ctx, func(ctx context.Context) error {
 		if err := i.requireItem(ctx, id); err != nil {
 			return err
 		}
@@ -818,7 +822,7 @@ var statsCols = []string{
 
 func (i items) Stats(ctx context.Context, id int64) (model.ItemStats, error) {
 	var out model.ItemStats
-	err := i.s.Tx(ctx, func(ctx context.Context) error {
+	err := i.s.ReadTx(ctx, func(ctx context.Context) error {
 		if err := i.requireItem(ctx, id); err != nil {
 			return err
 		}

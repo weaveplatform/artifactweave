@@ -1186,6 +1186,12 @@ func safeError(err error) error {
 	if errors.Is(err, format.ErrStorageFault) || errors.Is(err, kernel.ErrStore) {
 		return err
 	}
+	// A transaction that a busy store could not begin is such a failure too,
+	// but carries neither mark (kernel.ErrStoreBusy), and the callers that pass
+	// over an upstream's failure recognise the server's by them.
+	if errors.Is(err, kernel.ErrStoreBusy) && !errors.Is(err, context.DeadlineExceeded) && !errors.Is(err, context.Canceled) {
+		return fmt.Errorf("%w: %w", format.ErrStorageFault, err)
+	}
 	// The storage quota's refusal of a cache fill is this server's own
 	// answer, 7.x's 413, which names no upstream and no other caller.
 	if errors.Is(err, kernel.ErrDiskQuota) || errors.Is(err, kernel.ErrStorageQuota) {

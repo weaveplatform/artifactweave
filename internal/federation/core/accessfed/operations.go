@@ -41,7 +41,7 @@ func (s Targets) Admit(ctx context.Context) error { return s.authorize(ctx) }
 // URL, names; ErrUnpaired when none is.
 func (s Targets) Peer(ctx context.Context, url string) (model.Peer, error) {
 	var out model.Peer
-	err := s.tx(ctx, func(ctx context.Context) error {
+	err := s.readTx(ctx, func(ctx context.Context) error {
 		peers, err := s.Store.Peers().List(ctx, port.PeerFilter{UseCase: model.UseAccessFederation})
 		if err != nil {
 			return fmt.Errorf("list access-federation peers: %w", err)
@@ -63,7 +63,7 @@ func (s Targets) Peer(ctx context.Context, url string) (model.Peer, error) {
 // since has none.
 func (s Targets) URLs(ctx context.Context) (map[string]string, error) {
 	out := map[string]string{}
-	err := s.tx(ctx, func(ctx context.Context) error {
+	err := s.readTx(ctx, func(ctx context.Context) error {
 		peers, err := s.Store.Peers().List(ctx, port.PeerFilter{})
 		if err != nil {
 			return fmt.Errorf("list peers: %w", err)

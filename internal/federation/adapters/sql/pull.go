@@ -266,7 +266,7 @@ func (p pullProgress) CreateItem(ctx context.Context, in model.PullItem) (model.
 
 func (p pullProgress) Item(ctx context.Context, ref model.PullReference, action model.PullAction, path string) (model.PullItem, error) {
 	var out model.PullItem
-	err := p.s.Tx(ctx, func(ctx context.Context) error {
+	err := p.s.ReadTx(ctx, func(ctx context.Context) error {
 		run, err := p.Run(ctx, ref)
 		if err != nil {
 			return err
@@ -337,7 +337,7 @@ func (p pullProgress) NextPending(ctx context.Context, ref model.PullReference) 
 	}
 	var out model.PullItem
 	found := false
-	err := p.s.Tx(ctx, func(ctx context.Context) error {
+	err := p.s.ReadTx(ctx, func(ctx context.Context) error {
 		run, err := p.Run(ctx, ref)
 		if err != nil {
 			return err
@@ -370,7 +370,7 @@ func (p pullProgress) Items(ctx context.Context, ref model.PullReference, pendin
 	}
 	var out []model.PullItem
 	var next string
-	err = p.s.Tx(ctx, func(ctx context.Context) error {
+	err = p.s.ReadTx(ctx, func(ctx context.Context) error {
 		run, err := p.Run(ctx, ref)
 		if err != nil {
 			return err

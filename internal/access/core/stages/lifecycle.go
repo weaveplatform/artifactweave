@@ -63,7 +63,7 @@ func (l Lifecycle) Has(name string) bool {
 // kernel.ErrNotFound for an unknown project.
 func (s Service) Lifecycle(ctx context.Context, projectKey string) (Lifecycle, error) {
 	var out Lifecycle
-	err := s.tx(ctx, func(ctx context.Context) error {
+	err := s.readTx(ctx, func(ctx context.Context) error {
 		if err := s.requireProject(ctx, projectKey); err != nil {
 			return err
 		}

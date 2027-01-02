@@ -21,7 +21,7 @@ import (
 // a revocation must not disclose the configuration after that revocation.
 func (r Receiver) Configuration(ctx context.Context, caller model.Peer, key string) (map[string]any, error) {
 	var result map[string]any
-	err := r.Membership.Store.Tx(ctx, func(ctx context.Context) error {
+	err := r.Membership.Store.ReadTx(ctx, func(ctx context.Context) error {
 		current, err := r.Membership.Store.Peers().Get(ctx, caller.InstanceID)
 		if errors.Is(err, kernel.ErrNotFound) {
 			return kernel.ErrForbidden

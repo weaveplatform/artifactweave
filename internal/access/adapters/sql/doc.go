@@ -155,6 +155,9 @@
 //     TestAccSignInPendingUpgrade (users stored before migration 0015 are
 //     not pending, the column round-trips, and the migration rolls back,
 //     on SQLite and on PostgreSQL).
+//   - core_reads_test.go: TestAccCoreReadsBesideTheWriter (the services'
+//     reads that no caller's transaction holds need no writer on SQLite and
+//     return one state) and TestAccWarningDeliveryBesideTheWriter.
 //   - stage_upgrade_test.go: TestAccStageCategoryUpgrade (environments
 //     stored before migration 0016 are promote stages with unknown times,
 //     and the migration rolls back, on SQLite and on PostgreSQL).

@@ -205,7 +205,7 @@ func (w workerStore) insertProperties(ctx context.Context, worker string, props 
 
 func (w workerStore) Get(ctx context.Context, key string) (model.Worker, error) {
 	var out model.Worker
-	err := w.s.Tx(ctx, func(ctx context.Context) error {
+	err := w.s.ReadTx(ctx, func(ctx context.Context) error {
 		var err error
 		out, err = scanWorker(w.s.Q(ctx).QueryRowContext(ctx, w.s.Dialect().Rebind(
 			workerSelect+" WHERE key = ?"), key))
@@ -268,7 +268,7 @@ func (w workerStore) List(ctx context.Context, f port.WorkerFilter) ([]model.Wor
 		args = append(args, f.Limit)
 	}
 	var out []model.Worker
-	err := w.s.Tx(ctx, func(ctx context.Context) error {
+	err := w.s.ReadTx(ctx, func(ctx context.Context) error {
 		if err := w.s.Rows(ctx, "list workers", q, args, func(r *sql.Rows) error {
 			v, err := scanWorker(r)
 			out = append(out, v)
@@ -419,7 +419,7 @@ func (w workerStore) PutProperty(ctx context.Context, worker, key, value string)
 
 func (w workerStore) Properties(ctx context.Context, worker string) (map[string]string, error) {
 	var out map[string]string
-	err := w.s.Tx(ctx, func(ctx context.Context) error {
+	err := w.s.ReadTx(ctx, func(ctx context.Context) error {
 		if err := w.requireWorker(ctx, worker); err != nil {
 			return err
 		}

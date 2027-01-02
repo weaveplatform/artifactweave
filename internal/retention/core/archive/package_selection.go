@@ -241,7 +241,7 @@ func (s Selector) walkPackages(ctx context.Context, rule packageRule, emit func(
 	if s.Tx == nil || index == nil {
 		return fmt.Errorf("archive package index unavailable: %w", kernel.ErrStore)
 	}
-	if err := s.Tx.Tx(ctx, func(ctx context.Context) error {
+	if err := s.Tx.ReadTx(ctx, func(ctx context.Context) error {
 		return walkIndex(func(page kernel.Page) ([]artifactsapi.IndexRepository, string, error) {
 			return index.Repositories(ctx, rule.repositories, page)
 		}, func(repository artifactsapi.IndexRepository) error {

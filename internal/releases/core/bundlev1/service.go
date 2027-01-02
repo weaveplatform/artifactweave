@@ -320,7 +320,7 @@ func owned(b model.ReleaseBundle, artifacts []model.BundleArtifact) []model.Bund
 // read returns b with its artifact list, read in one transaction.
 func (s Service) read(ctx context.Context, get func(context.Context) (model.ReleaseBundle, error)) (Version, error) {
 	var v Version
-	err := s.Store.Tx(ctx, func(ctx context.Context) error {
+	err := s.Store.ReadTx(ctx, func(ctx context.Context) error {
 		b, err := get(ctx)
 		if err != nil {
 			return err

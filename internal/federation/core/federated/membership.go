@@ -38,6 +38,7 @@ const ConfigSyncKind = "federation.config-sync"
 // its context carries.
 type Store interface {
 	tx.Runner
+	tx.ReadRunner
 	Peers() port.PeerStore
 	Federation() port.FederationStore
 	// Instance names this instance as the origin of the configuration

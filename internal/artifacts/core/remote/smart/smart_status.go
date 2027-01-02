@@ -50,7 +50,7 @@ type SmartWorkStatus struct {
 // only stored settings: this endpoint never discovers or contacts a peer.
 func (s *Smart) Status(ctx context.Context, key, path string) (SmartStatus, error) {
 	out := SmartStatus{Repository: key, Path: path, Representations: []SmartRepresentationStatus{}}
-	err := s.policy.Store.Tx(ctx, func(tx context.Context) error {
+	err := s.policy.Store.ReadTx(ctx, func(tx context.Context) error {
 		c, err := s.policy.Store.Repos().Get(tx, key)
 		if err != nil {
 			return smartError("operation", err)

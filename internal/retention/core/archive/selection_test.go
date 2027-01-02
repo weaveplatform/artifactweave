@@ -16,14 +16,12 @@ import (
 
 type previewTx struct{}
 
-func (previewTx) Tx(ctx context.Context, read func(context.Context) error) error {
+func (previewTx) ReadTx(ctx context.Context, read func(context.Context) error) error {
 	if err := read(ctx); err != nil {
 		return err
 	}
 	return nil
 }
-
-func (previewTx) AfterCommit(_ context.Context, f func()) { f() }
 
 func archivePolicy(family model.ArchiveFamily, raw string) model.ArchivePolicy {
 	return model.ArchivePolicy{Family: family, Criteria: []byte(raw)}

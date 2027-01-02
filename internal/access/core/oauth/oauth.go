@@ -84,7 +84,7 @@ type Service struct {
 	// Configs holds the documents.
 	Configs configdoc.ConfigStore
 	// Tx and Guard give Snapshot its own guarded transaction.
-	Tx    tx.Runner
+	Tx    tx.ReadRunner
 	Guard func(context.Context) error
 	// Now stamps writes; nil means time.Now.
 	Now func() time.Time

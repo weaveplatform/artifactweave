@@ -170,7 +170,7 @@ func samlLDAPGroups(st *appsql.Store, d ldap.Directory) samlsignin.LDAPGroups {
 	sync := ldap.Sync{
 		Settings: svc, Directory: d, Users: st.Users(), Groups: st.Groups(),
 		Tx: func(ctx context.Context, fn func(context.Context) error) error {
-			return st.Tx(ctx, func(ctx context.Context) error {
+			return st.ReadTx(ctx, func(ctx context.Context) error {
 				if err := st.Projects().Guard(ctx); err != nil {
 					return err //nolint:wrapcheck // the guard names its refusal
 				}

@@ -35,6 +35,10 @@
 //   - Error profiles: ProfileRule, ProfileFor, ErrorProfiles, ErrorProfile
 //     and WithProfileRules.
 //   - Writing: WriteErr, WriteErrProfile, WriteJSON, EscapePath and FormatTime.
+//   - Busy store: MarkBusy, with which a handler marks the answer to a
+//     failure of a store that stayed busy (kernel.ErrStoreBusy), and
+//     BusyRead, the 503 with Retry-After a GET or HEAD gets for one
+//     (https://github.com/weaveplatform/artifactweave/issues/2913).
 //   - Hiding: HideUnauthorized, the middleware that carries the security
 //     configuration's hideUnauthorizedResources reader (Hiding) on each
 //     request, Hides, which asks it, and Hidden, which picks the Hidden
@@ -72,6 +76,10 @@
 //     and a failed read is written as that failure's 500. On a route
 //     MapsForbidden marks, an anonymous caller's kernel.ErrUnauthenticated
 //     is hidden as MapperHidden; a named caller's is never hidden.
+//   - A busy store changes only marked answers of a GET or HEAD. An unmarked
+//     answer and a write's keep their status: after a failed write a client
+//     cannot tell from a 503 whether sending it again is safe (decision
+//     0043, "Store reads beside a writer").
 //   - NoteCause and NoteUser do nothing on a context that never passed the
 //     access log, so a handler called on its own neither panics nor logs.
 //   - The caller checks answer with the kernel's typed errors
@@ -130,6 +138,7 @@
 // pointers' nil cases, the route patterns and each caller check's answers.
 // TestUnitNextLink holds the next page's target to the client's path and
 // parameters, only the position changed.
+// busy_test.go covers MarkBusy and BusyRead by method, mark and cause.
 // hiding_test.go covers Hidden without the middleware, with the setting on
 // and off and with a failing read, and an answer that cannot be hidden, and
 // the mappers' hide on a marked and an unmarked route, for an anonymous

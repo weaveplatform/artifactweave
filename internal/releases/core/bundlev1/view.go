@@ -99,7 +99,7 @@ func (v View) status(ctx context.Context, b model.ReleaseBundle) (ViewStatus, er
 // with its status, in one transaction.
 func (v View) entries(ctx context.Context, f port.BundleFilter) ([]ViewEntry, error) {
 	var out []ViewEntry
-	err := v.Store.Tx(ctx, func(ctx context.Context) error {
+	err := v.Store.ReadTx(ctx, func(ctx context.Context) error {
 		out = nil
 		// The view answers every version at once (the spec pages none), so
 		// it walks the store's newest-first windows to the end.

@@ -17,6 +17,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/item"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/remote/source"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
+	"github.com/weaveplatform/artifactweave/internal/platform/httpkit"
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/apierror"
 )
 
@@ -213,8 +214,8 @@ func SourceError(err error, anonymous bool) error {
 		// The server's storage failed to read or keep its own copy: the
 		// router's internal fault, 500, even when the store's error wraps a
 		// timeout or a short read that would otherwise read as the
-		// upstream's.
-		return err
+		// upstream's. A busy store's read answers 503 (httpkit.BusyRead).
+		return httpkit.MarkBusy(err, err) //nolint:wrapcheck // err itself, marked
 	case errors.As(err, &hard):
 		// RepoFilter.doDownload's answer to the exception a hardFail remote
 		// throws (7.161.26), ahead of the upstream failure it wraps.
@@ -263,7 +264,7 @@ func SourceError(err error, anonymous bool) error {
 		errors.Is(err, context.Canceled):
 		status = http.StatusBadGateway
 	default:
-		return err
+		return httpkit.MarkBusy(err, err) //nolint:wrapcheck // err itself, marked
 	}
 	return apierror.New(status, http.StatusText(status))
 }

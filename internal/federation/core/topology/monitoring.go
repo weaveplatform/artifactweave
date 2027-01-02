@@ -204,7 +204,7 @@ func (m Monitor) read(ctx context.Context, key string) (snapshot, error) {
 	if m.Store == nil || m.Access == nil {
 		return out, fmt.Errorf("grid monitoring store: %w", kernel.ErrStore)
 	}
-	err := m.Store.Tx(ctx, func(ctx context.Context) error {
+	err := m.Store.ReadTx(ctx, func(ctx context.Context) error {
 		t, err := m.Grid.GridTopology(ctx, key)
 		if err != nil {
 			return err

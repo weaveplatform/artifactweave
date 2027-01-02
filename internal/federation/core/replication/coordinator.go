@@ -193,7 +193,7 @@ func (c Coordinator) Scheduled(ctx context.Context, trigger schedule.Trigger) (m
 		return model.ExecutionRun{}, fmt.Errorf("invalid replication occurrence dispatch: %w", kernel.ErrInvalid)
 	}
 	var target model.Replication
-	err := c.Store.Tx(ctx, func(ctx context.Context) error {
+	err := c.Store.ReadTx(ctx, func(ctx context.Context) error {
 		if err := c.Configurations.Guard(ctx); err != nil {
 			return fmt.Errorf("guard replication occurrence author: %w", err)
 		}

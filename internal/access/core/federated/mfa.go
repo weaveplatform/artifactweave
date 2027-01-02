@@ -97,7 +97,7 @@ func (m *MFA) Status(ctx context.Context, u model.User) (model.MFAStatus, error)
 // user and for a user of an SSO realm.
 func (m *MFA) StatusOf(ctx context.Context, user string) (model.MFAStatus, error) {
 	var out model.MFAStatus
-	err := m.Store.Tx(ctx, func(ctx context.Context) error {
+	err := m.Store.ReadTx(ctx, func(ctx context.Context) error {
 		u, err := m.Store.Users().Get(ctx, model.FoldUsername(user))
 		if err != nil {
 			return fmt.Errorf("mfa status of %s: %w", user, err)

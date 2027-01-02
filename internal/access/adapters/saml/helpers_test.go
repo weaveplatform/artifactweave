@@ -21,7 +21,6 @@ import (
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	samlsettings "github.com/weaveplatform/artifactweave/internal/access/core/saml"
 	platformmem "github.com/weaveplatform/artifactweave/internal/platform/store/inmem"
-	"github.com/weaveplatform/artifactweave/internal/platform/tx"
 	"github.com/weaveplatform/artifactweave/internal/platform/tx/memtx"
 )
 
@@ -41,7 +40,7 @@ type completion struct {
 // x/samlidp identity providers.
 type world struct {
 	t      *testing.T
-	runner tx.Runner
+	runner samlTransactions
 	svc    samlsettings.Service
 	idp    *accesstest.SAMLIdP
 	ad     *Service

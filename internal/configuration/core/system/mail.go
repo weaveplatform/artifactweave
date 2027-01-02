@@ -27,7 +27,7 @@ const MailServerKey = "mailserver"
 // existing sealed configuration store. It performs only local metadata reads.
 type Mail struct {
 	Configs configdoc.ConfigStore
-	Tx      tx.Runner
+	Tx      tx.ReadRunner
 	Guard   func(context.Context) error
 }
 
@@ -38,7 +38,7 @@ func (m Mail) Server(ctx context.Context) (configapi.MailServer, error) {
 		return configapi.MailServer{}, fmt.Errorf("mail configuration snapshot unavailable: %w", kernel.ErrStore)
 	}
 	var server configapi.MailServer
-	err := m.Tx.Tx(ctx, func(ctx context.Context) error {
+	err := m.Tx.ReadTx(ctx, func(ctx context.Context) error {
 		if err := m.Guard(ctx); err != nil {
 			return fmt.Errorf("guard mail configuration: %w", err)
 		}

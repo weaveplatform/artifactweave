@@ -24,6 +24,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/platform/instance"
 	"github.com/weaveplatform/artifactweave/internal/platform/outbox"
 	"github.com/weaveplatform/artifactweave/internal/platform/settings"
+	"github.com/weaveplatform/artifactweave/internal/platform/tx"
 	"github.com/weaveplatform/artifactweave/internal/platform/work"
 )
 
@@ -61,11 +62,12 @@ var (
 // (format.Store), with the blob index, the trash can, the settings and
 // configuration documents, the work queue and the lease table. Every call
 // joins the transaction ctx carries, and the service runs each operation as
-// one transaction through Tx, so the blob references, the trash entries and
-// the work a write queues commit or roll back with the item. Each composite
-// store in app is a Store.
+// one transaction through Tx, or ReadTx when it only reads, so the blob
+// references, the trash entries and the work a write queues commit or roll
+// back with the item. Each composite store in app is a Store.
 type Store interface {
 	format.Store
+	tx.ReadRunner
 	Blobs() port.BlobIndex
 	Trash() port.TrashStore
 	Settings() settings.SettingsStore

@@ -136,7 +136,7 @@ func (s *Service) coordinate(ctx context.Context, instance, key string, request 
 		return CoordinationAnswer{}, ErrUnavailable
 	}
 	var peer model.Peer
-	err := s.Store.Tx(ctx, func(ctx context.Context) error {
+	err := s.Store.ReadTx(ctx, func(ctx context.Context) error {
 		var err error
 		peer, err = s.Store.Peers().Get(ctx, instance)
 		if err != nil {

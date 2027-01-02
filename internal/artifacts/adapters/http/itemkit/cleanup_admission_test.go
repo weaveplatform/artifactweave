@@ -3,6 +3,7 @@ package itemkit_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -96,11 +97,13 @@ func TestUnitHostedAdmissionConcurrentDeletion(t *testing.T) {
 		before, after, barrier bool
 		failure                error
 		status                 int
+		retryAfter             string
 	}{
 		{name: "deleted_before_admission", before: true, status: http.StatusNotFound},
 		{name: "deleted_after_admission", after: true, status: http.StatusNotFound},
 		{name: "held_barrier", barrier: true, status: http.StatusServiceUnavailable},
 		{name: "metadata_failure", failure: kernel.ErrStore, status: http.StatusServiceUnavailable},
+		{name: "busy_store", failure: fmt.Errorf("begin: %w", kernel.ErrStoreBusy), status: http.StatusServiceUnavailable, retryAfter: "1"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			w := kittest.New(t, inmem.New())
@@ -168,6 +171,9 @@ func TestUnitHostedAdmissionConcurrentDeletion(t *testing.T) {
 			}
 			if response.Code != test.status {
 				t.Fatalf("concurrent-deletion response status%d want%d (bytes withheld)", response.Code, test.status)
+			}
+			if got := response.Header().Get("Retry-After"); got != test.retryAfter {
+				t.Fatalf("Retry-After %q, want %q", got, test.retryAfter)
 			}
 		})
 	}

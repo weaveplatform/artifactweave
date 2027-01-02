@@ -403,7 +403,7 @@ func (s Service) Delete(ctx context.Context, refs []Ref, dryRun bool) (int, erro
 	if err := validRefs("delete", refs); err != nil {
 		return 0, err
 	}
-	err := s.Store.Tx(ctx, func(ctx context.Context) error {
+	err := s.Store.ReadTx(ctx, func(ctx context.Context) error {
 		if _, err := s.enabled(ctx); err != nil {
 			return err
 		}

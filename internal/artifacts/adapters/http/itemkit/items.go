@@ -115,7 +115,9 @@ func ResolveRepo(ctx context.Context, st Store, key string) (repo.Config, bool, 
 }
 
 // ItemError maps the item service's errors onto statuses. A format's
-// RejectionError answers with its own status and message.
+// RejectionError answers with its own status and message. An err that already
+// is an answer keeps its busy mark (httpkit.MarkBusy), which names a cause the
+// answer does not.
 func (s *Kit) ItemError(ctx context.Context, op string, err error) error {
 	var api *apierror.Error
 	var refused *format.RejectionError
@@ -124,7 +126,7 @@ func (s *Kit) ItemError(ctx context.Context, op string, err error) error {
 	var gated *artifactsapi.GateRefusal
 	switch {
 	case errors.As(err, &api):
-		return api
+		return httpkit.MarkBusy(err, api) //nolint:wrapcheck // the answer itself
 	case errors.As(err, &gated):
 		// A worker refused the operation (HOOK-01's contract, which the
 		// item services' gates return from HOOK-03 on).

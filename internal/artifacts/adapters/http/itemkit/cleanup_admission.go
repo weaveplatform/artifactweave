@@ -23,7 +23,13 @@ func (s *Kit) admitHosted(w http.ResponseWriter, r *http.Request, st Store, f Fo
 		}
 
 		s.Log().WarnContext(r.Context(), "hosted download temporarily unavailable", "error", err)
-		httpkit.WriteErr(w, r, apierror.New(http.StatusServiceUnavailable, "download temporarily unavailable"))
+		answer := apierror.New(http.StatusServiceUnavailable, "download temporarily unavailable")
+		if errors.Is(err, kernel.ErrStoreBusy) {
+			// The admission is a write, which waited its turn in vain and can
+			// succeed a moment later (decision 0043).
+			answer.RetryAfterSeconds = 1
+		}
+		httpkit.WriteErr(w, r, answer)
 		return nil, false
 	}
 	return done, true

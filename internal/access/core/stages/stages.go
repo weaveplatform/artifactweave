@@ -318,3 +318,8 @@ func (s Service) described(ctx context.Context, projectKey string, envs ...model
 func (s Service) tx(ctx context.Context, fn func(context.Context) error) error {
 	return s.Store.Tx(ctx, fn) //nolint:wrapcheck // each operation supplies its own context
 }
+
+// readTx is tx for a read that other modules ask for outside a transaction.
+func (s Service) readTx(ctx context.Context, fn func(context.Context) error) error {
+	return s.Store.ReadTx(ctx, fn) //nolint:wrapcheck // each operation supplies its own context
+}

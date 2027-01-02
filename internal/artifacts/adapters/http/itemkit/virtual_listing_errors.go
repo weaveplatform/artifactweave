@@ -49,7 +49,7 @@ func listingReadError(ctx context.Context, err error) error {
 
 func listingStoreFault(err error) bool {
 	var content *source.ContentOpenError
-	return (errors.Is(err, kernel.ErrStore) || errors.Is(err, format.ErrStorageFault)) &&
+	return (errors.Is(err, kernel.ErrStore) || errors.Is(err, kernel.ErrStoreBusy) || errors.Is(err, format.ErrStorageFault)) &&
 		!errors.As(err, &content)
 }
 

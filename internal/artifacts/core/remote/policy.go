@@ -40,6 +40,7 @@ import (
 // the policy through Options. Each composite store in app is a Store.
 type Store interface {
 	tx.Runner
+	tx.ReadRunner
 	RemoteCache() port.RemoteCacheStore
 	Repos() port.RepoStore
 	Items() port.ItemStore
@@ -857,6 +858,12 @@ func PolicyError(err error) error {
 	if errors.As(err, &typed) {
 		return typed
 	}
+	if errors.Is(err, kernel.ErrStoreBusy) && !errors.Is(err, context.DeadlineExceeded) && !errors.Is(err, context.Canceled) {
+		// A transaction that a busy store could not begin carries no
+		// kernel.ErrStore, by which the callers recognise the store's own
+		// failures, and would answer 502 as the upstream's.
+		return &item.StorageFault{Cause: err, Err: err}
+	}
 	var timeout net.Error
 	if errors.As(err, &timeout) && timeout.Timeout() {
 		return &source.HTTPError{Status: 504, Kind: source.FailureKindTimeout}
@@ -910,6 +917,10 @@ func PolicyError(err error) error {
 // 7.161.26, the only callers of putOffline), never for the save into its
 // cache.
 func storageFault(fault, before error) error {
+	if errors.Is(before, format.ErrStorageFault) {
+		// What fault brought about is a busy store's refusal, a fault too.
+		return fault
+	}
 	var failure *source.HTTPError
 	if !errors.As(before, &failure) || failure.Status != http.StatusBadGateway {
 		return before

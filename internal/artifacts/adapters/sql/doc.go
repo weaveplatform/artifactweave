@@ -91,6 +91,11 @@
 //   - The SQL text, the table names, the purpose strings, the row ids and
 //     the error texts are those the metadata store's SQL store used before
 //     the module owned them.
+//   - Items' Properties, Stats and Search
+//     only read, so they run in a read transaction (dialect.Store.ReadTx):
+//     on SQLite they return one state without waiting for the writer, and
+//     in a caller's transaction they join it and see its changes
+//     (https://github.com/weaveplatform/artifactweave/issues/2913).
 //
 // # References
 //
@@ -148,6 +153,8 @@
 //   - clone_test.go: TestAccPrepareClone (archived items of the old
 //     namespace move, others stay; a federated repository keeps its self
 //     member) and TestAccPrepareCloneFails, on SQLite and PostgreSQL.
+//   - reads_test.go: TestAccItemReadsBesideTheWriter holds the read transactions to their rule
+//     through sqltest.RunReads.
 //   - sql_test.go: TestAccContract runs the artifacts contract
 //     (adapters/storetest.Run) on SQLite in memory and in a file through
 //     sqltest.RunModule. The metadata store's contract runs the same cases

@@ -60,6 +60,7 @@ func TestUnitPolicyErrorPassesAStorageFault(t *testing.T) {
 		"denied":               {refusal: source.ErrDenied, want: source.ErrDenied},
 		"canceled":             {refusal: context.Canceled, want: context.Canceled},
 		"deadline":             {refusal: context.DeadlineExceeded, want: &source.HTTPError{Status: 504, Kind: source.FailureKindTimeout}},
+		"busy store":           {refusal: fmt.Errorf("begin: %w", kernel.ErrStoreBusy)},
 		"connectivity no read": {refusal: remote.ErrConnection, want: &source.HTTPError{Status: 502, Kind: source.FailureKindConnectivity}},
 	} {
 		fault := fmt.Errorf(
@@ -87,6 +88,25 @@ func TestUnitPolicyErrorPassesAStorageFault(t *testing.T) {
 		if got != tc.want {
 			t.Fatalf("%s: %v", name, got)
 		}
+	}
+}
+
+// A cache write whose transaction a busy store could not begin carries
+// neither storage mark. It is the store's failure, not the 502 protocol
+// failure of an upstream, unless the request ended while it waited.
+func TestUnitPolicyErrorMarksABusyStore(t *testing.T) {
+	busy := fmt.Errorf("remote cache: begin: %w", kernel.ErrStoreBusy)
+	got := remote.PolicyError(busy)
+	wantStorageFault(t, got)
+	if !errors.Is(got, kernel.ErrStoreBusy) {
+		t.Fatalf("the busy store is no longer recognised: %v", got)
+	}
+	if got := remote.PolicyError(errors.Join(busy, context.Canceled)); got != context.Canceled {
+		t.Fatalf("a cancelled wait: %v", got)
+	}
+	var timeout *source.HTTPError
+	if got := remote.PolicyError(errors.Join(busy, context.DeadlineExceeded)); !errors.As(got, &timeout) || timeout.Status != 504 {
+		t.Fatalf("a wait past the deadline: %v", got)
 	}
 }
 
