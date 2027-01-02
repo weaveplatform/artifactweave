@@ -12,6 +12,8 @@ import (
 	"strings"
 	"sync"
 
+	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/remote/source"
 	layout "github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem/docker"
 )
@@ -197,4 +199,15 @@ func remoteTagsPage(
 		page = append(page, tag)
 	}
 	return page, ""
+}
+
+// readsRemoteTag is readsTag for the tags list of a remote repository's
+// upstream.
+func readsRemoteTag(d accessapi.Decider, c repo.Config, name string, tags *sortedTags) bool {
+	for i := range tags.len() {
+		if readsPath(d, c, tagPath(name, tags.at(i))) {
+			return true
+		}
+	}
+	return tags.len() == 0 && readsImage(d, c, name)
 }

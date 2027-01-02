@@ -193,12 +193,14 @@ func buildModules(ctx context.Context, cfg config.Config, d moduleDeps) (modules
 	if d.logging == nil {
 		d.logging = logging.New(d.log)
 	}
+	accessRepositories := &lateRepositories{}
 	acc, err := access.New(access.Deps{
 		Store: d.store, Authenticator: d.auth, Tokens: d.tokens, External: d.external,
 		SSOProviders:          nativeloginhttp.Registered{Source: d.signIn, Log: d.logging.Logger("artifactweave.access")},
 		HTTPSSOTrustedProxies: d.httpSSOTrusted, HTTPSSOChanged: d.httpSSO.Invalidate,
 		NativeRepository:    nativeRepository(d.store),
 		ProjectRepositories: repos.NewProjectRepositoryReader(d.store),
+		Repositories:        accessRepositories,
 		Settings:            cfg.Access(),
 		Log:                 d.logging.Logger("artifactweave.access"),
 	})
@@ -210,6 +212,10 @@ func buildModules(ctx context.Context, cfg config.Config, d moduleDeps) (modules
 	// module, whose ports are theirs, so its repository lifecycle is bound
 	// once it exists.
 	releasesLifecycle := &lateRepositoryLifecycle{}
+	// As projectRepositories binds them in the router, without federation's
+	// own lifecycle.
+	projectBindings := repos.NewRepositories(d.store, accessAPI.Keys, accessAPI.Projects, releasesLifecycle)
+	accessRepositories.Repositories = projectBindings
 	fed, err := federation.New(federation.Deps{
 		UserQueryLimit:    cfg.Search.UserQueryLimit,
 		Lifetimes:         repos.NewRepositoryLifetimes(d.store),
@@ -220,7 +226,7 @@ func buildModules(ctx context.Context, cfg config.Config, d moduleDeps) (modules
 		// repository another project, which its release bundles follow.
 		// federation's own lifecycle stays out: these writes already do its
 		// work.
-		Repositories: repos.NewRepositories(d.store, accessAPI.Keys, accessAPI.Projects, releasesLifecycle),
+		Repositories: projectBindings,
 		BaseURL:      cfg.BaseURL,
 		Distribution: cfg.DistributionSite(),
 	})

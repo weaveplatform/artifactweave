@@ -81,12 +81,24 @@ type Push struct {
 
 // Replaces reports whether storing the manifest whose SHA-256 is hex in
 // folder of o's image would replace what the folder holds: a different
-// manifest, or files of any kind. Replacing needs Delete as well as Deploy
-// (DV-035); pushing the manifest a folder already holds changes nothing,
-// so a client repeating a push needs no more than Deploy.
+// manifest, or files of any kind. A promotion that replaces needs Delete as
+// well as Deploy (DV-035); landing the manifest a folder already holds
+// changes nothing.
 func (s *Service) Replaces(ctx context.Context, o Owner, folder, hex string) (bool, error) {
 	exists, same, err := s.folderState(ctx, o, folder, hex)
 	return exists && !same, err
+}
+
+// PushNeedsDelete reports whether pushing the manifest hex to folder of o's
+// image, one the push names, needs Delete as well as Deploy (DV-035); a
+// descriptive tag a list push adds needs it where it Replaces. A tag that
+// exists needs it
+// whichever manifest it holds, as 7.184.0 refuses the same manifest too; a
+// digest folder only when it holds something else, so that a client may
+// repeat a push by digest with Deploy alone [I].
+func (s *Service) PushNeedsDelete(ctx context.Context, o Owner, folder, hex string) (bool, error) {
+	exists, same, err := s.folderState(ctx, o, folder, hex)
+	return exists && (!same || !layout.IsDigestFolder(folder)), err
 }
 
 // folderState looks at folder of o's image: whether it exists as a folder,

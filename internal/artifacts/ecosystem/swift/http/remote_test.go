@@ -316,11 +316,12 @@ func TestUnitSwiftVirtualPublishesToItsDeploymentRepository(t *testing.T) {
 		}
 	}
 	zip := archive(t, "Widget/")
-	put := func(user string) *httptest.ResponseRecorder {
+	release := func(user, version string) *httptest.ResponseRecorder {
 		body, contentType := form(t, zip)
-		return f.do(http.MethodPut, "/artifactory/api/swift/virtual/acme/Widget/4.0.0", body,
+		return f.do(http.MethodPut, "/artifactory/api/swift/virtual/acme/Widget/"+version, body,
 			contentType, user)
 	}
+	put := func(user string) *httptest.ResponseRecorder { return release(user, "4.0.0") }
 	rec := put("admin")
 	wantProblem(t, rec, http.StatusMethodNotAllowed, "No local repository was configured as "+
 		"local deployment repository for the (virtual) virtual repository.")
@@ -340,6 +341,24 @@ func TestUnitSwiftVirtualPublishesToItsDeploymentRepository(t *testing.T) {
 	rec = f.do(http.MethodGet, "/artifactory/api/swift/local/acme/Widget/4.0.0.zip", nil, "", "admin")
 	if rec.Code != http.StatusOK || !bytes.Equal(rec.Body.Bytes(), zip) {
 		t.Fatalf("release in the deployment repository: %d %s", rec.Code, rec.Body)
+	}
+	// Its own patterns refuse a publish as they refuse the download, before
+	// the release is stored.
+	for _, c := range [][2]string{{"**", "acme/Widget/**"}, {"other/**", ""}} {
+		f.patch("virtual", func(v *repo.Config) { v.IncludesPattern, v.ExcludesPattern = &c[0], &c[1] })
+		wantTitledProblem(t, release("admin", "5.0.0"), http.StatusNotFound, "Invalid path", "The path acme/Widget/Widget-5.0.0.zip is "+
+			"not valid in the virtual repository virtual , check the include and exclude pattern")
+		if rec := release("reader", "5.0.0"); rec.Code != http.StatusForbidden {
+			t.Fatalf("publish without Write under the patterns: %d %s", rec.Code, rec.Body)
+		}
+		if rec := f.do(http.MethodGet, "/artifactory/api/swift/local/acme/Widget/5.0.0.zip", nil, "", "admin"); rec.Code != http.StatusNotFound {
+			t.Fatalf("a refused publish stored the release: %d", rec.Code)
+		}
+	}
+	includes, excludes := "acme/**", "other/**"
+	f.patch("virtual", func(v *repo.Config) { v.IncludesPattern, v.ExcludesPattern = &includes, &excludes })
+	if rec := release("admin", "5.0.0"); rec.Code != http.StatusCreated {
+		t.Fatalf("publish a release the patterns accept: %d %s", rec.Code, rec.Body)
 	}
 	f.patch("virtual", func(c *repo.Config) { c.DefaultDeploymentRepo = "packages" })
 	wantProblem(t, put("admin"), http.StatusMethodNotAllowed, "No local repository was "+

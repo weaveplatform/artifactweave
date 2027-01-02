@@ -10,6 +10,7 @@ import (
 
 	"github.com/google/go-cmp/cmp"
 
+	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/app/adapters/inmem"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/model"
@@ -263,6 +264,39 @@ func TestAccListOverwrittenByImage(t *testing.T) {
 		))
 		if diff := cmp.Diff(want, w.folders(kept, "app")); diff != "" {
 			t.Fatalf("under Tag Retention:\n%s", diff)
+		}
+	})
+}
+
+// What goes with a list that an image overwrites asks Delete as the list's own
+// delete does, and one folder that is refused refuses the push whole.
+func TestAccListOverwriteAsksWhatItRemoves(t *testing.T) {
+	each(t, func(t *testing.T, w *world, _ func() registry.Store) {
+		ma := w.multiArch(w.docker, "app")
+		w.pushList(w.docker, "app", ma.list, ma.hash, "v1")
+		before := w.folders(w.docker, "app")
+		image, digest := manifestOf(layerB)
+		m, err := layout.ParseManifest(layout.MediaTypeOCIManifest, []byte(image), digest)
+		if err != nil {
+			t.Fatal(err)
+		}
+		refused := errors.New("refused")
+		for _, folder := range append([]string{"v1-linux-amd64"}, digestFolders(ma.bodies[0])...) {
+			o := w.owner("app")
+			o.CheckCurrent = func(_ context.Context, path string, want accessapi.Actions) error {
+				if path == "app/"+folder+"/" && want.Has(accessapi.ActionDelete) {
+					return refused
+				}
+				return nil
+			}
+			if err := w.svc.PutManifest(context.Background(), registry.Push{
+				Owner: o, Manifest: m, Body: []byte(image), Folders: []string{"v1"},
+			}); !errors.Is(err, refused) {
+				t.Errorf("%s: %v", folder, err)
+			}
+			if diff := cmp.Diff(before, w.folders(w.docker, "app")); diff != "" {
+				t.Errorf("%s: the refused push changed the image:\n%s", folder, diff)
+			}
 		}
 	})
 }

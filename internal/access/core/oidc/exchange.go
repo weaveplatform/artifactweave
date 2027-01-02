@@ -255,7 +255,7 @@ func printable(s string) bool {
 }
 
 // mappedScope is the scope of a mapping's token: its token_spec.scope, the
-// groups its configured patterns yield, the repositories its resource_pattern
+// groups its configured patterns yield, the repositories its resource_scope_pattern
 // yields and, when the mapping names a user, applied-permissions/user, so
 // the token also acts through the auto-join groups ("Transient Users in OIDC
 // Token Exchange"). A project roles scope takes no user scope (JA-19609),
@@ -291,8 +291,8 @@ func mappedScope(ts *TokenSpec, claims map[string]any, named bool) (kernel.Scope
 		}
 		sc.Entries = append(sc.Entries, kernel.ScopeEntry{Kind: kernel.ScopeGroups, Names: groups})
 	}
-	if str(ts.ResourcePattern) != "" {
-		values, err := applyPattern(*ts.ResourcePattern, claims)
+	if str(ts.ResourceScopePattern) != "" {
+		values, err := applyPattern(*ts.ResourceScopePattern, claims)
 		if err != nil {
 			return kernel.Scope{}, err
 		}
@@ -329,7 +329,7 @@ func groupNames(pattern string, claims map[string]any) ([]string, error) {
 	return groups, nil
 }
 
-// resourceEntry is the artifact scope entry one value of a resource_pattern
+// resourceEntry is the artifact scope entry one value of a resource_scope_pattern
 // names (research 21, "Add a Resource Scope to an Identity Mapping"): a bare
 // repository key is normalised to artifact:<repo>/**:r, and anything else
 // must itself be a single artifact entry. The repository must be named
@@ -347,7 +347,7 @@ func resourceEntry(v string) (kernel.ScopeEntry, error) {
 		sc, err := kernel.ParseScope(v)
 		if err != nil || len(sc.Entries) != 1 || sc.Entries[0].Kind != kernel.ScopeArtifact {
 			return kernel.ScopeEntry{}, invalidf(
-				"resource_pattern yields %q, which is not one artifact scope", v,
+				"resource_scope_pattern yields %q, which is not one artifact scope", v,
 			)
 		}
 		e = sc.Entries[0]
@@ -355,7 +355,7 @@ func resourceEntry(v string) (kernel.ScopeEntry, error) {
 	if e.Target == "" || !printable(e.Target) ||
 		strings.ContainsFunc(e.Target, unicode.IsSpace) || strings.ContainsAny(e.Target, `*?/\:"`) {
 		return kernel.ScopeEntry{}, invalidf(
-			"resource_pattern yields %q, which does not name one repository", v,
+			"resource_scope_pattern yields %q, which does not name one repository", v,
 		)
 	}
 	return e, nil

@@ -23,14 +23,15 @@ import (
 // build scope: without one, Artifactory lets non-admins query items only
 // (research 22 §1.3).
 const aqlBuildsRestricted = "non-admin queries may use only the items domain; " +
-	"builds and build.promotions need a token scoped build:<repository>/<path>:r"
+	"builds needs a token scoped build:<repository>/<path>:r"
 
 // searchBuildsAQL answers a builds or build.promotions query (decision
 // 0012). Administrators see every run. Anyone else needs a token scoped
 // build:<pattern>:r, a builds query must include name, number and repo, and
-// the rows are the runs, or the promotions of runs, the build permission
-// lets the caller read on the run's document path, as the Builds API
-// checks it. The limit, scan factor and result cap work as for items. A
+// the rows are the runs the build permission lets the caller read on the
+// run's document path, as the Builds API checks it. Their build.promotions
+// query finds nothing, whatever they may read, as 7.184.0 answers it: the
+// promotions of a run come with the run. The limit, scan factor and result cap work as for items. A
 // query whose build paths reach release rows is an administrator's, as an
 // items query's is (releasePathsAllowed), and runs with its release
 // criteria bound (bindReleases).
@@ -56,6 +57,10 @@ func (s ArtifactoryAPI) searchBuildsAQL(
 		}
 		if err := q.CheckRestricted(); err != nil {
 			httpkit.WriteErr(w, r, apierror.New(http.StatusBadRequest, err.Error()))
+			return
+		}
+		if q.Domain == aql.DomainPromotions {
+			writeAQL(w, r, q.BuildResponse(nil))
 			return
 		}
 		if f := scanFactor(r, s.cfg.AQL.ScanFactor); f > 1 && q.HasLimit {

@@ -67,6 +67,14 @@ delete, zap, and metadata refresh use the repository's generic cache maintenance
 routes; JFrog does not document a VCS-specific reindex endpoint or a cache
 restore operation.
 
+The repository's include and exclude patterns judge an archive where 7.184.0
+caches it, below `<owner>/<name>/`: `tags/<tag>/`, `branches/<branch>/`,
+`commits/<commit>/` or `releases/<tag>/`, and a file within a tag or a branch at
+`tags/<tag>/<file>` or `branches/<branch>/<file>`. An exclude is also tried below
+`refs/tags/`, `refs/heads/` and `refs/commits/`, where artifactweave keeps the
+archive and asks Read; an include is not, so one written for `refs/` admits
+nothing. Filling the cache asks Deploy at either path.
+
 `STASH` supports Bitbucket Server/Data Center 5.1+ using its native REST
 archive API. `OLDSTASH` uses the older archive-plugin servlet, verified against
 plugin releases 1.3.2 and 2.1.5. Set their remote URL to the server root,

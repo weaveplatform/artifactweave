@@ -33,13 +33,9 @@ func (Handler) Admit(
 			return w, err
 		}
 	}
-	if err := generic.CheckBlackedOut(c, w.Path); err != nil {
-		return w, err //nolint:wrapcheck // the generic policy's RejectionError, answered as it is
-	}
-	if err := generic.CheckPatterns(c, w.Path); err != nil {
-		return w, err //nolint:wrapcheck // the generic policy's RejectionError, answered as it is
-	}
-	return w, nil
+	// The generic policy takes a cached package's patterns where its read took
+	// them, at the root of the repository.
+	return generic.Handler{}.Admit(ctx, env, c, w) //nolint:wrapcheck // the generic policy's RejectionError, answered as it is
 }
 
 // checkPackage refuses with 409 a .nupkg or .snupkg that is no valid

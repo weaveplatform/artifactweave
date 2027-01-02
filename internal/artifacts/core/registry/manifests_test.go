@@ -247,6 +247,22 @@ func TestAccOverwrite(t *testing.T) {
 		}
 		replaces("v1", d1, false)
 		replaces("v1", d2, true)
+		if err := w.push(first, d1, layout.DigestFolder(d1)); err != nil {
+			t.Fatal(err)
+		}
+		for _, c := range []struct {
+			folder, digest string
+			want           bool
+		}{
+			{"v1", d1, true},
+			{"v1", d2, true},
+			{"v2", d1, false},
+			{layout.DigestFolder(d1), d1, false},
+		} {
+			if got, err := w.svc.PushNeedsDelete(ctx, o, c.folder, c.digest); err != nil || got != c.want {
+				t.Errorf("PushNeedsDelete(%s, %s) = %v %v", c.folder, c.digest[:8], got, err)
+			}
+		}
 		if err := w.push(first, d1, "v1"); err != nil {
 			t.Fatal(err)
 		}

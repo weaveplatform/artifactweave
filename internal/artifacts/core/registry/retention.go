@@ -7,7 +7,6 @@ import (
 	"path"
 	"slices"
 
-	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	artapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	artifactevents "github.com/weaveplatform/artifactweave/internal/artifacts/core/events"
@@ -47,7 +46,7 @@ func (s *Service) RemoveTag(ctx context.Context, o Owner, tag string, r Removal)
 	// is Tag Retention's move of a tag it keeps: no item worker guards
 	// them [I] (HOOK-04).
 	err := s.Store.Tx(item.WithGatesSettled(ctx), func(ctx context.Context) error {
-		if err := o.checkCurrent(ctx, o.Name+"/", accessapi.ActionDelete); err != nil {
+		if err := o.checkDelete(ctx, tag); err != nil {
 			return err
 		}
 		dir := o.Name + "/" + tag
@@ -188,6 +187,10 @@ func (s *Service) replace(
 	if !list {
 		var err error
 		if tags, orphans, err = s.listUnit(ctx, p.Owner, folder); err != nil {
+			return err
+		}
+		// What goes with the list asks the Delete its own delete asks [I].
+		if err = p.checkDelete(ctx, slices.Concat(tags, orphans)...); err != nil {
 			return err
 		}
 	}

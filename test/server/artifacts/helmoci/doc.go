@@ -24,7 +24,8 @@
 //   - TestAccBlackedOutChartListings: a blacked-out repository refuses the
 //     chart's tags list, on both route forms, and its referrers with the
 //     download policy's 404 in Artifactory's envelope, naming the chart,
-//     after the read permission, which still answers 403 and 401.
+//     after the read permission, which answers the tags list's 404, the
+//     referrers' 403 and 401.
 //
 // # References
 //

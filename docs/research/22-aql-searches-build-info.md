@@ -222,6 +222,8 @@ Sources:
     (`aql-query-execution`, quick reference).
   - **[S]** The 2022 open source edition predates build scopes: it drops every row of a
     domain other than items for a non-admin (`AqlRestResult.canRead`).
+  - Captured on 7.184.0: `build.promotions.find` answers a non-admin 200 with no rows,
+    with a password and with any `build:` scope. Only an administrator got the row.
 - **[D] Repository patterns.** AQL results honour each repository's include and exclude
   patterns.
 

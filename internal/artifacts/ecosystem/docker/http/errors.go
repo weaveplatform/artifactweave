@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"strings"
 
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/apierror"
 )
@@ -48,13 +49,18 @@ func manifestInvalidf(format string, args ...any) *apierror.Error {
 }
 
 // manifestUnknown is MANIFEST_UNKNOWN as 7.x sends it: the fixed message
-// and the image as the client named it as detail.manifest, without the tag
-// or digest (RTFACT-25069, RTFACT-30468, and a KB capture on 7.146.10).
+// and as detail.manifest the image as the client named it, without the tag
+// (RTFACT-25069, RTFACT-30468, and a KB capture on 7.146.10), or the digest
+// the client asked for, as 7.184.0 answers one.
 func manifestUnknown(q Request) *apierror.Error {
+	named := q.addressed()
+	if strings.Contains(q.Reference, ":") {
+		named = q.Reference
+	}
 	return &apierror.Error{
 		Status: http.StatusNotFound, Code: CodeManifestUnknown,
 		Message: "The named manifest is not known to the registry.",
-		Detail:  map[string]any{"manifest": q.addressed()},
+		Detail:  map[string]any{"manifest": named},
 	}
 }
 

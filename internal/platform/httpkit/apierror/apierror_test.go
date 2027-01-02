@@ -615,3 +615,24 @@ func TestUnitMoreEntries(t *testing.T) {
 		}
 	}
 }
+
+// A problem document's title is the status's text unless the error names one,
+// which no other envelope shows.
+func TestUnitProblemTitle(t *testing.T) {
+	for title, want := range map[string]string{"": "Not Found", "Invalid path": "Invalid path"} {
+		e := New(http.StatusNotFound, "no such path")
+		e.Title = title
+		for _, s := range []Profile{ProfileSwiftRegistry, ProfileAPM} {
+			rec := httptest.NewRecorder()
+			Write(rec, s, e)
+			if !strings.Contains(rec.Body.String(), `"title":"`+want+`"`) {
+				t.Errorf("%q: %s", title, rec.Body)
+			}
+		}
+		rec := httptest.NewRecorder()
+		Write(rec, ProfileArtifactory, e)
+		if strings.Contains(rec.Body.String(), "title") {
+			t.Errorf("Artifactory's envelope shows a title: %s", rec.Body)
+		}
+	}
+}

@@ -16,6 +16,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/artifacts/adapters/http/pkgroute"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/remote/source"
+	pypifmt "github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem/pypi"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 )
 
@@ -377,29 +378,23 @@ func (h handler) remoteArtifact(r *http.Request, p pkgroute.Path) (source.Result
 	return source.Result{}, notFound(r)
 }
 
-// filePolicyPath is the path the remote's download policy is checked at for
-// f and every document about it (remoteFileResource), or "" when f's
-// upstream URL gives no item path.
-func filePolicyPath(f remoteFile) string {
-	u, err := url.Parse(f.target)
-	if err != nil {
-		return ""
+// judged sets the paths r, a read of f or of a document about it, takes its
+// policy at (pypifmt.CachePaths), and leaves r's own where f's upstream URL
+// gives none.
+func (f remoteFile) judged(r source.Resource) source.Resource {
+	if paths := pypifmt.CachePaths(f.target); len(paths) > 0 {
+		r.PolicyPath, r.ExcludePaths = paths[0], paths[1:]
 	}
-	if path := strings.Trim(u.Path, "/"); itemPath(path) {
-		return path
-	}
-	return ""
+	return r
 }
 
 // remoteFileResource is the read of path, f or, after suffix, its core
 // metadata or signature. The remote's download policy is checked at the
-// path 7.x caches f at, its upstream URL's path, which for PyPI.org is
-// packages/<a>/<b>/<hash>/<file> (RTFACT-31147), rather than at path:
-// JFrog's support answer quoted on RTFACT-17256 has a project's name in a
-// pattern not stop retrieval, as files are stored by hash. The metadata
-// and signature take f's check, as decision 0032 checks a sidecar at its
-// file. [I] The path 7.x keeps a file from another upstream at is not
-// known (#216).
+// path 7.x caches f at (remoteFile.judged), which for PyPI.org is
+// <a>/<b>/<hash>/<file>, rather than at path: JFrog's support answer
+// quoted on RTFACT-17256 has a project's name in a pattern not stop
+// retrieval, as files are stored by hash. The metadata and signature take
+// f's check, as decision 0032 checks a sidecar at its file.
 func (h handler) remoteFileResource(
 	r *http.Request,
 	f remoteFile,
@@ -412,7 +407,7 @@ func (h handler) remoteFileResource(
 	resource.Variant = "pypi-dist-v2:" + string(encode(f.hashes))
 	resource.Checksums = checksumPins(f.hashes)
 	resource.Validate = f.validateArtifact
-	resource.PolicyPath = filePolicyPath(f)
+	resource = f.judged(resource)
 	if suffix == "" {
 		return resource, f.hashes, nil
 	}

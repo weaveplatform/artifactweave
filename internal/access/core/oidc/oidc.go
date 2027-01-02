@@ -158,15 +158,21 @@ func (p *Provider) validate() error {
 
 // TokenSpec shapes the access token a mapping issues.
 type TokenSpec struct {
-	Username        *string  `json:"username,omitempty"`
-	UsernamePattern *string  `json:"username_pattern,omitempty"`
-	GroupsPattern   *string  `json:"groups_pattern,omitempty"`
-	GroupsPatterns  []string `json:"groups_patterns,omitempty"`
-	ResourcePattern *string  `json:"resource_pattern,omitempty"`
-	Scope           *string  `json:"scope,omitempty"`
-	Audience        *string  `json:"audience,omitempty"`
-	ExpiresIn       *int64   `json:"expires_in,omitempty"`
-	SelfRevocable   *bool    `json:"self_revocable,omitempty"`
+	Username             *string  `json:"username,omitempty"`
+	UsernamePattern      *string  `json:"username_pattern,omitempty"`
+	GroupsPattern        *string  `json:"groups_pattern,omitempty"`
+	GroupsPatterns       []string `json:"groups_patterns,omitempty"`
+	ResourceScopePattern *string  `json:"resource_scope_pattern,omitempty"`
+	Scope                *string  `json:"scope,omitempty"`
+	Audience             *string  `json:"audience,omitempty"`
+	ExpiresIn            *int64   `json:"expires_in,omitempty"`
+	SelfRevocable        *bool    `json:"self_revocable,omitempty"`
+	// OldResourcePattern is the name ResourceScopePattern had here before it took
+	// JFrog's. A request that sends it is refused, because dropping the field in
+	// silence would issue tokens without the limit it names. A stored document
+	// holds both names (putMapping), so a node of an earlier release keeps the
+	// limit during a rolling upgrade; no mapping read from the store has it.
+	OldResourcePattern *string `json:"resource_pattern,omitempty"`
 }
 
 // Mapping is an identity mapping in its wire form. ProjectKey is set by the
@@ -206,6 +212,9 @@ func (m *Mapping) validate() error {
 	if ts == nil {
 		return invalidf("token_spec is required")
 	}
+	if ts.OldResourcePattern != nil {
+		return invalidf("token_spec.resource_pattern is not a field; send resource_scope_pattern")
+	}
 	if err := ts.validateGroupPatterns(); err != nil {
 		return err
 	}
@@ -215,7 +224,7 @@ func (m *Mapping) validate() error {
 		ts = &canonical
 		m.TokenSpec = ts
 	}
-	for _, p := range []*string{ts.UsernamePattern, ts.GroupsPattern, ts.ResourcePattern} {
+	for _, p := range []*string{ts.UsernamePattern, ts.GroupsPattern, ts.ResourceScopePattern} {
 		if str(p) != "" {
 			if _, err := parsePattern(*p); err != nil {
 				return err
@@ -236,7 +245,7 @@ func (m *Mapping) validate() error {
 		return err
 	}
 	named := str(ts.Username) != "" || str(ts.UsernamePattern) != ""
-	// A resource_pattern only narrows (mappedScope), so it too needs a user,
+	// A resource_scope_pattern only narrows (mappedScope), so it too needs a user,
 	// groups or project roles whose permissions it narrows.
 	if !named && !hasKind(sc, kernel.ScopeGroups) && !hasKind(sc, kernel.ScopeRoles) &&
 		str(ts.GroupsPattern) == "" && len(ts.GroupsPatterns) == 0 {
@@ -305,7 +314,7 @@ func (ts *TokenSpec) validateGroupPatterns() error {
 func combinable(ts *TokenSpec, sc kernel.Scope) error {
 	userDynamic := str(ts.UsernamePattern) != ""
 	groupsDynamic := str(ts.GroupsPattern) != "" || len(ts.GroupsPatterns) != 0
-	resourceDynamic := str(ts.ResourcePattern) != ""
+	resourceDynamic := str(ts.ResourceScopePattern) != ""
 	switch {
 	case hasKind(sc, kernel.ScopeAdmin) &&
 		(len(sc.Entries) > 1 || userDynamic || groupsDynamic || resourceDynamic):
@@ -322,7 +331,7 @@ func combinable(ts *TokenSpec, sc kernel.Scope) error {
 		// A token's artifact entries allow the union of what they name, so a
 		// claim's entry beside the mapping's own would widen them.
 		return invalidf(
-			"token_spec: resource_pattern does not combine with artifact entries in the scope",
+			"token_spec: resource_scope_pattern does not combine with artifact entries in the scope",
 		)
 	}
 	return nil
@@ -471,8 +480,8 @@ func (s Service) stored(ctx context.Context, provider string) ([]stored, error) 
 		if !strings.HasPrefix(d.Key, provider+"/") {
 			continue
 		}
-		var m stored
-		if err := json.Unmarshal(d.Document, &m); err != nil {
+		m, err := decodeStored(d.Document)
+		if err != nil {
 			return nil, fmt.Errorf("oidc: mapping %s: %w", d.Key, err)
 		}
 		out = append(out, m)
@@ -514,8 +523,8 @@ func (s Service) storedMapping(ctx context.Context, provider, name string) (stor
 	if err != nil {
 		return stored{}, fmt.Errorf("oidc: mapping %s: %w", name, err)
 	}
-	var m stored
-	if err := json.Unmarshal(d.Document, &m); err != nil {
+	m, err := decodeStored(d.Document)
+	if err != nil {
 		return stored{}, fmt.Errorf("oidc: mapping %s: %w", name, err)
 	}
 	return m, nil
@@ -527,7 +536,29 @@ func (s Service) Mapping(ctx context.Context, provider, name string) (Mapping, e
 	return m.Mapping, err
 }
 
+// decodeStored reads a mapping document. One that an earlier release wrote
+// names its resource limit resource_pattern alone.
+func decodeStored(doc []byte) (stored, error) {
+	var m stored
+	if err := json.Unmarshal(doc, &m); err != nil {
+		return stored{}, err //nolint:wrapcheck // each caller names the mapping
+	}
+	if ts := m.Mapping.TokenSpec; ts != nil {
+		if ts.ResourceScopePattern == nil {
+			ts.ResourceScopePattern = ts.OldResourcePattern
+		}
+		ts.OldResourcePattern = nil
+	}
+	return m, nil
+}
+
 func (s Service) putMapping(ctx context.Context, provider string, m stored) error {
+	if ts := m.Mapping.TokenSpec; ts != nil && ts.ResourceScopePattern != nil {
+		// A copy: the caller returns its own mapping, without the old name.
+		both := *ts
+		both.OldResourcePattern = ts.ResourceScopePattern
+		m.Mapping.TokenSpec = &both
+	}
 	doc, err := json.Marshal(m)
 	if err != nil {
 		return fmt.Errorf("oidc: mapping: %w", err)

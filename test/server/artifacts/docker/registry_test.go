@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -14,6 +15,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/go-cmp/cmp"
 
+	"github.com/weaveplatform/artifactweave/internal/access/accesstest"
 	"github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/app/adapters/inmem"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
@@ -116,14 +118,14 @@ func registryBlobStatusRows() []statusCase {
 	return []statusCase{
 		{headBlob, layer, "admin", "", 200},
 		{headBlob, other, "admin", "", 404},
-		{headBlob, layer, "user", "", 403},
+		{headBlob, layer, "user", "", 404},
 		{headBlob, layer, "anonymous", "", 401},
 		{headBlob, layer, "", "", 401},
 		{getBlob, layer, "admin", "", 200},
 		{getBlob, other, "admin", "", 404},
 		{getBlob, blobs + "sha256:zz", "admin", "", 400},
 		{getBlob, blobs + "sha512:" + strings.Repeat("a", 128), "admin", "", 404},
-		{getBlob, layer, "user", "", 403},
+		{getBlob, layer, "user", "", 404},
 		{getBlob, layer, "anonymous", "", 401},
 		{getBlob, layer, "expired", "", 401},
 		{deleteBlob, layer, "admin", "", 405},
@@ -240,8 +242,8 @@ func registryBlobMatrix() []matrixRow {
 	read, write := api.ActionRead, api.ActionWrite
 	mount := uploads + "?mount=" + registryLayer + "&from="
 	return []matrixRow{
-		row(headBlob, layer+registryLayer, "", holds(dockerA, "work/app/", read), 200),
-		row(getBlob, layer+registryLayer, "", holds(dockerA, "work/app/", read), 200),
+		row(headBlob, layer+registryLayer, "", listed(holds(dockerA, "work/app/", read)), 200),
+		row(getBlob, layer+registryLayer, "", listed(holds(dockerA, "work/app/", read)), 200),
 		row(deleteBlob, layer+registryLayer, "", signedIn, 405),
 		row(startUpload, uploads, "", holds(dockerA, "work/", write), 202),
 		// From docker-a, which every caller that may deploy there also reads.
@@ -606,8 +608,10 @@ func TestAccRegistryPullPolicyThroughServer(t *testing.T) {
 // Through the whole server, a blacked-out repository refuses an image's
 // tags list and referrers with the policy's 404 in Artifactory's envelope,
 // naming the image as a blacked-out remote's refusal does. The read
-// permission is checked first: a caller who may not read the image is
-// refused as before, 403 or 401.
+// permission is checked first, and its answer names no blackout: a caller who
+// may read no tag is told that the image is unknown, as 7.184.0 tells them
+// whatever the repository's settings, and is refused its referrers with 403;
+// an anonymous caller is challenged with 401.
 func TestAccRegistryBlackedOutListings(t *testing.T) {
 	w := newItemWorld(t, false)
 	ctx := context.Background()
@@ -647,7 +651,15 @@ func TestAccRegistryBlackedOutListings(t *testing.T) {
 					rec.Body, want)
 			}
 		}
-		wantStatus(t, w.do(http.MethodGet, target, "user", ""), http.StatusForbidden)
+		status, code := http.StatusNotFound, dockerhttp.CodeNameUnknown
+		if strings.Contains(target, "/referrers/") {
+			status, code = http.StatusForbidden, dockerhttp.CodeUnauthorized
+		}
+		rec := w.do(http.MethodGet, target, "user", "")
+		wantStatus(t, rec, status)
+		if body := rec.Body.String(); !strings.Contains(body, `"`+code+`"`) || strings.Contains(body, "blacked out") {
+			t.Errorf("%s without Read: %s, want %s alone", target, body, code)
+		}
 		wantStatus(t, w.do(http.MethodGet, target, "", ""), http.StatusUnauthorized)
 	}
 }
@@ -789,6 +801,8 @@ func registryManifestStatusRows() []statusCase {
 		{headManifest, v1, "anonymous", "", 401},
 		{getManifest, v1, "admin", "", 200},
 		{getManifest, digest, "admin", "", 200},
+		{headManifest, digest, "user", "", 404},
+		{getManifest, digest, "user", "", 404},
 		{getManifest, base + sha256Digest("absent"), "admin", "", 404},
 		{getManifest, base + "sha256:totallywrong", "admin", "", 404},
 		{getManifest, v1, "user", "", 403},
@@ -830,8 +844,8 @@ func seedMatrixManifests(t *testing.T, f *matrixFixture) {
 }
 
 // registryManifestMatrix: pulls need Read on the image and pushes Read and Deploy;
-// a push over a tag that holds another manifest needs Delete too (DV-035),
-// while repeating the push it holds needs no Delete. Anonymous
+// a push over a tag needs Delete too, the manifest it holds included (DV-035),
+// and a digest the caller may not read is unknown. Anonymous
 // is challenged whatever it holds.
 func registryManifestMatrix() []matrixRow {
 	const base = "/v2/" + dockerA + "/work/app/manifests/"
@@ -839,12 +853,12 @@ func registryManifestMatrix() []matrixRow {
 	return []matrixRow{
 		row(headManifest, base+"v1", "", holds(dockerA, "work/app/", read), 200),
 		row(getManifest, base+sha256Digest(registryManifest("v1")), "",
-			holds(dockerA, "work/app/", read), 200),
+			listed(holds(dockerA, "work/app/", read)), 200),
 		// A new tag of the principal's own.
 		row(putManifest, base+"{p}", manifestBody(registryManifest("v1")),
 			holds(dockerA, "work/app/", read|write), 201),
 		row(putManifest, base+"v1", manifestBody(registryManifest("v1")),
-			holds(dockerA, "work/app/", read|write), 201),
+			holds(dockerA, "work/app/v1/", read|write|del), 201),
 		row(putManifest, base+"v1", manifestBody(registryManifest("other")),
 			holds(dockerA, "work/app/v1/", read|write|del), 201).alone(),
 	}
@@ -967,7 +981,8 @@ func seedRegistryDeletes(t *testing.T, db harness.Store, blobs blob.Store) {
 
 // registryListingStatusRows: listings and deletes in docker-blobs, where
 // only admin holds anything. A catalog leaves out what the caller cannot
-// read rather than refusing; anonymous is challenged on every registry
+// read rather than refusing, and the tags list of an image of which the
+// caller may read no tag is unknown; anonymous is challenged on every registry
 // path. The multi-architecture delete is a JFrog REST operation and
 // answers as one.
 func registryListingStatusRows() []statusCase {
@@ -988,7 +1003,7 @@ func registryListingStatusRows() []statusCase {
 		{tagsRoute, tags + "?n=0", "admin", "", 200},
 		{tagsRoute, "/v2/docker-blobs/none/tags/list", "admin", "", 404},
 		{tagsRoute, "/v2/libs-local/app/tags/list", "admin", "", 404},
-		{tagsRoute, tags, "user", "", 403},
+		{tagsRoute, tags, "user", "", 404},
 		{tagsRoute, tags, "anonymous", "", 401},
 		{tagsRoute, tags, "", "", 401},
 		{catalogRoute, "/v2/_catalog", "admin", "", 200},
@@ -1005,7 +1020,7 @@ func registryListingStatusRows() []statusCase {
 		{jfrogCatalog, prefixed + "_catalog", "user", "", 200},
 		{jfrogCatalog, prefixed + "_catalog", "", "", 401},
 		{jfrogTags, prefixed + "app/tags/list", "admin", "", 200},
-		{jfrogTags, prefixed + "app/tags/list", "user", "", 403},
+		{jfrogTags, prefixed + "app/tags/list", "user", "", 404},
 		{jfrogTags, prefixed + "app/tags/list", "anonymous", "", 401},
 		{delManifest, base + "del-tag", "user", "", 403},
 		{delManifest, base + "del-tag", "anonymous", "", 401},
@@ -1117,9 +1132,9 @@ func taggedFor(t *testing.T, f *matrixFixture, p string) {
 	pushImage(t, f.db, f.items.Blobs, c, "work/app", "t-"+p, registryManifest("v1"))
 }
 
-// registryListingMatrix: a tags list needs Read on the image and a delete
-// Delete; a catalog answers any caller with credentials, leaving out what
-// it cannot read. Anonymous is challenged on every registry path, and
+// registryListingMatrix: a tags list needs Read on a tag of the image, which
+// is unknown without it, and a delete Delete; a catalog answers any caller
+// with credentials, leaving out what it cannot read. Anonymous is challenged on every registry path, and
 // refused the multi-architecture delete as any JFrog operation refuses it.
 // A digest delete removes every principal's tag of it, so each principal
 // has a fixture of its own.
@@ -1131,11 +1146,11 @@ func registryListingMatrix() []matrixRow {
 	)
 	read, del := api.ActionRead, api.ActionDelete
 	return []matrixRow{
-		row(tagsRoute, tags, "", holds(dockerA, "work/app/", read), 200),
+		row(tagsRoute, tags, "", listed(holds(dockerA, "work/app/", read)), 200),
 		at(catalogRoute, "", signedIn, 200),
 		row(repoCatalog, "/v2/"+dockerA+"/_catalog", "", signedIn, 200),
 		row(jfrogCatalog, prefixed+"_catalog", "", signedIn, 200),
-		row(jfrogTags, prefixed+"work/app/tags/list", "", holds(dockerA, "work/app/", read), 200),
+		row(jfrogTags, prefixed+"work/app/tags/list", "", listed(holds(dockerA, "work/app/", read)), 200),
 		row(delManifest, base+"t-{p}", "", holds(dockerA, "work/app/", del), 202).
 			seeding(taggedFor),
 		row(delManifest, base+sha256Digest(registryManifest("v1")), "",
@@ -1149,7 +1164,7 @@ func registryListingMatrix() []matrixRow {
 				`"tag":"t-{p}","targetDockerRepository":"work/promoted-{p}","copy":true}`,
 			allOf(
 				holds(dockerA, "work/app/", read),
-				holds(dockerA, "work/promoted-{p}/", api.ActionWrite),
+				holds(dockerA, "work/promoted-{p}/", api.ActionWrite|api.ActionAnnotate),
 			),
 			200,
 		).seeding(taggedFor),
@@ -1160,6 +1175,16 @@ func registryListingMatrix() []matrixRow {
 			holds(dockerA, "work/app/", read),
 			200,
 		).seeding(taggedFor),
+	}
+}
+
+// listed is r for a tags list, which answers 404 where r forbids.
+func listed(r rule) rule {
+	return func(p matrixPrincipal) int {
+		if s := r(p); s != http.StatusForbidden {
+			return s
+		}
+		return http.StatusNotFound
 	}
 }
 
@@ -1336,5 +1361,80 @@ func TestAccDockerAuthEntryKeepsThePasswordOut(t *testing.T) {
 				t.Fatalf("%s: the entry does not log in: %d %s", path, rec.Code, rec.Body)
 			}
 		}
+	}
+}
+
+// A promotion is decided by the folders of the tags it takes: a caller who
+// reads and deletes every file of the image but one tag's may promote the
+// others, and is refused that tag, a promotion of every tag, and one that
+// replaces that tag.
+func TestAccPromotionAsksTheTagFolder(t *testing.T) {
+	w := newItemWorld(t, false)
+	ctx := t.Context()
+	c := *repo.Defaults(&repo.Config{Key: "images", Class: repo.Local, PackageType: repo.Docker})
+	if err := w.db.Repos().Create(ctx, c); err != nil {
+		t.Fatal(err)
+	}
+	wantStatus(t, w.do(http.MethodPost, "/v2/images/app/blobs/uploads/?digest="+sha256Digest("registry layer"),
+		"admin", "registry layer"), http.StatusCreated)
+	for _, tag := range []string{"1.0", "2.0"} {
+		pushImage(t, w.db, w.blobs, c, "app", tag, registryManifest(tag))
+	}
+	if err := w.db.Permissions().Create(ctx, accesstest.Permission{
+		Name: "images", Resources: map[api.ResourceType]accesstest.Resource{api.ResourceArtifact: {
+			Actions: accesstest.Grants{Users: map[string]api.Actions{
+				"user":     api.ActionRead | api.ActionAnnotate | api.ActionWrite | api.ActionDelete,
+				"deployer": api.ActionRead | api.ActionWrite | api.ActionDelete,
+			}},
+			Targets: map[string]accesstest.Target{"images": {
+				Include: []string{"app/**", "copied/**"}, Exclude: []string{"app/2.0/*"},
+			}},
+		}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	promote := func(tag, image, as string, copies bool) int {
+		body := fmt.Sprintf(`{"targetRepo":"images","dockerRepository":"app","tag":%q,`+
+			`"targetDockerRepository":%q,"targetTag":%q,"copy":%t}`, tag, image, as, copies)
+		return w.do(http.MethodPost, "/artifactory/api/docker/images/v2/promote", "user", body,
+			"Content-Type", "application/json").Code
+	}
+	for _, r := range []struct {
+		tag, image, as string
+		copies         bool
+		want           int
+	}{
+		{"2.0", "copied", "2.0", true, http.StatusForbidden},
+		{"2.0", "copied", "2.0", false, http.StatusForbidden},
+		{"", "copied", "", true, http.StatusForbidden},
+		{"1.0", "app", "2.0", true, http.StatusForbidden},
+		{"1.0", "copied", "1.0", true, http.StatusOK},
+		{"1.0", "copied", "moved", false, http.StatusOK},
+		{"1.0", "copied", "1.0", true, http.StatusNotFound},
+	} {
+		if got := promote(r.tag, r.image, r.as, r.copies); got != r.want {
+			t.Errorf("promote %q to %s:%s, copy %t: %d, want %d", r.tag, r.image, r.as, r.copies, got, r.want)
+		}
+	}
+	// A promotion sets properties on what it lands, so it asks Annotate there.
+	rec := w.do(http.MethodPost, "/artifactory/api/docker/images/v2/promote", "deployer",
+		`{"targetRepo":"images","dockerRepository":"app","tag":"2.0","targetDockerRepository":"copied","copy":true}`,
+		"Content-Type", "application/json")
+	if want := "User doesn't have permissions to annotate/write in 'copied/2.0'. Promotion aborted"; rec.Code != http.StatusForbidden ||
+		!strings.Contains(rec.Body.String(), want) {
+		t.Errorf("without Annotate on the target: %d %s, want %s", rec.Code, rec.Body, want)
+	}
+	// Without a tag in the request no refusal names one: the source's rights
+	// on every tag are asked before Annotate on any target.
+	pushImage(t, w.db, w.blobs, c, "app", "1.1", registryManifest("1.1"))
+	rec = w.do(http.MethodPost, "/artifactory/api/docker/images/v2/promote", "deployer",
+		`{"targetRepo":"images","dockerRepository":"app","targetDockerRepository":"copied","copy":true}`,
+		"Content-Type", "application/json")
+	if body := rec.Body.String(); rec.Code != http.StatusForbidden || strings.Contains(body, "1.1") ||
+		strings.Contains(body, "2.0") || strings.Contains(body, "annotate") {
+		t.Errorf("every tag, one unreadable: %d %s", rec.Code, body)
+	}
+	if w.item("images", false, "app/2.0/manifest.json").Name == "" {
+		t.Error("the refused tag is gone")
 	}
 }

@@ -132,6 +132,9 @@ func (k *Kit) read(
 			if err := q.download(policyPath); err != nil {
 				return source.Result{}, err
 			}
+			if err := refused(resource.CheckExcludes(*q.virtual)); err != nil {
+				return source.Result{}, err
+			}
 		}
 		result, err := src.Read(r, q.Repo, resource)
 		if err != nil && q.virtual != nil && IsRefusal(err) {

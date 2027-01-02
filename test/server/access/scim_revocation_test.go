@@ -673,8 +673,11 @@ func TestAccSCIMMembershipRemovalIsImmediate(t *testing.T) {
 		}
 
 		// file is what the plain token's read answers; the groups-scoped
-		// one answers scopedFile.
-		reads := func(what string, file, scopedFile, blob int) {
+		// one answers scopedFile. The registry token pulls a blob, which
+		// is unknown (404 BLOB_UNKNOWN) without the right, and a tag the
+		// image does not have, which tells the two apart: 404 for a caller
+		// who may read there and 403 for one who may not.
+		reads := func(what string, file, scopedFile, blob, tag int) {
 			t.Helper()
 			if rec := do(t, w.h, http.MethodGet, linkFile, plain, ""); rec.Code != file {
 				t.Errorf("%s: a read with the plain token answered %d, want %d", what, rec.Code, file)
@@ -684,13 +687,18 @@ func TestAccSCIMMembershipRemovalIsImmediate(t *testing.T) {
 			}
 			if rec := do(t, w.h, http.MethodGet, revDockerBlob, registry, ""); rec.Code != blob {
 				t.Errorf("%s: a pull with the registry token answered %d, want %d: %s", what, rec.Code, blob, rec.Body)
+			} else if blob == http.StatusNotFound && !strings.Contains(rec.Body.String(), `"BLOB_UNKNOWN"`) {
+				t.Errorf("%s: a pull with the registry token answered %s", what, rec.Body)
+			}
+			if rec := do(t, w.h, http.MethodGet, "/v2/"+revDockerRepo+"/app/manifests/absent", registry, ""); rec.Code != tag {
+				t.Errorf("%s: a tag read with the registry token answered %d, want %d: %s", what, rec.Code, tag, rec.Body)
 			}
 		}
-		reads("with the group", http.StatusOK, http.StatusOK, http.StatusOK)
+		reads("with the group", http.StatusOK, http.StatusOK, http.StatusOK, http.StatusNotFound)
 
 		scimOK(t, w.h, http.MethodPut, scimGroupPath(group), w.scim, scimGroupBody(group), http.StatusOK)
 		// The authorization refusal, never 401: the tokens are untouched.
-		reads("after the removal", never, http.StatusOK, http.StatusForbidden)
+		reads("after the removal", never, http.StatusOK, http.StatusNotFound, http.StatusForbidden)
 		if got := w.tokenIDs(revUser); !slices.Equal(got, ids) {
 			t.Errorf("the removal changed the token records: %v, were %v", got, ids)
 		}
@@ -715,14 +723,15 @@ func TestAccSCIMMembershipRemovalIsImmediate(t *testing.T) {
 		}
 
 		scimOK(t, w.h, http.MethodPut, scimGroupPath(group), w.scim, scimGroupBody(group, revUser), http.StatusOK)
-		reads("after the user was added back", http.StatusOK, http.StatusOK, http.StatusOK)
+		reads("after the user was added back", http.StatusOK, http.StatusOK, http.StatusOK, http.StatusNotFound)
 
 		// Deactivating the user is the other thing that cuts the
 		// groups-scoped token off, member or not.
 		scimOK(t, w.h, http.MethodPut, scimGroupPath(group), w.scim, scimGroupBody(group), http.StatusOK)
-		reads("after the second removal", never, http.StatusOK, http.StatusForbidden)
+		reads("after the second removal", never, http.StatusOK, http.StatusNotFound, http.StatusForbidden)
 		w.setActive(revUser, false)
-		reads("after the deactivation", http.StatusUnauthorized, http.StatusUnauthorized, http.StatusUnauthorized)
+		reads("after the deactivation", http.StatusUnauthorized, http.StatusUnauthorized, http.StatusUnauthorized,
+			http.StatusUnauthorized)
 	})
 }
 

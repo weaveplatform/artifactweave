@@ -208,7 +208,7 @@ func TestAccReferrers(t *testing.T) {
 		http.StatusMethodNotAllowed, CodeUnsupported)
 }
 
-// The referrers API needs Read on the image; anonymous is challenged.
+// The referrers API needs Read on something in the image.
 func TestAccReferrersPermissions(t *testing.T) {
 	w := newBlobWorld(t)
 	ctx := context.Background()

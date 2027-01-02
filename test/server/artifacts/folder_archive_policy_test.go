@@ -12,6 +12,7 @@ import (
 
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	artmodel "github.com/weaveplatform/artifactweave/internal/artifacts/core/model"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/core/remote/source"
 	"github.com/weaveplatform/artifactweave/internal/platform/settings"
 )
 
@@ -126,6 +127,168 @@ func TestAccFolderArchiveUnderPatterns(t *testing.T) {
 		got = archiveNames(t, w, c.archive+"/d")
 		if !slices.Equal(got, []string{"a.txt"}) {
 			t.Fatalf("%s archive holds %v", c.archive, got)
+		}
+	}
+}
+
+// An exclude names a cached NuGet, PyPI or VCS file by the path 7.184.0
+// caches it at, or by its package route's own, and refuses it on the routes
+// that read the cache by path too: the cache's own, a virtual repository's
+// walk and a folder archive. A caller without Read keeps the 403, and the
+// next file, which the pattern does not name, is served. A pattern that names
+// the archived folder itself refuses the archive whole, as any folder's.
+func TestAccCachedPackageFilesUnderExcludes(t *testing.T) {
+	const commit = "0123456789abcdef0123456789abcdef01234567"
+	for _, c := range []struct {
+		name, held, other string
+		packageType       repo.PackageType
+		origin            string
+		props             artmodel.Properties
+		excludes          []string
+	}{
+		{
+			name: "nuget", packageType: repo.NuGet,
+			held: "acme.mixed/1.0.0/acme.mixed.1.0.0.nupkg", other: "other/1.0.0/other.1.0.0.nupkg",
+			props:    artmodel.Properties{"nuget.id": {"Acme.Mixed"}},
+			excludes: []string{"acme.mixed.1.*", "Acme.Mixed.1.*", "acme.mixed/**"},
+		},
+		{
+			name: "pypi", packageType: repo.PyPI,
+			held: "demo/1.0/demo-1.0.tar.gz", other: "other/1.0/other-1.0.tar.gz",
+			origin:   "https://files.pythonhosted.org/packages/56/43/ab/demo-1.0.tar.gz",
+			excludes: []string{"56/43/**", "packages/56/**"},
+		},
+		{
+			name: "vcs", packageType: repo.VCS,
+			held:  "team/project/refs/tags/v1/project-" + commit + ".tar.gz",
+			other: "team/project/refs/heads/main/project-" + commit + ".tar.gz",
+			excludes: []string{
+				"team/project/tags/**", "**/project-v1-" + commit + ".tar.gz",
+				"team/project/releases/v1/project-v1.tar.gz", "team/project/refs/tags/**",
+			},
+		},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			w := newItemWorld(t, false)
+			ctx := context.Background()
+			if err := w.db.Settings().Put(ctx, settings.SettingFolderDownload,
+				artmodel.FolderDownloadSettings{Enabled: true, MaxFiles: 10}); err != nil {
+				t.Fatal(err)
+			}
+			for _, r := range []repo.Config{
+				{Key: "pkg", Class: repo.Remote, PackageType: c.packageType, URL: "https://up.example"},
+				{Key: "pkgs", Class: repo.Virtual, PackageType: c.packageType, Repositories: []string{"pkg"}},
+			} {
+				if c.packageType == repo.VCS && r.Class == repo.Virtual {
+					// 7.x has no virtual VCS repository.
+					continue
+				}
+				if err := w.db.Repos().Create(ctx, *repo.Defaults(&r)); err != nil {
+					t.Fatal(err)
+				}
+			}
+			for _, p := range []string{c.held, c.other} {
+				w.cacheFile("pkg", p, p)
+			}
+			held := w.item("pkg", true, c.held)
+			held.RemoteURL = c.origin
+			held, err := w.db.Items().Put(ctx, held)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if c.props != nil {
+				if err := w.db.Items().SetProperties(ctx, held.ID, c.props, held.Modified); err != nil {
+					t.Fatal(err)
+				}
+			}
+			keys := []string{"pkg-cache", "pkg"}
+			if c.packageType != repo.VCS {
+				keys = append(keys, "pkgs")
+			}
+			for _, key := range keys {
+				wantStatus(t, w.do(http.MethodGet, "/artifactory/"+key+"/"+c.held, "admin", ""), http.StatusOK)
+			}
+			folder, _, _ := strings.Cut(c.held, "/")
+			for _, exclude := range c.excludes {
+				w.patchRepo("pkg", func(r *repo.Config) { r.ExcludesPattern = &exclude })
+				for _, key := range keys {
+					for _, method := range []string{http.MethodGet, http.MethodHead} {
+						for _, p := range []string{c.held, c.held + ".sha256"} {
+							wantStatus(t, w.do(method, "/artifactory/"+key+"/"+p, "admin", ""), http.StatusNotFound)
+						}
+					}
+					wantStatus(t, w.do(http.MethodGet, "/artifactory/"+key+"/"+c.other, "admin", ""), http.StatusOK)
+				}
+				wantStatus(t, w.do(http.MethodGet, "/artifactory/pkg-cache/"+c.held, "user", ""), http.StatusForbidden)
+				if exclude == folder+"/**" {
+					wantRefusal(t, w, http.MethodGet, archiveDownload+"pkg-cache/"+folder+"?archiveType=zip", "admin",
+						"The repository 'pkg' rejected the artifact 'pkg:"+folder+
+							"' due to its include/exclude pattern settings.")
+					continue
+				}
+				for _, name := range archiveNames(t, w, "pkg-cache/"+folder) {
+					if strings.HasSuffix(c.held, "/"+name) {
+						t.Errorf("%s: the archive holds %s", exclude, name)
+					}
+				}
+			}
+			if c.packageType == repo.VCS {
+				return
+			}
+			// The virtual repository's own patterns take the same paths.
+			w.patchRepo("pkg", func(r *repo.Config) { r.ExcludesPattern = nil })
+			w.patchRepo("pkgs", func(r *repo.Config) { r.ExcludesPattern = &c.excludes[0] })
+			wantStatus(t, w.do(http.MethodGet, "/artifactory/pkgs/"+c.held, "admin", ""), http.StatusNotFound)
+			wantStatus(t, w.do(http.MethodGet, "/artifactory/pkg-cache/"+c.held, "admin", ""), http.StatusOK)
+		})
+	}
+}
+
+// A file the item route would read from a NuGet or PyPI remote's upstream is
+// judged at the same paths before the upstream is asked, by the remote's
+// excludes and by those of a virtual repository that reads it.
+func TestAccColdPackageFilesUnderExcludes(t *testing.T) {
+	var calls int
+	svc := &source.Service{
+		Resolve: sourceIdentity,
+		HTTP: sourceBackend(func(context.Context, source.Request, source.Permit) (source.Result, error) {
+			calls++
+			return source.Result{Stream: &source.Stream{
+				Body: &sourceBody{Reader: strings.NewReader("fetched")}, Status: http.StatusOK,
+				Representation: source.Representation{Size: 7, MediaType: "application/octet-stream"},
+			}}, nil
+		}),
+	}
+	w := newItemWorld(t, false, func(c *Config) { c.RemoteSources = svc })
+	for _, r := range []repo.Config{
+		{Key: "nuget", Class: repo.Remote, PackageType: repo.NuGet, URL: "https://up.example"},
+		{Key: "nugets", Class: repo.Virtual, PackageType: repo.NuGet, Repositories: []string{"nuget"}},
+		{Key: "pypi", Class: repo.Remote, PackageType: repo.PyPI, URL: "https://files.pythonhosted.org"},
+		{Key: "pypis", Class: repo.Virtual, PackageType: repo.PyPI, Repositories: []string{"pypi"}},
+	} {
+		if err := w.db.Repos().Create(t.Context(), *repo.Defaults(&r)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, c := range []struct{ key, path, exclude string }{
+		{"nuget", "acme/1.0.0/acme.1.0.0.nupkg", "acme.1.*"},
+		{"pypi", "packages/56/43/ab/demo.whl", "56/43/**"},
+	} {
+		for _, key := range []string{c.key, c.key + "s"} {
+			p := "/artifactory/" + key + "/" + c.path
+			calls = 0
+			wantStatus(t, w.do(http.MethodGet, p, "admin", ""), http.StatusOK)
+			if calls != 1 {
+				t.Fatalf("%s: %d upstream reads", p, calls)
+			}
+			for _, at := range []string{c.key, key} {
+				w.patchRepo(at, func(r *repo.Config) { r.ExcludesPattern = &c.exclude })
+				wantStatus(t, w.do(http.MethodGet, p, "admin", ""), http.StatusNotFound)
+				w.patchRepo(at, func(r *repo.Config) { r.ExcludesPattern = nil })
+			}
+			if calls != 1 {
+				t.Errorf("%s: a refused file reached upstream", p)
+			}
 		}
 	}
 }

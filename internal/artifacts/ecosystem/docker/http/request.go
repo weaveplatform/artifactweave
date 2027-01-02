@@ -44,6 +44,13 @@ type Request struct {
 	// authenticated is the registry's Options.Authenticated, which decides
 	// how Require answers a request without a decider.
 	authenticated bool
+	// wholeImage marks a read that Read on the whole image admitted: the source
+	// of a mount, an import or a parent lookup, which judge no single folder.
+	wholeImage bool
+	// admits, on a pull by digest through a virtual repository, is the refusal
+	// of the member's copy at path by the patterns of the virtual repositories
+	// on the way to it, and nil when they accept it.
+	admits func(member, path string) error
 }
 
 // Path returns the absolute path of an operation on the request's image in
@@ -72,6 +79,13 @@ func (q Request) Path(segments ...string) string {
 // right, so that it is never allowed everything, and a request with no
 // principal at all as one without credentials.
 func (q Request) Require(r *http.Request, path string, want accessapi.Actions) error {
+	return q.require(r, want, func(d accessapi.Decider) bool {
+		return d.Allows(accessapi.ResourceArtifact, port.Target(q.Repo), path, want)
+	})
+}
+
+// require is Require with the permissions' answer given by allows.
+func (q Request) require(r *http.Request, want accessapi.Actions, allows func(accessapi.Decider) bool) error {
 	p, ok := kernel.FromContext(r.Context())
 	d, _ := accessapi.DeciderFrom(r.Context())
 	if d == nil {
@@ -83,7 +97,7 @@ func (q Request) Require(r *http.Request, path string, want accessapi.Actions) e
 		}
 		return q.refuse(r.Method, p)
 	}
-	if !d.Allows(accessapi.ResourceArtifact, port.Target(q.Repo), path, want) {
+	if !allows(d) {
 		return q.refuse(r.Method, p)
 	}
 	if p.Registry != nil && !q.granted(p.Registry, r.Method, want) {
@@ -122,11 +136,18 @@ func (q Request) Require(r *http.Request, path string, want accessapi.Actions) e
 // the registry's 404 for what it does not hold is MANIFEST_UNKNOWN or
 // BLOB_UNKNOWN [I: the envelope 7.x writes is closed code]. A blob is
 // hidden as a manifest is, so a pull answers the same whichever file it
-// reads first. Tags lists and referrers keep the 403: their handlers are
-// closed code, and nothing shows them reading through the download.
+// reads first. Referrers keep the 403: their handler is closed code, and
+// nothing shows it reading through the download. A tags list answers
+// NAME_UNKNOWN instead of this refusal, as 7.184.0 does (listTags).
+//
+// A signed-in caller's pull by digest is never refused this way: 7.184.0
+// answers a digest no folder they may read holds as one it does not know.
 func (q Request) refuse(method string, p kernel.Principal) error {
 	switch scopeActions(q.Kind, method) {
 	case actionPull:
+		if q.pullsDigest() && !p.Anonymous && p.Name != "" {
+			return q.unknown()
+		}
 		refusal := Errorf(http.StatusForbidden, CodeUnauthorized,
 			"The client does not have permission for %s: Download request for repo:path "+
 				"'%s:%s' is forbidden for user: '%s'.",

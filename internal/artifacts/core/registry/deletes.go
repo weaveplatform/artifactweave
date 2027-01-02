@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 
-	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	artapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
 	artifactevents "github.com/weaveplatform/artifactweave/internal/artifacts/core/events"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/item"
@@ -43,7 +42,7 @@ func (s *Service) deleteFolders(ctx context.Context, o Owner, folders []string, 
 	// A registry's delete is its own operation (docker.deleted), whose
 	// items no delete worker guards [I] (HOOK-04).
 	err := s.Store.Tx(item.WithGatesSettled(ctx), func(ctx context.Context) error {
-		if err := o.checkCurrent(ctx, o.Name+"/", accessapi.ActionDelete); err != nil {
+		if err := o.checkDelete(ctx, folders...); err != nil {
 			return err
 		}
 		for _, f := range folders {
