@@ -13,10 +13,9 @@ import (
 // psql session. A process needs far fewer than its 128 request permits:
 // most requests hold a connection for one statement or one short
 // transaction, and a request past the bound waits for a connection to come
-// back instead of being refused by the server. Keeping as many idle as open
-// means a steady load never closes a connection only to open it again; the
-// idle timeout hands a quiet replica's connections back to the server
-// within five minutes, for a busier replica to use.
+// back instead of being refused by the server. The server keeps as many ready
+// as it may open, so that no request pays for a sign-in within its admission
+// deadline (#2902); the idle timeout matters once max_idle_conns is lowered.
 const (
 	DefaultDatabaseMaxOpenConns    = 25
 	DefaultDatabaseMaxIdleConns    = DefaultDatabaseMaxOpenConns
@@ -32,15 +31,16 @@ type Database struct {
 	// MaxOpenConns bounds the PostgreSQL pool of one process; past it a
 	// statement waits for a connection, within its request's deadline.
 	MaxOpenConns int `yaml:"max_open_conns"`
-	// MaxIdleConns is how many idle connections the pool keeps open;
-	// database/sql lowers it to MaxOpenConns when that is smaller, so
-	// lowering max_open_conns alone is enough.
+	// MaxIdleConns is how many connections the server keeps open, which it
+	// opens in the background. It counts as MaxOpenConns when that is
+	// smaller, so lowering max_open_conns alone is enough.
 	MaxIdleConns int `yaml:"max_idle_conns"`
-	// ConnMaxLifetime closes a connection that old when it is next
-	// returned; 0 keeps connections for as long as they work.
+	// ConnMaxLifetime replaces a connection that old; 0 keeps connections
+	// for as long as they work.
 	ConnMaxLifetime time.Duration `yaml:"conn_max_lifetime"`
-	// ConnMaxIdleTime closes a connection idle that long; 0 keeps idle
-	// connections open.
+	// ConnMaxIdleTime closes a connection idle that long where MaxIdleConns
+	// is below MaxOpenConns; 0 keeps it. database/sql then also closes some
+	// below MaxIdleConns, which the server opens again in the background.
 	ConnMaxIdleTime time.Duration `yaml:"conn_max_idle_time"`
 }
 

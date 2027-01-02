@@ -2,6 +2,8 @@ package app
 
 import (
 	"context"
+	"database/sql"
+	"log/slog"
 	"net/http"
 	"path/filepath"
 	"slices"
@@ -20,6 +22,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/platform/observe"
 	"github.com/weaveplatform/artifactweave/internal/platform/observe/observetest"
 	"github.com/weaveplatform/artifactweave/internal/platform/schedule"
+	pgdrv "github.com/weaveplatform/artifactweave/internal/platform/sql/postgres"
 	"github.com/weaveplatform/artifactweave/internal/platform/sql/sqltest"
 )
 
@@ -198,7 +201,7 @@ func TestAccMetricsDatabasePool(t *testing.T) {
 				cfg.Database.DSN = sqltest.ScratchDSN(t, sqltest.PostgresDSN(t))
 				cfg.Database.MaxOpenConns = wantMax
 			}
-			stored, err := openStore(t.Context(), cfg, appsql.Options{})
+			stored, err := openStore(t.Context(), cfg, appsql.Options{}, slog.New(slog.DiscardHandler))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -220,12 +223,17 @@ func TestAccMetricsDatabasePool(t *testing.T) {
 			if err := idle.Close(); err != nil {
 				t.Fatal(err)
 			}
-			stats := db.Stats()
+			if driver == "postgres" {
+				// The pool fills in the background, and the gauges are read
+				// after stats.
+				waitReady(t, db, wantMax-1)
+			}
+			stats := pgdrv.Stats(db)
 			if stats.MaxOpenConnections != wantMax || stats.InUse < 1 || stats.Idle < 1 {
 				t.Fatalf("fixture pool: %+v, want maximum %d and active and idle connections", stats, wantMax)
 			}
 			telemetry := newMetricsProvider(t)
-			observe.RegisterDatabase(telemetry.Meters().Meter(artifactMetricsScope), db)
+			observe.RegisterDatabase(telemetry.Meters().Meter(artifactMetricsScope), func() sql.DBStats { return pgdrv.Stats(db) })
 			f := readMetricsProvider(t, telemetry)
 			for name, value := range map[string]int{
 				"jfrt_db_connections_active_total":     stats.InUse,

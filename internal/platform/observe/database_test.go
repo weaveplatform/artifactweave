@@ -53,7 +53,7 @@ func TestUnitDatabaseMetrics(t *testing.T) {
 		t.Fatalf("fixture pool: %+v, want maximum 4, one active and one idle connection", stats)
 	}
 	tel := observetest.New(t)
-	observe.RegisterDatabase(tel.Meters().Meter(collectorScope), db)
+	observe.RegisterDatabase(tel.Meters().Meter(collectorScope), db.Stats)
 	f := observetest.Collect(t, tel)
 	for name, want := range map[string]int{
 		"jfrt_db_connections_active_total":     stats.InUse,

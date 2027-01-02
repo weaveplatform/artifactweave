@@ -3,6 +3,7 @@ package postgres
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"time"
 
 	appsql "github.com/weaveplatform/artifactweave/internal/app/adapters/sql"
@@ -22,6 +23,10 @@ type Options struct {
 	ConnMaxLifetime time.Duration
 	// ConnMaxIdleTime closes a connection idle that long; 0 keeps it.
 	ConnMaxIdleTime time.Duration
+	// KeepReady keeps MaxIdleConns connections open and Log receives a warning
+	// while that fails, as the driver's options of those names say.
+	KeepReady bool
+	Log       *slog.Logger
 }
 
 // Open opens the composite store on the PostgreSQL database that dsn names:
@@ -30,11 +35,13 @@ type Options struct {
 // driver's errors, ErrDSNRequired among them, are returned as they are, and
 // appsql.Open's behind "postgres: ".
 func Open(ctx context.Context, dsn string, o Options) (*appsql.Store, error) {
-	db, err := pgdrv.OpenDB(dsn, pgdrv.Options{
+	db, err := pgdrv.OpenDB(dsn, pgdrv.Options{ //nolint:contextcheck // the pool outlives ctx, which is for opening it
 		MaxOpenConns:    o.MaxOpenConns,
 		MaxIdleConns:    o.MaxIdleConns,
 		ConnMaxLifetime: o.ConnMaxLifetime,
 		ConnMaxIdleTime: o.ConnMaxIdleTime,
+		KeepReady:       o.KeepReady,
+		Log:             o.Log,
 	})
 	if err != nil {
 		return nil, err
