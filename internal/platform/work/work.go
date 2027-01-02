@@ -31,9 +31,21 @@ const (
 	DefaultPoll        = time.Second
 	// maxBackoff caps the wait between retries.
 	maxBackoff = 10 * time.Minute
-	// settle bounds the store calls that end a run, which must happen even
-	// when the run's own context has been cancelled.
+	// settle bounds each attempt at the store calls that end a run, which
+	// must happen even when the run's own context has been cancelled. It also
+	// bounds all the attempts of a run that a reader waits for (EnsureFresh),
+	// which has its answer already.
 	settle = 10 * time.Second
+	// maxSettle bounds all the attempts of a worker's run, within its lease, and
+	// of a pass that hands back what it held. A store that is down refuses the
+	// other workers' leases too, so a waiting worker costs little then; the
+	// bound is for a record that the store refuses for one item only, which at
+	// the default lease would otherwise hold a worker for good.
+	maxSettle = time.Minute
+	// settleWait is the wait after the first failed attempt; it doubles up to
+	// maxSettleWait.
+	settleWait    = 100 * time.Millisecond
+	maxSettleWait = 5 * time.Second
 )
 
 var (
@@ -356,7 +368,7 @@ func (q *Queue) pass(ctx context.Context, kind string, ran map[string]bool,
 			continue
 		}
 		ran[it.Key] = true
-		_ = q.run(ctx, it)
+		_ = q.run(ctx, it, maxSettle)
 	}
 	return nil
 }
@@ -364,17 +376,44 @@ func (q *Queue) pass(ctx context.Context, kind string, ran map[string]bool,
 // handBack releases the items a pass held, unrun, so their attempts are not
 // counted and the next pass takes them. It runs even when the pass was
 // cancelled, as settle does, or they would wait out their leases.
+//
+// While the store fails it tries again as record does, but item by item in
+// rounds, so one that the store refuses does not use up the time of the rest.
+// All the rounds share one bound. Once ctx has ended, settle is left for all
+// the items together and no further round follows the one under way or, in a
+// wait, the next.
 func (q *Queue) handBack(ctx context.Context, held map[string]WorkItem) error {
-	sctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), settle)
+	bound, cancel := context.WithTimeout(context.WithoutCancel(ctx), maxSettle)
 	defer cancel()
-	var errs []error
-	for _, key := range slices.Sorted(maps.Keys(held)) {
-		it := held[key]
-		err := q.q.Release(sctx, it.Kind, it.Key, it.Generation, q.o.Now())
-		// ErrConflict: its lease ran out and another node took it over.
-		if err != nil && !errors.Is(err, kernel.ErrConflict) {
-			errs = append(errs, fmt.Errorf("work: release %s/%s: %w", it.Kind, it.Key, err))
+	defer context.AfterFunc(ctx, func() { time.AfterFunc(settle, cancel) })()
+	left := slices.Sorted(maps.Keys(held))
+	failed := map[string]error{}
+	wait := settleWait
+	for repeat := false; ; repeat = true {
+		left = slices.DeleteFunc(left, func(key string) bool {
+			it := held[key]
+			if repeat && !q.o.Now().Before(it.LeaseUntil) {
+				return true
+			}
+			err := q.recordOnce(bound, it, repeat, func(ctx context.Context, now time.Time) error {
+				return q.q.Release(ctx, it.Kind, it.Key, it.Generation, now)
+			})
+			// ErrConflict: its lease ran out and another node took it over.
+			if err == nil || errors.Is(err, kernel.ErrConflict) {
+				delete(failed, key)
+				return true
+			}
+			failed[key] = fmt.Errorf("work: release %s/%s: %w", it.Kind, it.Key, err)
+			return false
+		})
+		if len(left) == 0 || ctx.Err() != nil || !pause(ctx, bound, wait) {
+			break
 		}
+		wait = min(wait*2, maxSettleWait)
+	}
+	errs := make([]error, 0, len(failed))
+	for _, key := range slices.Sorted(maps.Keys(failed)) {
+		errs = append(errs, failed[key])
 	}
 	return errors.Join(errs...)
 }
@@ -398,7 +437,7 @@ func (q *Queue) worker(ctx context.Context, kinds []string) {
 		}
 		// More may be due: let another idle worker look too.
 		q.signal()
-		_ = q.run(ctx, items[0])
+		_ = q.run(ctx, items[0], maxSettle)
 	}
 }
 
@@ -413,9 +452,9 @@ func (q *Queue) idle(ctx context.Context) {
 	}
 }
 
-// run runs a leased item's handler and records how it ended. It returns the
-// handler's error.
-func (q *Queue) run(ctx context.Context, it WorkItem) error {
+// run runs a leased item's handler and records how it ended, trying for at
+// most limit to record it. It returns the handler's error.
+func (q *Queue) run(ctx context.Context, it WorkItem, limit time.Duration) error {
 	q.running.Add(1)
 	defer q.running.Add(-1)
 	h, ok := q.handler(it.Kind)
@@ -426,25 +465,26 @@ func (q *Queue) run(ctx context.Context, it WorkItem) error {
 	}
 	runCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	beat := make(chan struct{})
+	beat := make(chan time.Time, 1)
 	go q.heartbeat(runCtx, cancel, it, beat)
 	it.FinalAttempt = it.Attempts >= q.o.MaxAttempts
 	err := call(runCtx, h, it)
 	cancel()
-	<-beat
-	q.settle(ctx, it, err)
+	q.settle(ctx, it, err, <-beat, limit)
 	return err
 }
 
 // heartbeat extends a run's lease every half lease until the run ends, and
-// cancels the run when the lease is lost.
+// cancels the run when the lease is lost. It then sends done the end of the
+// lease as far as it knows it, the zero time for a lost one.
 func (q *Queue) heartbeat(
 	ctx context.Context,
 	cancel context.CancelFunc,
 	it WorkItem,
-	done chan<- struct{},
+	done chan<- time.Time,
 ) {
-	defer close(done)
+	until := it.LeaseUntil
+	defer func() { done <- until }()
 	t := time.NewTicker(q.o.Lease / 2)
 	defer t.Stop()
 	for {
@@ -453,8 +493,13 @@ func (q *Queue) heartbeat(
 			return
 		case <-t.C:
 			now := q.o.Now()
-			err := q.q.Extend(ctx, it.Kind, it.Key, it.Generation, now.Add(q.o.Lease), now)
+			next := now.Add(q.o.Lease)
+			err := q.q.Extend(ctx, it.Kind, it.Key, it.Generation, next, now)
+			if err == nil {
+				until = next
+			}
 			if errors.Is(err, kernel.ErrConflict) {
+				until = time.Time{}
 				q.o.Log.Warn("work queue lease lost", "kind", it.Kind, "key", it.Key)
 				cancel()
 				return
@@ -478,45 +523,159 @@ func call(ctx context.Context, h Handler, it WorkItem) (err error) {
 }
 
 // settle records how a run ended: done, retried, parked, or handed back when
-// the queue is stopping.
-func (q *Queue) settle(ctx context.Context, it WorkItem, runErr error) {
-	sctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), settle)
-	defer cancel()
-	now := q.o.Now()
+// the queue is stopping. lease is the last known end of the run's lease, and
+// limit the longest that settle may go on trying to record (record).
+func (q *Queue) settle(ctx context.Context, it WorkItem, runErr error, lease time.Time, limit time.Duration) {
 	var (
 		outcome string
-		err     error
+		write   func(ctx context.Context, now time.Time) error
 	)
+	// The failures are logged here and not with the write, so each is logged
+	// once per run, and before a store that is down delays its record.
 	switch {
 	case runErr == nil:
-		outcome, err = "completed", q.q.Complete(sctx, it.Kind, it.Key, it.Generation, now)
+		outcome = "completed"
+		write = func(ctx context.Context, now time.Time) error {
+			return q.q.Complete(ctx, it.Kind, it.Key, it.Generation, now)
+		}
 	case ctx.Err() != nil:
-		outcome, err = "released", q.q.Release(sctx, it.Kind, it.Key, it.Generation, now)
-	case !errors.Is(runErr, ErrUnsettled) && (it.Attempts >= q.o.MaxAttempts || errors.Is(runErr, ErrPermanent)):
-		outcome = "parked"
-		err = q.q.Fail(sctx, it.Kind, it.Key, it.Generation, WorkFailure{
-			Error: runErr.Error(), Park: true, RetryAt: now.Add(q.o.Backoff(it.Attempts)), Now: now,
-		})
-		q.o.Log.Error("work item parked",
-			"kind", it.Kind, "key", it.Key, "attempts", it.Attempts, "error", runErr)
+		outcome = "released"
+		write = func(ctx context.Context, now time.Time) error {
+			return q.q.Release(ctx, it.Kind, it.Key, it.Generation, now)
+		}
 	default:
-		outcome = "failed"
-		err = q.q.Fail(sctx, it.Kind, it.Key, it.Generation, WorkFailure{
-			Error: runErr.Error(), RetryAt: now.Add(q.o.Backoff(it.Attempts)), Now: now,
-		})
-		q.o.Log.Warn("work item failed; retrying",
-			"kind", it.Kind, "key", it.Key, "attempt", it.Attempts, "error", runErr)
+		park := !errors.Is(runErr, ErrUnsettled) &&
+			(it.Attempts >= q.o.MaxAttempts || errors.Is(runErr, ErrPermanent))
+		if park {
+			outcome = "parked"
+			q.o.Log.Error("work item parked",
+				"kind", it.Kind, "key", it.Key, "attempts", it.Attempts, "error", runErr)
+		} else {
+			outcome = "failed"
+			q.o.Log.Warn("work item failed; retrying",
+				"kind", it.Kind, "key", it.Key, "attempt", it.Attempts, "error", runErr)
+		}
+		// The wait before the next run counts from the end of this one. Counted
+		// from the attempt that records it, a slow store would be added to it.
+		retryAt := q.o.Now().Add(q.o.Backoff(it.Attempts))
+		write = func(ctx context.Context, now time.Time) error {
+			return q.q.Fail(ctx, it.Kind, it.Key, it.Generation, WorkFailure{
+				Error: errorText(runErr), Park: park, RetryAt: retryAt, Now: now,
+			})
+		}
 	}
+	attempts, err := q.record(ctx, it, lease, limit, write)
 	switch {
 	case errors.Is(err, kernel.ErrConflict):
 		// Another worker took the item over after this run's lease ran out;
-		// its own run decides how the item ends.
+		// its own run decides how the item ends. After a repeat it can also
+		// mean that an earlier attempt was committed and its answer lost: the
+		// item then stands as this run left it, and only the count says lost.
 		outcome = "lost"
 	case err != nil:
-		q.o.Log.Warn("work queue could not record a run", "kind", it.Kind, "error", err)
+		q.o.Log.Warn("work queue could not record a run",
+			"kind", it.Kind, "key", it.Key, "record_attempts", attempts, "error", err)
 	}
-	q.runs.Add(sctx, 1, metric.WithAttributes(
+	q.runs.Add(context.WithoutCancel(ctx), 1, metric.WithAttributes(
 		metricKind(it.Kind), attribute.String("outcome", outcome)))
+}
+
+// errorText returns err's text as every store can keep it. PostgreSQL refuses
+// a text value with a NUL or invalid UTF-8, which an error that quotes a
+// remote's answer can hold; the failure could then never be recorded, and the
+// item would run again at the end of each lease without backoff or parking.
+func errorText(err error) string {
+	const replacement = "\uFFFD"
+	return strings.ReplaceAll(strings.ToValidUTF8(err.Error(), replacement), "\x00", replacement)
+}
+
+// record writes how a run ended, and writes it again after a short wait
+// while the store fails: a record that is given up leaves the item leased to
+// nobody, and no worker can run it until that lease ends. It returns how many
+// attempts it made and the last one's error, kernel.ErrConflict when the run
+// no longer holds the item.
+//
+// It gives up when limit has passed or the lease has run out, whichever is
+// first. The lease is not extended to go on for longer: past its end any
+// worker may run the item, so it no longer stands still. A later attempt could
+// still spare it a second run, or give a failed one its backoff, but only if no
+// worker has taken it by then, and that is not worth holding this one for. The
+// time left is measured once and then waited out on a timer, so a clock that
+// jumps or stands still cannot hold the worker.
+//
+// Once ctx has ended, which is how the queue stops, at most one more attempt
+// starts and none follows a failed one. Run's callers wait for the workers
+// without a limit of their own, so stopping takes up to one attempt's time,
+// as it does for a run that settles first time.
+func (q *Queue) record(
+	ctx context.Context,
+	it WorkItem,
+	lease time.Time,
+	limit time.Duration,
+	write func(ctx context.Context, now time.Time) error,
+) (int, error) {
+	window := min(lease.Sub(q.o.Now()), limit)
+	// The first attempt has its full time even when the lease is at its end:
+	// the item is still this run's until another worker takes it.
+	all, cancel := context.WithTimeout(context.WithoutCancel(ctx), max(window, settle))
+	defer cancel()
+	open, closed := context.WithTimeout(all, window)
+	defer closed()
+	wait := settleWait
+	for attempt := 1; ; attempt++ {
+		err := q.recordOnce(all, it, attempt > 1, write)
+		if err == nil || errors.Is(err, kernel.ErrConflict) || ctx.Err() != nil {
+			return attempt, err
+		}
+		if !pause(ctx, open, wait) {
+			return attempt, err
+		}
+		wait = min(wait*2, maxSettleWait)
+	}
+}
+
+// pause waits for d between two attempts, less when ctx ends first, and
+// reports whether open still allows the next one.
+func pause(ctx, open context.Context, d time.Duration) bool {
+	t := time.NewTimer(d)
+	defer t.Stop()
+	select {
+	case <-open.Done():
+	case <-ctx.Done():
+	case <-t.C:
+	}
+	return open.Err() == nil
+}
+
+// recordOnce makes one attempt to record a run. The time it writes is its
+// own, so that a late record is not stamped earlier than a change made to the
+// item meanwhile.
+//
+// A repeat first looks whether the run still holds the item, since the
+// generation alone does not prove it. An earlier attempt may have deleted the
+// item without its answer arriving; work asked for since then is a new item,
+// whose generations start again from one, and the repeat would end a run of
+// that one. Enqueued tells the two apart.
+func (q *Queue) recordOnce(
+	ctx context.Context,
+	it WorkItem,
+	repeat bool,
+	write func(ctx context.Context, now time.Time) error,
+) error {
+	ctx, cancel := context.WithTimeout(ctx, settle)
+	defer cancel()
+	if repeat {
+		cur, err := q.q.Get(ctx, it.Kind, it.Key)
+		switch {
+		case errors.Is(err, kernel.ErrNotFound):
+			return fmt.Errorf("work: %s/%s is gone: %w", it.Kind, it.Key, kernel.ErrConflict)
+		case err != nil:
+			return fmt.Errorf("work: get %s/%s: %w", it.Kind, it.Key, err)
+		case cur.State != WorkLeased || cur.Generation != it.Generation || !cur.Enqueued.Equal(it.Enqueued):
+			return fmt.Errorf("work: %s/%s has another run: %w", it.Kind, it.Key, kernel.ErrConflict)
+		}
+	}
+	return write(ctx, q.o.Now())
 }
 
 // EnsureFresh brings the work owed for kind and key up to date before the
@@ -547,7 +706,7 @@ func (q *Queue) EnsureFresh(ctx context.Context, kind, key string) error {
 		case err != nil:
 			return fmt.Errorf("work: ensure %s/%s: %w", kind, key, err)
 		case took:
-			return q.run(ctx, it)
+			return q.run(ctx, it, settle)
 		case it.State == WorkParked:
 			return fmt.Errorf("%w: %s/%s: %s", ErrParked, kind, key, it.LastError)
 		}
