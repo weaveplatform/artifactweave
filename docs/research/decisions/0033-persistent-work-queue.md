@@ -72,8 +72,9 @@ may run it.
 - **Recording a run's end.** A run ends with one store write (complete, fail or release),
   given ten seconds. While the store fails, the worker writes a completion or a failure
   again after a short wait that doubles from 100 ms to 5 s; otherwise the item would stay
-  leased to nobody, and could not run, until the lease ends. A run is released only because
-  the queue stops, so that write is not repeated.
+  leased to nobody, and could not run, until the lease ends. A run is released only when
+  its context has ended, because the queue stops or the reader that made it has gone, so
+  that write is not repeated.
   - The attempts stop when the run no longer holds the item, when the lease runs out, or
     after a minute. The lease is not extended for them: at its end any worker may run the
     item. The minute bounds what one item's refused record can take from the worker pool.
@@ -81,7 +82,8 @@ may run it.
     the reader waits. When the store uses all of them on the first attempt, there is no
     repeat, and the item stays leased until its lease ends.
   - The items that a `RunDue` pass held are released with the same repeats, in rounds over
-    all of them, under one bound of a minute, or ten seconds from when the queue stops.
+    all of them, under one bound of a minute. Once the queue stops they have ten seconds, which begin
+    after the run in progress, if there is one, has been recorded.
   - A failure's text is stored with each NUL and invalid UTF-8 sequence replaced, since
     PostgreSQL refuses them and the failure could then never be recorded.
   - The wait before a failed item's next run counts from the end of the run, not from the

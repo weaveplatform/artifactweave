@@ -98,8 +98,8 @@
 //     all of it on the first, there is no repeat, and the item stays leased
 //     until its lease ends.
 //   - RunDue hands back the items it held with the same repeats, under one
-//     bound of a minute for all of them, or ten seconds from when the queue
-//     stops.
+//     bound of a minute for all of them. Once the queue stops they have ten
+//     seconds, after the run in progress, if any, has been recorded.
 //   - A failure's text is stored as valid UTF-8 without NULs, which
 //     PostgreSQL would refuse.
 //   - Kinds are code constants, so the kind label of every metric stays
