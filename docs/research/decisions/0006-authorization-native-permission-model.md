@@ -213,6 +213,9 @@ These are choices made where no source documents Artifactory's behaviour:
   - anyone else sees the repositories they may read anywhere in;
   - a `system:info:r` token of an administrator sees every repository **[I]**. The same token of a user who is no administrator sees none, as captured on 7.184.0 (`GET /api/repositories` answered 200 with an empty list). It still reads the system's information.
 - **The `?permissions` storage view** reports grants whose target patterns admit the item's path.
+  It answers an administrator and a caller with Manage on that path, as 7.184.0 does
+  (captured); a folder asks for Manage on the folder itself, not below it. Manage without
+  Read was not captured and is refused **[I]**.
 - **Known approximations:**
   - A recursive property edit checks annotate at the folder, not at each item below it.
 

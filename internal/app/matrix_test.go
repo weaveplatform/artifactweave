@@ -1115,8 +1115,9 @@ func storageMatrix() []matrixRow {
 	read, annotate := api.ActionRead, api.ActionAnnotate
 	return []matrixRow{
 		row(get, file, "", namedRefusal(holds("libs-local", "work/", read)), 200),
-		// The effective permissions view is for administrators.
-		row(get, file+"?permissions", "", administrators, 200),
+		row(get, file+"?lastModified", "", holds("libs-local", "work/", read), 200),
+		// The effective permissions view needs Manage on the path, with Read.
+		row(get, file+"?permissions", "", holds("libs-local", "work/", read|api.ActionManage), 200),
 		row(
 			"PUT /artifactory/api/storage/{repoKey}/{itemPath}", file+"?properties=k={p}", "",
 			holds("libs-local", "work/", annotate), 204,
