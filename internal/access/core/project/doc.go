@@ -24,7 +24,8 @@
 // Creation allocates project settings and its server-owned build-info repository
 // together. DeleteProject refuses a project that repositories belong to
 // (HoldsRepositoriesError). Otherwise deletion removes administration and releases
-// the build-info and release bundle repositories, retaining their contents.
+// the two repositories the server keeps for the project, <key>-build-info and
+// <key>-release-bundles-v2, retaining their contents.
 // RemoveProject, for a project that its source instance deleted, refuses nothing and
 // releases every repository, and UnassignMissingProjects does so at start-up for
 // repositories whose project is already gone. Environment rename updates role, assignment and

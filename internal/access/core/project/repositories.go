@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/weaveplatform/artifactweave/internal/access/core/model"
+	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 )
@@ -78,22 +79,38 @@ func (s Service) DetachRepository(ctx context.Context, key string) error {
 	})
 }
 
-// storesForProject reports a repository the server keeps for a project, for
-// its builds or its release bundles, rather than one a user gave it.
+// buildInfoRepository returns the key of the build-info repository the server
+// creates with the project.
+func buildInfoRepository(projectKey string) string { return projectKey + "-build-info" }
+
+// storesForProject reports whether c is one of the two repositories the server
+// keeps for the project c belongs to: its build-info repository, and its
+// release bundle v2 storing repository. Both the type and the key decide: a
+// user may create a releasebundles or a federated buildinfo repository under
+// another key and give it to the project, or move another project's in, and
+// those are ordinary ones. Release bundles v1 have no repository of a project.
 func storesForProject(c repo.Config) bool {
-	return c.PackageType == repo.BuildInfo || c.PackageType == repo.ReleaseBundles
+	switch c.PackageType {
+	case repo.BuildInfo:
+		return c.Key == buildInfoRepository(c.ProjectKey)
+	case repo.ReleaseBundles:
+		return c.Key == artifactsapi.StoringRepositoryKey(c.ProjectKey)
+	default:
+		return false
+	}
 }
 
 // leaveProject takes the owned repository c out of a project that goes, whose
-// own environments the check drops as it does for DetachRepository. A
-// build-info or release bundle repository loses the global ones too, as on
+// own environments the check drops as it does for DetachRepository. The
+// repositories the server kept for the project lose the global ones too, as on
 // JFrog 7.184.0 (decision 0013). The caller holds the project guard and the
 // transaction.
 func (s Service) leaveProject(ctx context.Context, c repo.Config) error {
-	c.ProjectKey = ""
+	// Asked first: it goes by the project c still belongs to.
 	if storesForProject(c) {
 		c.Environments = nil
 	}
+	c.ProjectKey = ""
 	if err := s.Repositories.CheckEnvironments(ctx, &c); err != nil {
 		return fmt.Errorf("project: environments of repository %q: %w", c.Key, err)
 	}

@@ -263,7 +263,7 @@ https://docs.jfrog.com/projects/docs/create-a-project.
 | POST | `/access/api/v1/projects` | **201** | 409 on conflict |
 | GET | `/access/api/v1/projects/{projectKey}` | 200 | platform or project admin |
 | PUT | `/access/api/v1/projects/{projectKey}` | 200 | `project_key` is immutable and absent from the body |
-| DELETE | `/access/api/v1/projects/{projectKey}` | 204 | 400 while a repository belongs to the project, its own build-info and release bundle ones aside (captured on JFrog 7.184.0, [0013](decisions/0013-projects-and-environments.md)) |
+| DELETE | `/access/api/v1/projects/{projectKey}` | 204 | 400 while a repository belongs to the project, its own `<project_key>-build-info` and `<project_key>-release-bundles-v2` aside (captured on JFrog 7.184.0, [0013](decisions/0013-projects-and-environments.md)) |
 | GET | `/access/api/v2/projects?role_name=&limit&descending_order&cursor` | 200 | projects for a global role: `{"projects":[{name,projectKey}],"cursor":"..."}` |
 | GET | `/access/api/v1/projects/{k}/users` | 200 | or scope `project:<k>/members/users:r`; `{"members":[{name,roles[]}]}` |
 | GET / PUT / DELETE | `/access/api/v1/projects/{k}/users/{user}` | 200 / 204 | PUT `{"roles":[...]}` |

@@ -584,7 +584,7 @@
     "spec": "access.openapi.yaml",
     "operation_id": "deleteProject",
     "state": "implemented",
-    "contract": "Deletes the project, its custom roles and memberships. A project that repositories belong to is not deleted: the answer is 400 and names them, and nothing changes. Detach, move or delete them first. The project's own build-info and release bundle repositories do not count: they stay with their content and belong to no project afterwards. Repositories that other projects share with it do not count either. Requires a platform admin.",
+    "contract": "Deletes the project, its custom roles and memberships. A project that repositories belong to is not deleted: the answer is 400 and names them, and nothing changes. Detach, move or delete them first. The two repositories the server keeps for the project, {projectKey}-build-info and {projectKey}-release-bundles-v2, do not count: they stay with their content and belong to no project afterwards. Repositories that other projects share with it do not count either. Requires a platform admin.",
     "handler": "internal/access/adapters/http/projects.go: AccessService.DeleteProject",
     "direct_calls": [
       "s.projectAccess",

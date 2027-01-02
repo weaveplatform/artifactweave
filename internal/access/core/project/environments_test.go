@@ -115,21 +115,26 @@ func TestUnitProjectEnvironmentRejectsCollisionPrefixAndLimit(t *testing.T) {
 }
 
 // TestUnitProjectDeletionNamesWhatItHolds: the repositories a user gave the
-// project are named in alphabetical order, whatever their class; the
-// project's own build-info and release bundle repositories, and those of other
-// projects and of none, are not. A removal that a synchronised project's
-// source asks for releases them all.
+// project are named in alphabetical order, whatever their class and package
+// type: a build-info or release bundle repository under another key than the
+// server's for this project is one of them, also another project's moved in.
+// The project's own two, and those of other projects and of none, are not. A
+// removal that a synchronised project's source asks for releases them all.
 func TestUnitProjectDeletionNamesWhatItHolds(t *testing.T) {
 	s, db := lifecycleWorld()
 	ctx := t.Context()
 	for _, key := range []string{"alpha", "beta"} {
 		must(t, s.CreateProject(ctx, model.Project{Key: key, DisplayName: key}))
 	}
-	held := []string{"a-virtual", "b-local", "c-remote"}
+	held := []string{"a-virtual", "b-local", "beta-release-bundles-v2", "c-remote", "d-federated", "e-builds", "f-bundles"}
 	for _, c := range []repo.Config{
-		{Key: held[2], Class: repo.Remote, PackageType: repo.Generic, ProjectKey: "alpha", URL: "https://upstream.example"},
-		{Key: held[0], Class: repo.Virtual, PackageType: repo.Generic, ProjectKey: "alpha"},
-		{Key: held[1], Class: repo.Local, PackageType: repo.Generic, ProjectKey: "alpha"},
+		{Key: "c-remote", Class: repo.Remote, PackageType: repo.Generic, ProjectKey: "alpha", URL: "https://upstream.example"},
+		{Key: "beta-release-bundles-v2", Class: repo.Local, PackageType: repo.ReleaseBundles, ProjectKey: "alpha"},
+		{Key: "d-federated", Class: repo.Federated, PackageType: repo.Generic, ProjectKey: "alpha"},
+		{Key: "e-builds", Class: repo.Federated, PackageType: repo.BuildInfo, ProjectKey: "alpha"},
+		{Key: "f-bundles", Class: repo.Local, PackageType: repo.ReleaseBundles, ProjectKey: "alpha"},
+		{Key: "a-virtual", Class: repo.Virtual, PackageType: repo.Generic, ProjectKey: "alpha"},
+		{Key: "b-local", Class: repo.Local, PackageType: repo.Generic, ProjectKey: "alpha"},
 		{Key: "alpha-release-bundles-v2", Class: repo.Local, PackageType: repo.ReleaseBundles, ProjectKey: "alpha"},
 		{Key: "alpha-elsewhere", Class: repo.Local, PackageType: repo.Generic, ProjectKey: "beta"},
 		{Key: "alpha-nowhere", Class: repo.Local, PackageType: repo.Generic},
@@ -153,6 +158,8 @@ func TestUnitProjectDeletionNamesWhatItHolds(t *testing.T) {
 		environments []string
 	}{
 		"a-virtual": {"", []string{"PROD"}}, "b-local": {"", []string{"PROD"}}, "c-remote": {"", []string{"PROD"}},
+		"beta-release-bundles-v2": {"", []string{"PROD"}}, "d-federated": {"", []string{"PROD"}},
+		"e-builds": {"", []string{"PROD"}}, "f-bundles": {"", []string{"PROD"}},
 		"alpha-build-info": {}, "alpha-release-bundles-v2": {}, "alpha-nowhere": {},
 		"alpha-elsewhere": {"beta", []string{"PROD"}},
 	} {

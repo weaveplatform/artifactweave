@@ -165,9 +165,10 @@ func TestAccProjectRoleAndMemberBodies(t *testing.T) {
 // repositories belong to is not deleted, with the answer captured on JFrog
 // 7.184.0, and nothing of it changes: its settings, members and environments,
 // and the repositories' owner, environments and shares. Once they are detached
-// it is deleted, and they keep their shares and files. The project's own
-// build-info and release bundle repositories, and a repository another project
-// shares with it, never stand in the way.
+// it is deleted, and they keep their shares and files. The build-info and
+// release bundle repositories the server keeps for the project, and a
+// repository another project shares with it, never stand in the way; a release
+// bundle repository under another key does.
 func TestAccProjectDeletionRefusedWhileItHoldsRepositories(t *testing.T) {
 	h := statusFixture(t, false)
 	admin := basic("admin", "pw")
@@ -177,17 +178,19 @@ func TestAccProjectDeletionRefusedWhileItHoldsRepositories(t *testing.T) {
 		wantStatus(t, rec, 200)
 		return rec.Body.String()
 	}
-	repository := func(key, class string) {
+	repository := func(key, class, packageType string) {
 		t.Helper()
 		wantStatus(t, do(t, h, "PUT", "/artifactory/api/repositories/"+key, jsonHeaders(admin),
-			`{"rclass":"`+class+`","packageType":"generic","projectKey":"held","environments":["held-qa","PROD"]}`), 200)
+			`{"rclass":"`+class+`","packageType":"`+packageType+`","projectKey":"held","environments":["held-qa","PROD"]}`), 200)
 	}
 	for _, key := range []string{"held", "other", "builds"} {
 		projectRequest(t, h, "POST", "", "admin", `{"project_key":"`+key+`","display_name":"`+key+`"}`, 201)
 	}
 	projectRequest(t, h, "PUT", "/held/users/user", "admin", `{"roles":["Viewer"]}`, 200)
 	projectRequest(t, h, "POST", "/held/environments", "admin", `{"name":"held-qa"}`, 201)
-	repository("held-local", "local")
+	repository("held-local", "local", "generic")
+	// Under the key the server gives the project's own.
+	repository("held-release-bundles-v2", "local", "releasebundles")
 	projectRequest(t, h, "PUT", "/_/share/repositories/held-local/other?readOnly=true", "admin", "", 204)
 	const contents = "retained project content"
 	const file = "/artifactory/held-local/kept.txt"
@@ -196,7 +199,7 @@ func TestAccProjectDeletionRefusedWhileItHoldsRepositories(t *testing.T) {
 	state := []string{
 		"/access/api/v1/projects/held", "/access/api/v1/projects/held/users", "/access/api/v1/projects/held/environments",
 		"/access/api/v1/projects/_/repositories/held-local", "/artifactory/api/repositories/held-local",
-		"/artifactory/api/repositories/held-build-info",
+		"/artifactory/api/repositories/held-build-info", "/artifactory/api/repositories/held-release-bundles-v2",
 	}
 	refused := func(keys string) {
 		t.Helper()
@@ -216,10 +219,14 @@ func TestAccProjectDeletionRefusedWhileItHoldsRepositories(t *testing.T) {
 		}
 	}
 	refused("repo/held-local")
-	// Whatever their class, in alphabetical order.
-	repository("held-a-virtual", "virtual")
-	refused("repo/held-a-virtual, repo/held-local")
-	projectRequest(t, h, "DELETE", "/_/attach/repositories/held-a-virtual", "admin", "", 204)
+	// Whatever their class and package type, in alphabetical order.
+	repository("held-signed", "local", "releasebundles")
+	repository("held-federated", "federated", "generic")
+	repository("held-a-virtual", "virtual", "generic")
+	refused("repo/held-a-virtual, repo/held-federated, repo/held-local, repo/held-signed")
+	for _, key := range []string{"held-a-virtual", "held-federated", "held-signed"} {
+		projectRequest(t, h, "DELETE", "/_/attach/repositories/"+key, "admin", "", 204)
+	}
 	refused("repo/held-local")
 
 	projectRequest(t, h, "DELETE", "/_/attach/repositories/held-local", "admin", "", 204)

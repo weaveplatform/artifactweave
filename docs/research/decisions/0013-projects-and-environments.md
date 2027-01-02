@@ -59,6 +59,11 @@ a repository's `environments` field follows Artifactory's project rule.
     own environments and keeps the global ones, as captured on 7.184.0. JFrog shows an
     internal name here too, which is not copied. A repository that only had the old
     project's own gets `DEV`, the default on assignment **[I]**.
+  - An update or a `config apply` that moves a repository straight to another project drops
+    nothing: while its environments still name one of the old project's own, the answer is 400
+    `Undefined environment '<name>' in the project '<key>'` and nothing is written. Name the
+    new environments in the same update, or attach with `force`. JFrog was not observed for an
+    update with such an environment **[I]**.
   - Repositories stored before this rule have none, so nothing is migrated.
 - **Deleting a project** that repositories belong to is refused, as captured on JFrog 7.184.0
   ([#2879](https://github.com/weaveplatform/artifactweave/issues/2879)): 400 `BAD_REQUEST`
@@ -68,9 +73,11 @@ a repository's `environments` field follows Artifactory's project rule.
   detached repository keeps its shares, its files and its global environments.
   - The project's build-info and release bundle repositories never stop the delete and are not
     named, with or without builds and bundles in them. They stay with their files, in no
-    project and with no environments, `DEV` included. Artifactweave knows them by their package
-    type, so one that an administrator moved in from another project counts as the project's
-    own **[I]**.
+    project and with no environments, `DEV` included. These are the two the server keeps for
+    the project: `<project>-build-info` of type `buildinfo` and `<project>-release-bundles-v2`
+    of type `releasebundles`. Release bundles v1 have no repository of a project. A repository
+    of either type under another key, also one moved in from another project, is an ordinary
+    one: it stops the delete and is named **[I]**.
   - A repository another project shares with this one does not belong to it and does not count.
   - The decision and the deletion are one transaction under the guard an attach takes too, so a
     repository cannot join a project while it goes.
@@ -79,7 +86,7 @@ a repository's `environments` field follows Artifactory's project rule.
     already, the repositories here are unknown to it, and a refusal would hold up the
     synchronisation. The other is the repair at each start of the server, for a repository
     whose project no longer exists. Both release every repository of the project: an ordinary
-    one as a detach does, a build-info or release bundle one as above. A start logs one line
+    one as a detach does, the two the server keeps for it as above. A start logs one line
     for each. A configuration descriptor and `config apply` hold no projects and delete none.
 - **Answers kept on purpose**, where JFrog 7.184.0 was seen to do something else
   ([#2879](https://github.com/weaveplatform/artifactweave/issues/2879)):

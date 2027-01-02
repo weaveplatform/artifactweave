@@ -4545,7 +4545,7 @@ type ClientInterface interface {
 
 	// DeleteProject Delete a project
 	//
-	// Deletes the project, its custom roles and memberships. A project that repositories belong to is not deleted: the answer is 400 and names them, and nothing changes. Detach, move or delete them first. The project's own build-info and release bundle repositories do not count: they stay with their content and belong to no project afterwards. Repositories that other projects share with it do not count either. Requires a platform admin.
+	// Deletes the project, its custom roles and memberships. A project that repositories belong to is not deleted: the answer is 400 and names them, and nothing changes. Detach, move or delete them first. The two repositories the server keeps for the project, {projectKey}-build-info and {projectKey}-release-bundles-v2, do not count: they stay with their content and belong to no project afterwards. Repositories that other projects share with it do not count either. Requires a platform admin.
 	//
 	// Corresponds with DELETE /api/v1/projects/{projectKey} (the `DeleteProject` operationId).
 	DeleteProject(ctx context.Context, projectKey string, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -7246,7 +7246,7 @@ func (c *Client) ShareRepositoryWithTargetProject(ctx context.Context, repoName 
 
 // DeleteProject Delete a project
 //
-// Deletes the project, its custom roles and memberships. A project that repositories belong to is not deleted: the answer is 400 and names them, and nothing changes. Detach, move or delete them first. The project's own build-info and release bundle repositories do not count: they stay with their content and belong to no project afterwards. Repositories that other projects share with it do not count either. Requires a platform admin.
+// Deletes the project, its custom roles and memberships. A project that repositories belong to is not deleted: the answer is 400 and names them, and nothing changes. Detach, move or delete them first. The two repositories the server keeps for the project, {projectKey}-build-info and {projectKey}-release-bundles-v2, do not count: they stay with their content and belong to no project afterwards. Repositories that other projects share with it do not count either. Requires a platform admin.
 //
 // Corresponds with DELETE /api/v1/projects/{projectKey} (the `DeleteProject` operationId).
 func (c *Client) DeleteProject(ctx context.Context, projectKey string, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -17713,7 +17713,7 @@ type ClientWithResponsesInterface interface {
 
 	// DeleteProjectWithResponse Delete a project
 	//
-	// Deletes the project, its custom roles and memberships. A project that repositories belong to is not deleted: the answer is 400 and names them, and nothing changes. Detach, move or delete them first. The project's own build-info and release bundle repositories do not count: they stay with their content and belong to no project afterwards. Repositories that other projects share with it do not count either. Requires a platform admin.
+	// Deletes the project, its custom roles and memberships. A project that repositories belong to is not deleted: the answer is 400 and names them, and nothing changes. Detach, move or delete them first. The two repositories the server keeps for the project, {projectKey}-build-info and {projectKey}-release-bundles-v2, do not count: they stay with their content and belong to no project afterwards. Repositories that other projects share with it do not count either. Requires a platform admin.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -35232,7 +35232,7 @@ func (c *ClientWithResponses) ShareRepositoryWithTargetProjectWithResponse(ctx c
 
 // DeleteProjectWithResponse Delete a project
 //
-// Deletes the project, its custom roles and memberships. A project that repositories belong to is not deleted: the answer is 400 and names them, and nothing changes. Detach, move or delete them first. The project's own build-info and release bundle repositories do not count: they stay with their content and belong to no project afterwards. Repositories that other projects share with it do not count either. Requires a platform admin.
+// Deletes the project, its custom roles and memberships. A project that repositories belong to is not deleted: the answer is 400 and names them, and nothing changes. Detach, move or delete them first. The two repositories the server keeps for the project, {projectKey}-build-info and {projectKey}-release-bundles-v2, do not count: they stay with their content and belong to no project afterwards. Repositories that other projects share with it do not count either. Requires a platform admin.
 //
 // Returns a wrapper object for the known response body format(s).
 //

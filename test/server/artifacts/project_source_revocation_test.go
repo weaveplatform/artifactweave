@@ -413,8 +413,9 @@ func TestAccProjectScopedRemoteWithholdsItsCacheWhenTheSourceChanges(t *testing.
 // TestAccProjectScopedRemoteOutlivesItsProject: the reading project deleted
 // and created again is another project. Its share went with it, so nothing
 // its remote cached is read, from the time the remote is detached for the
-// deletion until after it is attached to the new project, and once that project is given a share of its own the
-// remote's read fetches what the shared repository holds now.
+// deletion until after it is attached to the new project, and once that
+// project is given a share of its own the remote's read fetches what the
+// shared repository holds now.
 func TestAccProjectScopedRemoteOutlivesItsProject(t *testing.T) {
 	w := newProjectSourceWorld(t)
 	w.want("PUT", "/artifactory/api/repositories/copies", "admin", `{"rclass":"local","packageType":"generic"}`, 200)

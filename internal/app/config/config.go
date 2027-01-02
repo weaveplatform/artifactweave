@@ -74,7 +74,8 @@ const (
 	// tarball itself.
 	DefaultNPMMaxPublishSize ByteSize = 1 << 30
 	// DefaultGlobalEnvironmentLimit is the default of Access's
-	// environments.global-limit on JFrog 7.184.0; it must match roles.DefaultGlobalEnvironmentLimit.
+	// environments.global-limit on JFrog 7.184.0; it must match
+	// roles.DefaultGlobalEnvironmentLimit.
 	DefaultGlobalEnvironmentLimit = 30
 	// DefaultNPMLoginTokenExpiry is the 30 days a token from npm login lasts
 	// on 7.x (KB 000006713: 2592000 s). An hourly login would be unusable.

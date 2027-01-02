@@ -92,7 +92,7 @@ func (s Service) CreateProject(ctx context.Context, p model.Project) error {
 			return fmt.Errorf("project: create %q: %w", p.Key, err)
 		}
 		builds := repo.Config{
-			Key: p.Key + "-build-info", Class: repo.Local, PackageType: repo.BuildInfo,
+			Key: buildInfoRepository(p.Key), Class: repo.Local, PackageType: repo.BuildInfo,
 			ProjectKey: p.Key, Environments: []string{"DEV"},
 			Description: "Build Info repository", RepoLayoutRef: repo.LayoutSimple,
 		}
@@ -133,10 +133,10 @@ func (s Service) UpdateProject(ctx context.Context, key string, p model.Project)
 // DeleteProject deletes the project for an administrator, and refuses with a
 // HoldsRepositoriesError while a repository belongs to it, before anything is
 // written: a project deleted by mistake would leave each one without an owner.
-// The project's build-info and release bundle repositories are its own, do not
-// count, and leave it as RemoveProject describes. The ownership it reads, the
-// refusal and the deletion share the project guard, which an attach takes too,
-// so no repository joins the project in between.
+// The two repositories the server keeps for the project (storesForProject) do
+// not count, and leave it as RemoveProject describes. The ownership it reads,
+// the refusal and the deletion share the project guard, which an attach takes
+// too, so no repository joins the project in between.
 func (s Service) DeleteProject(ctx context.Context, key string) error {
 	return s.deleteProject(ctx, key, func(owned []repo.Config) error {
 		var held []string
