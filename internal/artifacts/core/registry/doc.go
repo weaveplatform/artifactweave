@@ -35,8 +35,8 @@
 //     and the upload items they finish; Reap and ExpireUploads for the
 //     collector.
 //   - Manifests and tags written, promoted, renamed and removed (Push,
-//     Promotion, Rename, Removal), with their parents and platform tags
-//     (Parent, PlatformTag), and the referrers of a manifest.
+//     Promotion, Rename, Removal), with their parents (Parent), and the
+//     referrers of a manifest.
 //   - Errors: ErrUnknown, ErrSamePlace and the rest of the package's
 //     sentinels, BlobsUnknownError and SizeMismatchError, which the
 //     registry API answers as MANIFEST_BLOB_UNKNOWN and MANIFEST_INVALID.
@@ -53,6 +53,11 @@
 //   - One session's requests are serialised in this process; a manifest
 //     push is refused when a descriptor's size differs from the stored
 //     content's, which a client would otherwise trust (decision 0031).
+//   - A manifest a list in the image names is pullable by digest until it is
+//     deleted by that digest: a list push stores every platform in its
+//     digest folder (holdPlatforms), and every path that removes or replaces
+//     a tag or a retained version keeps what a remaining list names
+//     (keepListed), for lists stored before pushes did (#2881).
 //   - Error texts reach clients or logs and stay byte-identical.
 //
 // # References

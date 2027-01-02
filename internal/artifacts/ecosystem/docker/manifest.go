@@ -72,6 +72,14 @@ const (
 // (PushProperties).
 const ContentTypeProperty = "artifactory.content-type"
 
+// HeldPlatformProperty marks, as "true", the manifest in a digest folder
+// that the registry wrote itself to keep a platform a list names, where a
+// client pushed it by tag alone. Such a folder goes with the last tag that
+// holds the manifest once no list names it; without the mark it would look
+// like one a client pushed by digest, which stays. JFrog has no such
+// property: how it tells the two apart is not visible [I].
+const HeldPlatformProperty = "artifactweave.docker.platform"
+
 // ErrManifestInvalid is a manifest the registry refuses to store:
 // MANIFEST_INVALID.
 var ErrManifestInvalid = errors.New("docker: invalid manifest")

@@ -552,15 +552,6 @@ func TestAccPromoteAsksEachFolder(t *testing.T) {
 		held := other.bodies[0]
 		w.pushTo(prod, "app", held, sum(held), "old")
 		platform := layout.DigestFolder(sum(ma.bodies[0]))
-		var derived string
-		for _, f := range w.folders(w.docker, "app") {
-			if f != "v1" && !layout.IsDigestFolder(f) {
-				derived = f
-			}
-		}
-		if derived == "" {
-			t.Fatal("the list wrote no descriptive tag")
-		}
 		source, target := w.folders(w.docker, "app"), w.folders(prod, "app")
 		refused := errors.New("refused")
 		guard := func(o registry.Owner, path string, right accessapi.Actions) registry.Owner {
@@ -584,7 +575,6 @@ func TestAccPromoteAsksEachFolder(t *testing.T) {
 			{name: "read a platform", from: "app/" + platform + "/", right: accessapi.ActionRead, copies: true, into: staging},
 			{name: "delete the tag", from: "app/v1/", right: accessapi.ActionDelete, into: staging},
 			{name: "delete a platform", from: "app/" + platform + "/manifest.json", right: accessapi.ActionDelete, into: staging},
-			{name: "delete a descriptive tag", from: "app/" + derived + "/", right: accessapi.ActionDelete, into: staging},
 			{name: "replace a tag", to: "app/old/manifest.json", right: accessapi.ActionDelete, copies: true, into: prod},
 			{name: "annotate the target tag", to: "app/old/", right: accessapi.ActionAnnotate, copies: true, into: staging},
 		} {

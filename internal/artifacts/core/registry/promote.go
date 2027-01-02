@@ -91,11 +91,11 @@ func (s *Service) TagManifest(ctx context.Context, o Owner, tag string) (model.I
 // replaces and Annotate on each it lands, whose properties it sets; one that is
 // refused refuses the promotion whole. A tag folder lands with its blobs
 // linked, never copied as bytes, and a manifest list takes its platform
-// manifests' digest folders along. A target tag holding another manifest is
-// replaced as a push replaces it, keeping it under Tag Retention, and the
-// target image's tag limits apply afterwards. Without p.Copy each tag folder
-// moves, keeping its history, and the platform manifests nothing left in the
-// source image names go too. All of it is one transaction.
+// manifests along, each to its digest folder. A target tag holding another
+// manifest is replaced as a push replaces it, keeping it under Tag Retention,
+// and the target image's tag limits apply afterwards. Without p.Copy each tag
+// folder moves, keeping its history, and the platform manifests nothing left
+// in the source image names go too. All of it is one transaction.
 func (s *Service) Promote(ctx context.Context, p Promotion) error {
 	ctx = artifactevents.WithActor(ctx, p.To.By)
 	for _, r := range p.Tags {
@@ -114,6 +114,8 @@ func (s *Service) Promote(ctx context.Context, p Promotion) error {
 		if err := p.To.checkCurrent(ctx, p.To.Name+"/", accessapi.ActionWrite); err != nil {
 			return err
 		}
+		// The manifests a target tag and a source tag held until now.
+		var replaced, left []string
 		var landed, platforms []string
 		for _, r := range p.Tags {
 			if err := p.To.checkFolders(ctx, accessapi.ActionAnnotate, r.To); err != nil {
@@ -130,6 +132,15 @@ func (s *Service) Promote(ctx context.Context, p Promotion) error {
 			if err != nil {
 				return err
 			}
+			old, holds, err := layout.FolderManifest(ctx, s.Store.Items(), p.To.Repo.Key, false,
+				p.To.Name+"/"+r.To)
+			if err != nil {
+				return err //nolint:wrapcheck // the layout names itself
+			}
+			if holds {
+				replaced = append(replaced, old.Actual.SHA256)
+			}
+			left = append(left, manifest.Actual.SHA256)
 			children, err := s.promoteTag(ctx, items, p, r)
 			if err != nil {
 				return err
@@ -159,6 +170,14 @@ func (s *Service) Promote(ctx context.Context, p Promotion) error {
 				}
 			}
 		}
+		if _, err := s.dropHeld(ctx, items, p.To, replaced...); err != nil {
+			return err
+		}
+		if !p.Copy {
+			if _, err := s.dropHeld(ctx, items, p.source(), left...); err != nil {
+				return err
+			}
+		}
 		return s.retain(ctx, items, Push{Owner: p.To, Folders: landed})
 	})
 	if err != nil {
@@ -167,11 +186,19 @@ func (s *Service) Promote(ctx context.Context, p Promotion) error {
 	return nil
 }
 
+// source is From as what a move removes or keeps there is written: by the
+// user who promotes.
+func (p Promotion) source() Owner {
+	o := p.From
+	o.By = p.To.By
+	return o
+}
+
 // promoteTag lands one tag of p's source image in its target folder, and
 // returns the platform digests the tag's manifest list names, for a move to
-// clear up after. A move also takes the list's descriptive tags out of the
-// source; they are not written at the target, as 7.111.4 stopped renaming
-// sub-manifest tags on promotion (RTDEV-55450).
+// clear up after. A tag of one platform is a tag of its own: it neither
+// lands nor leaves the source with the list. A manifest a move takes out of
+// the source stays pullable there by digest while a list names it.
 func (s *Service) promoteTag(
 	ctx context.Context,
 	items *item.Service,
@@ -182,20 +209,17 @@ func (s *Service) promoteTag(
 	if err != nil {
 		return nil, err
 	}
-	var children, derived []string
+	var children []string
 	list := manifest.Name == layout.ListManifestFile
 	if list {
 		// Platforms first, while the list is still where they are read from.
 		if children, err = s.promotePlatforms(ctx, items, p, manifest); err != nil {
 			return nil, err
 		}
-		if !p.Copy {
-			if derived, err = s.sourcePlatformTags(ctx, p.From, r.From); err != nil {
-				return nil, err
-			}
-			if err := p.From.checkDelete(ctx, derived...); err != nil {
-				return nil, err
-			}
+	}
+	if !p.Copy {
+		if _, err := s.keepListed(ctx, items, p.source(), r.From); err != nil {
+			return nil, err
 		}
 	}
 	src, dst := p.From.Name+"/"+r.From, p.To.Name+"/"+r.To
@@ -228,22 +252,12 @@ func (s *Service) promoteTag(
 			return nil, err
 		}
 	}
-	return children, removeFolders(ctx, items, p.From, derived)
+	return children, nil
 }
 
-// sourcePlatformTags returns the descriptive tags of the list tag holds in
-// o's image that still hold their platforms.
-func (s *Service) sourcePlatformTags(ctx context.Context, o Owner, tag string) ([]string, error) {
-	m, ok, err := s.folderList(ctx, o, tag)
-	if err != nil || !ok {
-		return nil, err
-	}
-	return s.heldPlatformTags(ctx, o, m, tag)
-}
-
-// promotePlatforms copies the digest folders of the platform manifests the
-// list names into the target image, skipping each one the target already
-// holds, and returns every digest the list names, held or not: a move
+// promotePlatforms copies the platform manifests the list names to their
+// digest folders in the target image, skipping each one the target already
+// holds there, and returns every digest the list names, held or not: a move
 // removes the source's copy of each, so a platform the target held before
 // must not keep its source folder behind.
 func (s *Service) promotePlatforms(
@@ -266,28 +280,61 @@ func (s *Service) promotePlatforms(
 		if !ok {
 			continue
 		}
-		folder := layout.DigestFolder(hex)
-		from, to := p.From.Name+"/"+folder, p.To.Name+"/"+folder
-		if found, err := s.isFolder(ctx, p.From, from); err != nil {
+		if _, held, err := s.folderState(ctx, p.To, layout.DigestFolder(hex), hex); err != nil {
 			return nil, err
-		} else if !found {
-			// A platform the source image does not hold has nothing to
-			// copy; a push would have refused the list without it.
+		} else if held {
 			continue
 		}
-		if found, err := s.isFolder(ctx, p.To, to); err != nil {
+		folder, found, err := s.promotedPlatform(ctx, p.From, hex)
+		if err != nil {
 			return nil, err
-		} else if found {
+		}
+		if found {
+			if err := s.holdPlatform(ctx, items, p.From, p.To, p.From.Name+"/"+folder, hex); err != nil {
+				return nil, err
+			}
 			continue
 		}
-		if err := p.From.checkFolders(ctx, accessapi.ActionRead, folder); err != nil {
-			return nil, err
+		// A platform the source image does not hold has nothing to copy; a
+		// push would have refused the list without it. The target may hold
+		// it in a tag, which the promotion may be about to replace.
+		at, err := layout.FindManifest(ctx, s.Store.Items(), p.To.Repo.Key, p.To.Name, hex)
+		if errors.Is(err, kernel.ErrNotFound) {
+			continue
 		}
-		if err := s.landFolder(ctx, items, p.From, p.To, from, to, folder, false); err != nil {
+		if err != nil {
+			return nil, err //nolint:wrapcheck // the layout names itself
+		}
+		if err := s.holdPlatform(ctx, items, p.To, p.To.keeping(), at.Path, hex); err != nil {
 			return nil, err
 		}
 	}
 	return children, nil
+}
+
+// promotedPlatform returns the folder of o's image that the platform
+// manifest hex is copied from, for which Read is asked: its digest folder,
+// or, for a list stored before a push kept every platform there, a tag that
+// holds it. A tag o may not read does not hide another that it may.
+func (s *Service) promotedPlatform(ctx context.Context, o Owner, hex string) (string, bool, error) {
+	folder := layout.DigestFolder(hex)
+	_, held, err := s.folderState(ctx, o, folder, hex)
+	if err != nil {
+		return "", false, err
+	}
+	folders := []string{folder}
+	if !held {
+		if folders, err = layout.ManifestFolders(ctx, s.Store.Items(), o.Repo.Key, o.Name, hex); err != nil {
+			return "", false, err //nolint:wrapcheck // the layout names itself
+		}
+	}
+	var refused error
+	for _, f := range folders {
+		if refused = o.checkFolders(ctx, accessapi.ActionRead, f); refused == nil {
+			return f, true, nil
+		}
+	}
+	return "", false, refused
 }
 
 // isFolder reports whether dir exists in o's repository.
@@ -306,7 +353,8 @@ func (s *Service) isFolder(ctx context.Context, o Owner, dir string) (bool, erro
 // repository to the folder to in dst's, whose name below dst's image is
 // folder, linking its blobs rather than copying their bytes, then names
 // dst's image and the folder in the manifest's properties, so jf and the
-// registry read it as their own.
+// registry read it as their own. A digest folder filled from a tag is one
+// no client pushed, which its manifest notes (layout.HeldPlatformProperty).
 func (s *Service) landFolder(
 	ctx context.Context,
 	items *item.Service,
@@ -338,6 +386,9 @@ func (s *Service) landFolder(
 	set := model.Properties{}
 	set.Set(layout.RepoNameProperty, dst.Name)
 	set.Set(layout.ManifestProperty, folder)
+	if layout.IsDigestFolder(folder) && !layout.IsDigestFolder(path.Base(from)) {
+		set.Set(layout.HeldPlatformProperty, "true")
+	}
 	if err := items.Annotate(ctx, dst.Repo, landed, set, nil); err != nil {
 		return fmt.Errorf("registry: properties of %s: %w", landed.FullPath(), err)
 	}

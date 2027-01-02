@@ -257,6 +257,11 @@ Feature: Real registry clients round-trip images (the P6 exit checks)
       """
     Then the response status is 200
     And the JSON field "range.total" equals "2"
+    # No tag is added for a platform, as on JFrog 7.184.0.
+    When I GET "/v2/docker-local/team/base/tags/list" as admin
+    Then the response status is 200
+    And the JSON field "tags" has 1 entries
+    And the JSON field "tags.0" equals "v1"
     When I run jf "config add aw --url {platform} --artifactory-url {url} --user admin --password {password} --interactive=false"
     Then the command succeeds
     And the server answered no request with 500 since the last command

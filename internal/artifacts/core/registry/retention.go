@@ -22,9 +22,9 @@ var errNotKept = errors.New("registry: not every item moved")
 
 // Removal says what goes with a tag that RemoveTag removes.
 type Removal struct {
-	// Platforms removes, with a manifest list or image index, its
-	// descriptive platform tags and the digest folders of its platform
-	// manifests that no list left in the image names (decision 0031).
+	// Platforms removes, with a manifest list or image index, the digest
+	// folders of its platform manifests that no tag holds and no list left
+	// in the image names (decision 0031).
 	Platforms bool
 	// Retained removes the tag's previous manifests that Tag Retention kept.
 	Retained bool
@@ -38,7 +38,10 @@ type Removal struct {
 // (decision 0018) drops the version in the same transaction, so a caller
 // keeps nothing in step itself. A manifest DELETE by tag removes with no
 // Removal, the multi-architecture delete with Platforms, and Max Unique
-// Tags with all three. kernel.ErrNotFound when the image has no such tag.
+// Tags with all three. Whatever the Removal, a manifest that a list left in
+// the image names stays pullable by digest (keepListed), and a digest folder
+// the registry wrote for a list that is gone goes with the last tag holding
+// its manifest (dropHeld). kernel.ErrNotFound when the image has no such tag.
 func (s *Service) RemoveTag(ctx context.Context, o Owner, tag string, r Removal) error {
 	ctx = artifactevents.WithActor(ctx, o.By)
 	items := s.items()
@@ -65,25 +68,15 @@ func (s *Service) RemoveTag(ctx context.Context, o Owner, tag string, r Removal)
 	return nil
 }
 
+// deleteTag removes the tag folder, whose manifest's SHA-256 is held, or ""
+// when it holds none.
 func (s *Service) deleteTag(
 	ctx context.Context,
 	items *item.Service,
 	o Owner,
-	tag string,
+	tag, held string,
 	r Removal,
 ) error {
-	// held is the SHA-256 of the manifest the tag holds, whose twin goes.
-	held := ""
-	if r.Twin {
-		m, ok, err := layout.FolderManifest(ctx, s.Store.Items(), o.Repo.Key, false,
-			o.Name+"/"+tag)
-		if err != nil {
-			return err //nolint:wrapcheck // the layout names itself
-		}
-		if ok {
-			held = m.Actual.SHA256
-		}
-	}
 	if err := s.removeFolder(ctx, items, o, tag, r.Platforms); err != nil {
 		return err
 	}
@@ -101,6 +94,10 @@ func (s *Service) deleteTag(
 	if held == "" {
 		return nil
 	}
+	if !r.Twin {
+		_, err := s.dropHeld(ctx, items, o, held)
+		return err
+	}
 	// The tag and what it kept are gone, so whatever still keeps the twin
 	// is something else.
 	twin, ok, err := s.loneTwin(ctx, o, nil, held)
@@ -111,9 +108,9 @@ func (s *Service) deleteTag(
 }
 
 // removeFolder deletes one tag or digest folder of o's image, to the trash
-// can when it is on. With platforms, a list manifest in it takes along its
-// descriptive platform tags and the platform manifests nothing else in the
-// image holds or lists.
+// can when it is on. With platforms, a list manifest in it takes along the
+// platform manifests nothing else in the image holds or lists. A manifest
+// in it that a remaining list names stays pullable by digest (keepListed).
 func (s *Service) removeFolder(
 	ctx context.Context,
 	items *item.Service,
@@ -121,14 +118,17 @@ func (s *Service) removeFolder(
 	folder string,
 	platforms bool,
 ) error {
-	var tags, orphans []string
+	stays, err := s.keepListed(ctx, items, o, folder)
+	if err != nil || stays {
+		return err
+	}
+	var orphans []string
 	if platforms {
-		var err error
-		if tags, orphans, err = s.listUnit(ctx, o, folder); err != nil {
+		if orphans, err = s.UnreferencedPlatforms(ctx, o, folder); err != nil {
 			return err
 		}
 	}
-	return removeFolders(ctx, items, o, slices.Concat([]string{folder}, tags, orphans))
+	return removeFolders(ctx, items, o, append([]string{folder}, orphans...))
 }
 
 func setting(v *int, def int) int {
@@ -147,13 +147,14 @@ func setting(v *int, def int) int {
 // is not moved goes as an overwrite replaces a file, except that the
 // previous manifest goes to the trash can when it is on, as captured on
 // JFrog 7.184.0; its layers do not, there or here. A
-// list overwritten by an image that way takes its descriptive tags and the
-// platform manifests nothing else names along, as 7.x removes "all of the
+// list overwritten by an image that way takes the platform manifests
+// nothing else holds or names along, as 7.x removes "all of the
 // sub-manifests related to the original revision"
 // (additional-docker-information, "Overwriting List Manifests with a
 // Manifest and Vice-Versa"; RTFACT-29681). A list overwritten by a list
 // keeps them, 7.x's default, which overwrites "only the list manifest"
-// (DV-084).
+// (DV-084). A manifest that is not kept and that a list elsewhere in the
+// image names stays pullable by digest (keepListed).
 func (s *Service) replace(
 	ctx context.Context,
 	items *item.Service,
@@ -183,14 +184,16 @@ func (s *Service) replace(
 			return err
 		}
 	}
-	var tags, orphans []string
+	if _, err := s.keepListed(ctx, items, p.Owner, folder); err != nil {
+		return err
+	}
+	var orphans []string
 	if !list {
-		var err error
-		if tags, orphans, err = s.listUnit(ctx, p.Owner, folder); err != nil {
+		if orphans, err = s.UnreferencedPlatforms(ctx, p.Owner, folder); err != nil {
 			return err
 		}
 		// What goes with the list asks the Delete its own delete asks [I].
-		if err = p.checkDelete(ctx, slices.Concat(tags, orphans)...); err != nil {
+		if err = p.checkDelete(ctx, orphans...); err != nil {
 			return err
 		}
 	}
@@ -206,7 +209,7 @@ func (s *Service) replace(
 	if err != nil {
 		return fmt.Errorf("registry: replace %s: %w", dir, err)
 	}
-	return removeFolders(ctx, items, p.Owner, slices.Concat(tags, orphans))
+	return removeFolders(ctx, items, p.Owner, orphans)
 }
 
 // keep moves a tag folder to the digest folder to, keeping its times and
@@ -231,11 +234,11 @@ func (s *Service) keep(ctx context.Context, items *item.Service, p Push, dir, to
 // retain applies the repository's Tag Retention and Max Unique Tags to the
 // pushed image after a push to a tag (decision 0031): each pushed tag
 // keeps at most dockerTagRetention minus one previous manifests, and the
-// image at most maxUniqueTags tags, a list's descriptive tags counting with
-// the list. The oldest pushed go first, latest included, each with its
-// retained versions, its descriptive tags, the platform manifests no other
-// list names and its digest twin (decision 0039). A push by digest adds no
-// tag and checks nothing.
+// image at most maxUniqueTags tags, not counting a tag that holds a list's
+// platform under the name artifactweave once gave it (derivedTags). The
+// oldest pushed go first, latest included, each with its retained versions,
+// the platform manifests nothing else holds or names and its digest twin
+// (decision 0039). A push by digest adds no tag and checks nothing.
 func (s *Service) retain(ctx context.Context, items *item.Service, p Push) error {
 	var tags []string
 	for _, f := range p.Folders {
@@ -296,7 +299,7 @@ func (s *Service) removeTag(ctx context.Context, items *item.Service, o Owner, t
 	if err != nil {
 		return fmt.Errorf("registry: capture deleted manifest: %w", err)
 	}
-	if err := s.deleteTag(ctx, items, o, tag, r); err != nil {
+	if err := s.deleteTag(ctx, items, o, tag, manifest.Actual.SHA256, r); err != nil {
 		return err
 	}
 	if !ok {

@@ -69,17 +69,19 @@ func (s *Service) Referrers(
 // other tag folder holds and no other index in the image lists: what
 // deleting the multi-architecture tag also removes, as Artifactory does from
 // 7.118.0 (decision 0031), and what tag retention removes with a list
-// manifest. The list's own descriptive tags (PlatformTags) go with it, so
-// they keep nothing. A folder holding an image manifest, or nothing, has
-// none. The list's own digest folder, when it was pushed by digest too, is
+// manifest. A tag that holds a platform keeps it, whatever the tag's name.
+// A folder holding an image manifest, or nothing, has none. The list's own digest folder, when it was pushed by digest too, is
 // another index that lists them, so its platforms stay.
 func (s *Service) UnreferencedPlatforms(
 	ctx context.Context,
 	o Owner,
 	folder string,
 ) ([]string, error) {
-	_, platforms, err := s.listUnit(ctx, o, folder)
-	return platforms, err
+	m, ok, err := s.folderList(ctx, o, folder)
+	if err != nil || !ok {
+		return nil, err
+	}
+	return s.unreferenced(ctx, o, []string{folder}, m.Children())
 }
 
 // unreferenced returns the digest folders, below o's image, of the manifests
@@ -101,18 +103,22 @@ func (s *Service) unreferenced(
 	kept := map[string]bool{}
 	for _, h := range hits {
 		f := path.Base(h.Item.Path)
-		switch {
-		case slices.Contains(gone, f):
-		case h.Item.Name == layout.ListManifestFile:
-			other, err := s.stored(ctx, h)
-			if err != nil {
-				return nil, err
-			}
-			for _, d := range other.Children() {
-				kept[d] = true
-			}
-		case !layout.IsDigestFolder(f):
+		if slices.Contains(gone, f) {
+			continue
+		}
+		if !layout.IsDigestFolder(f) {
+			// An index a tag holds may be another index's entry.
 			kept["sha256:"+h.Item.Actual.SHA256] = true
+		}
+		if h.Item.Name != layout.ListManifestFile {
+			continue
+		}
+		other, err := s.stored(ctx, h)
+		if err != nil {
+			return nil, err
+		}
+		for _, d := range other.Children() {
+			kept[d] = true
 		}
 	}
 	var out []string
@@ -133,11 +139,13 @@ func (s *Service) unreferenced(
 	return out, nil
 }
 
-// DeleteMultiArch removes the tag folder of o's image together with its
-// descriptive platform tags and the platform manifests UnreferencedPlatforms
-// names, in one transaction, sending them to the trash can when it is on
-// (decision 0010), by o.By: 7.x deletes the tag "with all of their
-// sub-architectures". It returns the folders removed, the tag first;
+// DeleteMultiArch removes the tag folder of o's image together with the
+// platform manifests UnreferencedPlatforms names, in one transaction,
+// sending them to the trash can when it is on (decision 0010), by o.By: 7.x
+// deletes the tag "with all of their sub-architectures". A tag a user pushed
+// for one platform is its own and stays. As with RemoveTag, a manifest a
+// remaining list names stays pullable and a folder the registry kept for a
+// list that is gone goes. It returns the folders removed, the tag first;
 // kernel.ErrNotFound when the image has no such tag. Delete is asked on every
 // one of those folders, and nothing is removed unless all allow it. DELETE
 // /artifactory/api/docker/<repo>/v2/delete (#226) calls it.
@@ -158,7 +166,7 @@ func (s *Service) DeleteMultiArch(ctx context.Context, o Owner, tag string) ([]s
 		if err != nil {
 			return fmt.Errorf("registry: tag %s: %w", dir, err)
 		}
-		tags, platforms, err := s.listUnit(ctx, o, tag)
+		platforms, err := s.UnreferencedPlatforms(ctx, o, tag)
 		if err != nil {
 			return err
 		}
@@ -166,13 +174,22 @@ func (s *Service) DeleteMultiArch(ctx context.Context, o Owner, tag string) ([]s
 		if err != nil {
 			return err
 		}
-		removed = slices.Concat([]string{tag}, tags, platforms)
+		removed = append([]string{tag}, platforms...)
 		if err := o.checkDelete(ctx, removed...); err != nil {
 			return err
 		}
-		if err := removeFolders(ctx, s.items(), o, removed); err != nil {
+		items := s.items()
+		if _, err := s.keepListed(ctx, items, o, tag); err != nil {
 			return err
 		}
+		if err := removeFolders(ctx, items, o, removed); err != nil {
+			return err
+		}
+		dropped, err := s.dropHeld(ctx, items, o, manifest.Actual.SHA256)
+		if err != nil {
+			return err
+		}
+		removed = append(removed, dropped...)
 		return s.emitDocker(ctx, artapi.DockerDeleted, o, tag, manifest.Actual.SHA256, nil, false)
 	})
 	if err != nil {

@@ -356,8 +356,7 @@ in these points:
   without the latter with 403 "User doesn't have permissions to annotate/write in
   '<image>/<tag>'. Promotion aborted".
 - A push to a tag that exists needs Delete, the manifest it already holds included. This is
-  captured for the tag a push names. A descriptive platform tag that a list push adds needs
-  it only when it holds another manifest **[I]**.
+  captured for the tag a push names, which is the only tag a list push adds (section 5.1).
 
 It keeps its own answer in these:
 
@@ -417,7 +416,15 @@ A generic `PUT` to a virtual repository does not ask the virtual's own patterns,
 - **[D]** From 7.81 the user interface shows the platform manifests nested under the tag
   folder of a list manifest. From 7.90.5 (SaaS 7.90.1) referrers are tracked in a
   `referrers.json` in the image folder. Neither is read by jf.
-- **[D] Descriptive platform tags.** "Starting from Artifactory version 7.21.2, when you push a
+- **No platform tags on 7.184.0.** Captured on JFrog 7.184.0 for
+  [#2881](https://github.com/weaveplatform/artifactweave/issues/2881): a manifest list or an
+  image index pushed to a tag adds that tag alone. The tags list shows it alone minutes later
+  too, and after a `docker buildx` push with or without attestations. Each platform's
+  manifest is stored in its `sha256:<hex>/` folder, and platforms that were pushed by tag
+  keep their own tags. artifactweave does the same (decision 0031, "Platform tags"). What
+  7.184.0 does with that digest folder when the list and then the platform's tag are deleted
+  was not read **[I]**.
+- **[D] Descriptive platform tags, as documented.** "Starting from Artifactory version 7.21.2, when you push a
   platform-specific Docker image, the server automatically adds a second descriptive tag
   that includes the operating system" ([docker-repositories](https://docs.jfrog.com/artifactory/docs/docker-repositories.md),
   "Multi-Architecture Tagging", updatedAt 2026-09-21). jf reads none of them.
@@ -439,7 +446,7 @@ A generic `PUT` to a virtual repository does not ask the virtual's own patterns,
     to buildx pushes.
   - **[I]** No source shows a name for an entry with a variant (`arm/v7`), which entry holds a
     name two entries give, whether Max Unique Tags counts the tags, or a switch to turn them
-    off. artifactweave adds them as decision 0031 records.
+    off. The capture above settles that 7.184.0 writes none.
 
 ### 5.2 Properties
 
@@ -677,9 +684,9 @@ These go to the live-capture list ([#216](https://github.com/weaveplatform/artif
     refused, and with which code (section 1.2).
 13. Whether `docker.architecture` includes a platform `variant`, and whether
     `list.manifest.json` carries `docker.os` or `docker.architecture` (section 5.2).
-14. Whether 7.161.32 still adds descriptive platform tags to a buildx push (RTFACT-27249,
-    RTFACT-26859), how it names an entry with a variant, which entry holds a name two entries
-    give, and whether Max Unique Tags counts the tags (section 5.1).
+14. Answered on 7.184.0: a list push, buildx's included, adds no descriptive platform tags
+    (section 5.1). Open: what it does with a platform's digest folder when the list, and then
+    the tag the platform was pushed to, are deleted.
 15. The default of `artifactory.docker.filter.catalog.by.user.permission` (section 2.1).
 16. Which host the `auth` endpoints key their entry by when the base URL, the request's host
     and a repository subdomain differ, and whether a port is kept (section 2.1).
@@ -750,9 +757,9 @@ Checked against Artifactory 7.161.32 on 2026-10-17 ([#341](https://github.com/we
 - **`library/` in tag lists.** Tag lists with or without `library/` for official images
   ([7.104.5](https://docs.jfrog.com/releases/docs/artifactory-self-managed-releases#artifactory-71045-self-managed)); that concerns remote caches of Docker Hub (P9).
 - **Range uploads.** A fix to the start offset of range uploads ([7.133.3](https://docs.jfrog.com/releases/docs/artifactory-self-managed-releases#artifactory-71333-self-managed)).
-- **Platform tags.** From 7.21.2 each platform of a list push also gets a descriptive
-  `<tag>-<os>-<arch>` tag, and an attestation `<tag>-unknown-unknown`; artifactweave adds
-  them (section 5.1; decision 0031, "Platform tags").
+- **Platform tags.** JFrog's page describes a descriptive `<tag>-<os>-<arch>` tag for each
+  platform of a list push from 7.21.2. 7.184.0 adds none, as captured, and neither does
+  artifactweave (section 5.1; decision 0031, "Platform tags").
 - **A list overwritten by an image** removes the old list's platform manifests, and under
   Tag Retention keeps the previous revision whole; artifactweave does the same (section 5.3).
 - **Complete list-manifest overwrite.** The global Package Settings option from 7.125.4, off

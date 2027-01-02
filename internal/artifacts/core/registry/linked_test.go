@@ -92,6 +92,29 @@ func TestUnitLinkedFiles(t *testing.T) {
 		t.Fatalf("a list links %q, %v, want %q", got, err, want)
 	}
 
+	// Tags that hold a platform too change nothing: a tag can be pushed
+	// over where the files are stored next. One that alone holds a platform,
+	// as for a list stored before a push kept each in its digest folder, is
+	// where it is read from.
+	if err := w.push(platforms[0], sum(platforms[0]), "a", "zz"); err != nil {
+		t.Fatal(err)
+	}
+	got, err = w.linked(w.docker, "app/multi/list.manifest.json")
+	if err != nil || !slices.Equal(got, want) {
+		t.Fatalf("a list of a tagged platform links %q, %v, want %q", got, err, want)
+	}
+	w.drop(w.docker, "app/zz")
+	w.drop(w.docker, "app/"+first)
+	tagged := []string{"app/a/manifest.json", blob("a", imageConfig), blob("a", layerA)}
+	got, err = w.linked(w.docker, "app/multi/list.manifest.json")
+	if err != nil || !slices.Equal(got, append(tagged, want[3:]...)) {
+		t.Fatalf("a list whose platform a tag holds links %q, %v", got, err)
+	}
+	if err := w.push(platforms[0], sum(platforms[0]), first); err != nil {
+		t.Fatal(err)
+	}
+	w.drop(w.docker, "app/a")
+
 	// A manifest deployed as a file carries no media type.
 	bare := `{"schemaVersion":2,"config":` + descriptorOf("application/vnd.oci.image.config.v1+json", imageConfig) +
 		`,"layers":[` + descriptorOf("application/vnd.oci.image.layer.v1.tar+gzip", layerA) + `]}`

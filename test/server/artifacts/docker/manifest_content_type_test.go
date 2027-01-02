@@ -99,10 +99,10 @@ func TestAccRegistryPushSetsManifestContentType(t *testing.T) {
 				p.body, "Content-Type", p.mediaType), http.StatusCreated)
 		}
 		for path, mediaType := range map[string]string{
-			"app/v1/manifest.json":                oci + "|" + layout.MediaTypeOCIManifest,
-			"app/v2/manifest.json":                docker + "|" + layout.MediaTypeDockerManifest,
-			"app/multi-linux-amd64/manifest.json": oci + "|" + layout.MediaTypeOCIManifest,
-			"app/multi/list.manifest.json":        indexOf(oci) + "|",
+			"app/v1/manifest.json":                        oci + "|" + layout.MediaTypeOCIManifest,
+			"app/v2/manifest.json":                        docker + "|" + layout.MediaTypeDockerManifest,
+			"app/" + sha256Digest(oci) + "/manifest.json": oci + "|" + layout.MediaTypeOCIManifest,
+			"app/multi/list.manifest.json":                indexOf(oci) + "|",
 		} {
 			body, mediaType, _ := strings.Cut(mediaType, "|")
 			props := manifestProperties(t, w, c.Key, path)

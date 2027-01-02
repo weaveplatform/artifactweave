@@ -1217,8 +1217,7 @@ paths:
         name or tag. The image is moved unless copy is true. Each tag folder is copied with its blobs linked rather
         than copied as bytes, and a multi-architecture tag takes along each of its platform manifests the target
         image does not hold yet, while a move removes every platform manifest nothing left in the source image
-        names; no descriptive `<tag>-<os>-<architecture>` tags are written at the target, and a move removes
-        the source tag's. Helm
+        names; no tag is written at the target for a platform, and a tag that holds one stays in the source. Helm
         charts in helmoci repositories are promoted the same way. Answers 200 on success. Needs Read on the folder
         of every tag and platform manifest it copies, and Delete on every one a move removes; Deploy on the target
         image, Annotate on the target tag, and Delete on the folder of a target tag that holds a different manifest.
