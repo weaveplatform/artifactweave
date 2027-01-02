@@ -716,10 +716,13 @@ func (e *Engine) record(ctx context.Context, x *execution, out model.RunOutput) 
 	if out.ErrorCode != "" {
 		status = model.StatusFailure
 	}
+	// The store keeps the error in this form, which can be longer, so it has
+	// the form before truncate measures the entry and cuts it.
+	message := kernel.StoredErrorText(out.ErrorMessage)
 	entry := model.WorkerExecution{
 		ID: x.trace, TraceID: x.trace, WorkerKey: x.w.Key, Action: x.w.Action, Trigger: x.trigger,
 		Status: status, Started: x.started, Ended: ended, Duration: ended.Sub(x.started),
-		Payload: x.payload, Result: out.Value, Logs: encodeLogs(out.Logs), Error: out.ErrorMessage, ErrorCode: out.ErrorCode,
+		Payload: x.payload, Result: out.Value, Logs: encodeLogs(out.Logs), Error: message, ErrorCode: out.ErrorCode,
 		TriggeredBy: x.opts.TriggeredBy, TestRun: x.opts.TestRun, ProjectKey: x.w.ProjectKey,
 	}
 	if x.w.Version != nil {

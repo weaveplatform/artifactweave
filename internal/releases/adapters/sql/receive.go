@@ -163,7 +163,7 @@ func (r receiveStore) PutReceipt(ctx context.Context, rc model.BundleReceipt) er
 	_, err := r.s.Exec(ctx, "record release bundle receipt on "+rc.Stream,
 		dialect.Upsert("bundle_receipts", receiptCols, jobKeyCols),
 		rc.Origin, rc.Stream, string(rc.Status), rc.TrackerID, rc.BundleName, rc.BundleVersion,
-		rc.GeneralError, dialect.MustJSON(rc.FileErrors), rc.TotalFiles, rc.TotalBytes,
+		kernel.StoredErrorText(rc.GeneralError), dialect.MustJSON(rc.FileErrors), rc.TotalFiles, rc.TotalBytes,
 		rc.DistributedFiles, rc.DistributedBytes, dialect.Micros(rc.Finished))
 	return err
 }

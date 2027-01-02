@@ -27,6 +27,14 @@ var Base = time.Date(2026, 10, 13, 14, 45, 12, 123456789, time.FixedZone("BST", 
 // At returns Base plus n minutes.
 func At(n int) time.Time { return Base.Add(time.Duration(n) * time.Minute) }
 
+// ErrorText is an error's text with a NUL and an invalid byte, which
+// PostgreSQL refuses in a text column, and StoredErrorText is what every store
+// returns for it.
+const (
+	ErrorText       = "remote said \x00 and \xff, caf\u00e9"
+	StoredErrorText = "remote said \uFFFD and \uFFFD, caf\u00e9"
+)
+
 // Want returns what a store returns for v: kernel.Normalise's deep copy,
 // with times in UTC truncated to microseconds and durations truncated to
 // milliseconds.

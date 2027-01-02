@@ -18,6 +18,7 @@ func runWorkers(t *testing.T, newStore Factory) {
 	t.Run("WorkerState", func(t *testing.T) { testWorkerState(t, newStore(t)) })
 	t.Run("WorkerSecrets", func(t *testing.T) { testWorkerSecrets(t, newStore(t)) })
 	t.Run("WorkerExecutions", func(t *testing.T) { testWorkerExecutions(t, newStore(t)) })
+	t.Run("WorkerExecutionErrorText", func(t *testing.T) { testWorkerExecutionErrorText(t, newStore(t)) })
 	t.Run("WorkerExecutionQueries", func(t *testing.T) { testWorkerExecutionQueries(t, newStore(t)) })
 	t.Run("WorkerBackoff", func(t *testing.T) { testWorkerBackoff(t, newStore(t)) })
 	t.Run("WorkerLock", func(t *testing.T) { testWorkerLock(t, newStore(t)) })
@@ -298,6 +299,22 @@ func testWorkerSecrets(t *testing.T, s port.Store) {
 		map[string]string{},
 		storekit.Get[map[string]string](t)(ws.Secrets(ctx, "w")),
 	)
+}
+
+// testWorkerExecutionErrorText: a failed execution is recorded whatever its
+// error's text holds; PostgreSQL refuses a NUL and invalid UTF-8 (#2898).
+func testWorkerExecutionErrorText(t *testing.T, s port.Store) {
+	ctx := context.Background()
+	ws := s.Workers()
+	storekit.Must(t, ws.Create(ctx, fxWorker("w", "AFTER_CREATE")))
+	e := model.WorkerExecution{
+		ID: "e", TraceID: "e", WorkerKey: "w", Action: "AFTER_CREATE", Trigger: model.TriggerEvent,
+		Status: model.StatusFailure, Started: storekit.At(1), Ended: storekit.At(2),
+		Error: storekit.ErrorText, ErrorCode: model.CodeScriptError,
+	}
+	storekit.Must(t, ws.AddExecution(ctx, e))
+	e.Error = storekit.StoredErrorText
+	storekit.Same(t, "Execution", e, storekit.Get[model.WorkerExecution](t)(ws.Execution(ctx, "e")))
 }
 
 func testWorkerExecutions(t *testing.T, s port.Store) {

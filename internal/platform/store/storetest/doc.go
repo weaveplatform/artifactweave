@@ -30,6 +30,7 @@
 //     WorkCoalescing, WorkFencing, WorkFailures, WorkLeaseKey,
 //     WorkTransactions, WorkConcurrency, Instance, Outbox,
 //     OutboxConcurrent, PeerCursors, AppliedMarkers, FailedFetches,
+//     StoredErrorTexts,
 //     Uploads, Replays, ReplayRollback, ReplayInProgressCancellation,
 //     KeyedReplays, KeyedReplayPrune, KeyedReplayRollback,
 //     KeyedReplayNested, KeyedReplayCancellation, RequestBudgets,
