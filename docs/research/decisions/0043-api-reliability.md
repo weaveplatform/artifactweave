@@ -967,8 +967,8 @@ the same read transaction now:
   snapshot of a sign-in provider (Crowd, LDAP, OAuth, SAML, HTTP SSO), a user's second
   factor, a repository's share, the stages of a lifecycle, the mail server, the
   recheck before a quota warning is sent, a remote's layouts and its smart status, a
-  package's index entries and downloads for cleanup, the selection of an archive run,
-  a release bundle, its list and its retention dry run, the scope and the participants
+  package's index entries and downloads for cleanup, the preview of an archive policy
+  that is not saved, a release bundle, its list and its retention dry run, the scope and the participants
   of a federated cleanup, a scheduled replication's author, a federated repository's
   configuration, access federation targets and the grid's monitoring.
 
@@ -986,7 +986,9 @@ These reads keep an ordinary transaction, and so wait for the writer on SQLite:
   may turn the internal password policy back on
   ([0005](0005-authentication-and-tokens.md)), which a read transaction refuses;
 - a read that is part of a decision to write: a lease, a lock, a guard row's revision,
-  or an admission that the next statement records.
+  or an admission that the next statement records;
+- the selection of an archive run, whose transaction also writes what it selected, and
+  the preview of a saved archive policy, which reads in the policy's transaction.
 
 A read transaction holds back SQLite's checkpoint instead of its writers. While a long
 search runs, the write-ahead log grows by what others commit, and the next checkpoint
