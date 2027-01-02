@@ -48,6 +48,8 @@ func refused(err error) error {
 		return invalid("after is not a cursor of this list")
 	case errors.Is(err, evidenceapi.ErrSubjectNotFound):
 		return invalid("subject not found")
+	case errors.Is(err, evidenceapi.ErrTooManyRecords):
+		return overBudget()
 	case errors.Is(err, kernel.ErrForbidden):
 		return invalid("access denied")
 	}

@@ -208,6 +208,16 @@ type Signature struct{ KeyID, Sig string }
 // subjects one BySubjects call does.
 const MaxDocuments = 100
 
+// MaxSubjectRecords is the most records one BySubjects call returns: a
+// hundred for each of as many subjects as it takes. All of them are held at
+// once, where a search holds one page.
+const MaxSubjectRecords = 100 * MaxDocuments
+
+// ErrTooManyRecords refuses a BySubjects call that would return more than
+// MaxSubjectRecords. Only records the caller may read count, so it tells
+// nothing of any other.
+var ErrTooManyRecords = errors.New("the subjects have too many evidence records to read at once")
+
 // ErrSubjectNotFound refuses a search for the evidence of a release bundle
 // version the caller may not read. It does not say whether the version
 // exists, which an empty answer to it and another to an unknown one would.
@@ -249,7 +259,8 @@ type Reader interface {
 	// filters keep and the caller may read, in q.Order; a subject without
 	// any has no entry. The records are read together, in as many pages as
 	// they fill, so the cost does not grow with the number of subjects.
-	// More than MaxDocuments subjects is kernel.ErrInvalid.
+	// More than MaxDocuments subjects is kernel.ErrInvalid, and more than
+	// MaxSubjectRecords records is ErrTooManyRecords, without any of them.
 	BySubjects(ctx context.Context, subjects []SubjectRef, q Query) (map[SubjectRef][]Evidence, error)
 	// ByID returns one record, with its subject's Name and Version filled
 	// where they are known: a build's and a release bundle's from the path

@@ -577,7 +577,7 @@ source does settle, with its link. Later P23 tickets take these rules from here.
 | GraphQL: `signingKey` | `null` when the document names no key. `publicKey` is the trusted key now stored under the alias, and `null` when there is none or when another key than the one that verified the evidence is there now: `jf` then falls back to `verified` instead of failing against the wrong key. A server key pair is never looked up | [I] |
 | GraphQL: empty values | A value the record does not hold is `null`, except `subject.path`, which is empty at the root. `entityType` and `entityId` are `null` for a file. `systemEvidence` is always `false` | [I] |
 | GraphQL: errors | Every refusal has `extensions.code` `DOWNSTREAM_SERVICE_ERROR` and `extensions.serviceName` `jfevd`, whatever was wrong, as captured on JFrog 7.184.0. A fault answers `internal error` with the same `serviceName` and no code, and its cause is only logged [I]. An unknown field's error carries `locations` and no `path`, which 7.x also sends [I] | **Captured** |
-| GraphQL: limits | A body of 1 MiB, a query of 64 KiB, fifteen fields deep, with 500 selections once fragments are expanded, and 250 searches, counts and reads by id in one request. A body over its limit is 413; a query over one of the others is a GraphQL error | [I] |
+| GraphQL: limits | A body of 1 MiB, a query of 64 KiB, fifteen fields deep, with 500 selections once fragments are expanded, and 250 reads in one request: searches, counts, reads by id and those of [release bundles](47-release-lifecycle.md#artifactweave-choices). A body over its limit is 413; a query over one of the others is a GraphQL error | [I] |
 
 ## Decisions taken from this
 

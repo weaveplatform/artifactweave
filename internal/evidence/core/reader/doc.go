@@ -98,7 +98,8 @@
 //     TestUnitReaderHidesEvidenceOfOverwrittenContent,
 //     TestUnitReaderMatchesCarryTheirCursors,
 //     TestUnitReaderNamesSubjectsReadByID,
-//     TestUnitReaderResolvesReservedTypes, TestUnitReaderBySubjects and
+//     TestUnitReaderResolvesReservedTypes, TestUnitReaderBySubjects,
+//     TestUnitReaderBySubjectsRecords and
 //     TestUnitReaderDocuments.
 //   - test/server/evidence: TestAccEvidenceReaderFilters,
 //     TestAccEvidenceSearchAfterOverwrite,

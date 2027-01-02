@@ -6,6 +6,7 @@ import (
 	"errors"
 	"math"
 	"path"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -226,8 +227,9 @@ func (v *bundleVersion) ArtifactsConnection(ctx context.Context, args struct {
 // evidenced is one page of the files that have evidence the caller may read,
 // or of those that have none, and how many there are. It walks the whole
 // version in groups of as many subjects as one batch read takes; each group
-// is one read of the request's budget, which bounds the walk. Evidence that
-// was revoked does not count [I].
+// costs one read of the request's budget, and more when it has more than 100
+// records, which bounds the walk. Evidence that was revoked does not count
+// [I].
 func (v *bundleVersion) evidenced(
 	ctx context.Context, want bool, from, limit int,
 ) (page []releasesapi.VersionArtifact, total int, err error) {
@@ -240,9 +242,9 @@ func (v *bundleVersion) evidenced(
 			return nil, 0, err //nolint:wrapcheck // unread matches it
 		}
 		subjects := subjectsOf(group)
-		about, err := v.queries.evidence.reader.BySubjects(ctx, subjects, evidenceapi.Query{})
+		about, err := v.queries.evidence.bySubjects(ctx, subjects, evidenceapi.Query{})
 		if err != nil {
-			return nil, 0, refused(err)
+			return nil, 0, err
 		}
 		for i, a := range group {
 			if (len(about[subjects[i]]) > 0) != want {
@@ -257,6 +259,22 @@ func (v *bundleVersion) evidenced(
 			return page, total, nil
 		}
 	}
+}
+
+// bySubjects is the evidence of many files, for which the caller has spent
+// one read.
+func (q *evidenceQueries) bySubjects(
+	ctx context.Context, subjects []evidenceapi.SubjectRef, query evidenceapi.Query,
+) (map[evidenceapi.SubjectRef][]evidenceapi.Evidence, error) {
+	found, err := q.reader.BySubjects(ctx, subjects, query)
+	if err != nil {
+		return nil, refused(err)
+	}
+	n := 0
+	for _, records := range found {
+		n += len(records)
+	}
+	return found, spendLoaded(ctx, n)
 }
 
 // subjectsOf is what the evidence of each of files is about: the file the
@@ -360,7 +378,7 @@ func (a *bundleArtifact) EvidenceConnection(ctx context.Context, args bundleEvid
 	if err != nil {
 		return nil, err
 	}
-	return window(records, args.First, args.After)
+	return window(ctx, records, args.First, args.After)
 }
 
 // artifactEvidence is the evidence of a page's artifacts, read together when
@@ -394,9 +412,9 @@ func (e *artifactEvidence) read(ctx context.Context, revoked bool) (map[evidence
 	if err := spend(ctx); err != nil {
 		return nil, err
 	}
-	found, err := e.queries.reader.BySubjects(ctx, e.subjects, evidenceapi.Query{IncludeRevoked: revoked})
+	found, err := e.queries.bySubjects(ctx, e.subjects, evidenceapi.Query{IncludeRevoked: revoked})
 	if err != nil {
-		return nil, refused(err)
+		return nil, err
 	}
 	// The records are taken in the artifacts' order and cut in groups of
 	// one Documents read, so a query for every predicate makes one read for
@@ -435,8 +453,10 @@ const inMemory = "artifact-evidence"
 
 // window is one page of records, which are newest first and then by id, with
 // the arguments and answers of a search. Its cursor names the record it
-// follows, so a record added or revoked in between moves no page.
-func window(records []*evidence, first *int32, after *cursorText) (*connection, error) {
+// follows, so a record added or revoked in between moves no page. The
+// records it answers count towards the request's budget, as a search's page
+// does.
+func window(ctx context.Context, records []*evidence, first *int32, after *cursorText) (*connection, error) {
 	total := int32(len(records)) //nolint:gosec // they fit in memory
 	c := &connection{total: &total, PageInfo: &pageInfo{}}
 	if after != nil && *after != "" {
@@ -448,18 +468,19 @@ func window(records []*evidence, first *int32, after *cursorText) (*connection, 
 		if err != nil || key[0] != inMemory {
 			return nil, refused(kernel.ErrInvalidCursor)
 		}
-		for len(records) > 0 {
-			r := records[0].record
-			if created := r.CreatedAt.UnixMicro(); created < at || created == at && r.ID > key[2] {
-				break
-			}
-			records = records[1:]
-		}
+		records = records[sort.Search(len(records), func(i int) bool {
+			r := records[i].record
+			created := r.CreatedAt.UnixMicro()
+			return created < at || created == at && r.ID > key[2]
+		}):]
 		c.PageInfo.HasPreviousPage = true
 	}
 	limit := pageSize(first)
 	c.PageInfo.HasNextPage = len(records) > limit
 	records = records[:min(limit, len(records))]
+	if err := spendAnswered(ctx, len(records)); err != nil {
+		return nil, err
+	}
 	edges := make([]*edge, 0, len(records))
 	for _, r := range records {
 		cursor := cursorText(kernel.Cursor(inMemory, strconv.FormatInt(r.record.CreatedAt.UnixMicro(), 10), r.record.ID))

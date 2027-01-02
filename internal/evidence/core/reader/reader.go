@@ -402,7 +402,8 @@ func (r Reader) Count(ctx context.Context, q evidenceapi.Query) (int, error) {
 	return n, err
 }
 
-// BySubjects reads the evidence of up to MaxDocuments files as one list.
+// BySubjects reads the evidence of up to MaxDocuments files as one list, of
+// which it keeps MaxSubjectRecords at most.
 func (r Reader) BySubjects(
 	ctx context.Context, subjects []evidenceapi.SubjectRef, q evidenceapi.Query,
 ) (map[evidenceapi.SubjectRef][]evidenceapi.Evidence, error) {
@@ -442,15 +443,20 @@ func (r Reader) BySubjects(
 			asked[stored] = append(asked[stored], s)
 		}
 	}
+	kept := 0
 	err = v.each(q, kernel.Page{Limit: kernel.MaxLimit}, func(e evidenceapi.Evidence) bool {
 		about := evidenceapi.SubjectRef{Repository: e.Subject.Repository, Path: e.Subject.Path, SHA256: e.Subject.SHA256}
 		for _, s := range asked[about] {
 			out[s] = append(out[s], e)
+			kept++
 		}
-		return true
+		return kept <= evidenceapi.MaxSubjectRecords
 	})
 	if err != nil {
 		return nil, err
+	}
+	if kept > evidenceapi.MaxSubjectRecords {
+		return nil, fmt.Errorf("%w: at most %d", evidenceapi.ErrTooManyRecords, evidenceapi.MaxSubjectRecords)
 	}
 	return out, nil
 }

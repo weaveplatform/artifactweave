@@ -969,6 +969,64 @@ func TestUnitReaderBySubjects(t *testing.T) {
 	}
 }
 
+// endless is a store whose every page is full of records about the one file
+// and is followed by another, until it has given left records.
+type endless struct {
+	port.EvidenceStore
+	path  string
+	left  int
+	pages int
+}
+
+func (s *endless) EvidenceRecords() port.EvidenceStore { return s }
+
+func (s *endless) Search(_ context.Context, _ evidenceapi.Query, p kernel.Page) ([]evidenceapi.Evidence, string, error) {
+	s.pages++
+	out := make([]evidenceapi.Evidence, min(p.Limit, s.left))
+	for i := range out {
+		out[i] = evidenceapi.Evidence{
+			ID: fmt.Sprint(s.left - i),
+			Subject: evidenceapi.Subject{
+				Type: evidenceapi.SubjectArtifact, Repository: "libs-local", Path: s.path, SHA256: digestOf(s.path),
+			},
+		}
+	}
+	if s.left -= len(out); s.left == 0 {
+		return out, "", nil
+	}
+	return out, "more", nil
+}
+
+// TestUnitReaderBySubjectsRecords: MaxSubjectRecords records are returned,
+// and one more is refused. The store is read no further than it takes to
+// know, and records the caller may not read do not count.
+func TestUnitReaderBySubjectsRecords(t *testing.T) {
+	const most = evidenceapi.MaxSubjectRecords
+	for _, c := range []struct {
+		name, path  string
+		ctx         context.Context
+		held, pages int
+		want        int
+		err         error
+	}{
+		{"as many as are returned", "open/a.bin", reads(), most, most / kernel.MaxLimit, most, nil},
+		{"one more", "open/a.bin", reads(), most + 1, most/kernel.MaxLimit + 1, 0, evidenceapi.ErrTooManyRecords},
+		{"far more", "open/a.bin", reads(), 10 * most, most/kernel.MaxLimit + 1, 0, evidenceapi.ErrTooManyRecords},
+		{"more that may not be read", "closed/a.bin", reads(), 2 * most, 2 * most / kernel.MaxLimit, 0, nil},
+	} {
+		w := newWorld(t)
+		w.files.digests["libs-local"] = map[string]string{c.path: digestOf(c.path)}
+		store := &endless{path: c.path, left: c.held}
+		w.r.Store = store
+		about := evidenceapi.SubjectRef{Repository: "libs-local", Path: c.path, SHA256: digestOf(c.path)}
+		found, err := w.r.BySubjects(c.ctx, []evidenceapi.SubjectRef{about}, evidenceapi.Query{})
+		if !errors.Is(err, c.err) || len(found[about]) != c.want || store.pages != c.pages {
+			t.Errorf("%s: %d records and %v after %d pages, want %d and %v after %d",
+				c.name, len(found[about]), err, store.pages, c.want, c.err, c.pages)
+		}
+	}
+}
+
 // counting counts how often a store's records are asked for.
 type counting struct {
 	reader.Records

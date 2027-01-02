@@ -511,9 +511,9 @@ func jfReleaseBundle(revoked, predicate bool) string {
 
 // TestUnitReleaseBundleJFQueryFitsBudget: each variant of jf's query is
 // answered whole for a version of 100 files with evidence and five builds,
-// with the reads the comment of maxReads adds up; the predicates of the
-// files are one more. So the query is within maxReads, maxDepth and
-// maxSelections.
+// with the reads the comment of maxReads adds up, 11 and with the predicates
+// 12, which other reads in the same request fill up to exactly maxReads. So
+// the query is within maxReads, maxDepth and maxSelections.
 func TestUnitReleaseBundleJFQueryFitsBudget(t *testing.T) {
 	for _, c := range []struct{ revoked, predicate bool }{{}, {true, false}, {false, true}, {true, true}} {
 		versions := manyArtifacts(100)
@@ -547,17 +547,58 @@ func TestUnitReleaseBundleJFQueryFitsBudget(t *testing.T) {
 		if len(reader.documents) != want {
 			t.Errorf("%+v: %d reads of documents, want %d", c, len(reader.documents), want)
 		}
+
+		cost := 11
+		if c.predicate {
+			cost = 12
+		}
+		beside := func(n int) map[string]any {
+			query := strings.TrimSuffix(jfReleaseBundle(c.revoked, c.predicate), "}") + "evidence {" + spending(n) + " } }"
+			return ask(t, servedWith(reader, nil, versions, io.Discard), query, nil)
+		}
+		if got := beside(250 - cost); got["errors"] != nil {
+			t.Errorf("%+v: the query costs more than %d reads: %v", c, cost, got["errors"])
+		}
+		if !overBudget(beside(250 - cost + 1)) {
+			t.Errorf("%+v: the query costs less than %d reads", c, cost)
+		}
 	}
+}
+
+// spending are fields of EvidenceQueries that cost n reads and, for each
+// two, two selections: a search with its total is two, a read by id one.
+func spending(n int) string {
+	out := aliases(n/2, `searchEvidence(where: { hasSubjectWith: { repositoryKey: "r" } }) { totalCount }`)
+	if n%2 == 1 {
+		out += ` byId: getEvidenceById(id: "e000") { name }`
+	}
+	return out
+}
+
+// aliases selects selection n times.
+func aliases(n int, selection string) string {
+	var b strings.Builder
+	for i := range n {
+		fmt.Fprintf(&b, " a%d: %s", i, selection)
+	}
+	return b.String()
+}
+
+// overBudget reports whether an answer has the refusal of a query that
+// needs too many reads.
+func overBudget(got map[string]any) bool {
+	return slices.ContainsFunc(members(got, "errors"), func(e any) bool {
+		return member(e, "message") == "the query needs more than 250 reads of evidence; ask for less at once"
+	})
 }
 
 // TestUnitReleaseBundleBudget: a walk of hasEvidence and the predicates of
 // the files are taken from the request's 250 reads, and one
 // past them is refused.
 func TestUnitReleaseBundleBudget(t *testing.T) {
-	const refused = "the query needs more than 250 reads of evidence; ask for less at once"
 	check := func(name string, got map[string]any) {
 		t.Helper()
-		if !slices.ContainsFunc(members(got, "errors"), func(e any) bool { return member(e, "message") == refused }) {
+		if !overBudget(got) {
 			t.Errorf("%s was not refused", name)
 		}
 	}
@@ -569,15 +610,9 @@ func TestUnitReleaseBundleBudget(t *testing.T) {
 		t.Errorf("the walk read %d groups, want the 249 the version's read leaves", len(versions.windows))
 	}
 
-	aliases := func(n int, selection string) string {
-		var b strings.Builder
-		for i := range n {
-			fmt.Fprintf(&b, " a%d: %s", i, selection)
-		}
-		return b.String()
-	}
-	// 60 aliases of a page whose files have 400 records: the version, 60
-	// windows, 60 batches and 240 reads of documents.
+	// 60 aliases of a page whose files have 400 records: the version, and
+	// for each alias its files, four for their evidence, four for what is
+	// answered of it and four reads of documents.
 	reader, versions := &fakeReader{}, manyArtifacts(4)
 	for i := range 400 {
 		reader.records = append(reader.records, evidenceOf(fmt.Sprintf("e%03d", i), i%4, 1))
@@ -586,5 +621,67 @@ func TestUnitReleaseBundleBudget(t *testing.T) {
 		bundleQuery(aliases(60, `artifactsConnection { edges { node { evidenceConnection { edges { node { predicate } } } } } }`)), nil))
 	if n := len(versions.asked) + len(versions.windows) + len(reader.subjects) + len(reader.documents); n > 250 {
 		t.Errorf("a refused query made %d reads, want 250 at most", n)
+	}
+}
+
+// TestUnitReleaseBundleRecordBudget: the records about a page's files cost
+// one read for each started 100 that are read together, each time they are,
+// and for each started 100 that are answered, whichever connections answer
+// them. A query that costs exactly 250 is answered and one more is refused.
+func TestUnitReleaseBundleRecordBudget(t *testing.T) {
+	evidenced := func(files, each int) *fakeReader {
+		reader := &fakeReader{}
+		for i := range files * each {
+			reader.records = append(reader.records, evidenceOf(fmt.Sprintf("e%05d", i), i%files, 1))
+		}
+		return reader
+	}
+	for _, c := range []struct {
+		name        string
+		files, each int
+		query       func(n int) string
+		fits        int
+	}{
+		{
+			// The version, its files, 200 records read, and 200 answered by
+			// each alias.
+			"connections of one page", 2, 100, func(n int) string {
+				return bundleQuery(`artifactsConnection { edges { node {` + aliases(n, "evidenceConnection { totalCount }") + ` } } }`)
+			}, 123,
+		},
+		{
+			// 245 reads of something else, then the version, its files and
+			// 20 records read: the two reads left answer 200 records, 20 by
+			// each alias.
+			"connections of a few records", 2, 10, func(n int) string {
+				return `{ evidence {` + spending(245) + ` } ` + strings.TrimPrefix(
+					bundleQuery(`artifactsConnection { edges { node {`+aliases(n, "evidenceConnection { totalCount }")+` } } }`), "{")
+			}, 10,
+		},
+		{
+			// The version, and 1,000 records read by each alias.
+			"walks of hasEvidence", 4, 250, func(n int) string {
+				return bundleQuery(aliases(n, `artifactsConnection(where: { hasEvidence: true }) { totalCount }`))
+			}, 24,
+		},
+	} {
+		h := servedWith(evidenced(c.files, c.each), nil, manyArtifacts(c.files), io.Discard)
+		if got := ask(t, h, c.query(c.fits), nil); got["errors"] != nil {
+			t.Errorf("%s: %d were refused: %v", c.name, c.fits, got["errors"])
+		}
+		if !overBudget(ask(t, h, c.query(c.fits+1), nil)) {
+			t.Errorf("%s: %d were not refused", c.name, c.fits+1)
+		}
+	}
+
+	// More records than the reader returns at once have the same refusal.
+	full := &fakeReader{err: fmt.Errorf("read: %w", evidenceapi.ErrTooManyRecords)}
+	for _, selection := range []string{
+		`artifactsConnection(where: { hasEvidence: true }) { totalCount }`,
+		`artifactsConnection { edges { node { evidenceConnection { totalCount } } } }`,
+	} {
+		if got := ask(t, servedWith(full, nil, manyArtifacts(1), io.Discard), bundleQuery(selection), nil); !overBudget(got) {
+			t.Errorf("%s answered %v, want the refusal of too many reads", selection, got)
+		}
 	}
 }

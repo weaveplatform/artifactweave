@@ -44,8 +44,9 @@
 //   - The body, the length of the query, its depth and its selections are
 //     bounded by constants, and the standard introspection query fits.
 //   - So are the reads one request makes (budget.go), which its selections
-//     alone do not bound. The evidence of a page of a version's files is one
-//     read, not one for each file.
+//     alone do not bound. The evidence of a page of a version's files is read
+//     together, and costs one read for every 100 records it has and for
+//     every 100 a request is answered of it.
 //   - A release bundle version the caller may not read is the same answer
 //     whether or not it exists.
 //   - The schema is shared by every request, so no resolver keeps state of
