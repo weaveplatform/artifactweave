@@ -284,12 +284,12 @@ func (g *Registry) putManifest(w http.ResponseWriter, r *http.Request, q Request
 		return
 	}
 	o := g.owner(r, q)
-	for _, f := range overwritten(m, folders, hexSum) {
-		needed, err := g.needsDelete(r.Context(), o, folders, f)
+	for _, f := range folders {
+		needed, err := g.needsDelete(r.Context(), o, f, hexSum)
 		if err == nil && needed {
 			// Strict Tag Overwrite (DV-035), asked where a delete of the tag
 			// is (requireDelete).
-			for _, path := range registry.FolderPaths(q.Name, f.Tag) {
+			for _, path := range registry.FolderPaths(q.Name, f) {
 				if err = q.Require(r, path, api.ActionDelete); err != nil {
 					break
 				}
@@ -318,15 +318,15 @@ func (g *Registry) putManifest(w http.ResponseWriter, r *http.Request, q Request
 					return err
 				}
 			}
-			for _, f := range overwritten(m, folders, hexSum) {
-				needed, err := g.needsDelete(ctx, o, folders, f)
+			for _, f := range folders {
+				needed, err := g.needsDelete(ctx, o, f, hexSum)
 				if err != nil {
 					return fmt.Errorf("read current tag replacement: %w", err)
 				}
 				if !needed || o.CheckCurrent == nil {
 					continue
 				}
-				for _, path := range registry.FolderPaths(q.Name, f.Tag) {
+				for _, path := range registry.FolderPaths(q.Name, f) {
 					if err := o.CheckCurrent(ctx, path, api.ActionDelete); err != nil {
 						return fmt.Errorf("current tag overwrite authority: %w", err)
 					}
@@ -375,38 +375,13 @@ func (q Request) pushReads(d api.Decider, m layout.Manifest, folder string) erro
 	return manifestInvalidf("Failed to copy blob %s to %s/%s/sha256__%s", digest, q.Name, folder, digest)
 }
 
-// overwritten lists every folder a push of m, whose SHA-256 is hex, writes
-// with the manifest it writes there: each of folders, and for a list each
-// descriptive platform tag it adds below a tag (registry.PlatformTags), so
-// that replacing any of them needs Delete (Registry.needsDelete).
-func overwritten(m layout.Manifest, folders []string, hex string) []registry.PlatformTag {
-	out := make([]registry.PlatformTag, 0, len(folders))
-	for _, f := range folders {
-		out = append(out, registry.PlatformTag{Tag: f, Hex: hex})
-	}
-	for _, f := range folders {
-		for _, pt := range registry.PlatformTags(m, f) {
-			if !slices.Contains(folders, pt.Tag) {
-				out = append(out, pt)
-			}
-		}
-	}
-	return out
-}
-
-// needsDelete reports whether a push that names folders needs Delete for f,
-// one of the folders it writes. A descriptive tag the push does not name is
-// left as it is when it holds its platform already, so it needs Delete only
-// when it is replaced; 7.184.0's rule for a repeated push is captured for
-// the tag a push names alone [I].
+// needsDelete reports whether a push of the manifest hex to folder, one the
+// push names, needs Delete as well as Deploy. A list push writes its
+// platforms to no folder of a name a client chose, so nothing else is asked.
 func (g *Registry) needsDelete(
-	ctx context.Context, o registry.Owner, folders []string, f registry.PlatformTag,
+	ctx context.Context, o registry.Owner, folder, hex string,
 ) (bool, error) {
-	ask := g.uploads.Replaces
-	if slices.Contains(folders, f.Tag) {
-		ask = g.uploads.PushNeedsDelete
-	}
-	needed, err := ask(ctx, o, f.Tag, f.Hex)
+	needed, err := g.uploads.PushNeedsDelete(ctx, o, folder, hex)
 	if err != nil {
 		return false, fmt.Errorf("tag overwrite: %w", err)
 	}
@@ -495,7 +470,11 @@ func manifestMessage(err error) string {
 func (g *Registry) manifestErr(w http.ResponseWriter, r *http.Request, q Request, err error) {
 	var unknown *registry.BlobsUnknownError
 	var sizes *registry.SizeMismatchError
+	var misplaced *registry.MisplacedError
 	switch {
+	case errors.As(err, &misplaced):
+		// An item.ErrConflict too, but no file where a folder belongs.
+		g.writeErr(w, r, err)
 	case errors.As(err, &sizes):
 		errs := make([]*apierror.Error, 0, len(sizes.Mismatches))
 		for _, m := range sizes.Mismatches {

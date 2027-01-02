@@ -66,32 +66,36 @@ func (s *Service) Referrers(
 
 // UnreferencedPlatforms returns the digest folders, below o's image, of the
 // platform manifests that the list manifest in folder lists and that no
-// other tag folder holds and no other index in the image lists: what
-// deleting the multi-architecture tag also removes, as Artifactory does from
-// 7.118.0 (decision 0031), and what tag retention removes with a list
-// manifest. The list's own descriptive tags (PlatformTags) go with it, so
-// they keep nothing. A folder holding an image manifest, or nothing, has
-// none. The list's own digest folder, when it was pushed by digest too, is
-// another index that lists them, so its platforms stay.
+// other tag folder holds and no other index in the image lists: what tag
+// retention removes with a list manifest. A tag that holds a platform keeps
+// it, whatever the tag's name.
+// A folder holding an image manifest, or nothing, has none. The list's own
+// digest folder, when it was pushed by digest too, is another index that
+// lists them, so its platforms stay.
 func (s *Service) UnreferencedPlatforms(
 	ctx context.Context,
 	o Owner,
 	folder string,
 ) ([]string, error) {
-	_, platforms, err := s.listUnit(ctx, o, folder)
-	return platforms, err
+	m, ok, err := s.folderList(ctx, o, folder)
+	if err != nil || !ok {
+		return nil, err
+	}
+	return s.unreferenced(ctx, o, []string{folder}, m.Children(), true)
 }
 
 // unreferenced returns the digest folders, below o's image, of the manifests
 // among digests that no tag folder outside gone holds and no index in a
 // folder outside gone lists: platform manifests nothing would name once the
-// folders in gone are removed. A digest whose folder the image does not
+// folders in gone are removed. Without tags, a tag folder that holds one
+// does not keep its digest folder. A digest whose folder the image does not
 // hold is left out.
 func (s *Service) unreferenced(
 	ctx context.Context,
 	o Owner,
 	gone []string,
 	digests []string,
+	tags bool,
 ) ([]string, error) {
 	items := s.Store.Items()
 	hits, err := layout.ImageManifests(ctx, items, o.Repo.Key, o.Name)
@@ -101,18 +105,22 @@ func (s *Service) unreferenced(
 	kept := map[string]bool{}
 	for _, h := range hits {
 		f := path.Base(h.Item.Path)
-		switch {
-		case slices.Contains(gone, f):
-		case h.Item.Name == layout.ListManifestFile:
-			other, err := s.stored(ctx, h)
-			if err != nil {
-				return nil, err
-			}
-			for _, d := range other.Children() {
-				kept[d] = true
-			}
-		case !layout.IsDigestFolder(f):
+		if slices.Contains(gone, f) {
+			continue
+		}
+		if tags && !layout.IsDigestFolder(f) {
+			// An index a tag holds may be another index's entry.
 			kept["sha256:"+h.Item.Actual.SHA256] = true
+		}
+		if h.Item.Name != layout.ListManifestFile {
+			continue
+		}
+		other, err := s.stored(ctx, h)
+		if err != nil {
+			return nil, err
+		}
+		for _, d := range other.Children() {
+			kept[d] = true
 		}
 	}
 	var out []string
@@ -133,20 +141,25 @@ func (s *Service) unreferenced(
 	return out, nil
 }
 
-// DeleteMultiArch removes the tag folder of o's image together with its
-// descriptive platform tags and the platform manifests UnreferencedPlatforms
-// names, in one transaction, sending them to the trash can when it is on
-// (decision 0010), by o.By: 7.x deletes the tag "with all of their
-// sub-architectures". It returns the folders removed, the tag first;
-// kernel.ErrNotFound when the image has no such tag. Delete is asked on every
-// one of those folders, and nothing is removed unless all allow it. DELETE
+// DeleteMultiArch removes the tag folder of o's image together with the
+// digest folders of its platform manifests that no other list names, in one
+// transaction, sending them to the trash can when it is on (decision 0010),
+// by o.By: 7.x deletes the tag "with all of their sub-architectures". A tag
+// a user pushed for one platform is its own and stays, and holds its
+// manifest without the digest folder, which goes all the same. As with
+// RemoveTag, a manifest a remaining list names stays pullable.
+//
+// It returns the folders removed, the tag first. Delete is asked on the tag,
+// whose refusal is the error, and on each platform folder; partial reports
+// that one was refused and so stays, as captured on JFrog 7.184.0.
+// kernel.ErrNotFound when the image has no such tag. DELETE
 // /artifactory/api/docker/<repo>/v2/delete (#226) calls it.
-func (s *Service) DeleteMultiArch(ctx context.Context, o Owner, tag string) ([]string, error) {
-	ctx = artifactevents.WithActor(ctx, o.By)
-	var removed []string
+func (s *Service) DeleteMultiArch(ctx context.Context, o Owner, tag string) (removed []string, partial bool, err error) {
+	ctx = s.readLists(artifactevents.WithActor(ctx, o.By), o, true)
 	// A registry's delete is its own operation (docker.deleted), whose
 	// items no delete worker guards [I] (HOOK-04).
-	err := s.Store.Tx(item.WithGatesSettled(ctx), func(ctx context.Context) error {
+	err = s.Store.Tx(item.WithGatesSettled(ctx), func(ctx context.Context) error {
+		removed, partial = []string{tag}, false
 		if err := o.checkDelete(ctx, tag); err != nil {
 			return err
 		}
@@ -158,27 +171,43 @@ func (s *Service) DeleteMultiArch(ctx context.Context, o Owner, tag string) ([]s
 		if err != nil {
 			return fmt.Errorf("registry: tag %s: %w", dir, err)
 		}
-		tags, platforms, err := s.listUnit(ctx, o, tag)
-		if err != nil {
-			return err
-		}
 		manifest, err := s.TagManifest(ctx, o, tag)
 		if err != nil {
 			return err
 		}
-		removed = slices.Concat([]string{tag}, tags, platforms)
-		if err := o.checkDelete(ctx, removed...); err != nil {
+		// Kept first, as in removeFolder.
+		items := s.items()
+		if _, err := s.keepListed(ctx, items, o, tag); err != nil {
 			return err
 		}
-		if err := removeFolders(ctx, s.items(), o, removed); err != nil {
+		list, _, err := s.folderList(ctx, o, tag)
+		if err != nil {
+			return err
+		}
+		platforms, err := s.unreferenced(ctx, o, []string{tag}, list.Children(), false)
+		if err != nil {
+			return err
+		}
+		for _, f := range platforms {
+			err := o.checkDelete(ctx, f)
+			switch {
+			case err == nil:
+				removed = append(removed, f)
+			case errors.Is(err, item.ErrPermissionDenied):
+				partial = true
+			default:
+				return err
+			}
+		}
+		if err := removeFolders(ctx, items, o, removed); err != nil {
 			return err
 		}
 		return s.emitDocker(ctx, artapi.DockerDeleted, o, tag, manifest.Actual.SHA256, nil, false)
 	})
 	if err != nil {
-		return nil, err //nolint:wrapcheck // the transaction returns ours
+		return nil, false, err //nolint:wrapcheck // the transaction returns ours
 	}
-	return removed, nil
+	return removed, partial, nil
 }
 
 // ListsBlob reports whether the manifest h found lists the blob hex as its
@@ -197,8 +226,12 @@ func (s *Service) ListsBlob(ctx context.Context, h aql.Hit, hex string) (bool, e
 // type it was pushed with, or for one deployed through the REST API without
 // that property, its own mediaType or its file name's type. A file that is
 // no manifest the registry stores has no fields; only a failure to read it
-// is an error.
+// is an error. One that readLists parsed is not read again.
 func (s *Service) stored(ctx context.Context, h aql.Hit) (layout.Manifest, error) {
+	ahead, _ := ctx.Value(listsKey{}).(map[parsedAs]layout.Manifest)
+	if m, ok := ahead[asParsed(h)]; ok {
+		return m, nil
+	}
 	r, _, err := s.Blobs.Open(ctx, h.Item.Actual.SHA256)
 	if err != nil {
 		return layout.Manifest{}, fmt.Errorf("registry: open %s: %w", h.Item.FullPath(), err)

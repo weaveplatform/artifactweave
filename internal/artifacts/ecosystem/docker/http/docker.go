@@ -520,6 +520,14 @@ func (g *Registry) writeErr(w http.ResponseWriter, r *http.Request, err error) {
 		Write(w, Errorf(refused.Status, code, "%s", refused.Message))
 		return
 	}
+	// A push, a promotion and a delete alike can find a digest folder in the
+	// way. Like a worker's STOP, the registry's other 409, it is DENIED, a
+	// code whose message clients print.
+	var misplaced *registry.MisplacedError
+	if errors.As(err, &misplaced) {
+		Write(w, Errorf(http.StatusConflict, CodeDenied, "%s", misplaced))
+		return
+	}
 	var typed *apierror.Error
 	if !errors.As(err, &typed) && g.fault != nil {
 		g.fault(r, err)

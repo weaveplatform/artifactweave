@@ -66,7 +66,7 @@ func (e *SizeMismatchError) Error() string {
 // Push is a manifest to store in an image.
 type Push struct {
 	// CheckCurrent repeats conditional native tag overwrite checks after taking
-	// the owner's authority fence and before writing tags or derived platforms.
+	// the owner's authority fence and before writing tags or platforms.
 	CheckCurrent func(context.Context) error
 
 	Owner
@@ -90,12 +90,10 @@ func (s *Service) Replaces(ctx context.Context, o Owner, folder, hex string) (bo
 }
 
 // PushNeedsDelete reports whether pushing the manifest hex to folder of o's
-// image, one the push names, needs Delete as well as Deploy (DV-035); a
-// descriptive tag a list push adds needs it where it Replaces. A tag that
-// exists needs it
-// whichever manifest it holds, as 7.184.0 refuses the same manifest too; a
-// digest folder only when it holds something else, so that a client may
-// repeat a push by digest with Deploy alone [I].
+// image, one the push names, needs Delete as well as Deploy (DV-035). A tag
+// that exists needs it whichever manifest it holds, as 7.184.0 refuses the
+// same manifest too; a digest folder only when it holds something else, so
+// that a client may repeat a push by digest with Deploy alone [I].
 func (s *Service) PushNeedsDelete(ctx context.Context, o Owner, folder, hex string) (bool, error) {
 	exists, same, err := s.folderState(ctx, o, folder, hex)
 	return exists && (!same || !layout.IsDigestFolder(folder)), err
@@ -139,10 +137,10 @@ func (s *Service) folderState(
 // index lists, must already be in the image (a *BlobsUnknownError
 // otherwise); a subject need not be. A folder holding the same manifest is
 // left as it is; one holding another manifest, or anything else, is
-// replaced, keeping a tag's previous manifest under Tag Retention. A list
-// pushed to a tag also gets its descriptive platform tags (PlatformTags).
-// The repository's tag limits then apply to the image, all in one
-// transaction.
+// replaced, keeping a tag's previous manifest under Tag Retention. Each
+// manifest an index lists is stored in its digest folder too, when a tag
+// alone holds it, and no tag is added for it (holdPlatforms). The
+// repository's tag limits then apply to the image, all in one transaction.
 func (s *Service) PutManifest(ctx context.Context, p Push) error {
 	ctx = artifactevents.WithActor(ctx, p.By)
 	m := p.Manifest
@@ -166,6 +164,7 @@ func (s *Service) PutManifest(ctx context.Context, p Push) error {
 	if err != nil {
 		return err
 	}
+	ctx = s.readsAhead(ctx, p.Owner, p.Folders...)
 	// Every file the transaction writes was gated above, or is the
 	// registry's own (tags, platforms, the blobs a folder links).
 	err = s.Store.Tx(item.WithCreatesGated(ctx), func(ctx context.Context) error {
@@ -177,6 +176,9 @@ func (s *Service) PutManifest(ctx context.Context, p Push) error {
 				return err
 			}
 		}
+		if err := s.holdPlatforms(ctx, items, p.Owner, m); err != nil {
+			return err
+		}
 		changed := false
 		for _, folder := range p.Folders {
 			_, same, err := s.folderState(ctx, p.Owner, folder, m.Digest)
@@ -184,9 +186,6 @@ func (s *Service) PutManifest(ctx context.Context, p Push) error {
 				return err
 			}
 			changed = changed || !same
-			if err := s.tagPlatforms(ctx, items, p, folder); err != nil {
-				return err
-			}
 			if err := s.putFolder(ctx, items, p, folder, cfg, found, info); err != nil {
 				return err
 			}
@@ -348,7 +347,7 @@ func (s *Service) putFolder(
 	case same:
 		return nil
 	case exists:
-		if err := s.replace(ctx, items, p, folder, m.IsIndex()); err != nil {
+		if err := s.replace(ctx, items, p, folder); err != nil {
 			return err
 		}
 	}

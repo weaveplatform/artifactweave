@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"path"
+	"slices"
 
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/aql"
@@ -34,12 +35,12 @@ func IsRegistry(c repo.Config) bool {
 
 // LinkedFiles returns the files that belong with the manifest file m of c:
 // the config and layers linked in its folder (decision 0031) and, when m
-// is a list, each platform manifest the list names with that manifest's
-// own config and layers. The manifest is not returned, and a file is
-// returned once. A *MissingLinkedError, which matches kernel.ErrNotFound
-// and names the digest, for a file the manifest names that the repository
-// does not hold. A file that is no stored manifest of a registry
-// repository has none.
+// is a list, each platform manifest the list names, from its digest folder
+// when it has one, with that manifest's own config and layers. The manifest
+// is not returned, and a file is returned once. A *MissingLinkedError, which
+// matches kernel.ErrNotFound and names the digest, for a file the manifest
+// names that the repository does not hold. A file that is no stored manifest
+// of a registry repository has none.
 func (s *Service) LinkedFiles(ctx context.Context, c repo.Config, m model.Item) ([]model.Item, error) {
 	if !IsRegistry(c) || m.Folder || (m.Name != layout.ManifestFile && m.Name != layout.ListManifestFile) {
 		return nil, nil
@@ -107,14 +108,20 @@ func (l *linker) add(ctx context.Context, it model.Item) error {
 		if !ok {
 			continue
 		}
-		platform, err := layout.FindManifest(ctx, items, l.repoKey, name, hex)
-		if errors.Is(err, kernel.ErrNotFound) {
-			return &MissingLinkedError{
-				Digest: d.Digest, Path: name + "/" + layout.DigestFolder(hex) + "/" + layout.ManifestFile,
-			}
-		}
+		copies, err := layout.FindManifests(ctx, items, l.repoKey, name, hex)
 		if err != nil {
 			return err //nolint:wrapcheck // the layout names the manifest
+		}
+		own := name + "/" + layout.DigestFolder(hex)
+		if len(copies) == 0 {
+			return &MissingLinkedError{Digest: d.Digest, Path: own + "/" + layout.ManifestFile}
+		}
+		// The digest folder first. A release bundle stores the files at
+		// these paths in its target, and a tag there is pushed over, while
+		// the list goes on naming this manifest.
+		platform := copies[0]
+		if i := slices.IndexFunc(copies, func(c model.Item) bool { return c.Path == own }); i >= 0 {
+			platform = copies[i]
 		}
 		if !l.take(platform) {
 			continue

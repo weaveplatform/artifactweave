@@ -26,7 +26,7 @@ func (s *Service) loneTwin(
 	gone []string,
 	hex string,
 ) (model.Item, bool, error) {
-	free, err := s.unreferenced(ctx, o, gone, []string{"sha256:" + hex})
+	free, err := s.unreferenced(ctx, o, gone, []string{"sha256:" + hex}, true)
 	if err != nil || len(free) == 0 {
 		return model.Item{}, false, err
 	}

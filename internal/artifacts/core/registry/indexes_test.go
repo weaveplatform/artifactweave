@@ -120,11 +120,12 @@ func TestAccPushIndex(t *testing.T) {
 				t.Fatal(diff)
 			}
 			want := model.Properties{
-				"docker.manifest":        {c.tag},
-				"docker.manifest.digest": {"sha256:" + digest},
-				"docker.manifest.type":   {c.mediaType},
-				"docker.repoName":        {"app"},
-				"sha256":                 {digest},
+				"artifactory.content-type": {c.mediaType},
+				"docker.manifest":          {c.tag},
+				"docker.manifest.digest":   {"sha256:" + digest},
+				"docker.manifest.type":     {c.mediaType},
+				"docker.repoName":          {"app"},
+				"sha256":                   {digest},
 			}
 			if diff := cmp.Diff(
 				want,
@@ -403,9 +404,9 @@ func TestAccReferrersDeployedThroughREST(t *testing.T) {
 	})
 }
 
-// Deleting a multi-architecture tag removes its platform manifests that no
-// other tag holds and no other index lists, as Artifactory does from
-// 7.118.0, and nothing else.
+// Deleting a multi-architecture tag removes the digest folders of its
+// platform manifests that no other index lists, and nothing else: a tag that
+// holds one stays, as captured on JFrog 7.184.0 (#2881).
 func TestAccDeleteMultiArch(t *testing.T) {
 	each(t, func(t *testing.T, w *world, _ func() registry.Store) {
 		ctx := context.Background()
@@ -430,13 +431,15 @@ func TestAccDeleteMultiArch(t *testing.T) {
 		if err != nil || !cmp.Equal(got, []string{folder(ps[0])}) {
 			t.Fatalf("%v %v", got, err)
 		}
-		removed, err := w.svc.DeleteMultiArch(ctx, o, "v1")
-		if err != nil || !cmp.Equal(removed, []string{"v1", folder(ps[0])}) {
-			t.Fatalf("%v %v", removed, err)
+		// The delete takes the third platform's digest folder too, which
+		// only retention leaves for the tag.
+		removed, partial, err := w.svc.DeleteMultiArch(ctx, o, "v1")
+		if err != nil || partial || !cmp.Equal(removed, []string{"v1", folder(ps[0]), folder(ps[2])}) {
+			t.Fatalf("%v %v %v", removed, partial, err)
 		}
 		for path, kept := range map[string]bool{
 			"app/v1": false, "app/" + folder(ps[0]): false,
-			"app/" + folder(ps[1]): true, "app/" + folder(ps[2]): true,
+			"app/" + folder(ps[1]): true, "app/" + folder(ps[2]): false,
 			"app/v2": true, "app/solo": true,
 		} {
 			_, err := w.item(w.docker, path)
@@ -445,7 +448,7 @@ func TestAccDeleteMultiArch(t *testing.T) {
 			}
 		}
 		// A tag holding an image has no platforms, and goes alone.
-		if removed, err := w.svc.DeleteMultiArch(ctx, o, "solo"); err != nil ||
+		if removed, _, err := w.svc.DeleteMultiArch(ctx, o, "solo"); err != nil ||
 			!cmp.Equal(removed, []string{"solo"}) {
 			t.Fatalf("%v %v", removed, err)
 		}
@@ -468,14 +471,14 @@ func TestAccDeleteMultiArch(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		if removed, err := w.svc.DeleteMultiArch(ctx, o, "v2"); err != nil ||
+		if removed, _, err := w.svc.DeleteMultiArch(ctx, o, "v2"); err != nil ||
 			!cmp.Equal(removed, []string{"v2", folder(ps[1])}) {
 			t.Fatalf("%v %v", removed, err)
 		}
 		// No such tag, or a file where it would be.
 		w.deploy(w.docker, "app/file", "a file", start)
 		for _, tag := range []string{"absent", "file"} {
-			if _, err := w.svc.DeleteMultiArch(ctx, o, tag); !errors.Is(err, kernel.ErrNotFound) {
+			if _, _, err := w.svc.DeleteMultiArch(ctx, o, tag); !errors.Is(err, kernel.ErrNotFound) {
 				t.Errorf("%s: %v", tag, err)
 			}
 		}
@@ -505,7 +508,7 @@ func TestAccDeleteMultiArchMissingPlatforms(t *testing.T) {
 			Delete(ctx, w.target(layout.DigestFolder(sum(ps[0]))), "alice"); err != nil {
 			t.Fatal(err)
 		}
-		removed, err := w.svc.DeleteMultiArch(ctx, w.owner("app"), "v1")
+		removed, _, err := w.svc.DeleteMultiArch(ctx, w.owner("app"), "v1")
 		if err != nil || !cmp.Equal(removed, []string{"v1"}) {
 			t.Fatalf("%v %v", removed, err)
 		}
@@ -595,17 +598,17 @@ func TestAccIndexStoreFailures(t *testing.T) {
 		},
 		"look at the tag": func(_ *testing.T, f *faulty, _ []string) error {
 			f.st.items.ItemStore = getFailing{f.db.Items(), "app/v1"}
-			_, err := f.svc.DeleteMultiArch(ctx, f.owner("app"), "v1")
+			_, _, err := f.svc.DeleteMultiArch(ctx, f.owner("app"), "v1")
 			return err
 		},
 		"find the platforms": func(_ *testing.T, f *faulty, _ []string) error {
 			f.st.items.search = errBoom
-			_, err := f.svc.DeleteMultiArch(ctx, f.owner("app"), "v1")
+			_, _, err := f.svc.DeleteMultiArch(ctx, f.owner("app"), "v1")
 			return err
 		},
 		"delete": func(_ *testing.T, f *faulty, _ []string) error {
 			f.st.items.del = errBoom
-			_, err := f.svc.DeleteMultiArch(ctx, f.owner("app"), "v1")
+			_, _, err := f.svc.DeleteMultiArch(ctx, f.owner("app"), "v1")
 			return err
 		},
 	}

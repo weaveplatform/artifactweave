@@ -61,6 +61,16 @@ func ImageManifests(
 	return hits, nil
 }
 
+// ImageLists is ImageManifests for the manifest lists and indexes alone.
+func ImageLists(ctx context.Context, items port.ItemStore, repoKey, name string) ([]aql.Hit, error) {
+	hits, err := searchManifests(ctx, items, repoKey, name, false,
+		&aql.FieldCriterion{Field: aql.FieldName, Op: aql.OpEq, Text: ListManifestFile})
+	if err != nil {
+		return nil, fmt.Errorf("docker: list the indexes of %s: %w", name, err)
+	}
+	return hits, nil
+}
+
 // FindReferrers returns the stored manifests in the image name's own
 // folders whose subject is the digest subject, those of artifactType alone
 // when it is set, each with its properties. A manifest stored in several
@@ -85,7 +95,8 @@ func FindReferrers(
 	return hits, nil
 }
 
-// searchManifests runs the search ImageManifests and FindReferrers share:
+// searchManifests runs the search ImageManifests, ImageLists and
+// FindReferrers share:
 // manifest files in name's own folders that also meet more, with their
 // properties.
 func searchManifests(

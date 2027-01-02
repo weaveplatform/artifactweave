@@ -97,8 +97,9 @@ Registry V2 extension, and Artifactory serves it only as `GET /api/docker/<repo>
 `<repo>/<image>/<tag>/manifest.json` with the layers as `sha256__<hex>` files in the
 same folder; multi-architecture images add `<repo>/<image>/<tag>/list.manifest.json`
 with the platform manifests under the tag folder (7.81+); referrers are tracked in a
-`referrers.json` in the image folder (7.90.1+); pushing a platform-specific image also
-publishes `<tag>-<os>-<arch>` style tags (7.21.2+); image labels become properties on
+`referrers.json` in the image folder (7.90.1+); a multi-architecture push adds the pushed
+tag alone, as captured on JFrog 7.184.0, where the documentation still describes
+`<tag>-<os>-<arch>` style tags (7.21.2+); image labels become properties on
 `manifest.json`; in-progress uploads live under `<image>/_uploads/`.
 
 ### Virtual and remote

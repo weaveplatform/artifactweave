@@ -3,6 +3,7 @@ package docker_test
 import (
 	"encoding/json"
 	"net/http"
+	"net/url"
 	"slices"
 	"strings"
 	"testing"
@@ -65,14 +66,15 @@ func manifestProperties(t *testing.T, w *itemWorld, key, path string) map[string
 	return got.Properties
 }
 
-// TestAccRegistryPushSetsManifestContentType: an image manifest pushed to a
-// local Docker, OCI or Helm OCI repository, Docker or OCI, by tag and as an
-// index's platform, carries artifactory.content-type equal to its
-// docker.manifest.type, as 7.161.26's AbstractMetadataProviderTest gives a
-// docker-local and an oci-local manifest.json. So the item route serves the
-// file, GET and HEAD, with that type, and the storage API still types it by
-// its path. An index's list.manifest.json carries no such property, as no
-// source shows one [I].
+// TestAccRegistryPushSetsManifestContentType: a manifest pushed to a local
+// Docker, OCI or Helm OCI repository, Docker or OCI, by tag and as an index's
+// platform, carries artifactory.content-type equal to its
+// docker.manifest.type, and so does an index's list.manifest.json, as JFrog
+// 7.184.0 writes the property on both. So the item route serves the file, GET
+// and HEAD, with that type, and the storage API still types it by its path.
+// An image manifest also carries docker.config.media.type and
+// oci.artifact.type, its config's media type, which a property search finds
+// it by; an index carries neither.
 func TestAccRegistryPushSetsManifestContentType(t *testing.T) {
 	w := newItemWorld(t, false)
 	oci := registryManifest("pushed type")
@@ -98,23 +100,26 @@ func TestAccRegistryPushSetsManifestContentType(t *testing.T) {
 			wantStatus(t, w.do(http.MethodPut, "/v2/"+c.Key+"/app/manifests/"+p.tag, "admin",
 				p.body, "Content-Type", p.mediaType), http.StatusCreated)
 		}
-		for path, mediaType := range map[string]string{
-			"app/v1/manifest.json":                oci + "|" + layout.MediaTypeOCIManifest,
-			"app/v2/manifest.json":                docker + "|" + layout.MediaTypeDockerManifest,
-			"app/multi-linux-amd64/manifest.json": oci + "|" + layout.MediaTypeOCIManifest,
-			"app/multi/list.manifest.json":        indexOf(oci) + "|",
+		config := []string{"application/vnd.oci.image.config.v1+json"}
+		for path, p := range map[string]struct {
+			body, mediaType string
+			config          []string
+		}{
+			"app/v1/manifest.json":                        {oci, layout.MediaTypeOCIManifest, config},
+			"app/v2/manifest.json":                        {docker, layout.MediaTypeDockerManifest, config},
+			"app/" + sha256Digest(oci) + "/manifest.json": {oci, layout.MediaTypeOCIManifest, config},
+			"app/multi/list.manifest.json":                {indexOf(oci), layout.MediaTypeOCIIndex, nil},
 		} {
-			body, mediaType, _ := strings.Cut(mediaType, "|")
+			body, mediaType := p.body, p.mediaType
 			props := manifestProperties(t, w, c.Key, path)
-			want := []string{mediaType}
-			if mediaType == "" {
-				want = nil
-			}
-			if got := props["artifactory.content-type"]; !slices.Equal(got, want) {
-				t.Fatalf("%s %s: artifactory.content-type %v, want %v", c.Key, path, got, want)
-			}
-			if mediaType == "" {
-				mediaType = "application/json"
+			for name, want := range map[string][]string{
+				"artifactory.content-type": {mediaType},
+				"docker.config.media.type": p.config,
+				"oci.artifact.type":        p.config,
+			} {
+				if got := props[name]; !slices.Equal(got, want) {
+					t.Fatalf("%s %s: %s %v, want %v", c.Key, path, name, got, want)
+				}
 			}
 			for _, method := range []string{http.MethodGet, http.MethodHead} {
 				rec := w.do(method, "/artifactory/"+c.Key+"/"+path, "admin", "")
@@ -136,6 +141,13 @@ func TestAccRegistryPushSetsManifestContentType(t *testing.T) {
 				info.MimeType != "application/json" {
 				t.Fatalf("%s %s: storage %s %v", c.Key, path, rec.Body, err)
 			}
+		}
+		rec := w.do(http.MethodGet, "/artifactory/api/search/prop?oci.artifact.type="+
+			url.QueryEscape(config[0])+"&repos="+c.Key, "admin", "")
+		wantStatus(t, rec, http.StatusOK)
+		if found := rec.Body.String(); !strings.Contains(found, "/app/v1/manifest.json") ||
+			strings.Contains(found, "list.manifest.json") {
+			t.Fatalf("%s: search by oci.artifact.type: %s", c.Key, found)
 		}
 	}
 }

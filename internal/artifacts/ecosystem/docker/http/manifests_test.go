@@ -328,9 +328,9 @@ func TestAccManifestUnknownShape(t *testing.T) {
 	}
 }
 
-// A list push writes a descriptive tag for each platform, so replacing one
-// that holds another manifest needs Delete, as replacing any tag does
-// (DV-035); writing one that is absent needs Deploy alone.
+// A list push adds no tag but the one it names, so it needs Delete for that
+// one alone, when it exists: a tag that has a platform's name, whatever it
+// holds, is the user's who pushed it and is left as it is.
 func TestAccListPushStrictOverwriteCoversPlatformTags(t *testing.T) {
 	w := newBlobWorld(t)
 	if err := w.db.Permissions().Create(context.Background(), accesstest.Permission{
@@ -360,22 +360,26 @@ func TestAccListPushStrictOverwriteCoversPlatformTags(t *testing.T) {
 	expect(t, w.do(http.MethodPut, "/v2/docker-local/app/manifests/v2-linux-amd64", image("b"),
 		ociManifest), http.StatusCreated, "")
 	expect(t, send(deployer, http.MethodPut, "/v2/docker-local/app/manifests/v2", listBody, index),
+		http.StatusCreated, "")
+	rec := w.do(http.MethodGet, "/v2/docker-local/app/manifests/v2-linux-amd64", "", nil)
+	if rec.Code != http.StatusOK || rec.Body.String() != image("b") {
+		t.Fatalf("v2-linux-amd64 after the list: %d %s", rec.Code, rec.Body)
+	}
+	// Naming a tag again needs Delete, whatever it holds.
+	expect(t, send(deployer, http.MethodPut, "/v2/docker-local/app/manifests/v2", listBody, index),
 		http.StatusForbidden, CodeUnauthorized)
 	expect(t, w.do(http.MethodPut, "/v2/docker-local/app/manifests/v2", listBody, index),
 		http.StatusCreated, "")
-	// v3-linux-amd64 already holds the platform, which the list leaves as it
-	// is: pushing the platform's tag and then the list needs Deploy alone.
-	// Naming the tag again needs Delete, whatever it holds.
+	// Pushing a platform's tag and then the list needs Deploy alone.
 	expect(t, send(deployer, http.MethodPut, "/v2/docker-local/app/manifests/v3-linux-amd64", amd,
 		ociManifest), http.StatusCreated, "")
 	expect(t, send(deployer, http.MethodPut, "/v2/docker-local/app/manifests/v3", listBody, index),
 		http.StatusCreated, "")
 	expect(t, send(deployer, http.MethodPut, "/v2/docker-local/app/manifests/v3-linux-amd64", amd,
 		ociManifest), http.StatusForbidden, CodeUnauthorized)
-	rec := w.do(http.MethodGet, "/v2/docker-local/app/tags/list", "", nil)
+	rec = w.do(http.MethodGet, "/v2/docker-local/app/tags/list", "", nil)
 	if got := list(t, rec).Tags; !slices.Equal(got, []string{
-		"v1", "v1-linux-amd64", "v2",
-		"v2-linux-amd64", "v3", "v3-linux-amd64",
+		"v1", "v2", "v2-linux-amd64", "v3", "v3-linux-amd64",
 	}) {
 		t.Fatalf("tags %v", got)
 	}

@@ -356,8 +356,7 @@ in these points:
   without the latter with 403 "User doesn't have permissions to annotate/write in
   '<image>/<tag>'. Promotion aborted".
 - A push to a tag that exists needs Delete, the manifest it already holds included. This is
-  captured for the tag a push names. A descriptive platform tag that a list push adds needs
-  it only when it holds another manifest **[I]**.
+  captured for the tag a push names, which is the only tag a list push adds (section 5.1).
 
 It keeps its own answer in these:
 
@@ -368,6 +367,8 @@ It keeps its own answer in these:
 | A delete by digest removes the copies the caller may delete and answers 202 | 403, nothing is removed | A 202 would say that a manifest is gone which a tag still serves |
 | A delete by tag without Delete answers 404 `MANIFEST_UNKNOWN` | 403 `UNAUTHORIZED` | The caller learns that a right is missing. The answer is the same for a tag that does not exist, so it tells nothing of what exists |
 | A delete by tag and a move ask Delete on the folder alone | On the folder and on its manifest | An exclude pattern such as `img/2.0/*` covers the files of a folder and not the folder |
+| A delete by tag answers 404 for a list's tag, as it looks for `manifest.json` alone | 202, the list is removed | A tag that the tags list shows can be deleted |
+| A list push by a caller without Deploy on `<image>/sha256:*/` answers 400 when a platform lies under a tag alone, since its copy to the digest folder fails, and 201 when it lies there already | 201 in both | The caller may push the same platform by digest, and the 400 names no missing right |
 | Refusals have their own wording for each operation | The wording in decision 0031 | Status and code are the same, which clients read |
 | A generic `PUT` that the deployment repository's patterns refuse answers 409 before the permission is asked | The permission is asked first, 403 | A caller without Deploy is not told a repository's patterns |
 
@@ -417,9 +418,21 @@ A generic `PUT` to a virtual repository does not ask the virtual's own patterns,
 - **[D]** From 7.81 the user interface shows the platform manifests nested under the tag
   folder of a list manifest. From 7.90.5 (SaaS 7.90.1) referrers are tracked in a
   `referrers.json` in the image folder. Neither is read by jf.
-- **[D] Descriptive platform tags.** "Starting from Artifactory version 7.21.2, when you push a
-  platform-specific Docker image, the server automatically adds a second descriptive tag
-  that includes the operating system" ([docker-repositories](https://docs.jfrog.com/artifactory/docs/docker-repositories.md),
+- **No platform tags on 7.184.0.** Captured on JFrog 7.184.0 for
+  [#2881](https://github.com/weaveplatform/artifactweave/issues/2881): a manifest list or an
+  image index pushed to a tag adds that tag alone. The tags list shows it alone minutes later
+  too, and after a `docker buildx` push with or without attestations. Each platform's
+  manifest is stored in its `sha256:<hex>/` folder, and platforms that were pushed by tag
+  keep their own tags. artifactweave does the same (decision 0031, "Platform tags").
+- **Digest folders outlive their list on 7.184.0**, as captured for the same ticket. Deleting
+  the list, on the item route or by its digest, deleting the platform's own tag afterwards,
+  and pushing an image or another list over the list's tag each leave every
+  `sha256:<hex>/` folder, also when nothing names it any more. A caller with rights on
+  `<image>/<tag>*/**` alone may do each, and is asked nothing about those folders.
+  artifactweave does the same.
+- **[D] Descriptive platform tags, as documented.** "Starting from Artifactory version
+  7.21.2, when you push a platform-specific Docker image, the server automatically adds a
+  second descriptive tag that includes the operating system" ([docker-repositories](https://docs.jfrog.com/artifactory/docs/docker-repositories.md),
   "Multi-Architecture Tagging", updatedAt 2026-09-21). jf reads none of them.
   - **[J]** The tag is the list's tag with the platform's os and architecture: after a list
     tagged `1.33` and `latest` naming `linux/amd64` and `linux/s390x`, the tags list held
@@ -439,7 +452,7 @@ A generic `PUT` to a virtual repository does not ask the virtual's own patterns,
     to buildx pushes.
   - **[I]** No source shows a name for an entry with a variant (`arm/v7`), which entry holds a
     name two entries give, whether Max Unique Tags counts the tags, or a switch to turn them
-    off. artifactweave adds them as decision 0031 records.
+    off. The capture above settles that 7.184.0 writes none.
 
 ### 5.2 Properties
 
@@ -462,6 +475,14 @@ A generic `PUT` to a virtual repository does not ask the virtual's own patterns,
   set on `manifest.json` "after pushing or caching a new image". **[I]** Whether a platform
   `variant` is part of `docker.architecture`, and whether `list.manifest.json` gets either
   property: the release note names only `manifest.json`, and no other source describes them.
+- **Types, captured on JFrog 7.184.0** for
+  [#2881](https://github.com/weaveplatform/artifactweave/issues/2881). Every pushed manifest
+  and list has `artifactory.content-type`, its own media type. `manifest.json` also has
+  `docker.config.media.type`, the media type of the config. `oci.artifact.type` is the
+  manifest's `artifactType` or else the config's media type, on a referrer too, and a referrer
+  has `subject`, `sha256:<hex>` of its subject. A list has no `docker.config.media.type`, and
+  `oci.artifact.type` and `subject` only when the index sets them. artifactweave writes the
+  same (decision 0031, "Types to search by").
 - **[D]** Schema-1 images carried `docker.imageId`, `docker.size`, `docker.tag.name`,
   `docker.tag.content` and `docker.repoName` under a V1 layout (`.images`, `repositories`).
 
@@ -485,8 +506,10 @@ does.
   made a pull through Nexus work, so a pushed manifest carries it on 7.x and the registry
   reads it somewhere. artifactweave sets it on a pushed image manifest's `manifest.json`,
   and so serves that file on the item route with its media type (decision 0031, amended
-  2026-11-14). **[I]** No source shows it on an index's `list.manifest.json` or on a remote
-  repository's cached manifest, so neither gets it; Helm OCI, whose metadata provider
+  2026-11-14). 7.184.0 sets it on an index's `list.manifest.json` too, as captured, and so does
+  artifactweave: the property is the file's own media type, and the item route answers with
+  it. **[I]** No source shows it on a remote
+  repository's cached manifest, so that gets none; Helm OCI, whose metadata provider
   extends the Docker one as OCI's does, gets it as OCI does.
 - **[S]** A blob `GET` on 7.55.8 sends the headers `RequestResponseHelper` writes for a
   download (`ETag`, the `X-Checksum-*` headers, `Accept-Ranges`, `X-Artifactory-Filename`)
@@ -510,10 +533,39 @@ does.
   `{"dockerRepository","tag"}` deletes a multi-architecture tag and its platform
   manifests. Before 7.118.0 that also deleted manifests and layers other tags shared; from
   7.118.0 "shared manifests and layers are protected from deletion". Research 02 lists it
-  with 200.
+  with 200. Captured on JFrog 7.184.0: 200 `text/plain` with the text `Deletion`. The list's
+  tag goes with the `sha256:<hex>/` folders that no other list names, and a platform's own tag
+  stays. A caller with rights on `<image>/<tag>*/**` alone gets 206 `text/plain`, "Promotion
+  executed successfully; however, there were not enough permissions to delete all artifacts
+  under '<repo>/<image>/<tag>'.": the tag is gone and the folders stay. With Delete on
+  `<image>/sha256*/**` too it is 200 and they go. artifactweave answers the same.
 - **[D] Max Unique Tags** (`maxUniqueTags`) defaults to 0, no limit. When a push takes an
   image over the limit, the oldest tag is removed, first in first out; `latest` is not
-  exempt; only the pushed image is checked.
+  exempt; only the pushed image is checked. Captured on JFrog 7.184.0 with a limit of 1: the
+  older of two lists goes with the digest folders that only it names and with its platform's
+  tag, while the kept list keeps its platforms and its platform's tag. With an image as the
+  newest tag every digest folder went, those that nothing had named included; artifactweave
+  removes only those a removed list named.
+- **What Max Unique Tags counts**, captured on JFrog 7.184.0. A list pushed to `T` names one
+  platform, which the tag `foo` holds as well:
+
+  | Limit | Pushed, in order | Kept |
+  |---|---|---|
+  | 1 | `foo`, `T` | `T`, `foo` |
+  | 1 | `old`, `foo`, `T` | `T`, `foo` |
+  | 1 | `foo`, `T`, `i1` | `i1` |
+  | 2 | `old`, `foo`, `T` | all |
+  | 2 | `foo`, `T`, `i1` | all |
+  | 2 | `foo`, `T`, `i1`, `i2` | `i1`, `i2` |
+  | 1 | `T-linux-amd64`, `T`, another list to `T` | `T` |
+  | 2 | `T-linux-amd64`, `T`, another list to `T`, `i1` | `T`, `i1` |
+
+  What a kept list names is kept and not counted, whatever its tag's name, and every other tag
+  counts by its age. artifactweave does the same (decision 0031, "Package index"). 7.184.0
+  also counts digest folders that no list names, so a push by digest can remove a tag. That is
+  a likely fault, and artifactweave does not count them. **[I]** Nor does it count the platform
+  tags it added itself before 2027-01-02, while anything stands at their list's tag `T`. After
+  `T` is deleted they count, so the next push to an image with a limit can remove older tags.
 - **[D] Tag Retention** (`dockerTagRetention`) defaults to 1, keeping no overwritten
   versions. From 2 it keeps that many minus one previous versions of a tag, "renamed by
   their SHA2 hash", first in first out. Removing a tag through Max Unique Tags removes its
@@ -537,8 +589,8 @@ does.
 - **[D]** Overwriting a list with a single manifest removes "all of the sub-manifests related
   to the original revision", and under Tag Retention "the complete structure of the previous
   revision is saved" ([additional-docker-information](https://docs.jfrog.com/artifactory/docs/additional-docker-information.md), "Overwriting List
-  Manifests with a Manifest and Vice-Versa"; [RTFACT-29681](https://jfrog.atlassian.net/browse/RTFACT-29681)). artifactweave does
-  both (decision 0031).
+  Manifests with a Manifest and Vice-Versa"; [RTFACT-29681](https://jfrog.atlassian.net/browse/RTFACT-29681)). On 7.184.0 the
+  sub-manifests stayed in their digest folders, as captured, and they do here (decision 0031).
 - **[D]** From 7.117.1 a promotion that overwrites a tag leaves layers other tags share.
 - **[I]** No source shows what a `DELETE /v2/<name>/blobs/<digest>` or
   `DELETE /v2/<name>/manifests/<reference>` answers on Artifactory.
@@ -677,9 +729,10 @@ These go to the live-capture list ([#216](https://github.com/weaveplatform/artif
     refused, and with which code (section 1.2).
 13. Whether `docker.architecture` includes a platform `variant`, and whether
     `list.manifest.json` carries `docker.os` or `docker.architecture` (section 5.2).
-14. Whether 7.161.32 still adds descriptive platform tags to a buildx push (RTFACT-27249,
-    RTFACT-26859), how it names an entry with a variant, which entry holds a name two entries
-    give, and whether Max Unique Tags counts the tags (section 5.1).
+14. Answered on 7.184.0: a list push, buildx's included, adds no descriptive platform tags,
+    and the digest folders stay when the list and the platforms' tags are deleted
+    (section 5.1). `DELETE /artifactory/api/docker/<repo>/v2/delete` removes them, and Max
+    Unique Tags does not count a tag whose manifest a kept list names (section 5.3).
 15. The default of `artifactory.docker.filter.catalog.by.user.permission` (section 2.1).
 16. Which host the `auth` endpoints key their entry by when the base URL, the request's host
     and a repository subdomain differ, and whether a port is kept (section 2.1).
@@ -692,9 +745,9 @@ These go to the live-capture list ([#216](https://github.com/weaveplatform/artif
 19. Whether a blob's `GET` and `HEAD` through the registry send the type its
     `artifactory.content-type` property names, and whether a manifest's property changes
     the `Content-Type` or the `Accept` match of its read (section 5.2.1).
-20. Whether 7.x sets `artifactory.content-type` on an index's `list.manifest.json`, on a
-    remote repository's cached `manifest.json`, and on a Helm OCI chart's `manifest.json`
-    (section 5.2.1).
+20. Whether 7.x sets `artifactory.content-type` on a remote repository's cached
+    `manifest.json` and on a Helm OCI chart's `manifest.json` (section 5.2.1). Answered on
+    7.184.0 for an index: its own media type.
 
 ## 11. Versions at the research baseline
 
@@ -750,11 +803,12 @@ Checked against Artifactory 7.161.32 on 2026-10-17 ([#341](https://github.com/we
 - **`library/` in tag lists.** Tag lists with or without `library/` for official images
   ([7.104.5](https://docs.jfrog.com/releases/docs/artifactory-self-managed-releases#artifactory-71045-self-managed)); that concerns remote caches of Docker Hub (P9).
 - **Range uploads.** A fix to the start offset of range uploads ([7.133.3](https://docs.jfrog.com/releases/docs/artifactory-self-managed-releases#artifactory-71333-self-managed)).
-- **Platform tags.** From 7.21.2 each platform of a list push also gets a descriptive
-  `<tag>-<os>-<arch>` tag, and an attestation `<tag>-unknown-unknown`; artifactweave adds
-  them (section 5.1; decision 0031, "Platform tags").
-- **A list overwritten by an image** removes the old list's platform manifests, and under
-  Tag Retention keeps the previous revision whole; artifactweave does the same (section 5.3).
+- **Platform tags.** JFrog's page describes a descriptive `<tag>-<os>-<arch>` tag for each
+  platform of a list push from 7.21.2. 7.184.0 adds none, as captured, and neither does
+  artifactweave (section 5.1; decision 0031, "Platform tags").
+- **A list overwritten by an image** is documented to remove the old list's platform
+  manifests. 7.184.0 leaves them, as captured, and so does artifactweave; under Tag Retention
+  the previous revision is kept whole (section 5.3).
 - **Complete list-manifest overwrite.** The global Package Settings option from 7.125.4, off
   by default, is not currently offered (section 5.3, DV-084); P28 owns its lifecycle
   behavior and its configuration surface.

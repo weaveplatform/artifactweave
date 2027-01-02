@@ -158,6 +158,13 @@ func findReferrers(t *testing.T, db item.Store) {
 	if err != nil || !cmp.Equal(all, names(hits)) {
 		t.Fatalf("%v %v", names(hits), err)
 	}
+	hits, err = layout.ImageLists(ctx, db.Items(), "docker-local", "a_b")
+	if err != nil || !cmp.Equal(all[:1], names(hits)) {
+		t.Fatalf("%v %v", names(hits), err)
+	}
+	if _, err := layout.ImageLists(ctx, failingSearch{}, "r", "app"); err == nil {
+		t.Fatal("no error")
+	}
 	if _, err := layout.FindReferrers(
 		ctx,
 		failingSearch{},

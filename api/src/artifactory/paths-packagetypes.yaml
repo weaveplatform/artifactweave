@@ -748,12 +748,12 @@ paths:
   /api/docker/{repoKey}/v2/delete:
     delete:
       description: Deletes a tag of a Docker, OCI or Helm OCI image, including a multi-architecture tag. The
-        tag folder is removed, and when it holds a manifest list or image index, so are the descriptive
-        `<tag>-<os>-<architecture>` tags its push added that still hold their platform manifests, and the platform
-        manifests no other tag or index of the image references; manifests and layers another tag still uses
-        stay. A tag
+        tag folder is removed, and when it holds a manifest list or image index, so are the digest
+        folders of the platform manifests no other index of the image lists; a tag that was pushed for one
+        platform stays, whatever its name. A tag
         holding a single image manifest is removed as the registry's own tag delete removes it. Needs Delete
-        on the image. Removed files go to the trash can when it is on. Errors use the error envelope, as for
+        on the tag's folder. A platform manifest the caller may not delete stays, and the answer is then 206.
+        Removed files go to the trash can when it is on. Errors use the error envelope, as for
         every REST operation under the Docker API path.
       operationId: deleteDockerTag
       parameters:
@@ -789,9 +789,17 @@ paths:
           content:
             text/plain:
               schema:
-                description: A sentence naming the tag that was deleted.
+                description: The word Deletion.
                 type: string
-          description: The tag was deleted.
+          description: The tag was deleted, with the platform manifests that go with it.
+        '206':
+          content:
+            text/plain:
+              schema:
+                description: A sentence naming the repository, the image and the tag.
+                type: string
+          description: The tag was deleted. The caller lacks Delete on the folder of a platform manifest that
+            would go with it, which stays.
         '400':
           content:
             application/json:
@@ -810,8 +818,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: The caller lacks Delete on the tag's folder or on the folder of a platform manifest that would
-            go with it; the body carries the error envelope.
+          description: The caller lacks Delete on the tag's folder; the body carries the error envelope.
         '404':
           content:
             application/json:
@@ -826,6 +833,14 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
           description: The repository is a remote or virtual repository, which the registry does not serve;
             the body carries the error envelope.
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: A platform manifest that another index needs cannot be kept, since its digest folder holds
+            the last copy of another manifest that an index needs. Nothing was deleted, and the message names the
+            manifest to push to a new tag first; the body carries the error envelope.
         '500':
           content:
             application/json:
