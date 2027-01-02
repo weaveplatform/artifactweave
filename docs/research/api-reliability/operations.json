@@ -19603,7 +19603,7 @@
     "spec": "access.openapi.yaml",
     "operation_id": "createScimUser",
     "state": "partial: handwritten override of generated operation",
-    "contract": "Creates a user without a password, enabled unless the body says `active` false, not an administrator and in the groups every new user joins. An administrator or a token scoped `system:identities:w` may call it. The body needs `userName` and one address in `emails`; a `password` and every attribute the resource does not list are ignored and never stored. A username that exists, in any letter case, answers 409 and changes nothing.",
+    "contract": "Creates a user without a password, enabled unless the body says `active` false, not an administrator and in the groups every new user joins. An administrator or a token scoped `system:identities:w` may call it. The body needs `userName`. A user sent without `emails` is stored without an address; a `password` and every attribute the resource does not list are ignored and never stored. A username that exists, in any letter case, answers 409 and changes nothing.",
     "handler": "internal/app/router.go: handwritten routes precede generated handlers",
     "review_family": "identity",
     "effects": "resource mutation/action; see served contract and handler calls",

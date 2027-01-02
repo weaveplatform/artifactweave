@@ -8,7 +8,8 @@ import "context"
 // *apierror.Error with its status and scimType, and an unknown user is
 // kernel.ErrNotFound.
 type SCIMUsers interface {
-	// CreateUser stores a new user without a password and returns it. A
+	// CreateUser stores a new user without a password and returns it. A user
+	// without an address is stored without one. A
 	// name that exists, in any letter case, is a 409 uniqueness.
 	CreateUser(ctx context.Context, u SCIMUser) (SCIMUser, error)
 	// User returns the user called name, in any letter case. excluded is

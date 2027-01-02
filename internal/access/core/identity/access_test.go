@@ -63,6 +63,22 @@ func TestUnitCreateOnly(t *testing.T) {
 		"a user in an unknown group",
 		s.CreateUser(ctx, newUser("bo", "nope"), "Bo-pass-1"),
 	)
+	// Only ProvisionUser, the SCIM create, stores a user without an email. It
+	// takes no password, whatever the caller built, and keeps the other rules.
+	if err := s.ProvisionUser(ctx, model.User{Name: "Bo", PasswordHash: []byte("hash"), SignInPending: true}); err != nil {
+		t.Fatalf("a provisioned user without an email: %v", err)
+	}
+	if u, err := db.Users().Get(ctx, "bo"); err != nil || u.Email != "" || len(u.PasswordHash) != 0 || !u.InternalPasswordDisabled ||
+		!u.SignInPending || u.Status != model.UserEnabled || u.Realm != model.RealmInternal ||
+		!slices.Equal(u.Groups, []string{"devs", "readers"}) {
+		t.Fatalf("provisioned %+v %v", u, err)
+	}
+	if err := s.ProvisionUser(ctx, model.User{Name: "BO"}); !errors.Is(err, identity.ErrExists) {
+		t.Fatalf("a taken provisioned name: %v", err)
+	}
+	wantInvalid(t, "a provisioned user without a name", s.ProvisionUser(ctx, model.User{}))
+	none := ""
+	wantInvalid(t, "an email cleared", s.PatchUser(ctx, "ann", identity.UserPatch{Email: &none}))
 	sso := newUser("sso")
 	sso.InternalPasswordDisabled = true
 	if err := s.CreateUser(ctx, sso, ""); err != nil {

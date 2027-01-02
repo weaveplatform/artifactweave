@@ -2206,7 +2206,7 @@ type ScimUser struct {
 	// Active Optional within this object. Whether the user is enabled. False only for a disabled user.
 	Active *bool `json:"active,omitempty"`
 
-	// Emails Optional within this object. Email addresses of the user. A response holds one, the stored address.
+	// Emails Optional within this object. Email addresses of the user. A response holds one, the stored address, or leaves `emails` out when the user has none.
 	Emails *[]struct {
 		// Primary Optional within this object. Whether this is the primary address.
 		Primary *bool `json:"primary,omitempty"`
@@ -5011,7 +5011,7 @@ type ClientInterface interface {
 
 	// CreateScimUserWithBody Create a SCIM user
 	//
-	// Creates a user without a password, enabled unless the body says `active` false, not an administrator and in the groups every new user joins. An administrator or a token scoped `system:identities:w` may call it. The body needs `userName` and one address in `emails`; a `password` and every attribute the resource does not list are ignored and never stored. A username that exists, in any letter case, answers 409 and changes nothing.
+	// Creates a user without a password, enabled unless the body says `active` false, not an administrator and in the groups every new user joins. An administrator or a token scoped `system:identities:w` may call it. The body needs `userName`. A user sent without `emails` is stored without an address; a `password` and every attribute the resource does not list are ignored and never stored. A username that exists, in any letter case, answers 409 and changes nothing.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -5020,7 +5020,7 @@ type ClientInterface interface {
 
 	// CreateScimUserWithApplicationScimPlusJSONBody Create a SCIM user
 	//
-	// Creates a user without a password, enabled unless the body says `active` false, not an administrator and in the groups every new user joins. An administrator or a token scoped `system:identities:w` may call it. The body needs `userName` and one address in `emails`; a `password` and every attribute the resource does not list are ignored and never stored. A username that exists, in any letter case, answers 409 and changes nothing.
+	// Creates a user without a password, enabled unless the body says `active` false, not an administrator and in the groups every new user joins. An administrator or a token scoped `system:identities:w` may call it. The body needs `userName`. A user sent without `emails` is stored without an address; a `password` and every attribute the resource does not list are ignored and never stored. A username that exists, in any letter case, answers 409 and changes nothing.
 	//
 	// Takes a body of the `application/scim+json` content type.
 	//
@@ -8292,7 +8292,7 @@ func (c *Client) GetScimUsers(ctx context.Context, params *GetScimUsersParams, r
 
 // CreateScimUserWithBody Create a SCIM user
 //
-// Creates a user without a password, enabled unless the body says `active` false, not an administrator and in the groups every new user joins. An administrator or a token scoped `system:identities:w` may call it. The body needs `userName` and one address in `emails`; a `password` and every attribute the resource does not list are ignored and never stored. A username that exists, in any letter case, answers 409 and changes nothing.
+// Creates a user without a password, enabled unless the body says `active` false, not an administrator and in the groups every new user joins. An administrator or a token scoped `system:identities:w` may call it. The body needs `userName`. A user sent without `emails` is stored without an address; a `password` and every attribute the resource does not list are ignored and never stored. A username that exists, in any letter case, answers 409 and changes nothing.
 //
 // Takes any type of body and a specified content type.
 //
@@ -8311,7 +8311,7 @@ func (c *Client) CreateScimUserWithBody(ctx context.Context, contentType string,
 
 // CreateScimUserWithApplicationScimPlusJSONBody Create a SCIM user
 //
-// Creates a user without a password, enabled unless the body says `active` false, not an administrator and in the groups every new user joins. An administrator or a token scoped `system:identities:w` may call it. The body needs `userName` and one address in `emails`; a `password` and every attribute the resource does not list are ignored and never stored. A username that exists, in any letter case, answers 409 and changes nothing.
+// Creates a user without a password, enabled unless the body says `active` false, not an administrator and in the groups every new user joins. An administrator or a token scoped `system:identities:w` may call it. The body needs `userName`. A user sent without `emails` is stored without an address; a `password` and every attribute the resource does not list are ignored and never stored. A username that exists, in any letter case, answers 409 and changes nothing.
 //
 // Takes a body of the `application/scim+json` content type.
 //
@@ -18235,7 +18235,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateScimUserWithBodyWithResponse Create a SCIM user
 	//
-	// Creates a user without a password, enabled unless the body says `active` false, not an administrator and in the groups every new user joins. An administrator or a token scoped `system:identities:w` may call it. The body needs `userName` and one address in `emails`; a `password` and every attribute the resource does not list are ignored and never stored. A username that exists, in any letter case, answers 409 and changes nothing.
+	// Creates a user without a password, enabled unless the body says `active` false, not an administrator and in the groups every new user joins. An administrator or a token scoped `system:identities:w` may call it. The body needs `userName`. A user sent without `emails` is stored without an address; a `password` and every attribute the resource does not list are ignored and never stored. A username that exists, in any letter case, answers 409 and changes nothing.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -18244,7 +18244,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateScimUserWithApplicationScimPlusJSONBodyWithResponse Create a SCIM user
 	//
-	// Creates a user without a password, enabled unless the body says `active` false, not an administrator and in the groups every new user joins. An administrator or a token scoped `system:identities:w` may call it. The body needs `userName` and one address in `emails`; a `password` and every attribute the resource does not list are ignored and never stored. A username that exists, in any letter case, answers 409 and changes nothing.
+	// Creates a user without a password, enabled unless the body says `active` false, not an administrator and in the groups every new user joins. An administrator or a token scoped `system:identities:w` may call it. The body needs `userName`. A user sent without `emails` is stored without an address; a `password` and every attribute the resource does not list are ignored and never stored. A username that exists, in any letter case, answers 409 and changes nothing.
 	//
 	// Takes a body of the `application/scim+json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -36102,7 +36102,7 @@ func (c *ClientWithResponses) GetScimUsersWithResponse(ctx context.Context, para
 
 // CreateScimUserWithBodyWithResponse Create a SCIM user
 //
-// Creates a user without a password, enabled unless the body says `active` false, not an administrator and in the groups every new user joins. An administrator or a token scoped `system:identities:w` may call it. The body needs `userName` and one address in `emails`; a `password` and every attribute the resource does not list are ignored and never stored. A username that exists, in any letter case, answers 409 and changes nothing.
+// Creates a user without a password, enabled unless the body says `active` false, not an administrator and in the groups every new user joins. An administrator or a token scoped `system:identities:w` may call it. The body needs `userName`. A user sent without `emails` is stored without an address; a `password` and every attribute the resource does not list are ignored and never stored. A username that exists, in any letter case, answers 409 and changes nothing.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -36117,7 +36117,7 @@ func (c *ClientWithResponses) CreateScimUserWithBodyWithResponse(ctx context.Con
 
 // CreateScimUserWithApplicationScimPlusJSONBodyWithResponse Create a SCIM user
 //
-// Creates a user without a password, enabled unless the body says `active` false, not an administrator and in the groups every new user joins. An administrator or a token scoped `system:identities:w` may call it. The body needs `userName` and one address in `emails`; a `password` and every attribute the resource does not list are ignored and never stored. A username that exists, in any letter case, answers 409 and changes nothing.
+// Creates a user without a password, enabled unless the body says `active` false, not an administrator and in the groups every new user joins. An administrator or a token scoped `system:identities:w` may call it. The body needs `userName`. A user sent without `emails` is stored without an address; a `password` and every attribute the resource does not list are ignored and never stored. A username that exists, in any letter case, answers 409 and changes nothing.
 //
 // Takes a body of the `application/scim+json` content type, and returns a wrapper object for the known response body format(s).
 //

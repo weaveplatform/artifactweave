@@ -235,11 +235,16 @@ ignored as well. In a PATCH path or a filter, a name that is neither in this tab
 the element whose `type` is `work`, else of the element marked `primary`, else of the
 first element **[I]**: both verified providers write the work address **(Client)**, and
 Entra's default mapping patches `emails[type eq "work"].value`. A create without
-`emails`, with an empty list, or with an empty chosen `value` answers 400 with
-`scimType` `invalidValue` **[I]**, because `identity.Service.CreateUser` refuses a user
-without an email; the provider requires at least one **(Client)**. A stored user whose
-email is empty is returned without `emails`. `TestUnitSCIMUsersCreate`, `TestUnitSCIMUsersReplace` and
-`TestAccSCIMUsersCreate` prove it.
+`emails` answers 201 and stores a user without an address, as captured on JFrog 7.184.0;
+an empty list is read as no `emails` **[I]**. `identity.Service.ProvisionUser` stores
+such a user for SCIM alone: the Access and legacy user routes go on requiring an email.
+A user whose email is empty is returned without `emails`, and is read, replaced, patched
+and federated like any other; the notices sent by mail skip it. A chosen element without
+a `value`, or with a blank one, answers 400 with `scimType` `invalidValue` **[I]**, on a
+create and on an update. An update never clears a stored address: a PUT with an empty
+list for a user who has one answers the same 400 **[I]**. `TestUnitSCIMUsersCreate`,
+`TestUnitSCIMUsersReplace`, `TestAccSCIMUsersCreate` and `TestAccSCIMUsersWithoutEmail`
+prove it.
 
 **`active` and the four statuses (SR-07).** Owner decision 50 **[I]**; 7.x documents
 `active` as a boolean and nothing about locked or invited users.
@@ -260,7 +265,7 @@ consequences are [LIFE-02](https://github.com/weaveplatform/artifactweave/issues
 
 **Create (SR-08).** POST answers 201 with the user resource **(Vendor)**. The user is
 stored in the `internal` realm (P22 ruling R10 **[I]**; it is what
-`identity.Service.CreateUser` gives every new user), with no password and
+`identity.Service.ProvisionUser` gives every new user), with no password and
 `internal_password_disabled` on (owner decision 40), not an administrator, and enabled
 unless the body says `active: false`. It joins the auto-join groups, as every new user
 does (`internal/access/core/identity/identity.go` § `newUser`) **[I]**; `groups` in the
@@ -452,8 +457,7 @@ providers send **(Client)**:
 
 These answer 400: a path that names an attribute SR-06 does not list (`invalidPath`); a
 target that is read-only, which is `groups` (`mutability`); a `remove` of `userName`,
-`active` or `emails`, each of which the stored user must have (`mutability`, RFC 7644
-§3.5.2.2); a `remove` without a path (`noTarget`); a value of the wrong type
+`active` or a stored address in `emails` (`mutability`, RFC 7644 §3.5.2.2); a `remove` without a path (`noTarget`); a value of the wrong type
 (`invalidValue`); an `op` that is not `add`, `remove` or `replace` (`invalidSyntax`).
 A PATCH is applied whole or not at all. It answers 200 with the user resource, the one
 status the reference page documents **(Vendor)**. `ParsePatch` and `Patch.Apply` are the
@@ -555,7 +559,7 @@ ones of SR-06 and SR-14:
 |---|---|---|---|---|---|---|---|---|
 | User | `userName` | string | no | yes | no | immutable | always | server |
 | User | `active` | boolean | no | no | no | readWrite | default | none |
-| User | `emails` | complex | yes | yes | no | readWrite | default | none |
+| User | `emails` | complex | yes | no | no | readWrite | default | none |
 | User | `emails.value` | string | no | yes | no | readWrite | default | none |
 | User | `emails.primary` | boolean | no | no | no | readWrite | default | none |
 | User | `groups` | complex | yes | no | no | readOnly | default | none |
@@ -599,7 +603,7 @@ the 429 and 503 their `Retry-After`.
 | `invalidFilter` | 400 | a filter that is malformed, names an unknown attribute, misuses an operator, or exceeds SR-20's length or nesting |
 | `invalidPath` | 400 | a PATCH path that is malformed, names an unknown attribute, or exceeds SR-20's length |
 | `noTarget` | 400 | a `remove` with no path and no value |
-| `invalidValue` | 400 | a missing `userName`, `displayName` or email, a value of the wrong type, a member that names no stored user |
+| `invalidValue` | 400 | a missing `userName` or `displayName`, an `emails` element without an address, a value of the wrong type, a member that names no stored user |
 | `invalidSyntax` | 400 | a body that is not the JSON the operation takes, or an `op` that is not `add`, `remove` or `replace` |
 | `mutability` | 400 | a rename (SR-05), a write to a read-only attribute, a `remove` of a required attribute |
 | `uniqueness` | 409 | a create for a name that exists |
@@ -994,7 +998,7 @@ covers each because the stores report it, not the callers **[I]**:
 
 | Source | Code | Store calls |
 |---|---|---|
-| The Access and legacy APIs, and SCIM | `internal/access/core/identity`: `CreateGroup`, `ReplaceGroup`, `UpdateGroupMembers`, `UpdateUserGroups`, `ImportGroup`, `PutGroup`, `PatchGroup`, `DeleteGroup`, and the user writes `PutUser`, `CreateUser`, `PatchUser`, `DeleteUser`, whose user row carries its groups | group create, update, delete, add and remove members; user create, update, delete |
+| The Access and legacy APIs, and SCIM | `internal/access/core/identity`: `CreateGroup`, `ReplaceGroup`, `UpdateGroupMembers`, `UpdateUserGroups`, `ImportGroup`, `PutGroup`, `PatchGroup`, `DeleteGroup`, and the user writes `PutUser`, `CreateUser`, `ProvisionUser`, `PatchUser`, `DeleteUser`, whose user row carries its groups | group create, update, delete, add and remove members; user create, update, delete |
 | Sign-in group mapping (SAML, OAuth, Crowd, HTTP SSO) | `internal/access/core/federated/mapping.go`, `PublishGroups` | add and remove members |
 | Sign-in user creation, which joins the auto-join groups | `internal/access/core/authn/external.go`, `newExternalUser`; `internal/access/core/authn/directory.go`, `directoryUser` | user create |
 | LDAP group import and synchronisation | `internal/access/core/ldap/sync.go` | group create and update; add and remove members |
@@ -1092,11 +1096,11 @@ that carries the header answers 400 before it is authenticated and writes nothin
 | SR-03 | Media types | Requests: `application/scim+json` and `application/json` accepted. Success answers: `application/scim+json`, except `Schemas` and `Schemas/{schemaId}`, which answer `application/json` as their pages declare | Vendor | https://docs.jfrog.com/administration/reference/getscimschemas.md, https://docs.jfrog.com/administration/reference/getscimschemabyid.md, RFC 7644 §3.1, internal/platform/httpkit/middleware/middleware.go | SCIM-02 |
 | SR-04 | The error body | SCIM error body on every status (R17): 400, 401, 403, 404, 409, 413, 429, 501 and 503 carry `schemas`, `status` as a string and `detail`, as `application/scim+json`; no 7.x source shows the Access envelope and the provider decodes the SCIM body. `scimType`: `invalidFilter`, `invalidPath`, `noTarget`, `invalidValue`, `invalidSyntax`, `mutability` and `tooMany` on 400, `uniqueness` on 409; none on any other status | Choice | P22 ruling R17 (https://github.com/weaveplatform/artifactweave/issues/2679); RFC 7644 §3.12; https://github.com/jfrog/terraform-provider-platform/blob/1dd3a35263a3c7e42fde86c0f14c55acc6b4b7f3/pkg/platform/resource_scim_user.go | SCIM-02, SCIM-03 |
 | SR-05 | Resource identity, `externalId`, `meta` and renaming | `id` is the folded user name or the exact group name; a create returns the folded name and any casing addresses the same user. A user's `externalId` is accepted, ignored and not returned (no 7.x source returns one); a group's is stored in `model.Group.ExternalID` and returned. `meta` holds `resourceType` only. A PUT or PATCH naming another `userName`, `displayName` or `id` than the path answers 400 `mutability`; the same value is accepted | Choice | P22 ruling R13 (https://github.com/weaveplatform/artifactweave/issues/2679); https://docs.jfrog.com/administration/docs/scim; https://docs.jfrog.com/administration/reference/getscimusers.md; RFC 7644 §3.5.2 | SCIM-04, SCIM-05, LIFE-01b |
-| SR-06 | User attributes | Stored and returned: `userName` and `id` (`Name`), `active` (`Status`), one `emails` element (`Email`; the `work` element, else the primary, else the first), `groups` (`Groups`, read-only), `meta.resourceType`. Ignored: `password` (never stored), `externalId`, every other RFC 7643 §4.1 attribute and the enterprise extension. A create without an email answers 400 `invalidValue` | Choice | owner decision 40 (https://github.com/weaveplatform/artifactweave/issues/2679); https://docs.jfrog.com/administration/reference/getscimusers.md; internal/access/core/identity/identity.go | SCIM-04, QUA-02 |
+| SR-06 | User attributes | Stored and returned: `userName` and `id` (`Name`), `active` (`Status`), one `emails` element (`Email`; the `work` element, else the primary, else the first), `groups` (`Groups`, read-only), `meta.resourceType`. Ignored: `password` (never stored), `externalId`, every other RFC 7643 §4.1 attribute and the enterprise extension. A create without an email answers 201 and stores none (captured on JFrog 7.184.0); an `emails` element without an address answers 400 `invalidValue` | Choice | owner decision 40 (https://github.com/weaveplatform/artifactweave/issues/2679); https://docs.jfrog.com/administration/reference/getscimusers.md; internal/access/core/identity/identity.go | SCIM-04, QUA-02 |
 | SR-07 | `active` and the four statuses | `active` reads false only for `disabled`; `invited`, `enabled` and `locked` read true. `true` re-enables a disabled user, never unlocks a locked one and changes no other status. `false` disables any user who is not protected, whatever the status | Choice | owner decision 50 (https://github.com/weaveplatform/artifactweave/issues/2679) | SCIM-04, LIFE-02 |
 | SR-08 | User create | 201 with the user resource; realm `internal`; no password and `internal_password_disabled` on; not an administrator; joins the auto-join groups; 409 `uniqueness` for an existing name in any letter case and any realm; the first sign-in is gated by owner decision 47, recorded in rows SR-30 to SR-34 | Choice | owner decision 40, owner decision 41, owner decision 47, P22 ruling R10 (https://github.com/weaveplatform/artifactweave/issues/2679); https://docs.jfrog.com/administration/reference/createscimuser.md; RFC 7644 §3.3 | SCIM-04, LIFE-01a, LIFE-01b, LIFE-04 |
 | SR-09 | User replace (PUT) | 200 with the user resource; 404 for an unknown name, never an upsert. Changes the email and the status only, each only when the body carries it; never the administrator flag, a role flag, `profile_updatable`, `internal_password_disabled`, the realm, the groups or the password | RFC | RFC 7644 §3.5.1, RFC 7643 §4.1.2, https://docs.jfrog.com/administration/reference/updatescimuser.md | SCIM-04, QUA-02 |
-| SR-10 | User PATCH | Accepted: `add` or `replace` of `active` with a path or pathless with a value object; of the email by `emails`, by `emails[type eq "work"].value` or pathless; of `userName` or `id` with the same name; of any ignored attribute (no change). Refused with 400: an unknown path (`invalidPath`), `groups` (`mutability`), a `remove` of `userName`, `active` or `emails` (`mutability`), a pathless `remove` (`noTarget`), a wrong-typed value (`invalidValue`). Answers 200 with the user resource | Client | https://developer.okta.com/docs/api/openapi/okta-scim/guides/scim-20/, https://learn.microsoft.com/en-us/entra/identity/app-provisioning/use-scim-to-provision-users-and-groups, https://docs.jfrog.com/administration/reference/patchscimuser.md, RFC 7644 §3.5.2 | SCIM-03, SCIM-04 |
+| SR-10 | User PATCH | Accepted: `add` or `replace` of `active` with a path or pathless with a value object; of the email by `emails`, by `emails[type eq "work"].value` or pathless; of `userName` or `id` with the same name; of any ignored attribute (no change). Refused with 400: an unknown path (`invalidPath`), `groups` (`mutability`), a `remove` of `userName`, `active` or a stored address (`mutability`), a pathless `remove` (`noTarget`), a wrong-typed value (`invalidValue`). Answers 200 with the user resource | Client | https://developer.okta.com/docs/api/openapi/okta-scim/guides/scim-20/, https://learn.microsoft.com/en-us/entra/identity/app-provisioning/use-scim-to-provision-users-and-groups, https://docs.jfrog.com/administration/reference/patchscimuser.md, RFC 7644 §3.5.2 | SCIM-03, SCIM-04 |
 | SR-11 | User delete | 204 without a body; 404 for an unknown name; the stored effect is `identity.Service.DeleteUser`: the user, its memberships and its tokens, in one transaction | Vendor | https://docs.jfrog.com/administration/reference/deletescimuser.md, internal/access/core/identity/identity.go | SCIM-04, LIFE-02 |
 | SR-12 | Protected principals and administrator groups | A PUT, PATCH or DELETE on an administrator, on an effective administrator through a group, or on the built-in `admin` or `anonymous` answers 403 without a `scimType` and changes nothing; a GET of each answers 200. Every SCIM write to a group with administrator privileges (a member change, a `description` change alone, any other PUT or PATCH, a DELETE) answers 403 without a `scimType`, and no SCIM body sets that privilege. A write to an ordinary group may add or remove an administrator as a member | Choice | owner decision 41, owner decision 46, owner decision 49, P22 ruling R27 (https://github.com/weaveplatform/artifactweave/issues/2679) | SCIM-04, SCIM-05, LIFE-01b |
 | SR-13 | Lists, filters and paging | Filters: the RFC 7644 grammar over the stored attributes (users: `id`, `userName`, `active`, `emails.value`, `emails.primary`, `groups.value`; groups: `id`, `displayName`, `description`, `externalId`, `members.value`, `members.display`); an ignored attribute matches nothing; anything else answers 400 `invalidFilter`. A filter other than the `userName eq` or `displayName eq` lookup reads every user or group. `startIndex` below 1 is 1; `count` absent is 100, 0 or negative answers no resources, above 1000 answers 1000; ascending order of name; `totalResults` counts every match, `itemsPerPage` the resources returned. `excludedAttributes` accepts `groups` and `members`. The class stays `offset` with `x-pagination-next: link` | Choice | P22 ruling R4, P22 ruling R18 (https://github.com/weaveplatform/artifactweave/issues/2679); RFC 7644 §3.4.2; internal/kernel/page.go; docs/research/decisions/0043-api-reliability.md | SCIM-03, SCIM-04, SCIM-05 |

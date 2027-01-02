@@ -196,6 +196,26 @@ func (s *Service) CreateUser(ctx context.Context, u model.User, password string)
 	if password == "" && !u.InternalPasswordDisabled {
 		return invalidf("password is required unless internal_password_disabled is true")
 	}
+	return s.create(ctx, u, password)
+}
+
+// ProvisionUser creates u as CreateUser does, without a password and with
+// the internal password disabled, and accepts a user without an email:
+// Artifactory stores one a SCIM client sends without an address (captured on
+// JFrog 7.184.0). It is apart from CreateUser so that the user routes, which
+// share that, go on requiring an email.
+func (s *Service) ProvisionUser(ctx context.Context, u model.User) error {
+	u.Name = model.FoldUsername(u.Name)
+	if err := validName("user", u.Name); err != nil {
+		return err
+	}
+	u.PasswordHash, u.InternalPasswordDisabled = nil, true
+	return s.create(ctx, u, "")
+}
+
+// create stores u, whose name is folded and whose fields the caller has
+// checked, as a new user.
+func (s *Service) create(ctx context.Context, u model.User, password string) error {
 	return s.tx(ctx, func(ctx context.Context) error {
 		now := s.now()
 		next, err := s.newUser(ctx, u, now)

@@ -97,8 +97,9 @@ artifactweave answers a lookup for a missing name with 200 and an empty list.
 Attribute mappings. The Microsoft page does not list mappings that must stay. This is what the
 server reads, so keep a mapping for each:
 
-- Users: `userName` (the name), `active` and an email in `emails`. If several are sent, the one of type `work` is stored. A create with no
-  email is refused with 400. The server ignores every other user attribute.
+- Users: `userName` (the name), `active` and an email in `emails`. If several are sent, the one of type `work` is stored. A user
+  sent without an email is created without one and receives no mail; an email that is blank is refused
+  with 400. The server ignores every other user attribute.
 - Groups: `displayName` (the name) and `members`. A member's `value` is a user name.
 
 Match users on `userName` and groups on `displayName`. The server does not store a user's

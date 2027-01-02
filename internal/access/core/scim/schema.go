@@ -64,8 +64,7 @@ func userSchema() Schema {
 			simple("active", AttributeBoolean, "Whether the user is enabled."),
 			{
 				Name: "emails", Type: AttributeComplex, Description: "Email addresses of the user; one is stored.",
-				MultiValued: true, Required: true, Mutability: MutabilityReadWrite, Returned: ReturnedDefault,
-				Uniqueness: UniquenessNone,
+				MultiValued: true, Mutability: MutabilityReadWrite, Returned: ReturnedDefault, Uniqueness: UniquenessNone,
 				Sub: []Attribute{
 					{
 						Name: "value", Type: AttributeString, Description: "The email address.",

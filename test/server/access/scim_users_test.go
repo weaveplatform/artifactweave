@@ -190,11 +190,57 @@ func TestAccSCIMUsersCreate(t *testing.T) {
 		// Nothing is invented for a body that lacks what a user needs.
 		for name, body := range map[string]string{
 			"no userName": `{"emails":[{"value":"x@example.com"}]}`,
-			"no email":    `{"userName":"noemail"}`,
+			"blank email": `{"userName":"noemail","emails":[{"value":" ","type":"work"}]}`,
+			"no value":    `{"userName":"noemail","emails":[{"type":"work"}]}`,
 		} {
 			scimRefused(t, name, scimCall(t, w.h, http.MethodPost, scimUsers, w.admin, body), http.StatusBadRequest, "invalidValue")
 		}
 		w.absent(t, "noemail")
+	})
+}
+
+// TestAccSCIMUsersWithoutEmail: a create without emails, or with an empty
+// list, answers 201 and stores a user without an address, as captured on
+// JFrog 7.184.0. Every read and later write serves that user, and the user
+// routes go on requiring an email.
+func TestAccSCIMUsersWithoutEmail(t *testing.T) {
+	scimBackends(t, func(t *testing.T, w scimWorldT) {
+		write := bearerAuth(w.tokens["w"])
+		for name, emails := range map[string]string{"nobox": "", "emptybox": `,"emails":[]`} {
+			path := scimUsers + "/" + name
+			want := map[string]any{
+				"schemas": []any{"urn:ietf:params:scim:schemas:core:2.0:User"},
+				"id":      name, "userName": name, "active": true,
+				"groups": []any{map[string]any{"value": "readers"}},
+				"meta":   map[string]any{"resourceType": "User"},
+			}
+			for what, got := range map[string]map[string]any{
+				"POST": scimOK(t, w.h, http.MethodPost, scimUsers, write, `{"userName":"`+name+`"`+emails+`}`, http.StatusCreated),
+				"GET":  scimOK(t, w.h, http.MethodGet, path, bearerAuth(w.tokens["r"]), "", http.StatusOK),
+				"PUT":  scimOK(t, w.h, http.MethodPut, path, write, `{"userName":"`+name+`"`+emails+`}`, http.StatusOK),
+				"PATCH": scimOK(t, w.h, http.MethodPatch, path, write,
+					scimPatch(`{"op":"replace","path":"active","value":true}`), http.StatusOK),
+			} {
+				if !reflect.DeepEqual(got, want) {
+					t.Errorf("%s %s\n got %v\nwant %v", what, name, got, want)
+				}
+			}
+			view := decodeObject(t, ldapCall(t, w.h, http.MethodGet, "/access/api/v2/users/"+name, w.admin, "", http.StatusOK))
+			if view["email"] != "" || view["internal_password_disabled"] != true || view["admin"] != false {
+				t.Errorf("Access view of %s: %v", name, view)
+			}
+			// An address given later is stored and is not cleared again.
+			scimOK(t, w.h, http.MethodPut, path, write, scimUserBody(name, name+"@example.com"), http.StatusOK)
+			scimRefused(t, "clear", scimCall(t, w.h, http.MethodPut, path, write, `{"emails":[]}`), http.StatusBadRequest, "invalidValue")
+			if u := w.stored(t, name); u.Email != name+"@example.com" {
+				t.Errorf("%s is stored with the address %q", name, u.Email)
+			}
+		}
+		rec := do(t, w.h, http.MethodPost, "/access/api/v2/users", jsonHeaders(w.admin), `{"username":"restnobox","internal_password_disabled":true}`)
+		if rec.Code != http.StatusBadRequest {
+			t.Errorf("a user route without an email: %d, want 400: %s", rec.Code, rec.Body)
+		}
+		w.absent(t, "restnobox")
 	})
 }
 

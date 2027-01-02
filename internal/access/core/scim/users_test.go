@@ -311,6 +311,46 @@ func TestUnitSCIMUsersCreate(t *testing.T) {
 			t.Errorf("created %s, %v; stored %s", asJSON(got), err, w.stored(t, "off").Status)
 		}
 	})
+	// Captured on JFrog 7.184.0: a create without emails stores a user who has
+	// no address, and the user is read, replaced and patched like any other.
+	t.Run("a user without an address", func(t *testing.T) {
+		for name, emails := range map[string]string{"no emails": "", "an empty emails list": `,"emails":[]`} {
+			w := newWorld(t)
+			const bare = `{"active":true,"groups":[{"value":"joiners"}],"id":"nobox","meta":{"resourceType":"User"},` +
+				`"schemas":["urn:ietf:params:scim:schemas:core:2.0:User"],"userName":"nobox"}`
+			got, err := w.users.Create(w.ctx, body(t, `{"userName":"nobox"`+emails+`}`))
+			if err != nil || asJSON(got) != bare {
+				t.Fatalf("%s: created %s, %v; want %s", name, asJSON(got), err, bare)
+			}
+			u := w.stored(t, "nobox")
+			if u.Email != "" || !u.InternalPasswordDisabled || len(u.PasswordHash) != 0 || u.Admin || !u.SignInPending {
+				t.Errorf("%s: stored %+v", name, u)
+			}
+			if got, err := w.users.Get(w.ctx, "nobox", nil); err != nil || asJSON(got) != bare {
+				t.Errorf("%s: read %s, %v", name, asJSON(got), err)
+			}
+			for what, do := range map[string]func() (Resource, error){
+				"PUT":              func() (Resource, error) { return w.users.Replace(w.ctx, "nobox", body(t, `{"userName":"nobox"}`)) },
+				"PUT of no emails": func() (Resource, error) { return w.users.Replace(w.ctx, "nobox", body(t, `{"emails":[]}`)) },
+				"PATCH": func() (Resource, error) {
+					return w.users.Patch(w.ctx, "nobox", ops(t, `[{"op":"replace","path":"active","value":true}]`))
+				},
+			} {
+				if got, err := do(); err != nil || asJSON(got) != bare || !reflect.DeepEqual(w.stored(t, "nobox"), u) {
+					t.Errorf("%s: %s answered %s, %v; stored %+v", name, what, asJSON(got), err, w.stored(t, "nobox"))
+				}
+			}
+			_, err = w.users.Replace(w.ctx, "nobox", body(t, `{"emails":[{"value":" "}]}`))
+			wantRefusal(t, name+": a blank address", err, http.StatusBadRequest, TypeInvalidValue)
+			// An address given later is stored, and then cannot be cleared.
+			if _, err := w.users.Patch(w.ctx, "nobox", ops(t, `[{"op":"add","path":"emails[type eq \"work\"].value","value":"box@example.com"}]`)); err != nil ||
+				w.stored(t, "nobox").Email != "box@example.com" {
+				t.Errorf("%s: a later address: %v, stored %q", name, err, w.stored(t, "nobox").Email)
+			}
+			_, err = w.users.Replace(w.ctx, "nobox", body(t, `{"emails":[]}`))
+			wantRefusal(t, name+": clearing the address", err, http.StatusBadRequest, TypeInvalidValue)
+		}
+	})
 	t.Run("the address chosen", func(t *testing.T) {
 		for name, c := range map[string]struct{ emails, want string }{
 			"work":    {`[{"value":"p@x","primary":true},{"value":"w@x","type":"work"},{"value":"w2@x","type":"work"}]`, "w@x"},
@@ -330,8 +370,6 @@ func TestUnitSCIMUsersCreate(t *testing.T) {
 			"a userName of another type": `{"userName":7,"emails":[{"value":"a@x"}]}`,
 			"an id of another type":      `{"userName":"n1","id":7,"emails":[{"value":"a@x"}]}`,
 			"an active of another type":  `{"userName":"n1","active":"yes","emails":[{"value":"a@x"}]}`,
-			"no emails":                  `{"userName":"n1"}`,
-			"an empty emails list":       `{"userName":"n1","emails":[]}`,
 			"an empty address":           `{"userName":"n1","emails":[{"value":"  ","type":"work"},{"value":"a@x"}]}`,
 			"an element without a value": `{"userName":"n1","emails":[{"type":"work"}]}`,
 			"emails that is not a list":  `{"userName":"n1","emails":"a@x"}`,

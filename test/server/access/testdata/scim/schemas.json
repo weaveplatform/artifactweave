@@ -30,7 +30,7 @@
           "multiValued": true,
           "mutability": "readWrite",
           "name": "emails",
-          "required": true,
+          "required": false,
           "returned": "default",
           "subAttributes": [
             {

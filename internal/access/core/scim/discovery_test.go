@@ -70,7 +70,7 @@ func TestUnitSCIMSchemas(t *testing.T) {
 	}{
 		{user, "userName", Attribute{Type: AttributeString, Required: true, Mutability: MutabilityImmutable, Returned: ReturnedAlways, Uniqueness: UniquenessServer}},
 		{user, "active", Attribute{Type: AttributeBoolean, Mutability: MutabilityReadWrite, Returned: ReturnedDefault, Uniqueness: UniquenessNone}},
-		{user, "emails", Attribute{Type: AttributeComplex, MultiValued: true, Required: true, Mutability: MutabilityReadWrite, Returned: ReturnedDefault, Uniqueness: UniquenessNone}},
+		{user, "emails", Attribute{Type: AttributeComplex, MultiValued: true, Mutability: MutabilityReadWrite, Returned: ReturnedDefault, Uniqueness: UniquenessNone}},
 		{user, "groups", Attribute{Type: AttributeComplex, MultiValued: true, Mutability: MutabilityReadOnly, Returned: ReturnedDefault, Uniqueness: UniquenessNone}},
 		{group, "displayName", Attribute{Type: AttributeString, Required: true, CaseExact: true, Mutability: MutabilityImmutable, Returned: ReturnedAlways, Uniqueness: UniquenessServer}},
 		{group, "description", Attribute{Type: AttributeString, CaseExact: true, Mutability: MutabilityReadWrite, Returned: ReturnedDefault, Uniqueness: UniquenessNone}},

@@ -1171,7 +1171,7 @@ components:
           type: boolean
         emails:
           description: Optional within this object. Email addresses of the user. A response holds one, the stored
-            address.
+            address, or leaves `emails` out when the user has none.
           items:
             properties:
               primary:
@@ -4274,8 +4274,8 @@ paths:
     post:
       description: Creates a user without a password, enabled unless the body says `active` false, not an administrator and
         in the groups every new user joins. An administrator or a token scoped `system:identities:w` may call it. The
-        body needs `userName` and one address in `emails`; a `password` and every attribute the resource does not
-        list are ignored and never stored. A username that exists, in any letter case, answers 409 and changes
+        body needs `userName`. A user sent without `emails` is stored without an address; a `password` and every
+        attribute the resource does not list are ignored and never stored. A username that exists, in any letter case, answers 409 and changes
         nothing.
       operationId: createScimUser
       requestBody:
@@ -4297,7 +4297,8 @@ paths:
             application/scim+json:
               schema:
                 $ref: '#/components/schemas/ScimError'
-          description: The body is not a SCIM user, or it lacks `userName` or an address in `emails` (`scimType` `invalidValue`).
+          description: The body is not a SCIM user, it lacks `userName`, or an element of `emails` has no address (`scimType`
+            `invalidValue`).
         '401':
           content:
             application/scim+json:
@@ -4537,7 +4538,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ScimError'
           description: The body is not a SCIM user, `userName` or `id` names another user (`scimType` `mutability`), or
-            `emails` holds no address (`invalidValue`). Nothing was changed.
+            `emails` holds no address where one is stored, or a blank one (`invalidValue`). Nothing was changed.
         '401':
           content:
             application/scim+json:

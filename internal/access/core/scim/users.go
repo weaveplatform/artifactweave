@@ -66,7 +66,7 @@ const (
 //
 // The seams the lifecycle tickets build on, which this file keeps to:
 //
-//   - Create holds the only call of the identity service's CreateUser in
+//   - Create holds the only call of the identity service's ProvisionUser in
 //     this package, and Replace and Patch never create or put a user, so
 //     the sign-in marker (model.User.SignInPending, SR-31) is set in one
 //     place and no update clears it.
@@ -110,8 +110,12 @@ type userInput struct {
 	id, userName *string
 	active       *bool
 	// email is the address SR-06 chooses from emails: nil without the
-	// attribute, "" when it is there and names no address.
+	// attribute or with an empty list, "" when the chosen element has no
+	// address.
 	email *string
+	// noEmail is an emails attribute with an empty list: no address on a
+	// create, and a refused clearing on an update of a user who has one.
+	noEmail bool
 }
 
 // readUser reads the attributes a POST or PUT body, or a patched resource,
@@ -139,7 +143,7 @@ func readUser(r Resource) (userInput, error) {
 		if err != nil {
 			return in, err
 		}
-		in.email = &email
+		in.email, in.noEmail = email, email == nil
 	}
 	return in, nil
 }
@@ -164,18 +168,22 @@ func text(r Resource, attr string) (*string, error) {
 // chosenEmail picks the one address that is stored: the element whose type
 // is work, else the one marked primary, else the first (research 45 SR-06).
 // Both verified providers write the work address, and Entra patches
-// emails[type eq "work"].value. It returns "" for an empty list or a chosen
-// element without a value.
-func chosenEmail(v any) (string, error) {
+// emails[type eq "work"].value. It returns nil for an empty list and "" for a
+// chosen element without a value or with a blank one: the first names no
+// address, the second is an address that is not valid.
+func chosenEmail(v any) (*string, error) {
 	list, ok := v.([]any)
 	if !ok {
-		return "", wrongType(attrEmails)
+		return nil, wrongType(attrEmails)
+	}
+	if len(list) == 0 {
+		return nil, nil //nolint:nilnil // no address is not an error
 	}
 	var work, primary, first map[string]any
 	for _, e := range list {
 		m, ok := e.(map[string]any)
 		if !ok {
-			return "", wrongType(attrEmails)
+			return nil, wrongType(attrEmails)
 		}
 		if first == nil {
 			first = m
@@ -196,13 +204,14 @@ func chosenEmail(v any) (string, error) {
 	}
 	_, value, _ := field(chosen, subValue)
 	if value == nil {
-		return "", nil
+		return new(string), nil
 	}
 	address, ok := value.(string)
 	if !ok {
-		return "", wrongType(attrEmails)
+		return nil, wrongType(attrEmails)
 	}
-	return strings.TrimSpace(address), nil
+	address = strings.TrimSpace(address)
+	return &address, nil
 }
 
 func sameFold(v any, want string) bool {
@@ -210,10 +219,10 @@ func sameFold(v any, want string) bool {
 	return ok && strings.EqualFold(s, want)
 }
 
-// errEmailRequired answers a create without an address and an update that
-// would clear it: the identity service stores no user without an email, and
-// none is invented (research 45 SR-06).
-func errEmailRequired() error {
+// errEmail answers an emails element without an address, on a create and on
+// an update, and an update that would clear a stored address (research 45
+// SR-06). A create that names no address at all is accepted.
+func errEmail() error {
 	return Refuse(http.StatusBadRequest, TypeInvalidValue, "emails must hold one address with a value")
 }
 
@@ -269,7 +278,8 @@ func (s Users) protected(ctx context.Context, u model.User) error {
 
 // Create stores a new user (research 45 SR-08): in the internal realm, with
 // no password and the internal password disabled (owner decision 40), not
-// an administrator, and in the auto-join groups only. A body's password,
+// an administrator, and in the auto-join groups only. A body that names no
+// address stores a user without one (SR-06). A body's password,
 // groups and every other attribute SR-06 does not store are never read.
 func (s Users) Create(ctx context.Context, r Resource) (Resource, error) {
 	in, err := readUser(r)
@@ -279,8 +289,11 @@ func (s Users) Create(ctx context.Context, r Resource) (Resource, error) {
 	if in.userName == nil || *in.userName == "" {
 		return nil, Refuse(http.StatusBadRequest, TypeInvalidValue, "userName is required")
 	}
-	if in.email == nil || *in.email == "" {
-		return nil, errEmailRequired()
+	var email string
+	if in.email != nil {
+		if email = *in.email; email == "" {
+			return nil, errEmail()
+		}
 	}
 	var out Resource
 	err = write(ctx, s.Store, s.Authority, kernel.ScopeWrite, func(ctx context.Context) error {
@@ -289,8 +302,8 @@ func (s Users) Create(ctx context.Context, r Resource) (Resource, error) {
 		// sign-in only the provider scim.sign_in_provider names may link it
 		// (P22 owner decision 47, SR-31). Without the mark any enabled
 		// provider that asserts the name would take the account.
-		u := model.User{Name: *in.userName, Email: *in.email, InternalPasswordDisabled: true, SignInPending: true}
-		if err := s.Identity.CreateUser(ctx, u, ""); err != nil {
+		u := model.User{Name: *in.userName, Email: email, SignInPending: true}
+		if err := s.Identity.ProvisionUser(ctx, u); err != nil {
 			return refusal(err, "a user named "+echo(*in.userName))
 		}
 		// Enabled is what a create stores; only active false writes again.
@@ -389,8 +402,9 @@ func (s Users) Patch(ctx context.Context, name string, ops []Operation) (Resourc
 		if err != nil {
 			return userInput{}, err
 		}
-		// What every user resource has cannot be removed. The engine can
-		// take any attribute away; these three are the stored user.
+		// What the user resource has of these cannot be removed. The engine
+		// can take any attribute away; these three are the stored user, whose
+		// address may be missing but is never cleared.
 		for _, attr := range []string{attrUserName, attrActive, attrEmails} {
 			_, had := before[attr]
 			if _, has := after[attr]; had && !has {
@@ -424,8 +438,8 @@ func (s Users) update(ctx context.Context, name string, wanted func(model.User) 
 		if err := s.protected(ctx, u); err != nil {
 			return err
 		}
-		if in.email != nil && *in.email == "" {
-			return errEmailRequired()
+		if in.email != nil && *in.email == "" || in.noEmail && u.Email != "" {
+			return errEmail()
 		}
 		if in.email != nil && *in.email != u.Email {
 			if err := s.Identity.PatchUser(ctx, u.Name, identity.UserPatch{Email: in.email}); err != nil {
