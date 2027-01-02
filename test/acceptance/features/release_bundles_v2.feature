@@ -453,6 +453,31 @@ Feature: Release bundle v2 versions
     Then the response status is 200
     And the JSON field "promotions" has 2 entries
 
+  Scenario: The release bundle query answers a promoted version with its artifacts and its evidence
+    Given I PUT "/artifactory/api/repositories/rb2-dev" as admin with body:
+      """
+      {"rclass": "local", "packageType": "generic", "environments": ["DEV"]}
+      """
+    And a file "graph-spec.json" with content:
+      """
+      {"files": [{"pattern": "rb2-local/app/*.txt"}]}
+      """
+    When I run jf "release-bundle-create app 1.0.0 --spec {dir}/graph-spec.json --signing-key rb2-signer --sync=true --url {platform} --user admin --password {password}"
+    Then the command succeeds
+    When I run jf "release-bundle-promote app 1.0.0 DEV --signing-key rb2-signer --sync=true --url {platform} --user admin --password {password}"
+    Then the command succeeds
+    When I POST "/onemodel/api/v1/graphql" as admin with body:
+      """
+      {"query": "{ releaseBundleVersion { getVersion(name: \"app\", version: \"1.0.0\") { createdBy evidenceConnection { totalCount edges { node { predicateType } } } artifactsConnection(first: 100) { totalCount edges { node { name sourceRepositoryPath packageType } } } fromBuilds { name } } } }"}
+      """
+    Then the response status is 200
+    And the JSON field "data.releaseBundleVersion.getVersion.createdBy" equals "admin"
+    And the JSON field "data.releaseBundleVersion.getVersion.evidenceConnection.edges" has 1 entries
+    And the JSON field "data.releaseBundleVersion.getVersion.evidenceConnection.edges.0.node.predicateType" equals "https://jfrog.com/evidence/promotion/v1"
+    And the JSON field "data.releaseBundleVersion.getVersion.artifactsConnection.edges" has 2 entries
+    And the JSON field "data.releaseBundleVersion.getVersion.artifactsConnection.edges.0.node.sourceRepositoryPath" equals "rb2-local/app/a.txt"
+    And the JSON field "data.releaseBundleVersion.getVersion.artifactsConnection.edges.1.node.name" equals "b.txt"
+
   Scenario: A promoted file is protected until its promotion is rolled back or deleted
     Given I PUT "/artifactory/api/repositories/rb2-dev" as admin with body:
       """

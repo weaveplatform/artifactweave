@@ -18,12 +18,13 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit"
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/apierror"
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/middleware"
+	releasesapi "github.com/weaveplatform/artifactweave/internal/releases/api"
 )
 
 // The limits of one request. A body over its limit is refused with 413; a
 // query over one of the others is answered with a GraphQL error before any
-// evidence is read. The queries jf sends are under 1 KiB, six fields deep
-// and select fewer than forty fields.
+// evidence is read. The queries jf sends are under 4 KiB, ten fields deep
+// and select fewer than a hundred fields.
 const (
 	maxBodyBytes  = 1 << 20
 	maxQueryBytes = 64 << 10
@@ -50,18 +51,20 @@ type Gateway struct {
 	schema *graphql.Schema
 }
 
-// New returns the gateway over evidence and keys. A nil evidence is a
-// server without the evidence module, whose operation answers 501; without
-// keys no signing key's public key is known.
+// New returns the gateway over evidence, keys and versions. A nil evidence
+// is a server without the evidence module, whose operation answers 501;
+// without keys no signing key's public key is known, and without versions
+// every release bundle version is refused.
 //
 // The schema is parsed here, once, and shared by every request. It panics
 // when the embedded schema and the resolvers do not match, which no input
 // causes.
-func New(evidence evidenceapi.Reader, keys PublicKeys) Gateway {
+func New(evidence evidenceapi.Reader, keys PublicKeys, versions releasesapi.VersionReader) Gateway {
+	queries := &evidenceQueries{reader: evidence, keys: keys}
 	return Gateway{
 		reader: evidence,
 		schema: graphql.MustParseSchema(
-			schemaText, &root{evidence: &evidenceQueries{reader: evidence, keys: keys}},
+			schemaText, &root{evidence: queries, bundles: &bundleQueries{versions: versions, evidence: queries}},
 			graphql.UseStringDescriptions(),
 			graphql.UseFieldResolvers(),
 			graphql.MaxQueryLength(maxQueryBytes),

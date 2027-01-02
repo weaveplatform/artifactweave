@@ -26,6 +26,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit"
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/apierror"
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/middleware"
+	releasesapi "github.com/weaveplatform/artifactweave/internal/releases/api"
 )
 
 const graphQL = "/onemodel/api/v1/graphql"
@@ -151,7 +152,14 @@ func (f *fakeKeys) ByAlias(_ context.Context, alias string) (accessapi.TrustedKe
 // served is the gateway behind the profile the router gives its path and
 // the access log, which log receives.
 func served(reader evidenceapi.Reader, keys onemodel.PublicKeys, log io.Writer) http.Handler {
-	g := onemodel.New(reader, keys)
+	return servedWith(reader, keys, nil, log)
+}
+
+// servedWith is served on a server that has versions.
+func servedWith(
+	reader evidenceapi.Reader, keys onemodel.PublicKeys, versions releasesapi.VersionReader, log io.Writer,
+) http.Handler {
+	g := onemodel.New(reader, keys, versions)
 	profiles := httpkit.ErrorProfiles([]httpkit.ProfileRule{
 		{Match: func(string) bool { return true }, Profile: apierror.ProfileOneModel},
 	})
@@ -400,6 +408,7 @@ func TestUnitGraphQLErrors(t *testing.T) {
 	}{
 		{kernel.ErrInvalidCursor, "after is not a cursor of this list"},
 		{kernel.ErrForbidden, "access denied"},
+		{evidenceapi.ErrSubjectNotFound, "subject not found"},
 	} {
 		h := served(&fakeReader{err: fmt.Errorf("read: %w", c.err)}, nil, io.Discard)
 		const extensions = `"extensions":{"serviceName":"jfevd","code":"DOWNSTREAM_SERVICE_ERROR"}`
@@ -434,11 +443,12 @@ func TestUnitGraphQLFault(t *testing.T) {
 		{"a search", search + `totalCount } } }`, &fakeReader{err: errFault}, &fakeKeys{}, 1},
 		{"a count", search + `totalCount } } }`, &fakeReader{records: many, lateErr: errFault}, &fakeKeys{}, 1},
 		{"a page's keys", search + `edges { node { signingKey { publicKey } } } } } }`, &fakeReader{records: many}, &fakeKeys{err: errFault}, 2},
+		{"a batch of subjects", bundleQuery(`artifactsConnection(where: { hasEvidence: true }) { totalCount }`), &fakeReader{err: errFault}, &fakeKeys{}, 1},
 		{"a page's documents", search + `edges { node { predicate } } } } }`, &fakeReader{records: many, lateErr: errFault}, &fakeKeys{}, 2},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			var log bytes.Buffer
-			got := ask(t, served(c.reader, c.keys, &log), c.query, nil)
+			got := ask(t, servedWith(c.reader, c.keys, manyArtifacts(1), &log), c.query, nil)
 			list, _ := got["errors"].([]any)
 			if len(list) != c.errors {
 				t.Fatalf("answered %v, want %d errors", got, c.errors)

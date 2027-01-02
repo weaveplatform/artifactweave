@@ -10,6 +10,7 @@ import (
 	"github.com/graph-gophers/graphql-go"
 	gqlerrors "github.com/graph-gophers/graphql-go/errors"
 
+	evidenceapi "github.com/weaveplatform/artifactweave/internal/evidence/api"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 )
 
@@ -45,6 +46,8 @@ func refused(err error) error {
 	switch {
 	case errors.Is(err, kernel.ErrInvalidCursor):
 		return invalid("after is not a cursor of this list")
+	case errors.Is(err, evidenceapi.ErrSubjectNotFound):
+		return invalid("subject not found")
 	case errors.Is(err, kernel.ErrForbidden):
 		return invalid("access denied")
 	}

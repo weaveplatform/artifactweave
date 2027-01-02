@@ -155,10 +155,10 @@ func argument(v any) string {
 	return fmt.Sprintf("%v: %s", member(v, "name"), typeName(member(v, "type")))
 }
 
-// TestUnitEvidenceSchema: introspection gives exactly research 46's types,
-// with their arguments and nullability, the four scalars and no mutation,
-// and the standard introspection query is within the limits.
-func TestUnitEvidenceSchema(t *testing.T) {
+// schemaLines asks for the whole schema and writes it one member a line, as
+// evidenceTypes does, with the scalars beside it.
+func schemaLines(t *testing.T) (lines, scalars []string) {
+	t.Helper()
 	got := ask(t, served(&fakeReader{}, nil, io.Discard), introspection, nil)
 	if got["errors"] != nil {
 		t.Fatalf("the standard introspection query is refused: %v", got["errors"])
@@ -167,7 +167,6 @@ func TestUnitEvidenceSchema(t *testing.T) {
 	if member(schema, "mutationType") != nil || member(schema, "subscriptionType") != nil {
 		t.Errorf("the schema has a mutation or a subscription: %v", schema)
 	}
-	var lines, scalars []string
 	for _, typ := range members(schema, "types") {
 		name := fmt.Sprint(member(typ, "name"))
 		if strings.HasPrefix(name, "__") {
@@ -188,18 +187,34 @@ func TestUnitEvidenceSchema(t *testing.T) {
 			lines = append(lines, fmt.Sprintf("%s: %v%s: %s", name, member(f, "name"), list, typeName(member(f, "type"))))
 		}
 		for _, f := range members(typ, "inputFields") {
-			lines = append(lines, name+": "+argument(f))
+			line := name + ": " + argument(f)
+			if value := member(f, "defaultValue"); value != nil {
+				line += fmt.Sprint(" = ", value)
+			}
+			lines = append(lines, line)
 		}
 		for _, v := range members(typ, "enumValues") {
 			lines = append(lines, fmt.Sprintf("%s: %v", name, member(v, "name")))
 		}
 	}
-	want := strings.Split(strings.TrimSpace(evidenceTypes), "\n")
+	return lines, scalars
+}
+
+// ofReleaseBundles reports whether a line of schemaLines is one of the
+// release bundle queries', which TestUnitReleaseBundleSchema holds.
+func ofReleaseBundles(line string) bool {
+	return strings.HasPrefix(line, "ReleaseBundle") || strings.HasPrefix(line, "Query: releaseBundleVersion:")
+}
+
+// sameSchema fails for a member in one of the two lists alone.
+func sameSchema(t *testing.T, page, types string, lines []string) {
+	t.Helper()
+	want := strings.Split(strings.TrimSpace(types), "\n")
 	slices.Sort(lines)
 	slices.Sort(want)
 	for _, line := range lines {
 		if !slices.Contains(want, line) {
-			t.Errorf("not in research 46: %s", line)
+			t.Errorf("not in %s: %s", page, line)
 		}
 	}
 	for _, line := range want {
@@ -207,6 +222,15 @@ func TestUnitEvidenceSchema(t *testing.T) {
 			t.Errorf("not in the schema: %s", line)
 		}
 	}
+}
+
+// TestUnitEvidenceSchema: introspection gives exactly research 46's types,
+// with their arguments and nullability, the four scalars and no mutation,
+// and the standard introspection query is within the limits. What it gives
+// of the release bundle queries is TestUnitReleaseBundleSchema's.
+func TestUnitEvidenceSchema(t *testing.T) {
+	lines, scalars := schemaLines(t)
+	sameSchema(t, "research 46", evidenceTypes, slices.DeleteFunc(lines, ofReleaseBundles))
 	for _, name := range []string{"Sha256", "JSON", "Date", "Cursor"} {
 		if !slices.Contains(scalars, name) {
 			t.Errorf("no scalar %s among %v", name, scalars)
@@ -253,6 +277,12 @@ func TestUnitEvidenceScopes(t *testing.T) {
 		{`repositoryKey: "r", entityType: "sbom"`, evidenceapi.Query{Repository: "r", EntityType: "sbom"}},
 		{`projectKey: "p", entityType: "sbom"`, evidenceapi.Query{Project: "p", EntityType: "sbom"}},
 		{`applicationKey: "a", entityType: "sbom"`, evidenceapi.Query{Application: "a", EntityType: "sbom"}},
+		{`entityType: "release-bundle-version"`, evidenceapi.Query{EntityType: "release-bundle-version"}},
+		{`entityType: "release-bundle-version", entityId: null`, evidenceapi.Query{EntityType: "release-bundle-version"}},
+		{
+			`projectKey: "p", entityType: "release-bundle-version", entityId: "app/1.0"`,
+			evidenceapi.Query{Project: "p", EntityType: "release-bundle-version", EntityID: "app/1.0"},
+		},
 	} {
 		reader := &fakeReader{}
 		h := served(reader, nil, io.Discard)
@@ -273,6 +303,8 @@ func TestUnitEvidenceScopes(t *testing.T) {
 		oneKey     = "a sbom subject takes one of repositoryKey, projectKey and applicationKey"
 		buildKey   = "a build-version subject takes projectKey only"
 		notDigest  = "sha256 must be 64 lower-case hexadecimal characters"
+		bundleKey  = `use project= (or omit for default); repo and application are not allowed for entity type \"release-bundle-version\"`
+		bundleID   = "release-bundle-version entity id must be {name}/{version}"
 	)
 	for where, message := range map[string]string{
 		``:                                    noArtifact,
@@ -293,7 +325,13 @@ func TestUnitEvidenceScopes(t *testing.T) {
 		`repositoryKey: "r", applicationKey: "a", entityType: "sbom"`:        oneKey,
 		`projectKey: "p", applicationKey: "a", entityType: "sbom"`:           oneKey,
 		`applicationKey: "a", entityType: "application-version"`:             "application-version subjects are not supported before phase P25",
-		`repositoryKey: "r", entityType: "release-bundle-version"`:           "release-bundle-version subjects are not supported before phase P24",
+		`repositoryKey: "r", entityType: "release-bundle-version"`:           bundleKey,
+		`applicationKey: "a", entityType: "release-bundle-version"`:          bundleKey,
+		`entityType: "release-bundle-version", entityId: ""`:                 "entity id must not be empty",
+		`entityType: "release-bundle-version", entityId: "app"`:              bundleID,
+		`entityType: "release-bundle-version", entityId: "app/"`:             bundleID,
+		`entityType: "release-bundle-version", entityId: "/1"`:               bundleID,
+		`entityType: "release-bundle-version", entityId: "app/1/2"`:          bundleID,
 		`repositoryKey: "r", sha256: "` + strings.ToUpper(hex("a")) + `"`:    notDigest,
 		`repositoryKey: "r", sha256: ""`:                                     notDigest,
 		`repositoryKey: "r", sha256: 5`:                                      notDigest,

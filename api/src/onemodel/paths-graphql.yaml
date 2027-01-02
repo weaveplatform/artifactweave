@@ -81,9 +81,11 @@ paths:
       operationId: querySupergraph
       summary: Execute a GraphQL query
       description: Executes a GraphQL query and answers 200 whether or not the query has errors, which the body then
-        lists. The schema holds the evidence queries `getEvidenceById`, `getEvidence` and `searchEvidence`, and
-        introspection. Requires credentials, whether or not anonymous access is enabled. A caller is shown the
-        evidence of the subjects they may read; a record they may not read is answered as one that does not exist.
+        lists. The schema holds the evidence queries `getEvidenceById`, `getEvidence` and `searchEvidence`, the
+        release bundle query `releaseBundleVersion { getVersion }`, and introspection. Requires credentials, whether
+        or not anonymous access is enabled. A caller is shown the evidence of the subjects they may read; a record
+        they may not read is answered as one that does not exist. A release bundle version needs Read on it, and a
+        caller without it gets the same error whether or not the version exists.
         There is no mutation. A query over a limit on its length, depth, selections or reads is answered with an
         error.
       tags: [onemodel]

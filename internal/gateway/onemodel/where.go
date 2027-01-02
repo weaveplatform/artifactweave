@@ -149,12 +149,13 @@ func (w *evidenceWhere) query() (evidenceapi.Query, error) {
 	if a.err != nil {
 		return q, a.err
 	}
-	return q, scope(q)
+	return q, scope(q, s.EntityID != nil)
 }
 
 // scope refuses a query whose subject type does not take the scope given.
-// Without a type the subject is a file, as jf asks for one.
-func scope(q evidenceapi.Query) error {
+// Without a type the subject is a file, as jf asks for one. named is whether
+// an entityId was given, which may be empty.
+func scope(q evidenceapi.Query, named bool) error {
 	var (
 		inRepository = q.Repository != ""
 		elsewhere    = q.Project != "" || q.Application != ""
@@ -181,7 +182,18 @@ func scope(q evidenceapi.Query) error {
 	case "application-version":
 		return invalid("application-version subjects are not supported before phase P25")
 	case "release-bundle-version":
-		return invalid("release-bundle-version subjects are not supported before phase P24")
+		// The texts are captured on JFrog 7.184.0.
+		name, version, two := strings.Cut(q.EntityID, "/")
+		switch {
+		case inRepository || q.Application != "":
+			return invalid(`use project= (or omit for default); repo and application are not allowed for entity type "release-bundle-version"`)
+		case !named:
+			return nil
+		case q.EntityID == "":
+			return invalid("entity id must not be empty")
+		case !two || name == "" || version == "" || strings.Contains(version, "/"):
+			return invalid("release-bundle-version entity id must be {name}/{version}")
+		}
 	default:
 		if inRepository && elsewhere || q.Project != "" && q.Application != "" {
 			return invalid("a %s subject takes one of repositoryKey, projectKey and applicationKey", q.EntityType)

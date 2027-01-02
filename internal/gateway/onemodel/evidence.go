@@ -24,10 +24,16 @@ const maxFirst = evidenceapi.MaxDocuments
 const dateFormat = "2006-01-02T15:04:05.000Z07:00"
 
 // root resolves Query.
-type root struct{ evidence *evidenceQueries }
+type root struct {
+	evidence *evidenceQueries
+	bundles  *bundleQueries
+}
 
 // Evidence resolves Query.evidence.
 func (r *root) Evidence() *evidenceQueries { return r.evidence }
+
+// ReleaseBundleVersion resolves Query.releaseBundleVersion.
+func (r *root) ReleaseBundleVersion() *bundleQueries { return r.bundles }
 
 // evidenceQueries resolves EvidenceQueries.
 type evidenceQueries struct {
@@ -111,14 +117,20 @@ func (q *evidenceQueries) SearchEvidence(ctx context.Context, args struct {
 	return q.search(ctx, query, args.First, args.After)
 }
 
+// pageSize is how many entries a page has: what first asks for, and maxFirst
+// when it asks for none, for less than one or for more than that.
+func pageSize(first *int32) int {
+	if first != nil && *first >= 1 && *first <= maxFirst {
+		return int(*first)
+	}
+	return maxFirst
+}
+
 // search reads one page.
 func (q *evidenceQueries) search(
 	ctx context.Context, query evidenceapi.Query, first *int32, after *cursorText,
 ) (*connection, error) {
-	p := kernel.Page{Limit: maxFirst}
-	if first != nil && *first >= 1 && *first <= maxFirst {
-		p.Limit = int(*first)
-	}
+	p := kernel.Page{Limit: pageSize(first)}
 	if after != nil {
 		p.After = string(*after)
 	}
@@ -149,8 +161,11 @@ func (q *evidenceQueries) search(
 
 // connection resolves EvidenceConnection.
 type connection struct {
-	reader   evidenceapi.Reader
-	query    evidenceapi.Query
+	reader evidenceapi.Reader
+	query  evidenceapi.Query
+	// total is set when every record is in hand already, and there is no
+	// query to count them by.
+	total    *int32
 	Edges    *[]*edge
 	PageInfo *pageInfo
 }
@@ -158,6 +173,9 @@ type connection struct {
 // TotalCount counts every record the caller may read, which costs a read
 // of them all; it runs only when the query selects the field.
 func (c *connection) TotalCount(ctx context.Context) (int32, error) {
+	if c.total != nil {
+		return *c.total, nil
+	}
 	if err := spend(ctx); err != nil {
 		return 0, err
 	}
@@ -183,6 +201,10 @@ type pageInfo struct {
 type page struct {
 	queries *evidenceQueries
 	records []evidenceapi.Evidence
+	// metered takes the read of the documents from the request's budget. A
+	// search that made the page paid for its one read of them; one batch
+	// read makes as many pages as its records fill.
+	metered bool
 
 	predicatesOnce sync.Once
 	predicates     map[string]evidenceapi.Document
@@ -199,6 +221,11 @@ type publicKey struct{ text, fingerprint string }
 // it is gone.
 func (p *page) document(ctx context.Context, id string) (evidenceapi.Document, bool, error) {
 	p.predicatesOnce.Do(func() {
+		if p.metered {
+			if p.predicatesErr = spend(ctx); p.predicatesErr != nil {
+				return
+			}
+		}
 		ids := make([]string, 0, len(p.records))
 		for _, r := range p.records {
 			ids = append(ids, r.ID)
@@ -241,9 +268,12 @@ func (p *page) key(ctx context.Context, alias string) (publicKey, bool, error) {
 
 // page returns the resolvers of records, in their order.
 func (q *evidenceQueries) page(records []evidenceapi.Evidence) []*evidence {
-	p := &page{queries: q, records: records}
-	out := make([]*evidence, 0, len(records))
-	for _, r := range records {
+	return q.nodes(&page{queries: q, records: records})
+}
+
+func (q *evidenceQueries) nodes(p *page) []*evidence {
+	out := make([]*evidence, 0, len(p.records))
+	for _, r := range p.records {
 		out = append(out, newEvidence(p, r))
 	}
 	return out
@@ -403,8 +433,8 @@ func (s *subject) EvidenceConnection(ctx context.Context, args struct {
 	After   *cursorText
 },
 ) (*connection, error) {
-	if graphql.HasSelectedField(ctx, "edges.node.subject.evidenceConnection") {
-		return nil, invalid("evidenceConnection cannot be selected inside another evidenceConnection")
+	if err := unnested(ctx); err != nil {
+		return nil, err
 	}
 	q := evidenceapi.Query{
 		Repository: s.record.Repository, Path: s.record.Path, SHA256: s.record.SHA256,
@@ -414,6 +444,15 @@ func (s *subject) EvidenceConnection(ctx context.Context, args struct {
 		return nil, err
 	}
 	return s.queries.search(ctx, q, args.First, args.After)
+}
+
+// unnested refuses an evidenceConnection, which ctx resolves, that has
+// another one inside it.
+func unnested(ctx context.Context) error {
+	if graphql.HasSelectedField(ctx, "edges.node.subject.evidenceConnection") {
+		return invalid("evidenceConnection cannot be selected inside another evidenceConnection")
+	}
+	return nil
 }
 
 // optional is v, or null when it is empty.

@@ -47,6 +47,7 @@
 //   - api/src/lifecycle/paths-releasebundles.yaml.
 //   - api/src/lifecycle/paths-promotion.yaml.
 //   - docs/research/47-release-lifecycle.md.
+//   - api/src/onemodel/paths-graphql.yaml.
 //   - Decision 0046: docs/research/decisions/0046-release-bundles-v2-and-lifecycle.md.
 //   - https://github.com/weaveplatform/artifactweave/issues/2840.
 //   - https://github.com/weaveplatform/artifactweave/issues/2841.
@@ -56,6 +57,7 @@
 //   - https://github.com/weaveplatform/artifactweave/issues/2845.
 //   - https://github.com/weaveplatform/artifactweave/issues/2846.
 //   - https://github.com/weaveplatform/artifactweave/issues/2847.
+//   - https://github.com/weaveplatform/artifactweave/issues/2859.
 //
 // # Status
 //
@@ -73,7 +75,9 @@
 // and what removes the protection: the delete of a promotion, a rollback
 // and the delete of the version. PRO-03 (#2847): evidence about a version,
 // by its path, its entity and a prepare, and the evidence a promotion
-// leaves and its removal.
+// leaves and its removal. GQL-01 (#2859): a version, its files, its builds
+// and their evidence over GraphQL, and the search for the evidence of a
+// version by its entity.
 //
 // # Testing
 //
@@ -136,7 +140,13 @@
 // TestAccPromotionLifecycleAgrees,
 // TestAccReleaseBundleEvidenceRemovedWithVersion,
 // TestAccGeneratedEvidenceIsNotRejudged and
-// TestAccGeneratedFlagIsNotClientSettable.
+// TestAccGeneratedFlagIsNotClientSettable. onemodel_test.go:
+// TestAccOneModelReleaseBundleJFQuery, TestAccOneModelReleaseBundleRepository,
+// TestAccOneModelReleaseBundlePermissions,
+// TestAccOneModelReleaseBundleArtifactPages,
+// TestAccOneModelReleaseBundleHasEvidence, TestAccOneModelReleaseBundleBudget,
+// TestAccOneModelSearchEvidenceByReleaseBundle and
+// TestAccOneModelReleaseBundleErrorsAnswer200.
 // TestAccPromoteFailureAndResume and TestAccPromoteDraftSnapshotFailure
 // replace the module's BundleItems by one whose Put a test can fail. The
 // wiring of the module in
