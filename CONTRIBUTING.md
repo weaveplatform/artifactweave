@@ -42,3 +42,21 @@ For additional related bugs discovered during the work:
 
 Fix regressions introduced by the PR within that PR. The separate-issue rule
 for additional cross-kind defects does not permit introducing a regression.
+
+## Releases
+
+Merging the release pull request that release-please keeps open tags the version and
+creates the GitHub release. Before 1.0, a `feat:` raises the minor version and a `fix:` the
+patch.
+
+To release another version than the one proposed, push a commit to `main` whose message
+ends with a `Release-As: x.y.z` footer; release-please rewrites its pull request to that
+version. Do not edit the pull request's title: release-please tags the version in the
+title while the commit carries the version it computed, so `🔖 Check the release version`
+fails when they differ, and the `release` workflow refuses a tag that the manifest does
+not name.
+
+Once the release exists, the `release` workflow builds the archives with
+[GoReleaser](.goreleaser.yaml), signs the checksums and publishes the container image.
+The [install guide](docs/operations/install.md#what-a-release-contains) lists what a
+release contains and how to verify it.

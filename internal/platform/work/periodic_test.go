@@ -5,6 +5,7 @@ import (
 	"errors"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/weaveplatform/artifactweave/internal/kernel"
@@ -254,23 +255,26 @@ func (f releaseFailingStore) WorkQueue() work.WorkQueue {
 // A pass that cannot hand back the item it holds reports it, with the runs
 // it made.
 func TestUnitRunDueHandBackFailure(t *testing.T) {
-	q, err := work.New(
-		releaseFailingStore{platinmem.New(memtx.New())},
-		work.Options{Now: newClock().now},
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := q.HandleEvery(periodicKind, time.Hour, requeueOnce(q, nil)); err != nil {
-		t.Fatal(err)
-	}
-	ctx := context.Background()
-	if err := q.Enqueue(ctx, periodicKind, "again", nil); err != nil {
-		t.Fatal(err)
-	}
-	if n, err := q.RunDue(ctx, periodicKind); !errors.Is(err, errStore) || n != 1 {
-		t.Fatalf("the pass: %d runs, %v", n, err)
-	}
+	// The bubble's clock passes the time the pass goes on trying.
+	synctest.Test(t, func(t *testing.T) {
+		q, err := work.New(
+			releaseFailingStore{platinmem.New(memtx.New())},
+			work.Options{Now: newClock().now},
+		)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := q.HandleEvery(periodicKind, time.Hour, requeueOnce(q, nil)); err != nil {
+			t.Fatal(err)
+		}
+		ctx := context.Background()
+		if err := q.Enqueue(ctx, periodicKind, "again", nil); err != nil {
+			t.Fatal(err)
+		}
+		if n, err := q.RunDue(ctx, periodicKind); !errors.Is(err, errStore) || n != 1 {
+			t.Fatalf("the pass: %d runs, %v", n, err)
+		}
+	})
 }
 
 // The timer runs a periodic kind's due items without RunDue.
