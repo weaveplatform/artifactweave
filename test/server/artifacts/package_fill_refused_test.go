@@ -209,7 +209,8 @@ func TestAccPackageFileRefusedWithoutCacheRight(t *testing.T) {
 // upstream holds and the cache does not is 404 to a caller with Read alone,
 // and names no right, where JFrog 7.184.0 answers so: NuGet's service index
 // and registration, and Conda's repodata.json. The Bower package document and
-// tag list follow them [I].
+// tag list follow them [I]. NuGet's documents challenge an anonymous caller
+// [I], since its client sends credentials only after a 401.
 func TestAccPackageDocumentMissedWithoutCacheRight(t *testing.T) {
 	jsonType := http.Header{"Content-Type": {"application/json"}}
 	for _, c := range []struct {
@@ -251,6 +252,15 @@ func TestAccPackageDocumentMissedWithoutCacheRight(t *testing.T) {
 				w.Upstream.Count(http.MethodGet, c.upstream) != 0 {
 				t.Errorf("upstream requests: %v, want a HEAD and no GET", w.Upstream.Requests())
 			}
+			anonymous := http.StatusNotFound
+			if c.pt == repo.NuGet {
+				anonymous = http.StatusUnauthorized
+			}
+			rec = w.Request(http.MethodGet, c.url, "", "")
+			if rec.Code != anonymous ||
+				(rec.Header().Get("WWW-Authenticate") != "") != (anonymous == http.StatusUnauthorized) {
+				t.Errorf("anonymous: %d %v %s, want %d", rec.Code, rec.Header(), rec.Body, anonymous)
+			}
 			harness.WantStatus(t, w.Request(http.MethodGet, c.url, "denied", ""), http.StatusForbidden)
 		})
 	}
@@ -275,6 +285,10 @@ func TestAccNuGetRegistrationRefusedBehindACachedIndex(t *testing.T) {
 	rec := w.Request(http.MethodGet, base+"registration-semver2/left/index.json", "viewer", "")
 	if rec.Code != http.StatusNotFound || strings.Contains(rec.Body.String(), "not permitted to deploy") {
 		t.Errorf("registration: %d %s, want a plain 404", rec.Code, rec.Body)
+	}
+	rec = w.Request(http.MethodGet, base+"registration-semver2/left/index.json", "", "")
+	if rec.Code != http.StatusUnauthorized || rec.Header().Get("WWW-Authenticate") == "" {
+		t.Errorf("anonymous registration: %d %s, want a challenge", rec.Code, rec.Body)
 	}
 	const path = "left/1.0.0/left.1.0.0.nupkg"
 	rec = w.Request(http.MethodGet, base+"flatcontainer/"+path, "viewer", "")

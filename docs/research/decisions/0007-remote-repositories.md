@@ -185,19 +185,23 @@ Read and no Deploy/Cache and a file the cache does not hold
   the tag list 404. This is the stricter rule, and a difference kept on purpose.
 
 What was not captured follows the nearest of these [I]. A file found through an index that
-is not cached either is named itself, not its index. 404: NuGet's other v3 documents;
-Conda's other spellings of its index; PyPI's project list and JSON document; npm's signing
-keys and attestations; PyPI's provenance; a registry's referrers list; and Bower's package
-document and tag list, while its archive answers 403. Any other package document answers
-403, except where the client is served or answered without it, as when the upstream lacks
-it: Conda's shard index, without which the channel is read from its plain repodata;
-Terraform's discovery document for modules and for providers, without which the default path
-is asked; a Terraform provider's platform document, without which a version that names no
-platforms, or a mirror's archive, is left out; and one of Composer's two package documents,
-when the other lists a version. A package list or search leaves out a Bower package whose
-tag list it may not fetch. A caller who may not read a Composer or CocoaPods archive gets
-404, not the missing right. Docker answers an anonymous caller 403 too, as it does for want
-of Read.
+is not cached either is named itself, not its index, although the right the caller lacks may
+be the one on the index: the client never asked for that document. 404: NuGet's other v3
+documents; Conda's other spellings of its index; PyPI's project list and JSON document;
+npm's signing keys and attestations; PyPI's provenance; a registry's referrers list; and
+Bower's package document and tag list, while its archive answers 403. Any other package
+document answers 403, except where the client is served or answered without it, as when the
+upstream lacks it: Conda's shard index, without which the channel is read from its plain
+repodata; Terraform's discovery document for modules and for providers, without which the
+default path is asked; a Terraform provider's platform document, without which a version
+that names no platforms, or a mirror's archive, is left out; and one of Composer's two
+package documents, when the other lists a version. A package list or search leaves out a
+Bower package whose tag list it may not fetch. A caller who may not read a Composer or
+CocoaPods archive gets 404, not the missing right, and one who may not read a Bower archive
+the plain 403 of a missing Read. An anonymous caller gets the 401 challenge for NuGet's v3
+documents, not the 404, since its client sends credentials only after one; conda and mamba
+send theirs with the first request, so Conda's index stays 404. Docker answers an anonymous
+caller 403 too, as it does for want of Read.
 
 A virtual repository passes over the member, and answers its own 404 when no member serves
 the file. JFrog 7.184.0 answers the remote's 403 through a virtual repository, captured for

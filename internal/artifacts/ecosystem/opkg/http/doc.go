@@ -49,14 +49,15 @@
 //     each caller; each IPK's GET keeps its own check. A virtual feed lists
 //     every IPK of each member whose feed the caller may read [I], and an
 //     IPK path belongs to the first member that lists it and lets the
-//     caller read it. A caller reads a feed or an IPK through a virtual repository
-//     when they may read it there or in a member the walk reaches
-//     (itemkit.Access.VirtualReads; decision 0008, R3), and one refused is
-//     answered 404 "Resource not found" while the virtual repository hides
-//     unauthorized resources (R4). The download policy does
-//     not filter or refuse a feed for the IPKs it lists: an IPK the include
-//     and exclude patterns reject stays listed and only its GET is refused,
-//     as in 7.x's Debian and RPM indexes (RTFACT-30830, RTFACT-30656).
+//     caller read it. A caller reads a feed or an IPK through a virtual
+//     repository when they may read it there or in a member the walk
+//     reaches (itemkit.Access.VirtualReads; decision 0008, R3), and one
+//     refused is answered 404 "Resource not found" while the virtual
+//     repository hides unauthorized resources (R4). The download policy
+//     does not filter or refuse a feed for the IPKs it lists: an IPK the
+//     include and exclude patterns reject stays listed and only its GET is
+//     refused, as in 7.x's Debian and RPM indexes (RTFACT-30830,
+//     RTFACT-30656).
 //   - A feed, and a remote or virtual IPK, is read under the download
 //     policy at its own path, after the Read permission check (DV-057): a
 //     blacked-out repository, or patterns that reject the path, answer the

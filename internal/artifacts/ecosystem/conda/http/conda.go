@@ -115,7 +115,9 @@ func (h handler) readMetadata(w http.ResponseWriter, r *http.Request, id condafm
 	index, err := h.memberIndex(r, canonical, readPolicy{path: id.Path})
 	if err != nil {
 		// JFrog 7.184.0 answers repodata.json 404 to a caller who may not fill
-		// the cache. The other spellings are made from it and follow it [I].
+		// the cache. The other spellings are made from it and follow it [I]. An
+		// anonymous caller gets the 404 too [I]: conda and mamba send the
+		// credentials they have with the first request, not after a 401.
 		h.k.Error(w, r, pkgroute.FillMissed(pkgroute.SourceError(err, false)))
 		return
 	}

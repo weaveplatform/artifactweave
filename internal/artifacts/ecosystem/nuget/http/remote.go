@@ -18,6 +18,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/remote/source"
 	nugetfmt "github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem/nuget"
+	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/apierror"
 )
 
@@ -276,8 +277,15 @@ func (s *remoteSession) endpoint(route string) (string, error) {
 // the cache is told that the service index or a registration is not there,
 // as captured on JFrog 7.184.0; the other v3 documents follow them [I]. A
 // package file answers the missing right instead (packageFile).
+//
+// An anonymous caller is challenged with 401 instead [I]: the NuGet client
+// sends its credentials only after one, so a 404 would end the restore of a
+// user who has the right.
 func (s *remoteSession) documentError(w http.ResponseWriter, err error) {
-	s.h.k.Error(w, s.r, pkgroute.FillMissed(err))
+	if p, ok := kernel.FromContext(s.r.Context()); ok && !p.Anonymous && p.Name != "" {
+		err = pkgroute.FillMissed(err)
+	}
+	s.h.k.Error(w, s.r, err)
 }
 
 func (s *remoteSession) serviceIndex(w http.ResponseWriter) {

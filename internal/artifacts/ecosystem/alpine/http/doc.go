@@ -48,11 +48,11 @@
 //     filtered for each caller; each package's GET keeps its own check. A
 //     virtual index lists every package of each member whose index the
 //     caller may read, and a package path belongs to the first member that
-//     lists it and lets the caller read it. A caller reads an index or a package
-//     through a virtual repository when they may read it there or in a
-//     member the walk reaches (itemkit.Access.VirtualReads; decision 0008,
-//     R3), and one refused is answered 404 "Resource not found" while the
-//     virtual repository hides unauthorized resources (R4). The
+//     lists it and lets the caller read it. A caller reads an index or a
+//     package through a virtual repository when they may read it there or
+//     in a member the walk reaches (itemkit.Access.VirtualReads; decision
+//     0008, R3), and one refused is answered 404 "Resource not found" while
+//     the virtual repository hides unauthorized resources (R4). The
 //     download policy does not filter or refuse an index for the packages
 //     it lists: a package whose file the include and exclude patterns
 //     reject stays listed and only its GET is refused, as in 7.x's Debian
