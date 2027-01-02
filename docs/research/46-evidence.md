@@ -199,15 +199,15 @@ The evidence types, by introspection. `Query` has the other services' fields in 
 |---|---|
 | `Query` | `evidence: EvidenceQueries!` |
 | `EvidenceSubject` | `fullPath: String!`, `repositoryKey: String`, `projectKey: String`, `applicationKey: String`, `path: String`, `name: String`, `sha256: Sha256`, `entityType: String`, `entityId: String`, `evidenceConnection(where: EvidenceSubjectToEvidenceWhereInput, orderBy: EvidenceOrderInput, first: Int, after: Cursor): EvidenceConnection!` |
-| `EvidenceQueries` | `getEvidenceById(id: String!, includeRevoked: Boolean): Evidence`, `getEvidence(repositoryKey: String!, path: String!, name: String!, sha256: Sha256, includeRevoked: Boolean): Evidence`, `searchEvidence(where: EvidenceWhereInput, first: Int, after: Cursor): EvidenceConnection!` |
-| `EvidenceWhereInput` | `hasSubjectWith: EvidenceSubjectWhereInput!`, `includeRevoked: Boolean` |
+| `EvidenceQueries` | `getEvidenceById(id: String!, includeRevoked: Boolean = false): Evidence`, `getEvidence(repositoryKey: String!, path: String!, name: String!, sha256: Sha256, includeRevoked: Boolean = false): Evidence`, `searchEvidence(where: EvidenceWhereInput, first: Int, after: Cursor): EvidenceConnection!` |
+| `EvidenceWhereInput` | `hasSubjectWith: EvidenceSubjectWhereInput!`, `includeRevoked: Boolean = false` |
 | `EvidenceSubjectWhereInput` | `repositoryKey: String`, `projectKey: String`, `applicationKey: String`, `path: String`, `name: String`, `sha256: Sha256`, `entityType: String`, `entityId: String` |
-| `EvidenceSubjectToEvidenceWhereInput` | `predicateCategory: String`, `predicateType: String`, `predicateSlug: String`, `verified: Boolean`, `createdBy: String`, `providerId: String`, `stageName: String`, `createdAfter: Date`, `createdBefore: Date`, `includeRevoked: Boolean` |
-| `EvidenceOrderInput` | `field: EvidenceOrderField!`, `direction: SortOrderDirection!` |
+| `EvidenceSubjectToEvidenceWhereInput` | `predicateCategory: String`, `predicateType: String`, `predicateSlug: String`, `verified: Boolean`, `createdBy: String`, `providerId: String`, `stageName: String`, `createdAfter: Date`, `createdBefore: Date`, `includeRevoked: Boolean = false` |
+| `EvidenceOrderInput` | `field: EvidenceOrderField!`, `direction: SortOrderDirection! = ASC` |
 | `EvidenceOrderField` | `CREATED_AT`, `NAME`, `PREDICATE_CATEGORY`, `PREDICATE_TYPE`, `VERIFIED` |
 | `EvidenceConnection` | `edges: [EvidenceEdge!]`, `pageInfo: PageInfo!`, `totalCount: Int!` |
 | `EvidenceEdge` | `node: Evidence`, `cursor: Cursor` |
-| `Evidence` | `evidenceId: String`, `downloadPath: String`, `name: String`, `sha256: Sha256`, `subject: EvidenceSubject`, `predicateCategory: String`, `predicateType: String`, `predicateSlug: String`, `predicate: JSON`, `createdAt: Date`, `createdBy: String`, `verified: Boolean`, `systemEvidence: Boolean`, `signingKey: EvidenceSigningKey`, `providerId: String`, `stageName: String`, `attachments: [EvidenceAttachment!]!`, `revoked: Boolean!`, `revocation: EvidenceRevocation` |
+| `Evidence` | `evidenceId: String`, `downloadPath: String`, `name: String`, `sha256: Sha256`, `repositoryKey: String` and `path: String` (both deprecated: the repository of the subject, and its path with its name), `subject: EvidenceSubject`, `predicateCategory: String`, `predicateType: String`, `predicateSlug: String`, `predicate: JSON`, `createdAt: Date`, `createdBy: String`, `verified: Boolean`, `systemEvidence: Boolean`, `signingKey: EvidenceSigningKey`, `providerId: String`, `stageName: String`, `attachments: [EvidenceAttachment!]!`, `revoked: Boolean!`, `revocation: EvidenceRevocation` |
 | `EvidenceRevocation` | `revokedAt: Date`, `revokedBy: String` |
 | `EvidenceAttachment` | `name: String!`, `sha256: Sha256!`, `type: String`, `downloadPath: String!` |
 | `EvidenceSigningKey` | `alias: String`, `publicKey: String` |

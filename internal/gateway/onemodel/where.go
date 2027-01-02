@@ -6,6 +6,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/graph-gophers/graphql-go"
+
 	evidenceapi "github.com/weaveplatform/artifactweave/internal/evidence/api"
 )
 
@@ -45,9 +47,11 @@ func (c *cursorText) UnmarshalGraphQL(v any) error {
 	return nil
 }
 
+// An includeRevoked has a default in the schema, for which the library takes
+// no pointer, and a client may still write null.
 type evidenceWhere struct {
 	HasSubjectWith subjectWhere
-	IncludeRevoked *bool
+	IncludeRevoked graphql.NullBool
 }
 
 type subjectWhere struct {
@@ -62,7 +66,7 @@ type subjectEvidenceWhere struct {
 	Verified                                        *bool
 	CreatedBy, ProviderID, StageName                *string
 	CreatedAfter, CreatedBefore                     *dateText
-	IncludeRevoked                                  *bool
+	IncludeRevoked                                  graphql.NullBool
 }
 
 type evidenceOrder struct{ Field, Direction string }
@@ -139,7 +143,7 @@ func (w *evidenceWhere) query() (evidenceapi.Query, error) {
 			SHA256:         a.digest("sha256", s.SHA256),
 			EntityType:     a.text("entityType", s.EntityType),
 			EntityID:       a.text("entityId", s.EntityID),
-			IncludeRevoked: isTrue(w.IncludeRevoked),
+			IncludeRevoked: isTrue(w.IncludeRevoked.Value),
 		}
 	)
 	if s.Path != nil {
@@ -217,7 +221,7 @@ func (w *subjectEvidenceWhere) narrow(q *evidenceapi.Query) error {
 	q.ProviderID = a.text("providerId", w.ProviderID)
 	q.Stage = a.text("stageName", w.StageName)
 	q.Verified = w.Verified
-	q.IncludeRevoked = isTrue(w.IncludeRevoked)
+	q.IncludeRevoked = isTrue(w.IncludeRevoked.Value)
 	q.CreatedAfter = a.date("createdAfter", w.CreatedAfter)
 	q.CreatedBefore = a.date("createdBefore", w.CreatedBefore)
 	// A Date is answered to the millisecond and stored to the microsecond.

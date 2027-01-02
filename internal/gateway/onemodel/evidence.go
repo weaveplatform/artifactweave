@@ -45,7 +45,7 @@ type evidenceQueries struct {
 // not exist and for one the caller may not read, alike.
 func (q *evidenceQueries) GetEvidenceByID(ctx context.Context, args struct {
 	ID             string
-	IncludeRevoked *bool
+	IncludeRevoked graphql.NullBool
 },
 ) (*evidence, error) {
 	a := &arguments{}
@@ -56,7 +56,7 @@ func (q *evidenceQueries) GetEvidenceByID(ctx context.Context, args struct {
 	if err := spend(ctx); err != nil {
 		return nil, err
 	}
-	found, err := q.reader.ByID(ctx, id, isTrue(args.IncludeRevoked))
+	found, err := q.reader.ByID(ctx, id, isTrue(args.IncludeRevoked.Value))
 	if errors.Is(err, kernel.ErrNotFound) {
 		return nil, nil //nolint:nilnil // the field's null
 	}
@@ -71,7 +71,7 @@ func (q *evidenceQueries) GetEvidenceByID(ctx context.Context, args struct {
 func (q *evidenceQueries) GetEvidence(ctx context.Context, args struct {
 	RepositoryKey, Path, Name string
 	SHA256                    *sha256Text
-	IncludeRevoked            *bool
+	IncludeRevoked            graphql.NullBool
 },
 ) (*evidence, error) {
 	a := &arguments{}
@@ -80,7 +80,7 @@ func (q *evidenceQueries) GetEvidence(ctx context.Context, args struct {
 		Path:           strings.Trim(a.text("path", &args.Path), "/"),
 		DocumentName:   a.text("name", &args.Name),
 		DocumentSHA256: a.digest("sha256", args.SHA256),
-		IncludeRevoked: isTrue(args.IncludeRevoked),
+		IncludeRevoked: isTrue(args.IncludeRevoked.Value),
 	}
 	if a.err != nil {
 		return nil, a.err
@@ -288,6 +288,8 @@ type evidence struct {
 	DownloadPath      *string
 	Name              *string
 	SHA256            *sha256Text
+	RepositoryKey     *string
+	Path              *string
 	Subject           *subject
 	PredicateCategory *string
 	PredicateType     *string
@@ -326,6 +328,7 @@ func newEvidence(p *page, r evidenceapi.Evidence) *evidence {
 		page: p, record: r,
 		EvidenceID: optional(r.ID), DownloadPath: optional(in + r.Path),
 		Name: optional(r.Name), SHA256: optional(sha256Text(r.SHA256)),
+		RepositoryKey: optional(r.Subject.Repository), Path: optional(r.Subject.Path),
 		Subject:           newSubject(p.queries, r.Subject),
 		PredicateCategory: optional(r.PredicateCategory),
 		PredicateType:     optional(r.PredicateType), PredicateSlug: optional(r.PredicateSlug),

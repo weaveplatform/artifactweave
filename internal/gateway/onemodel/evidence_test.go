@@ -34,11 +34,11 @@ EvidenceSubject: sha256: Sha256
 EvidenceSubject: entityType: String
 EvidenceSubject: entityId: String
 EvidenceSubject: evidenceConnection(where: EvidenceSubjectToEvidenceWhereInput, orderBy: EvidenceOrderInput, first: Int, after: Cursor): EvidenceConnection!
-EvidenceQueries: getEvidenceById(id: String!, includeRevoked: Boolean): Evidence
-EvidenceQueries: getEvidence(repositoryKey: String!, path: String!, name: String!, sha256: Sha256, includeRevoked: Boolean): Evidence
+EvidenceQueries: getEvidenceById(id: String!, includeRevoked: Boolean = false): Evidence
+EvidenceQueries: getEvidence(repositoryKey: String!, path: String!, name: String!, sha256: Sha256, includeRevoked: Boolean = false): Evidence
 EvidenceQueries: searchEvidence(where: EvidenceWhereInput, first: Int, after: Cursor): EvidenceConnection!
 EvidenceWhereInput: hasSubjectWith: EvidenceSubjectWhereInput!
-EvidenceWhereInput: includeRevoked: Boolean
+EvidenceWhereInput: includeRevoked: Boolean = false
 EvidenceSubjectWhereInput: repositoryKey: String
 EvidenceSubjectWhereInput: projectKey: String
 EvidenceSubjectWhereInput: applicationKey: String
@@ -56,9 +56,9 @@ EvidenceSubjectToEvidenceWhereInput: providerId: String
 EvidenceSubjectToEvidenceWhereInput: stageName: String
 EvidenceSubjectToEvidenceWhereInput: createdAfter: Date
 EvidenceSubjectToEvidenceWhereInput: createdBefore: Date
-EvidenceSubjectToEvidenceWhereInput: includeRevoked: Boolean
+EvidenceSubjectToEvidenceWhereInput: includeRevoked: Boolean = false
 EvidenceOrderInput: field: EvidenceOrderField!
-EvidenceOrderInput: direction: SortOrderDirection!
+EvidenceOrderInput: direction: SortOrderDirection! = ASC
 EvidenceOrderField: CREATED_AT
 EvidenceOrderField: NAME
 EvidenceOrderField: PREDICATE_CATEGORY
@@ -73,6 +73,8 @@ Evidence: evidenceId: String
 Evidence: downloadPath: String
 Evidence: name: String
 Evidence: sha256: Sha256
+Evidence: repositoryKey: String @deprecated
+Evidence: path: String @deprecated
 Evidence: subject: EvidenceSubject
 Evidence: predicateCategory: String
 Evidence: predicateType: String
@@ -152,7 +154,11 @@ func typeName(v any) string {
 }
 
 func argument(v any) string {
-	return fmt.Sprintf("%v: %s", member(v, "name"), typeName(member(v, "type")))
+	text := fmt.Sprintf("%v: %s", member(v, "name"), typeName(member(v, "type")))
+	if value := member(v, "defaultValue"); value != nil {
+		text += fmt.Sprint(" = ", value)
+	}
+	return text
 }
 
 // schemaLines asks for the whole schema and writes it one member a line, as
@@ -184,14 +190,14 @@ func schemaLines(t *testing.T) (lines, scalars []string) {
 			if len(args) > 0 {
 				list = "(" + strings.Join(args, ", ") + ")"
 			}
-			lines = append(lines, fmt.Sprintf("%s: %v%s: %s", name, member(f, "name"), list, typeName(member(f, "type"))))
-		}
-		for _, f := range members(typ, "inputFields") {
-			line := name + ": " + argument(f)
-			if value := member(f, "defaultValue"); value != nil {
-				line += fmt.Sprint(" = ", value)
+			line := fmt.Sprintf("%s: %v%s: %s", name, member(f, "name"), list, typeName(member(f, "type")))
+			if member(f, "isDeprecated") == true {
+				line += " @deprecated"
 			}
 			lines = append(lines, line)
+		}
+		for _, f := range members(typ, "inputFields") {
+			lines = append(lines, name+": "+argument(f))
 		}
 		for _, v := range members(typ, "enumValues") {
 			lines = append(lines, fmt.Sprintf("%s: %v", name, member(v, "name")))
@@ -225,7 +231,7 @@ func sameSchema(t *testing.T, page, types string, lines []string) {
 }
 
 // TestUnitEvidenceSchema: introspection gives exactly research 46's types,
-// with their arguments and nullability, the four scalars and no mutation,
+// with their arguments, defaults and nullability, the four scalars and no mutation,
 // and the standard introspection query is within the limits. What it gives
 // of the release bundle queries is TestUnitReleaseBundleSchema's.
 func TestUnitEvidenceSchema(t *testing.T) {
@@ -286,7 +292,7 @@ func TestUnitEvidenceScopes(t *testing.T) {
 	} {
 		reader := &fakeReader{}
 		h := served(reader, nil, io.Discard)
-		for _, revoked := range []string{"", ", includeRevoked: false", ", includeRevoked: true"} {
+		for _, revoked := range []string{"", ", includeRevoked: null", ", includeRevoked: false", ", includeRevoked: true"} {
 			c.want.IncludeRevoked = strings.HasSuffix(revoked, "true")
 			reader.searches, reader.counts = nil, nil
 			answers(t, h, `{ evidence { searchEvidence(where: { hasSubjectWith: { `+c.where+` }`+revoked+` }) { totalCount edges { cursor } } } }`,
@@ -461,6 +467,11 @@ func TestUnitEvidenceConnection(t *testing.T) {
 			`(orderBy: { field: NAME, direction: ASC })`,
 			with(func(q *evidenceapi.Query) { q.Order = evidenceapi.Order{Field: evidenceapi.OrderName, Ascending: true} }),
 		},
+		{
+			`(orderBy: { field: NAME })`,
+			with(func(q *evidenceapi.Query) { q.Order = evidenceapi.Order{Field: evidenceapi.OrderName, Ascending: true} }),
+		},
+		{`(where: { includeRevoked: null })`, about},
 		{
 			`(orderBy: { field: PREDICATE_CATEGORY, direction: DESC })`,
 			with(func(q *evidenceapi.Query) { q.Order.Field = evidenceapi.OrderPredicateCategory }),

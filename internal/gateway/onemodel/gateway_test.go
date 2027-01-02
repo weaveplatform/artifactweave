@@ -234,7 +234,7 @@ func fullRecord() evidenceapi.Evidence {
 	}
 }
 
-const allFields = `evidenceId downloadPath name sha256 predicateCategory predicateType predicateSlug predicate createdAt createdBy
+const allFields = `evidenceId downloadPath name sha256 repositoryKey path predicateCategory predicateType predicateSlug predicate createdAt createdBy
 	verified systemEvidence signingKey { alias publicKey } providerId stageName attachments { name sha256 type downloadPath }
 	revoked revocation { revokedAt revokedBy }
 	subject { fullPath repositoryKey projectKey applicationKey path name sha256 entityType entityId }`
@@ -251,6 +251,7 @@ func TestUnitEvidenceFields(t *testing.T) {
 	answers(t, h, `{ evidence { getEvidenceById(id: "e1", includeRevoked: true) { `+allFields+` } } }`,
 		`{"data":{"evidence":{"getEvidenceById":{
 		"evidenceId":"e1","downloadPath":"libs/.evidence/a/b/slsa.json","name":"slsa.json","sha256":"`+hex("d")+`",
+		"repositoryKey":"libs","path":"com/acme/app.jar",
 		"predicateCategory":"Workflow","predicateType":"https://slsa.dev/provenance/v1","predicateSlug":"slsa-provenance",
 		"predicate":{"id":"e1","n":12345678901234567890},"createdAt":"2026-02-03T03:05:06.007Z","createdBy":"bob",
 		"verified":true,"systemEvidence":false,"signingKey":{"alias":"signer","publicKey":"PEM"},"providerId":"ci","stageName":"dev",
@@ -261,7 +262,7 @@ func TestUnitEvidenceFields(t *testing.T) {
 			"path":"com/acme","name":"app.jar","sha256":"`+hex("a")+`","entityType":"sbom","entityId":"42"}}}}}`)
 	answers(t, h, `{ evidence { getEvidenceById(id: "gone") { `+allFields+` } } }`,
 		`{"data":{"evidence":{"getEvidenceById":{
-		"evidenceId":"gone","downloadPath":"libs/","name":null,"sha256":null,"predicateCategory":null,"predicateType":null,
+		"evidenceId":"gone","downloadPath":"libs/","name":null,"sha256":null,"repositoryKey":"libs","path":"app.jar","predicateCategory":null,"predicateType":null,
 		"predicateSlug":null,"predicate":null,"createdAt":null,"createdBy":null,"verified":false,"systemEvidence":false,
 		"signingKey":null,"providerId":null,"stageName":null,"attachments":[],"revoked":false,"revocation":null,
 		"subject":{"fullPath":"libs/app.jar","repositoryKey":"libs","projectKey":null,"applicationKey":null,
