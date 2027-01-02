@@ -580,6 +580,11 @@ func TestUnitSwiftRemoteFiltersAllDeniedVersionsAndNegotiatesManifest(t *testing
 	f.seed(t, "correct")
 	f.up.Set("/swift/acme/Widget", upstreamResource("application/json",
 		[]byte(`{"releases":{"2.0.0":{}}}`)))
+	// The reader may not fill the cache, so an administrator does: the answer
+	// must come from the list, and not from the missing right.
+	if rec := f.do(http.MethodGet, base+"acme/Widget", nil, "", "admin"); rec.Code != http.StatusOK {
+		t.Fatalf("administrator: %d %s", rec.Code, rec.Body)
+	}
 	if rec := f.do(
 		http.MethodGet,
 		base+"acme/Widget",
