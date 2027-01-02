@@ -3,9 +3,12 @@ package artifactshttp
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
@@ -99,6 +102,77 @@ func TestUnitStorageTreesMemberReadFails(t *testing.T) {
 	}
 	if _, err := v.trees(t.Context()); !errors.Is(err, errBoom) {
 		t.Fatalf("trees: %v, want the store's error", err)
+	}
+	if _, err := v.list(t.Context(), itemkit.Found{Item: model.RootItem("virt", false)}, nil); !errors.Is(err, errBoom) {
+		t.Fatalf("list: %v, want the store's error", err)
+	}
+}
+
+// countedRepos counts the reads of each repository's configuration.
+type countedRepos struct {
+	*inmem.Store
+	reads map[string]int
+}
+
+func (c countedRepos) Repos() port.RepoStore { return countingRepos{c.Store.Repos(), c.reads} }
+
+type countingRepos struct {
+	port.RepoStore
+	reads map[string]int
+}
+
+func (c countingRepos) Get(ctx context.Context, key string) (repo.Config, error) {
+	c.reads[key]++
+	return c.RepoStore.Get(ctx, key) //nolint:wrapcheck // test double
+}
+
+// The file list of a virtual repository reads each configuration below it
+// once, however many routes lead there: two virtual repositories a layer,
+// each listing both of the next, make 1024 routes here (#2883).
+func TestUnitStorageListReadsEachMemberOnce(t *testing.T) {
+	const layers = 10
+	db := inmem.New()
+	create := func(key string, class repo.Class, members ...string) repo.Config {
+		t.Helper()
+		c := *repo.Defaults(&repo.Config{Key: key, Class: class, Repositories: members})
+		if err := db.Repos().Create(t.Context(), c); err != nil {
+			t.Fatal(err)
+		}
+		return c
+	}
+	create("leaf", repo.Local)
+	below := []string{"leaf"}
+	for i := range layers {
+		next := []string{fmt.Sprintf("a%d", i), fmt.Sprintf("b%d", i)}
+		for _, key := range next {
+			create(key, repo.Virtual, below...)
+		}
+		below = next
+	}
+	root := create("root", repo.Virtual, below...)
+	if _, err := db.Items().Put(t.Context(), model.Item{RepoKey: "leaf", Name: "f.txt"}); err != nil {
+		t.Fatal(err)
+	}
+	reads := map[string]int{}
+	v := storageView{
+		st: countedRepos{db, reads}, key: "root", repo: root,
+		acc: itemkit.Access{Decider: &accessapitest.Decider{Admin: true}},
+	}
+	l, err := v.list(t.Context(), itemkit.Found{Repo: root, Item: model.RootItem("root", false)}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec := httptest.NewRecorder()
+	if err := l.Write(rec); err != nil || strings.Count(rec.Body.String(), `"/f.txt"`) != 1 {
+		t.Errorf("listed %s, %v", rec.Body, err)
+	}
+	if len(reads) != 2*layers+1 {
+		t.Errorf("read %v", reads)
+	}
+	for key, n := range reads {
+		if n != 1 {
+			t.Errorf("%s was read %d times", key, n)
+		}
 	}
 }
 

@@ -67,6 +67,12 @@ func (a *trashRestoreAuthority) permit(
 			"Read and delete permission, and deploy or manage permission, on '%s' are required",
 			strings.Trim(a.from, "/"))
 	}
+	// A whole repository lands on the destination's root, where JFrog
+	// 7.184.0 asks delete too, whether or not there are root properties to
+	// restore (#2883). No item lands there, so the rule below never asks it.
+	if fromPath == "" && toPath == "" && !acc.File(a.destination, "", api.ActionDelete) {
+		return nil, trashRefusalf(p, "Delete permission on '%s' is required", a.destination.Key)
+	}
 	// An exclude pattern, or an include that admits from but not what lies
 	// below it, can still refuse an item the checks above allowed.
 	relocated := toKey != fromKey || toPath != "" && toPath != fromPath

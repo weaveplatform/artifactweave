@@ -227,6 +227,9 @@ type storageView struct {
 	repo     repo.Config
 	isCached bool
 	acc      itemkit.Access
+	// members holds a virtual repository's members when the view has read
+	// them already; nil reads them from st.
+	members virtual.Repos
 }
 
 // uri is the storage API URL of p (a full path, "" for the root) under the
@@ -477,9 +480,13 @@ func (v storageView) trees(ctx context.Context) ([]itemkit.Found, error) {
 			{Repo: v.repo, Item: model.Item{RepoKey: v.repo.Key, Cached: cached}},
 		}, nil
 	}
+	rs := v.members
+	if rs == nil {
+		rs = v.st.Repos()
+	}
 	members, err := virtual.Members(
 		ctx,
-		v.st.Repos(),
+		rs,
 		v.repo,
 		virtual.Options{Order: virtual.Stored},
 	)
@@ -1061,11 +1068,21 @@ func (v storageView) list(
 	if err != nil {
 		return nil, err
 	}
+	// A virtual repository's members are read once, for the trees and for
+	// every file's patterns: nested ones can be reached by many routes.
+	var graph *virtual.Graph
+	if v.repo.Class == repo.Virtual {
+		if graph, err = virtual.ReadGraph(ctx, v.st.Repos(), v.repo); err != nil {
+			return nil, fmt.Errorf("members of %s: %w", v.repo.Key, err)
+		}
+		v.members = graph
+	}
 	folder := f.Item.FullPath()
 	walk, err := v.mergedWalk(ctx, folder, l.isDeep)
 	if err != nil {
 		return nil, err
 	}
+	walk.keepServed(graph)
 	walk.self, walk.root = f.Item, l.shouldIncludeRootPath
 	// A constant document, which always splits.
 	env, _ := httpkit.EnvelopeOf(map[string]any{
@@ -1114,6 +1131,41 @@ func (v storageView) mergedWalk(
 	return walk, nil
 }
 
+// keepServed keeps the walk to what the tree's own patterns let it reach
+// (reaches) and, for a virtual repository, whose members graph holds, those
+// of every virtual repository on a route to the member; and to no file of a
+// blacked-out member.
+func (m *fileListWalk) keepServed(graph *virtual.Graph) {
+	for _, t := range m.trees {
+		own := repo.PatternsOf(t.t.Repo)
+		isBlackedOut := generic.CheckBlackedOut(t.t.Repo, "") != nil
+		t.serves = func(path string, isFolder bool) bool {
+			reached := func(p repo.RepoPatterns) bool { return reaches(p, m.folder, path, isFolder) }
+			return (isFolder || !isBlackedOut) && reached(own) &&
+				(graph == nil || graph.Serves(t.t.Repo.Key, reached))
+		}
+	}
+}
+
+// reaches reports whether a walk down from folder comes to path under the
+// patterns p. As captured on JFrog 7.184.0 it does not enter a folder whose
+// own path they refuse, folder itself included, though they may accept what
+// lies below it.
+func reaches(p repo.RepoPatterns, folder, path string, isFolder bool) bool {
+	if !p.AcceptsRequest(folder, true) || !p.AcceptsRequest(path, isFolder) {
+		return false
+	}
+	for {
+		cut := strings.LastIndexByte(path, '/')
+		if cut <= len(folder) {
+			return true
+		}
+		if path = path[:cut]; !p.AcceptsRequest(path, true) {
+			return false
+		}
+	}
+}
+
 // fileListEntry is an entry a file list's walk yields: an item below the
 // folder, from the tree at index tree, or (self) the folder itself, which
 // includeRootPath lists first.
@@ -1124,9 +1176,8 @@ type fileListEntry struct {
 }
 
 // fileListWalk merges the walks of a file list's trees in full path order.
-// Where several trees hold an item at one path, the first tree's that the
-// caller may read is listed and the others are skipped, as below keeps the
-// first readable one.
+// Where several trees hold an item at one path, the first tree's that serves
+// it and that the caller may read is listed and the others are skipped.
 type fileListWalk struct {
 	v      storageView
 	folder string
@@ -1142,6 +1193,10 @@ type treeWalk struct {
 	pages *kernel.Pages[model.Item]
 	rows  []model.Item
 	done  bool
+	// serves leaves out the items it refuses, before a path that several
+	// trees hold picks its tree; nil, as for the last modified view, leaves
+	// out none.
+	serves func(path string, isFolder bool) bool
 }
 
 // head is the tree's next item, reading its next page when the current
@@ -1193,7 +1248,8 @@ func (m *fileListWalk) read(ctx context.Context, p kernel.Page) ([]fileListEntry
 			w.rows = w.rows[1:]
 			// What the caller may not see is left out; a folder shows when
 			// something below it is readable.
-			if !picked && m.v.acc.Item(w.t.Repo, least, it.Folder, api.ActionRead) {
+			if !picked && (w.serves == nil || w.serves(least, it.Folder)) &&
+				m.v.acc.Item(w.t.Repo, least, it.Folder, api.ActionRead) {
 				out, picked = append(
 					out,
 					fileListEntry{listed: listed{path: least, item: it}, tree: i},

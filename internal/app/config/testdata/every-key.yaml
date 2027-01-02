@@ -88,7 +88,7 @@ work:
   lease: 5m
   max_attempts: 4
 build:
-  block_duplicate_entries: false
+  block_duplicate_entries: true
 npm:
   login_token_expiry: 48h
   max_publish_size: 256MiB

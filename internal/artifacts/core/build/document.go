@@ -116,10 +116,10 @@ func Parse(projectKey string, raw []byte) (model.Build, error) {
 // duplicateEntry is ErrInvalid naming the first file one of modules lists
 // twice: an artifact with the name, path and checksums of another of the
 // module's artifacts, or a dependency with the id and checksums of another
-// of its dependencies. Artifactory 7.x refuses such a publish by default
-// (RTDEV-47671). Only repeats within one list of one module count: a
-// multi-module build lists a shared dependency in every module that uses
-// it, and one build may hold several files with one checksum at different
+// of its dependencies. Artifactory 7.x refuses such a publish when
+// artifactory.build.block.duplicate.entries is on (RTDEV-47671). Only
+// repeats within one list of one module count: a multi-module build lists a
+// shared dependency in every module that uses it, and one build may hold several files with one checksum at different
 // paths (7.161.15). An entry without checksums is never matched to a file,
 // so it is not checked either.
 func duplicateEntry(modules []model.BuildModule) error {

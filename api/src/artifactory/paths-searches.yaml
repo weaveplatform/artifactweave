@@ -787,8 +787,8 @@ paths:
         module.property.value), build.properties (build.property.key, build.property.value) and stats of the
         row they belong to. An @key include returns only records whose related row has that key, and nests only
         such rows. An items query includes every property of each item with property, property.*, @ or @*, and
-        one key with @key, which also returns only items that have it; @ and @* include every key wherever @key
-        is accepted, and filter nothing. sort names only fields in the output. sort, offset and
+        one key with @key. With @key includes, only items that have at least one of the named keys are
+        returned; @ and @* include every key wherever @key is accepted, and filter nothing. sort names only fields in the output. sort, offset and
         limit apply to the result rows, one per found record whatever the include: the properties, statistics and
         related rows of an item are listed inside its row, so offset(n) skips n items and limit(n) returns at most
         n items, each with all of its properties. An empty query is rejected with 400.

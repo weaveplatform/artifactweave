@@ -195,7 +195,7 @@ func TestUnitFileCoversEveryKey(t *testing.T) {
 			UserQueryLimit: 50,
 		},
 		Work:  Work{Workers: 8, Lease: 5 * time.Minute, MaxAttempts: 4},
-		Build: Build{BlockDuplicateEntries: false},
+		Build: Build{BlockDuplicateEntries: true},
 		NPM: NPM{
 			MaxPublishSize: 256 << 20,
 			NPMLogin:       NPMLogin{LoginTokenExpiry: 48 * time.Hour},
@@ -1005,8 +1005,8 @@ func TestUnitSearchLimitConfig(t *testing.T) {
 }
 
 func TestUnitBuildConfig(t *testing.T) {
-	if !Default().Build.BlockDuplicateEntries {
-		t.Fatal("duplicate build-info entries are allowed by default")
+	if Default().Build.BlockDuplicateEntries {
+		t.Fatal("duplicate build-info entries are refused by default")
 	}
 	cfg := Default()
 	if err := set(&cfg, "build.block_duplicate_entries", "off"); !errors.Is(err,

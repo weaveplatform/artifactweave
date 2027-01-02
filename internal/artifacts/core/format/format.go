@@ -511,6 +511,11 @@ type RejectionError struct {
 	// it was asked for after the message (itemkit's lookupRefusal); every
 	// other surface answers Status and Message alone, as for any refusal.
 	Policy bool
+	// Patterns marks the Policy refusal by the include and exclude patterns
+	// alone, which the copy and move API answers with 403 and its own
+	// message. Policy and Status do not single it out: a Maven repository's
+	// snapshot handling refuses with both the same.
+	Patterns bool
 	// Cause is the typed refusal behind a rejection that is not the
 	// format's own, which errors.As finds through Unwrap: a worker's
 	// *artifacts/api.GateRefusal (HOOK-03). Carrying it in a RejectionError
@@ -554,7 +559,9 @@ func (r *RejectionError) Named(key string) *RejectionError {
 	if r.template == "" {
 		return r
 	}
-	return PolicyRefusal(r.Status, r.template, key, r.path)
+	named := PolicyRefusal(r.Status, r.template, key, r.path)
+	named.Patterns = r.Patterns
+	return named
 }
 
 // Error returns Message alone, without Status, so a refusal that is wrapped

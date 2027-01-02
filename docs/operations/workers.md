@@ -408,7 +408,8 @@ once they have been
   write, and its filter is matched against the source. `STOP` (or `2`) skips that item
   and everything below it, reported as an error in the copy or move answer
   (`<repo>:<path>: <message>`); the rest is copied or moved, unless `failFast` is set,
-  which ends the operation there. `WARN` (or `3`) goes ahead with a `WARNING` message and
+  which ends the operation there. The answer stays 200 unless the target's patterns or a
+  missing delete permission refuse an item too. `WARN` (or `3`) goes ahead with a `WARNING` message and
   the `X-JFrog-Worker-Warning` header. A dry run runs no worker, and a move runs no
   `BEFORE_DELETE` worker for its source.
 - **Delete.** The worker runs for the item named and for each file below a folder, before

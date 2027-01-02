@@ -102,7 +102,8 @@ write:
 - a copy or move of the file takes each sidecar to its sidecar path beside the file's target,
   admitted and checked as the file is. When a sidecar cannot land, the file does not go either,
   and both are reported. A sidecar the operation names itself, as a folder's copy does, is
-  carried once;
+  carried once, and a folder's copy or move takes a file and its sidecars together or leaves
+  them all;
 - a trash restore of the file restores the sidecars the same delete removed, beside the
   file's destination, and asks the restore's permit about them too.
 
@@ -168,7 +169,17 @@ Where the policy applies:
   left out of the archive, as a folder listing leaves it out, and does not count towards the
   download limits [I].
 - The storage API's file list (`?list`) of a blacked-out repository
-  (`ArtifactResource.writeStreamingFileList` maps `BlackedOutException` to 404).
+  (`ArtifactResource.writeStreamingFileList` maps `BlackedOutException` to 404). The list
+  also leaves out the files the repository's patterns reject and, through a virtual
+  repository, the files that its own patterns reject and those of a blacked-out member, as
+  captured on JFrog 7.184.0, so it names only files a download serves. A folder whose own
+  path the patterns reject is left out with everything below it, also what they accept there
+  (captured too; #2883), and lists nothing when it is asked itself. JFrog then still lists its
+  accepted children when the repository is asked directly, and nothing through a virtual
+  repository; here both list nothing. Through a virtual repository JFrog also lists nothing for a
+  folder whose own path a member's includes do not match (`**/*.txt`), where here its accepted
+  files are listed. A nested virtual repository's patterns apply to what is
+  found through it [I], and a blacked-out member's folders are listed [I].
 - The read paths of later formats, which find items through the same download lookup or call
   `generic.CheckDownload` themselves (#269).
 - Docker, OCI and Helm OCI pulls and listings under `/v2` (R11), and Maven's version tokens
@@ -189,7 +200,8 @@ Where the policy applies:
   member out of a virtual merge (R5).
 
 Where it does not apply, as in 6.20:
-- The storage API's item info and its other views describe the item: `ArtifactResource`
+- The storage API's item info, a folder's children included, and its views other than the
+  file list describe the item: `ArtifactResource`
   checks read permission alone.
 - AQL and the search APIs do not hide a blacked-out repository's items: `AqlRestResult.canRead`
   and `SearcherBase.isResultAcceptable` check permissions and patterns only. Both already hide

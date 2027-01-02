@@ -72,25 +72,26 @@ the status codes and headers the CLI checks:
 - `jf rt bp --overwrite` relies on this: it sends a number once per existing run, and each
   occurrence deletes one run.
 
-**Duplicate entries.** A publish whose module lists one file twice is refused with 400, as
-Artifactory 7.x refuses it by default from 7.90.15 (RTDEV-47671).
+**Duplicate entries.** A publish whose module lists one file twice is accepted by default,
+and every copy is returned. With `build.block_duplicate_entries: true` it is refused with
+400, as Artifactory 7.x can refuse it from 7.90.15 (RTDEV-47671).
 - **What counts.** Two artifacts of one module with the same name, path and checksums, or
   two dependencies of one module with the same id and checksums. Checksums compare without
   regard to case.
 - **What does not.** The same file in two modules, an artifact the same module also lists as
   a dependency, and files that share a checksum under another name, path or id. An entry
   without checksums names no file (a folder, say), so it is not checked.
-- **The answer.** 400 with `the build-info module '<id>' lists the <artifact|dependency>
+- **The refusal.** 400 with `the build-info module '<id>' lists the <artifact|dependency>
   '<name>' more than once`, before anything is stored.
 - **Append** checks the modules it adds, not those the run already has.
-- **The switch.** `build.block_duplicate_entries` (default `true`) is Artifactory's
-  `artifactory.build.block.duplicate.entries`; `false` accepts such a publish. The default
-  follows JFrog's documentation of 7.90.15 (RTDEV-47671), which says such a publish fails by
-  default. 7.161.26's source defaults the setting to false
+- **The switch.** `build.block_duplicate_entries` (default `false`) is Artifactory's
+  `artifactory.build.block.duplicate.entries`. JFrog's documentation of 7.90.15
+  (RTDEV-47671) says such a publish fails by default, but JFrog 7.184.0 accepted it with 204
+  and returned both copies (captured), and 7.161.26's source defaults the setting to false
   (`ConstantValues.buildBlockDuplicateEntries`, read by
-  `BuildSysConfigService.isBuildBlockDuplicateEntries` for `BuildCreateCommand`), so a server
-  run from that source accepts the publish unless the setting is turned on. artifactweave
-  keeps the documented default (#2496).
+  `BuildSysConfigService.isBuildBlockDuplicateEntries` for `BuildCreateCommand`).
+  artifactweave follows the captured answer (#2883); until then it kept the documented
+  default (#2496).
 
 **The document as an item.**
 - **Where it lives.** Each run's document is also written as the item
@@ -270,9 +271,8 @@ CLI publish never meets the refusal.
 
 7.x changed four points ([research 22 section 6](../22-aql-searches-build-info.md#6-artifactory-7x-check)). [#353](https://github.com/weaveplatform/artifactweave/issues/353)
 brought this record up to date:
-- A publish with duplicate entries fails by default, unless
-  `artifactory.build.block.duplicate.entries` is false (7.90.15): **Duplicate entries**
-  above.
+- A publish with duplicate entries can fail, by
+  `artifactory.build.block.duplicate.entries` (7.90.15): **Duplicate entries** above.
 - Promotion finds every dependency, even those that share a checksum (7.125.4): **Files
   sharing a checksum** above.
 - Entries that name a folder are ignored (7.161.15): **Folder entries** above.

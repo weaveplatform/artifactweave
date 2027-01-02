@@ -992,6 +992,12 @@ func TestAccStatusTable(t *testing.T) {
 		if c.expected < http.StatusBadRequest {
 			continue
 		}
+		if refusedOverwrite(c) {
+			if got := rec.Header().Get("Content-Type"); !strings.Contains(got, "CopyOrMoveResult") {
+				t.Errorf("%s %s as %q: content type %q, want the report", c.method(), c.path, c.as, got)
+			}
+			continue
+		}
 		if _, ok := envelopeExempt[envelopeKey{c.route, c.expected}]; ok {
 			exempted[envelopeKey{c.route, c.expected}] = true
 			continue
@@ -1007,6 +1013,15 @@ func TestAccStatusTable(t *testing.T) {
 			t.Errorf("envelopeExempt %s %d (%s) matches no row of the status table", key.route, key.status, reason)
 		}
 	}
+}
+
+// refusedOverwrite reports the row of a copy onto a file its caller may not
+// delete, which answers 403 with a copy's report, as captured on JFrog
+// 7.184.0. The route's other 403 rows answer the error envelope, so an
+// envelopeExempt entry would leave those unchecked.
+func refusedOverwrite(c statusCase) bool {
+	return c.route == "POST /artifactory/api/copy/{srcRepoKey}/{srcFilePath}" &&
+		c.expected == http.StatusForbidden && c.as == overwriter
 }
 
 // envelopeKey is a route and the status one of its rows expects.
@@ -1422,7 +1437,7 @@ func transferStatusRows() []statusCase {
 		{put, lib + "exploded/bundle.zip", "", "explode:inner.txt", 401},
 
 		// Onto a file the caller may not delete, an archive is refused and
-		// a copy fails in its report (#565).
+		// a copy answers it with its report (#565, #2883).
 		{
 			put, "/artifactory/libs-local/overwrite/bundle.zip", overwriter,
 			"explode:taken.txt", 403,
@@ -1432,7 +1447,7 @@ func transferStatusRows() []statusCase {
 			"/artifactory/api/copy/libs-local/overwrite/other.txt?to=/libs-local/overwrite/taken.txt",
 			overwriter,
 			"",
-			200,
+			403,
 		},
 	}
 }

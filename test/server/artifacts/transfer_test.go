@@ -351,13 +351,18 @@ func TestAccCopyAndMoveRefused(t *testing.T) {
 		),
 			http.StatusOK)
 	}
-	// Without the right to delete there, an overwrite fails in the report.
+	// Without the right to delete there, an overwrite is refused, as captured
+	// on JFrog 7.184.0.
 	w.put("/artifactory/libs-local/taken.txt", "taken")
 	rec := w.do("POST", "/artifactory/api/copy/libs-local/d/a.txt?to=/libs-local/taken.txt",
 		"deployer", "")
-	wantStatus(t, rec, http.StatusOK)
-	if m := report(t, rec.Body.Bytes()); m[0]["level"] != "ERROR" {
+	wantStatus(t, rec, http.StatusForbidden)
+	const refused = "User doesn't have permissions to override 'libs-local:taken.txt'. Needs delete permissions."
+	if m := report(t, rec.Body.Bytes()); len(m) != 1 || m[0]["level"] != "ERROR" || m[0]["message"] != refused {
 		t.Fatalf("overwrite %v", m)
+	}
+	if got := w.do("GET", "/artifactory/libs-local/taken.txt", "admin", ""); got.Body.String() != "taken" {
+		t.Fatalf("a refused copy replaced the file: %q", got.Body)
 	}
 }
 

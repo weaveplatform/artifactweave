@@ -449,11 +449,13 @@ members' children. `?lastModified` and `?permissions` answer 400
 the first member with non-empty properties, and otherwise 404 `No properties could be found.`
 `?list` is supported, including `?list&deep=1` on a nested virtual
 ([7.125.4](https://docs.jfrog.com/releases/docs/artifactory-self-managed-releases#artifactory-71254-self-managed),
-RTDEV-62248). `?stats` checks Read on
+RTDEV-62248). It leaves out the files and folders that the member's patterns or the virtual's own reject,
+and a blacked-out member's, before it picks the member that lists a path (captured on JFrog
+7.184.0; [decision 0032](0032-package-format-handlers.md)). `?stats` checks Read on
 the virtual path. An admitted request answers 404 `Unable to find item path` because
 virtual paths have no statistics of their own ([#1638](https://github.com/weaveplatform/artifactweave/pull/1638)).
 HTML browsing of `/<virtual>/<folder>/` lists the remote members' live children too. Two answers are
-**[I]**: that the children ignore the virtual's own patterns, and that `?properties` checks
+**[I]**: that the children in the folder info ignore the virtual's own patterns, and that `?properties` checks
 no Read on each member.
 
 Sources: `web/rest/src/main/java/org/artifactory/rest/resource/artifact/ArtifactResource`

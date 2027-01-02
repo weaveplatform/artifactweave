@@ -230,13 +230,17 @@ func TestAccBuildOverwrite(t *testing.T) {
 	}
 }
 
-// TestAccBuildDuplicateEntries answers 400 to a build-info publish whose
-// module lists one artifact twice, as Artifactory 7.x does by default, and
-// accepts it when build.block_duplicate_entries is false.
+// TestAccBuildDuplicateEntries answers 400 to a build-info publish or append
+// whose module lists one artifact or dependency twice when
+// build.block_duplicate_entries is true. When it is false, the default, both
+// are accepted and every copy is returned, as captured on JFrog 7.184.0.
 func TestAccBuildDuplicateEntries(t *testing.T) {
 	a := fmt.Sprintf(`{"name":"a.bin","path":"app/a.bin","sha1":%q}`, sha1Hex("artifact"))
 	doc := fmt.Sprintf(`{"name":"app","number":"1","started":%q,`+
 		`"modules":[{"id":"m1","artifacts":[%s,%s]}]}`, testStarted, a, a)
+	d := fmt.Sprintf(`{"id":"org:d:1","sha1":%q}`, sha1Hex("dependency"))
+	added := fmt.Sprintf(`[{"id":"m2","dependencies":[%s,%s]}]`, d, d)
+	const appendPath = buildsPath + "/append/app/1"
 
 	w := newItemWorld(t, false)
 	rec := w.do(http.MethodPut, buildsPath, "admin", doc, "Content-Type", vendorJSON)
@@ -246,9 +250,18 @@ func TestAccBuildDuplicateEntries(t *testing.T) {
 		t.Errorf("body %s", rec.Body)
 	}
 	wantStatus(t, w.do(http.MethodGet, buildsPath+"/app", "admin", ""), 404)
+	w.publish(buildDoc("app", "1", testStarted))
+	wantStatus(t, w.do(http.MethodPost, appendPath, "admin", added), 400)
 
 	w = newItemWorld(t, false, func(c *Config) { c.AllowDuplicateBuildEntries = true })
-	w.publish(doc)
+	wantStatus(t, w.do(http.MethodPut, buildsPath, "admin", doc, "Content-Type", vendorJSON), 204)
+	wantStatus(t, w.do(http.MethodPost, appendPath, "admin", added), 204)
+	rec = w.do(http.MethodGet, buildsPath+"/app/1", "admin", "")
+	wantStatus(t, rec, 200)
+	if body := rec.Body.String(); strings.Count(body, `"a.bin"`) != 2 ||
+		strings.Count(body, `"org:d:1"`) != 2 {
+		t.Errorf("returned %s", body)
+	}
 }
 
 // TestAccBuildAppend adds modules to a run's document and its item.

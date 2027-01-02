@@ -394,9 +394,9 @@ func TestAccOverwriteRefusalHidden(t *testing.T) {
 	}
 }
 
-// A copy or a move onto a file the caller may not delete fails in its
-// report, as any item of it may, with the mover's own wording, which names
-// the target and no user.
+// A copy or a move onto a file the caller may not delete answers 403 with a
+// report, as captured on JFrog 7.184.0, in the mover's own wording, which
+// names the target and no user.
 func TestAccOverwriteRefusalTransfer(t *testing.T) {
 	w := newItemWorld(t, false)
 	// deployer may move out of other-local, which takes Delete there, and
@@ -410,11 +410,11 @@ func TestAccOverwriteRefusalTransfer(t *testing.T) {
 		"/artifactory/api/move/other-local/m.txt?to=/libs-local/taken.txt",
 	} {
 		rec := w.do(http.MethodPost, path, "deployer", "")
-		wantStatus(t, rec, http.StatusOK)
+		wantStatus(t, rec, http.StatusForbidden)
 		m := report(t, rec.Body.Bytes())
 		const want = "User doesn't have permissions to override 'libs-local:taken.txt'. " +
 			"Needs delete permissions."
-		if len(m) != 2 || m[0]["level"] != item.LevelError || m[0]["message"] != want {
+		if len(m) != 1 || m[0]["level"] != item.LevelError || m[0]["message"] != want {
 			t.Errorf("%s: %v", path, m)
 		}
 	}

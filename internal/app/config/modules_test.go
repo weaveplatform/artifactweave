@@ -78,10 +78,10 @@ func TestUnitModuleSettingsFromConfig(t *testing.T) {
 		AQLTimeout:                  10 * time.Minute,
 		AQLStreamTimeout:            time.Hour,
 		UserQueryLimit:              50,
-		// The two negations: the file sets limit_anonymous_users_only and
-		// block_duplicate_entries to false.
+		// The two negations: the file sets limit_anonymous_users_only to
+		// false and block_duplicate_entries to true.
 		LimitInternalUsers:             true,
-		AllowDuplicateBuildEntries:     true,
+		AllowDuplicateBuildEntries:     false,
 		EnforceIdenticalChecksumDeploy: true,
 		NPMLoginTokenExpiry:            48 * time.Hour,
 		NPMMaxPublishSize:              256 << 20,
@@ -114,11 +114,12 @@ func TestUnitModuleSettingsFromConfig(t *testing.T) {
 		t.Errorf("Artifacts (-want +got):\n%s", diff)
 	}
 
-	// The defaults turn both negations off and keep the Helm pointer set.
+	// The defaults limit anonymous users only, accept duplicate build-info
+	// entries and keep the Helm pointer set.
 	def := Default().Artifacts()
-	if def.LimitInternalUsers || def.AllowDuplicateBuildEntries {
+	if def.LimitInternalUsers || !def.AllowDuplicateBuildEntries {
 		t.Errorf(
-			"default LimitInternalUsers, AllowDuplicateBuildEntries = %t, %t; want false, false",
+			"default LimitInternalUsers, AllowDuplicateBuildEntries = %t, %t; want false, true",
 			def.LimitInternalUsers,
 			def.AllowDuplicateBuildEntries,
 		)
