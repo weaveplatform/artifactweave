@@ -75,9 +75,9 @@ a repository's `environments` field follows Artifactory's project rule.
     named, with or without builds and bundles in them. They stay with their files, in no
     project and with no environments, `DEV` included. These are the two the server keeps for
     the project: `<project>-build-info` of type `buildinfo` and `<project>-release-bundles-v2`
-    of type `releasebundles`. Release bundles v1 have no repository of a project. A repository
-    of either type under another key, also one moved in from another project, is an ordinary
-    one: it stops the delete and is named **[I]**.
+    of type `releasebundles`. Release bundles v1 have no repository of a project. One moved in
+    from another project is an ordinary one: it stops the delete and is named. So is one that a
+    user created with either type under another key, which JFrog does not let a user create.
   - A repository another project shares with this one does not belong to it and does not count.
   - The decision and the deletion are one transaction under the guard an attach takes too, so a
     repository cannot join a project while it goes.
