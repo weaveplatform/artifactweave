@@ -39,8 +39,9 @@ func (s DockerAPI) owner(c repo.Config, name, by string) registry.Owner {
 
 // DeleteDockerTag is the multi-architecture tag delete, the JFrog REST
 // operation under a repository's Docker API path (decision 0031): the tag
-// folder goes, with a list's platform manifests nothing else in the image
-// references. It answers in the Artifactory envelope, as the other JFrog
+// folder goes, with the digest folders of a list's platform manifests that no
+// other list in the image names. One the caller may not delete stays, and the
+// answer is a 206, as captured on JFrog 7.184.0. It answers in the Artifactory envelope, as the other JFrog
 // operations there do.
 func (s DockerAPI) DeleteDockerTag(
 	ctx context.Context,
@@ -83,7 +84,7 @@ func (s DockerAPI) DeleteDockerTag(
 	if layout.ReservedTag(tag) {
 		return nil, missing
 	}
-	_, err = s.registry(st).DeleteMultiArch(ctx,
+	_, partial, err := s.registry(st).DeleteMultiArch(ctx,
 		s.owner(c, name, p.Name), tag)
 	switch {
 	case errors.Is(err, kernel.ErrNotFound):
@@ -91,8 +92,14 @@ func (s DockerAPI) DeleteDockerTag(
 	case err != nil:
 		return nil, s.ItemError(ctx, "delete docker tag", err)
 	}
-	return artgen.DeleteDockerTag200TextResponse(
-		fmt.Sprintf("Deleted tag '%s' of image '%s' in '%s'.", tag, name, c.Key)), nil
+	// Both texts are JFrog 7.184.0's, the second with its mention of a
+	// promotion.
+	if partial {
+		return artgen.DeleteDockerTag206TextResponse(fmt.Sprintf(
+			"Promotion executed successfully; however, there were not enough permissions to delete all "+
+				"artifacts under '%s/%s/%s'.", c.Key, name, tag)), nil
+	}
+	return artgen.DeleteDockerTag200TextResponse("Deletion"), nil
 }
 
 // PromoteDockerImage copies or moves one tag, or every tag, of an image to

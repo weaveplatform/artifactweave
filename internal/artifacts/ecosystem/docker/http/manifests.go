@@ -470,7 +470,11 @@ func manifestMessage(err error) string {
 func (g *Registry) manifestErr(w http.ResponseWriter, r *http.Request, q Request, err error) {
 	var unknown *registry.BlobsUnknownError
 	var sizes *registry.SizeMismatchError
+	var misplaced *registry.MisplacedError
 	switch {
+	case errors.As(err, &misplaced):
+		// An item.ErrConflict too, but no file where a folder belongs.
+		g.writeErr(w, r, err)
 	case errors.As(err, &sizes):
 		errs := make([]*apierror.Error, 0, len(sizes.Mismatches))
 		for _, m := range sizes.Mismatches {

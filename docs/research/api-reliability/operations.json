@@ -1488,11 +1488,12 @@
     "spec": "artifactory.openapi.yaml",
     "operation_id": "deleteDockerTag",
     "state": "implemented",
-    "contract": "Deletes a tag of a Docker, OCI or Helm OCI image, including a multi-architecture tag. The tag folder is removed, and when it holds a manifest list or image index, so are the platform manifests no other tag or index of the image references; manifests and layers another tag still uses stay, and so does a tag that was pushed for one platform, whatever its name. A tag holding a single image manifest is removed as the registry's own tag delete removes it. Needs Delete on the image. Removed files go to the trash can when it is on. Errors use the error envelope, as for every REST operation under the Docker API path.",
+    "contract": "Deletes a tag of a Docker, OCI or Helm OCI image, including a multi-architecture tag. The tag folder is removed, and when it holds a manifest list or image index, so are the digest folders of the platform manifests no other index of the image lists; a tag that was pushed for one platform stays, whatever its name. A tag holding a single image manifest is removed as the registry's own tag delete removes it. Needs Delete on the tag's folder. A platform manifest the caller may not delete stays, and the answer is then 206. Removed files go to the trash can when it is on. Errors use the error envelope, as for every REST operation under the Docker API path.",
     "handler": "internal/artifacts/ecosystem/docker/http/rest.go: DockerAPI.DeleteDockerTag",
     "direct_calls": [
       "apierror.New",
       "artgen.DeleteDockerTag200TextResponse",
+      "artgen.DeleteDockerTag206TextResponse",
       "errors.Is",
       "fmt.Sprintf",
       "httpkit.BadRequestf",

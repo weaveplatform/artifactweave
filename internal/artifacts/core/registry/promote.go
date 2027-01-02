@@ -103,6 +103,14 @@ func (s *Service) Promote(ctx context.Context, p Promotion) error {
 			return ErrSamePlace
 		}
 	}
+	var from, to []string
+	for _, r := range p.Tags {
+		from, to = append(from, r.From), append(to, r.To)
+	}
+	ctx = s.readsAhead(ctx, p.To, to...)
+	if !p.Copy {
+		ctx = s.readNeeded(ctx, p.From, from...)
+	}
 	items := s.items()
 	// A promotion is its own operation (docker.promoted), whose item
 	// copies, moves and deletes no worker guards [I] (HOOK-04).
@@ -141,7 +149,7 @@ func (s *Service) Promote(ctx context.Context, p Promotion) error {
 			platforms = append(platforms, children...)
 		}
 		if !p.Copy && len(platforms) > 0 {
-			orphans, err := s.unreferenced(ctx, p.From, nil, platforms)
+			orphans, err := s.unreferenced(ctx, p.From, nil, platforms, true)
 			if err != nil {
 				return err
 			}

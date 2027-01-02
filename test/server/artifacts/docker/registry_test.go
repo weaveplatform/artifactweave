@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"regexp"
 	"slices"
@@ -1273,7 +1274,7 @@ func TestAccMultiArchDelete(t *testing.T) {
 	rec := w.do(http.MethodDelete, "/artifactory/api/docker/DOCKER-LOCAL/v2/delete", "admin", body,
 		"Content-Type", "application/json")
 	if rec.Code != http.StatusOK ||
-		rec.Body.String() != "Deleted tag 'multi' of image 'app' in 'docker-local'." ||
+		rec.Body.String() != "Deletion" ||
 		!strings.HasPrefix(rec.Header().Get("Content-Type"), "text/plain") ||
 		rec.Header().Get(dockerhttp.APIVersionHeader) != "" {
 		t.Fatalf("%d %v %q", rec.Code, rec.Header(), rec.Body)
@@ -1300,6 +1301,140 @@ func TestAccMultiArchDelete(t *testing.T) {
 		t.Fatalf("_uploads: %d %s", rec.Code, rec.Body)
 	}
 	w.item("docker-local", false, "app/_uploads")
+}
+
+// A multi-architecture delete by a caller whose patterns name the tag alone
+// removes the tag, leaves its platforms' digest folders and answers 206, and
+// with Delete on those removes them as well, as captured on JFrog 7.184.0
+// (#2881), texts included. A platform's own tag stays.
+func TestAccMultiArchDeleteWithoutThePlatforms(t *testing.T) {
+	w := newItemWorld(t, false)
+	ctx := t.Context()
+	c := *repo.Defaults(&repo.Config{Key: "images", Class: repo.Local, PackageType: repo.Docker})
+	if err := w.db.Repos().Create(ctx, c); err != nil {
+		t.Fatal(err)
+	}
+	grant := func(name, include string) {
+		t.Helper()
+		if err := w.db.Permissions().Create(ctx, accesstest.Permission{
+			Name: name, Resources: map[api.ResourceType]accesstest.Resource{api.ResourceArtifact: {
+				Actions: accesstest.Grants{Users: map[string]api.Actions{
+					"user": api.ActionRead | api.ActionWrite | api.ActionDelete,
+				}},
+				Targets: map[string]accesstest.Target{"images": {Include: []string{include}}},
+			}},
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	platform := registryManifest("platform")
+	pushRegistryBlobs(t, w, "images", "app")
+	for _, p := range []struct{ tag, body, mediaType string }{
+		{"own", platform, layout.MediaTypeOCIManifest},
+		{"T1", indexOf(platform), layout.MediaTypeOCIIndex},
+	} {
+		putRegistryManifest(t, w, "images", "app", p.tag, p.body, p.mediaType)
+	}
+	remove := func() *httptest.ResponseRecorder {
+		return w.do(http.MethodDelete, "/artifactory/api/docker/images/v2/delete", "user",
+			`{"dockerRepository":"app","tag":"T1"}`, "Content-Type", "application/json")
+	}
+	folder := "/artifactory/api/storage/images/app/" + sha256Digest(platform)
+	status := func(path string, want int) {
+		t.Helper()
+		if rec := w.do(http.MethodGet, path, "admin", ""); rec.Code != want {
+			t.Fatalf("%s: %d, want %d: %s", path, rec.Code, want, rec.Body)
+		}
+	}
+
+	grant("tags", "app/T*/**")
+	rec := remove()
+	if rec.Code != http.StatusPartialContent || !strings.HasPrefix(rec.Header().Get("Content-Type"), "text/plain") ||
+		rec.Body.String() != "Promotion executed successfully; however, there were not enough permissions "+
+			"to delete all artifacts under 'images/app/T1'." {
+		t.Fatalf("%d %v %q", rec.Code, rec.Header(), rec.Body)
+	}
+	status("/v2/images/app/manifests/T1", http.StatusNotFound)
+	status(folder, http.StatusOK)
+
+	putRegistryManifest(t, w, "images", "app", "T1", indexOf(platform), layout.MediaTypeOCIIndex)
+	grant("digests", "app/sha256*/**")
+	if rec := remove(); rec.Code != http.StatusOK || rec.Body.String() != "Deletion" {
+		t.Fatalf("%d %q", rec.Code, rec.Body)
+	}
+	status(folder, http.StatusNotFound)
+	status("/v2/images/app/manifests/own", http.StatusOK)
+}
+
+// pushRegistryBlobs uploads what each registryManifest names to image.
+func pushRegistryBlobs(t *testing.T, w *itemWorld, key, image string) {
+	t.Helper()
+	for _, b := range []string{registryConfig, "registry layer"} {
+		wantStatus(t, w.do(http.MethodPost, "/v2/"+key+"/"+image+"/blobs/uploads/?digest="+sha256Digest(b),
+			"admin", b), http.StatusCreated)
+	}
+}
+
+func putRegistryManifest(t *testing.T, w *itemWorld, key, image, ref, body, mediaType string) {
+	t.Helper()
+	wantStatus(t, w.do(http.MethodPut, "/v2/"+key+"/"+image+"/manifests/"+ref, "admin", body,
+		"Content-Type", mediaType), http.StatusCreated)
+}
+
+// A push and each delete that would need a digest folder which the item API
+// filled with the last copy of another platform answer 409 and say how to
+// get out, and the way they name works.
+func TestAccMisplacedPlatformAnswers409(t *testing.T) {
+	w := newItemWorld(t, false)
+	c := *repo.Defaults(&repo.Config{Key: "images", Class: repo.Local, PackageType: repo.Docker})
+	if err := w.db.Repos().Create(t.Context(), c); err != nil {
+		t.Fatal(err)
+	}
+	pushRegistryBlobs(t, w, "images", "app")
+	x, y, z := registryManifest("x"), registryManifest("y"), registryManifest("z")
+	for _, m := range []string{x, y, z} {
+		putRegistryManifest(t, w, "images", "app", sha256Digest(m), m, layout.MediaTypeOCIManifest)
+	}
+	putRegistryManifest(t, w, "images", "app", "t", x, layout.MediaTypeOCIManifest)
+	entry := func(m string) string {
+		return fmt.Sprintf(`{"mediaType":%q,"digest":%q,"size":%d}`, layout.MediaTypeOCIManifest, sha256Digest(m), len(m))
+	}
+	both := `{"schemaVersion":2,"mediaType":"` + layout.MediaTypeOCIIndex + `","manifests":[` + entry(x) + `,` + entry(y) + `]}`
+	putRegistryManifest(t, w, "images", "app", "v1", both, layout.MediaTypeOCIIndex)
+	// The list as it was stored before pushes kept every platform by digest,
+	// then x only in its tag, y in x's folder and z in y's.
+	for _, step := range []struct {
+		method, path string
+		want         int
+	}{
+		{http.MethodDelete, "/artifactory/api/storage/images/app/v1/list.manifest.json?properties=artifactory.content-type", 204},
+		{http.MethodDelete, "/artifactory/images/app/" + sha256Digest(x), 204},
+		{http.MethodPost, "/artifactory/api/move/images/app/" + sha256Digest(y) + "?to=/images/app/" + sha256Digest(x), 200},
+		{http.MethodPost, "/artifactory/api/move/images/app/" + sha256Digest(z) + "?to=/images/app/" + sha256Digest(y), 200},
+	} {
+		if rec := w.do(step.method, step.path, "admin", ""); rec.Code != step.want {
+			t.Fatalf("%s %s: %d %s", step.method, step.path, rec.Code, rec.Body)
+		}
+	}
+	tag := "/v2/images/app/manifests/t"
+	for name, rec := range map[string]*httptest.ResponseRecorder{
+		"push": w.do(http.MethodPut, "/v2/images/app/manifests/v2", "admin", indexOf(x),
+			"Content-Type", layout.MediaTypeOCIIndex),
+		"delete": w.do(http.MethodDelete, tag, "admin", ""),
+		"multi-architecture delete": w.do(http.MethodDelete, "/artifactory/api/docker/images/v2/delete", "admin",
+			`{"dockerRepository":"app","tag":"t"}`, "Content-Type", "application/json"),
+	} {
+		if rec.Code != http.StatusConflict ||
+			!strings.Contains(rec.Body.String(), "Push "+sha256Digest(y)+" to a new tag and try again.") ||
+			name != "multi-architecture delete" && !strings.Contains(rec.Body.String(), `"code":"DENIED"`) {
+			t.Errorf("%s: %d %s", name, rec.Code, rec.Body)
+		}
+	}
+	putRegistryManifest(t, w, "images", "app", "out", y, layout.MediaTypeOCIManifest)
+	wantStatus(t, w.do(http.MethodDelete, tag, "admin", ""), http.StatusAccepted)
+	for _, m := range []string{x, y} {
+		wantStatus(t, w.do(http.MethodGet, "/v2/images/app/manifests/"+sha256Digest(m), "admin", ""), http.StatusOK)
+	}
 }
 
 // failingGetStore fails reading any item.

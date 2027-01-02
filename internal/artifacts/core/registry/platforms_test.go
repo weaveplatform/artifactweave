@@ -121,20 +121,26 @@ func (w *world) storedBefore(c repo.Config, name, tag, amd, arm string) {
 	w.pushTo(c, name, arm, sum(arm), tag+"-linux-arm64")
 	list, hash := twoPlatforms(amd, arm)
 	w.pushList(c, name, list, hash, tag)
-	w.before(c, name, tag)
+	for _, f := range []string{tag, tag + "-linux-amd64", tag + "-linux-arm64"} {
+		w.before(c, name, f)
+	}
 	w.purge(c, name, digestFolders(amd, arm)...)
 }
 
-// before takes from the list in folder of name in c the property that no
-// push gave a list before #2881.
+// before takes from the manifest in folder of name in c the properties that
+// no push gave it before #2881.
 func (w *world) before(c repo.Config, name, folder string) {
 	w.t.Helper()
-	it, err := w.item(c, name+"/"+folder+"/list.manifest.json")
-	if err != nil {
-		w.t.Fatal(err)
+	ctx := context.Background()
+	it, ok, err := layout.FolderManifest(ctx, w.db.Items(), c.Key, false, name+"/"+folder)
+	if err != nil || !ok {
+		w.t.Fatalf("%s/%s: %v %v", name, folder, ok, err)
 	}
-	if err := w.db.Items().PatchProperties(context.Background(), it.ID, nil,
-		[]string{layout.ContentTypeProperty}, start); err != nil {
+	since := []string{layout.ContentTypeProperty}
+	if it.Name == layout.ManifestFile {
+		since = []string{layout.ConfigTypeProperty, layout.OCIArtifactTypeProperty}
+	}
+	if err := w.db.Items().PatchProperties(ctx, it.ID, nil, since, start); err != nil {
 		w.t.Fatal(err)
 	}
 }
@@ -273,7 +279,7 @@ func TestAccListPushAddsPlatformTags(t *testing.T) {
 			!slices.Equal(p[layout.ArchitectureProperty], []string{"arm64"}) {
 			t.Fatalf("properties %v", p)
 		}
-		if _, err := w.svc.DeleteMultiArch(ctx, w.owner("tagged"), "v1"); err != nil {
+		if _, _, err := w.svc.DeleteMultiArch(ctx, w.owner("tagged"), "v1"); err != nil {
 			t.Fatal(err)
 		}
 		if diff := cmp.Diff([]string{"arm", "v1-linux-amd64"}, sorted(w.tags(w.docker, "tagged"))); diff != "" {
@@ -367,7 +373,7 @@ func TestAccRemainingListKeepsItsPlatforms(t *testing.T) {
 				return w.svc.DeleteTag(ctx, registry.Owner{Repo: r, Name: name, By: "alice"}, held)
 			}},
 			{name: "multi-arch-delete", run: func(r repo.Config, name string, _ []string) error {
-				_, err := w.svc.DeleteMultiArch(ctx, registry.Owner{Repo: r, Name: name, By: "alice"}, held)
+				_, _, err := w.svc.DeleteMultiArch(ctx, registry.Owner{Repo: r, Name: name, By: "alice"}, held)
 				return err
 			}},
 			{name: "another-list-deleted", run: func(r repo.Config, name string, vs []string) error {
@@ -375,7 +381,7 @@ func TestAccRemainingListKeepsItsPlatforms(t *testing.T) {
 				w.pushTo(r, name, vs[2], sum(vs[2]), "extra")
 				w.pushList(r, name, list, hash, "v2")
 				w.purge(r, name, digestFolders(vs[0])...)
-				if _, err := w.svc.DeleteMultiArch(ctx, registry.Owner{Repo: r, Name: name, By: "alice"}, "v2"); err != nil {
+				if _, _, err := w.svc.DeleteMultiArch(ctx, registry.Owner{Repo: r, Name: name, By: "alice"}, "v2"); err != nil {
 					return err
 				}
 				return w.svc.DeleteTag(ctx, registry.Owner{Repo: r, Name: name, By: "alice"}, held)
@@ -405,20 +411,23 @@ func TestAccRemainingListKeepsItsPlatforms(t *testing.T) {
 				return w.svc.RemoveTag(ctx, registry.Owner{Repo: r, Name: name, By: "alice"}, held,
 					registry.Removal{Platforms: true, Retained: true, Twin: true})
 			}},
-			{name: "max-unique-tags", limit: 2, list: "keep", run: func(r repo.Config, name string, vs []string) error {
+			{name: "max-unique-tags", limit: 1, list: "keep", run: func(r repo.Config, name string, vs []string) error {
 				unlimited := r
 				unlimited.MaxUniqueTags = nil
 				list, hash := platformIndex(entry(vs[0], ""), entry(vs[1], ""))
 				w.at(c, 20)
-				w.pushList(unlimited, name, list, hash, "keep")
-				w.before(r, name, "keep")
+				w.pushList(unlimited, name, list, hash, layout.DigestFolder(hash))
+				w.before(r, name, layout.DigestFolder(hash))
 				w.purge(r, name, digestFolders(vs[:2]...)...)
-				// v1 goes, and with it the tags of its platforms.
+				// v1 goes with the tags of its platforms, which only a list
+				// without a tag names now: that keeps no tag.
 				w.at(c, 21)
 				w.pushTo(r, name, vs[2], sum(vs[2]), "v2")
-				if diff := cmp.Diff([]string{"keep", "v2"}, sorted(w.tags(r, name))); diff != "" {
+				if diff := cmp.Diff([]string{"v2"}, sorted(w.tags(r, name))); diff != "" {
 					t.Errorf("tags:\n%s", diff)
 				}
+				w.pushList(unlimited, name, list, hash, "keep")
+				w.purge(r, name, layout.DigestFolder(hash))
 				return nil
 			}},
 			{name: "promoted-over", run: func(r repo.Config, name string, vs []string) error {
@@ -464,7 +473,7 @@ func TestAccRemainingListKeepsItsPlatforms(t *testing.T) {
 			if tc.list != "" {
 				list = tc.list
 			}
-			if _, err := w.svc.DeleteMultiArch(ctx, registry.Owner{Repo: stored, Name: "app", By: "alice"}, list); err != nil {
+			if _, _, err := w.svc.DeleteMultiArch(ctx, registry.Owner{Repo: stored, Name: "app", By: "alice"}, list); err != nil {
 				t.Fatal(err)
 			}
 			if w.present(stored, "app/"+layout.DigestFolder(sum(vs[0]))) {
@@ -484,11 +493,21 @@ func TestAccNestedIndexKeepsItsPlatforms(t *testing.T) {
 		w.svc.Now = c.now
 		for name, run := range map[string]func(r repo.Config, vs []string) error{
 			"deleted": func(r repo.Config, _ []string) error {
-				_, err := w.svc.DeleteMultiArch(ctx, registry.Owner{Repo: r, Name: "app", By: "alice"}, "inner")
+				_, _, err := w.svc.DeleteMultiArch(ctx, registry.Owner{Repo: r, Name: "app", By: "alice"}, "inner")
 				return err
 			},
 			"limited": func(r repo.Config, vs []string) error {
-				r.MaxUniqueTags = ptr(2)
+				// The outer index has no tag, so it keeps the inner one's
+				// manifest and not its tag.
+				inner, innerHash := twoPlatforms(vs[0], vs[1])
+				outer := `{"schemaVersion":2,"manifests":[` + descriptorOf(layout.MediaTypeOCIIndex, inner) + `]}`
+				w.pushList(r, "app", outer, sum(outer), layout.DigestFolder(sum(outer)))
+				w.before(r, "app", layout.DigestFolder(sum(outer)))
+				if err := w.svc.DeleteTag(ctx, registry.Owner{Repo: r, Name: "app", By: "alice"}, "outer"); err != nil {
+					return err
+				}
+				w.purge(r, "app", layout.DigestFolder(innerHash))
+				r.MaxUniqueTags = ptr(1)
 				w.at(c, 3)
 				w.pushTo(r, "app", vs[2], sum(vs[2]), "v2")
 				return nil
@@ -582,8 +601,8 @@ func TestAccTagRemovalReadsNoNewList(t *testing.T) {
 
 // Digest folders that do not hold their own manifest, as the item API can
 // leave them, are put right when the platform they are in the way of is kept.
-// Two that hold each other's manifest are a conflict instead, and nothing
-// changes.
+// Two that hold each other's manifest are a conflict instead, whose message
+// says how to get out, and nothing changes.
 func TestAccMisplacedDigestFolders(t *testing.T) {
 	each(t, func(t *testing.T, w *world, _ func() registry.Store) {
 		ctx := context.Background()
@@ -615,12 +634,156 @@ func TestAccMisplacedDigestFolders(t *testing.T) {
 		misplace("swapped", "v1-linux-arm64", layout.DigestFolder(sum(vs[0])))
 		misplace("swapped", "v1-linux-amd64", layout.DigestFolder(sum(vs[1])))
 		before := w.folders(w.docker, "swapped")
-		list, hash := platformIndex(entry(vs[0], "linux/amd64"))
-		if err := w.putAs(w.owner("swapped"), layout.MediaTypeOCIIndex, list, "v2"); !errors.Is(err, item.ErrConflict) {
-			t.Fatalf("a push of %s: %v", hash, err)
+		list, _ := platformIndex(entry(vs[0], "linux/amd64"))
+		push := func() error { return w.putAs(w.owner("swapped"), layout.MediaTypeOCIIndex, list, "v2") }
+		err := push()
+		var misplaced *registry.MisplacedError
+		if !errors.As(err, &misplaced) || !errors.Is(err, item.ErrConflict) ||
+			!strings.Contains(err.Error(), "Push sha256:"+sum(vs[1])+" to a new tag and try again.") {
+			t.Fatalf("a push over swapped folders: %v", err)
 		}
 		w.wantFolders(w.docker, "swapped", "after the refused push", before...)
 		w.wantPullable(w.docker, "swapped", "after the refused push", vs[:2]...)
+		w.pushTo(w.docker, "swapped", vs[1], sum(vs[1]), "out")
+		if err := push(); err != nil {
+			t.Fatalf("after the push the message asks for: %v", err)
+		}
+		w.wantPullable(w.docker, "swapped", "after the second push", vs[:2]...)
+
+		// A list pushed since is trusted to have its platforms in their
+		// digest folders, but not where one of those was moved: the folder in
+		// the way holds the last copy of what it names.
+		vs = w.variants(w.docker, "moved", 2)
+		w.pushTo(w.docker, "moved", vs[0], sum(vs[0]), "t")
+		w.pushTo(w.docker, "moved", vs[1], sum(vs[1]), layout.DigestFolder(sum(vs[1])))
+		both, hash := twoPlatforms(vs[0], vs[1])
+		w.pushList(w.docker, "moved", both, hash, "v1")
+		w.purge(w.docker, "moved", digestFolders(vs[0])...)
+		misplace("moved", layout.DigestFolder(sum(vs[1])), layout.DigestFolder(sum(vs[0])))
+		one, oneHash := platformIndex(entry(vs[0], "linux/amd64"))
+		w.pushList(w.docker, "moved", one, oneHash, "v2")
+		w.wantFolders(w.docker, "moved", "after a list of one", append(digestFolders(vs...), "t", "v1", "v2")...)
+		w.wantPullable(w.docker, "moved", "after a list of one", vs...)
+	})
+}
+
+// A list that the item API copied to another image came without its
+// platforms, so a tag that alone holds one there keeps it when it goes.
+func TestAccCopiedListKeepsItsPlatforms(t *testing.T) {
+	each(t, func(t *testing.T, w *world, _ func() registry.Store) {
+		ctx := context.Background()
+		vs := w.variants(w.docker, "app", 1)
+		w.pushTo(w.docker, "app", vs[0], sum(vs[0]), "amd")
+		list, hash := platformIndex(entry(vs[0], "linux/amd64"))
+		w.pushList(w.docker, "app", list, hash, "v1")
+		for _, f := range []string{"amd", "v1"} {
+			res, err := w.items().Transfer(ctx, item.Transfer{
+				From: item.Target{Repo: w.docker, Path: "app/" + f},
+				To:   item.Target{Repo: w.docker, Path: "copied/" + f}, By: "alice",
+			})
+			if err != nil || res.Failed > 0 {
+				t.Fatalf("%+v %v", res, err)
+			}
+		}
+		if err := w.svc.DeleteTag(ctx, w.owner("copied"), "amd"); err != nil {
+			t.Fatal(err)
+		}
+		w.wantFolders(w.docker, "copied", "after the delete", append(digestFolders(vs[0]), "v1")...)
+		w.wantPullable(w.docker, "copied", "after the delete", vs[0])
+	})
+}
+
+// lockedStore tells when a transaction is open, which holds the write lock.
+type lockedStore struct {
+	registry.Store
+	open *bool
+}
+
+func (s lockedStore) Tx(ctx context.Context, fn func(context.Context) error) error {
+	*s.open = true
+	defer func() { *s.open = false }()
+	return s.Store.Tx(ctx, fn) //nolint:wrapcheck // test double
+}
+
+// A list is read before the transaction that needs to know what it names,
+// not while that holds the write lock.
+func TestAccListsAreReadBeforeTheLock(t *testing.T) {
+	ctx := context.Background()
+	const held = "v1-linux-amd64"
+	for name, run := range map[string]func(w *world, svc *registry.Service, prod repo.Config, vs []string) error{
+		"delete": func(w *world, svc *registry.Service, _ repo.Config, _ []string) error {
+			return svc.DeleteTag(ctx, w.owner("app"), held)
+		},
+		"multi-architecture delete": func(w *world, svc *registry.Service, _ repo.Config, _ []string) error {
+			_, _, err := svc.DeleteMultiArch(ctx, w.owner("app"), "v1")
+			return err
+		},
+		"push over": func(w *world, svc *registry.Service, _ repo.Config, vs []string) error {
+			return putWith(w, svc, w.docker, vs[2], held)
+		},
+		"limit": func(w *world, svc *registry.Service, _ repo.Config, vs []string) error {
+			c := w.docker
+			c.MaxUniqueTags = ptr(1)
+			return putWith(w, svc, c, vs[2], "v3")
+		},
+		"retention": func(w *world, svc *registry.Service, _ repo.Config, vs []string) error {
+			c := w.docker
+			c.DockerTagRetention = ptr(2)
+			if err := putWith(w, svc, c, vs[2], held); err != nil {
+				return err
+			}
+			return putWith(w, svc, c, vs[3], held)
+		},
+		"move": func(w *world, svc *registry.Service, prod repo.Config, _ []string) error {
+			return svc.Promote(ctx, registry.Promotion{
+				From: w.owner("app"), To: registry.Owner{Repo: prod, Name: "app", By: "bob"},
+				Tags: []registry.Rename{{From: held, To: "amd"}},
+			})
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			w := newWorld(t, inmem.New())
+			prod := w.repoOf(&repo.Config{Key: "docker-prod", Class: repo.Local, PackageType: repo.Docker})
+			vs := w.variants(w.docker, "app", 4)
+			w.storedBefore(w.docker, "app", "v1", vs[0], vs[1])
+			other, otherHash := platformIndex(entry(vs[0], ""))
+			w.pushList(w.docker, "app", other, otherHash, "v2")
+			w.before(w.docker, "app", "v2")
+			w.purge(w.docker, "app", digestFolders(vs[0])...)
+			_, hash := twoPlatforms(vs[0], vs[1])
+			open, read := false, 0
+			blobs := faultyOpens{w.blobs, func(sha string) bool {
+				if sha == hash || sha == otherHash {
+					read++
+					if open {
+						t.Errorf("%s is read under the lock", sha)
+					}
+				}
+				return false
+			}}
+			svc := &registry.Service{
+				Store: lockedStore{w.db, &open}, Blobs: blobs, Now: w.svc.Now, Formats: ecosystem.For,
+			}
+			if err := run(w, svc, prod, vs); err != nil {
+				t.Fatal(err)
+			}
+			if read == 0 {
+				t.Error("no list was read")
+			}
+		})
+	}
+}
+
+// putWith stores the image manifest body in folder of app in c through svc.
+func putWith(w *world, svc *registry.Service, c repo.Config, body, folder string) error {
+	w.t.Helper()
+	m, err := layout.ParseManifest(layout.MediaTypeOCIManifest, []byte(body), sum(body))
+	if err != nil {
+		w.t.Fatal(err)
+	}
+	return svc.PutManifest(context.Background(), registry.Push{
+		Owner:    registry.Owner{Repo: c, Name: "app", By: "alice"},
+		Manifest: m, Body: []byte(body), Folders: []string{folder},
 	})
 }
 
@@ -737,7 +900,7 @@ func TestAccDeleteMultiArchTakesPlatformTags(t *testing.T) {
 		w.pushTo(w.docker, "app", ma.bodies[0], sum(ma.bodies[0]), "v1-linux-amd64", "v2-linux-amd64")
 		w.pushList(w.docker, "app", ma.list, ma.hash, "v1")
 		w.pushList(w.docker, "app", ma.list, ma.hash, "v2")
-		removed, err := w.svc.DeleteMultiArch(ctx, w.owner("app"), "v1")
+		removed, _, err := w.svc.DeleteMultiArch(ctx, w.owner("app"), "v1")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -754,56 +917,91 @@ func TestAccDeleteMultiArchTakesPlatformTags(t *testing.T) {
 	})
 }
 
-// Max Unique Tags counts a list and the tags for its platforms under their
-// old names as one, and removes them together, as JFrog 7.184.0 removes an
-// older list with its platform's tag. Once a list is gone otherwise, such a
-// tag is one like any other.
-func TestAccMaxUniqueTagsCountsAListOnce(t *testing.T) {
+// Max Unique Tags keeps what a list that stays names without counting it,
+// whatever the tag's name, and counts every other tag by its age. The first
+// rows are captured on JFrog 7.184.0 (#2881), the last ones inferred [I].
+func TestAccMaxUniqueTagsFollowsTheListsThatStay(t *testing.T) {
 	each(t, func(t *testing.T, w *world, _ func() registry.Store) {
 		c := &clock{}
 		w.svc.Now = c.now
-		r := w.repoOf(&repo.Config{Key: "docker-limited", Class: repo.Local, PackageType: repo.Docker})
-		limited := r
-		limited.MaxUniqueTags = ptr(1)
-		vs := w.variants(r, "app", 4)
-		list, hash := twoPlatforms(vs[0], vs[1])
-		w.at(c, 1)
-		w.storedBefore(r, "app", "v1", vs[0], vs[1])
-		w.pushList(limited, "app", list, hash, "v1")
-		w.wantFolders(r, "app", "after the list",
-			append(digestFolders(vs[:2]...), "v1", "v1-linux-amd64", "v1-linux-arm64")...)
-		w.at(c, 2)
-		w.pushTo(limited, "app", vs[2], sum(vs[2]), "v2")
-		w.wantFolders(r, "app", "after v2", "v2")
+		for i, tc := range []struct {
+			limit  int
+			pushes string
+			want   []string
+		}{
+			{1, "foo T", []string{"T", "foo"}},
+			{1, "old foo T", []string{"T", "foo"}},
+			{1, "foo T i1", []string{"i1"}},
+			{2, "old foo T", []string{"T", "foo", "old"}},
+			{2, "foo T i1", []string{"T", "foo", "i1"}},
+			{2, "foo T i1 i2", []string{"i1", "i2"}},
+			{1, "T-linux-amd64 T new", []string{"T"}},
+			{2, "T-linux-amd64 T new i1", []string{"T", "i1"}},
 
-		// The list deleted by hand: its platforms' tags count.
-		w.at(c, 3)
-		vs = w.variants(r, "app", 4)
-		w.storedBefore(r, "app", "v3", vs[0], vs[1])
-		if err := w.svc.DeleteTag(context.Background(),
-			registry.Owner{Repo: r, Name: "app", By: "alice"}, "v3"); err != nil {
-			t.Fatal(err)
+			{1, "T foo", []string{"T", "foo"}},
+			{2, "old T foo", []string{"T", "foo", "old"}},
+			{1, "foo T outer", []string{"T", "foo", "outer"}},
+		} {
+			r := w.repoOf(&repo.Config{
+				Key: "docker-row-" + strconv.Itoa(i), Class: repo.Local, PackageType: repo.Docker,
+				MaxUniqueTags: ptr(tc.limit),
+			})
+			vs := w.variants(r, "app", 5)
+			images := map[string]string{
+				"foo": vs[0], "T-linux-amd64": vs[0], "old": vs[1], "i1": vs[2], "i2": vs[3],
+			}
+			// What T names is stored by digest first, as clients push it, and
+			// so is what the list pushed over it names.
+			for _, v := range []string{vs[0], vs[4]} {
+				w.pushTo(r, "app", v, sum(v), layout.DigestFolder(sum(v)))
+			}
+			list, hash := platformIndex(entry(vs[0], "linux/amd64"))
+			next, nextHash := platformIndex(entry(vs[4], "linux/amd64"))
+			outer := `{"schemaVersion":2,"manifests":[` + descriptorOf(layout.MediaTypeOCIIndex, list) + `]}`
+			for j, push := range strings.Fields(tc.pushes) {
+				w.at(c, j)
+				switch push {
+				case "T":
+					w.pushList(r, "app", list, hash, "T")
+				case "new":
+					w.pushList(r, "app", next, nextHash, "T")
+				case "outer":
+					w.pushList(r, "app", outer, sum(outer), "outer")
+				default:
+					w.pushTo(r, "app", images[push], sum(images[push]), push)
+				}
+			}
+			if diff := cmp.Diff(tc.want, sorted(w.tags(r, "app"))); diff != "" {
+				t.Errorf("limit %d, %s:\n%s", tc.limit, tc.pushes, diff)
+			}
 		}
-		w.at(c, 4)
-		w.pushTo(limited, "app", vs[3], sum(vs[3]), "v4")
-		w.wantFolders(r, "app", "after v4", "v4")
 	})
 }
 
-// A repository stored before lists stopped getting platform tags loses no
-// image at its next push that it would not have lost: a list with its
-// platform tags is one tag for the limit, as it was, also when a new list is
-// pushed to its tag, whose platforms those tags do not hold. Every platform
-// of every list left can be pulled by digest, one that only a tag of the
-// removed list held included.
+// The tags that artifactweave itself added for a list's platforms, before it
+// stopped, make no image go that the limit has room for: they are not
+// counted while anything stands at the list's tag, be it a new list or an
+// image, and go with it. One that a list left names stays, one pushed over
+// since counts as its user's tag, and all do once the list's tag is deleted.
 func TestAccMaxUniqueTagsAfterUpgrade(t *testing.T) {
 	each(t, func(t *testing.T, w *world, _ func() registry.Store) {
 		c := &clock{}
 		w.svc.Now = c.now
 		r := w.repoOf(&repo.Config{Key: "docker-limited", Class: repo.Local, PackageType: repo.Docker})
-		limited := r
-		limited.MaxUniqueTags = ptr(3)
-		vs := w.variants(r, "app", 6)
+		limit := func(n int) repo.Config {
+			limited := r
+			limited.MaxUniqueTags = ptr(n)
+			return limited
+		}
+		wantTags := func(name, when string, want ...string) {
+			t.Helper()
+			if diff := cmp.Diff(sorted(want), sorted(w.tags(r, name))); diff != "" {
+				t.Fatalf("%s, %s:\n%s", name, when, diff)
+			}
+		}
+
+		// Lists that share platforms.
+		vs := w.variants(r, "app", 5)
 		w.at(c, 1)
 		w.storedBefore(r, "app", "v1", vs[0], vs[1])
 		w.at(c, 2)
@@ -812,50 +1010,62 @@ func TestAccMaxUniqueTagsAfterUpgrade(t *testing.T) {
 		w.storedBefore(r, "app", "v3", vs[2], vs[3])
 		// A tag of v2's platform is gone, so v1's alone holds what v2 names.
 		w.purge(r, "app", "v2-linux-arm64")
+		w.at(c, 4)
+		w.pushTo(limit(3), "app", vs[4], sum(vs[4]), "v4")
+		wantTags("app", "after the next push", "v1-linux-arm64",
+			"v2", "v2-linux-amd64", "v3", "v3-linux-amd64", "v3-linux-arm64", "v4")
+		w.wantPullable(r, "app", "after the next push", vs[1:]...)
 
-		w.at(c, 5)
-		w.pushTo(limited, "app", vs[4], sum(vs[4]), "v4")
-		want := []string{"v2", "v2-linux-amd64", "v3", "v3-linux-amd64", "v3-linux-arm64", "v4"}
-		if diff := cmp.Diff(want, sorted(w.tags(r, "app"))); diff != "" {
-			t.Fatalf("after the first push:\n%s", diff)
+		// A push to the tag of a list from before.
+		for name, push := range map[string]func(repo.Config, string, []string){
+			"list": func(limited repo.Config, name string, vs []string) {
+				for _, v := range vs {
+					w.pushTo(r, name, v, sum(v), layout.DigestFolder(sum(v)))
+				}
+				next, hash := twoPlatforms(vs[0], vs[1])
+				w.pushList(limited, name, next, hash, "latest")
+			},
+			"image": func(limited repo.Config, name string, vs []string) {
+				w.pushTo(limited, name, vs[0], sum(vs[0]), "latest")
+			},
+		} {
+			vs := w.variants(r, name, 7)
+			for i, tag := range []string{"a", "b"} {
+				w.at(c, 10+i)
+				w.pushTo(r, name, vs[i], sum(vs[i]), tag)
+			}
+			w.at(c, 12)
+			w.storedBefore(r, name, "latest", vs[2], vs[3])
+			w.at(c, 13)
+			push(limit(3), name, vs[4:6])
+			wantTags(name, "after the push", "a", "b", "latest", "latest-linux-amd64", "latest-linux-arm64")
+			// They go with the tag.
+			w.at(c, 14)
+			w.pushTo(limit(1), name, vs[6], sum(vs[6]), "newest")
+			wantTags(name, "after the newest", "newest")
 		}
-		w.wantPullable(r, "app", "after the first push", vs[1:5]...)
-		w.at(c, 6)
-		vs = w.variants(r, "app", 6)
-		w.pushTo(limited, "app", vs[0], sum(vs[0]), "v5")
-		if diff := cmp.Diff(append(want[2:], "v5"), sorted(w.tags(r, "app"))); diff != "" {
-			t.Fatalf("after the second push:\n%s", diff)
-		}
-		w.wantPullable(r, "app", "after the second push", vs[2], vs[3], vs[4], vs[0])
 
-		// A new list on a tag whose platform tags are from before.
-		vs = w.variants(r, "web", 6)
-		for i, tag := range []string{"a", "b"} {
-			w.at(c, 10+i)
-			w.pushTo(r, "web", vs[i], sum(vs[i]), tag)
+		// A newer build on such a tag is an image of its own.
+		vs = w.variants(r, "rebuilt", 5)
+		w.at(c, 20)
+		w.storedBefore(r, "rebuilt", "v1", vs[0], vs[1])
+		for i, tag := range []string{"v2", "v1-linux-amd64", "v3"} {
+			w.at(c, 21+i)
+			w.pushTo(limit(2), "rebuilt", vs[2+i], sum(vs[2+i]), tag)
 		}
-		w.at(c, 12)
-		w.storedBefore(r, "web", "latest", vs[2], vs[3])
-		for _, v := range vs[4:] {
-			w.pushTo(r, "web", v, sum(v), layout.DigestFolder(sum(v)))
+		wantTags("rebuilt", "after v3", "v1-linux-amd64", "v3")
+
+		// A list deleted by hand leaves them to be counted.
+		vs = w.variants(r, "deleted", 3)
+		w.at(c, 30)
+		w.storedBefore(r, "deleted", "v1", vs[0], vs[1])
+		if err := w.svc.DeleteTag(context.Background(),
+			registry.Owner{Repo: r, Name: "deleted", By: "alice"}, "v1"); err != nil {
+			t.Fatal(err)
 		}
-		next, nextHash := twoPlatforms(vs[4], vs[5])
-		w.at(c, 13)
-		w.pushList(limited, "web", next, nextHash, "latest")
-		want = []string{"a", "b", "latest", "latest-linux-amd64", "latest-linux-arm64"}
-		if diff := cmp.Diff(want, sorted(w.tags(r, "web"))); diff != "" {
-			t.Fatalf("after the new list:\n%s", diff)
-		}
-		// The limit lowered: a platform's tag that the push itself stores
-		// stays, though its list goes with the other.
-		limited.MaxUniqueTags = ptr(1)
-		w.at(c, 14)
-		w.pushTo(r, "web", vs[0], sum(vs[0]), "newest")
-		w.at(c, 15)
-		w.pushTo(limited, "web", vs[2], sum(vs[2]), "latest-linux-amd64")
-		if diff := cmp.Diff([]string{"latest-linux-amd64", "newest"}, sorted(w.tags(r, "web"))); diff != "" {
-			t.Fatalf("after the platform's tag:\n%s", diff)
-		}
+		w.at(c, 31)
+		w.pushTo(limit(1), "deleted", vs[2], sum(vs[2]), "v2")
+		w.wantFolders(r, "deleted", "after v2", "v2")
 	})
 }
 
@@ -1048,7 +1258,7 @@ func TestAccPlatformTagStoreFailures(t *testing.T) {
 				}}
 			},
 			run: func(s state, svc *registry.Service) error {
-				_, err := svc.DeleteMultiArch(ctx, s.w.owner("app"), held)
+				_, _, err := svc.DeleteMultiArch(ctx, s.w.owner("app"), held)
 				return err
 			},
 		},

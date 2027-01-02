@@ -11,7 +11,6 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	artifactevents "github.com/weaveplatform/artifactweave/internal/artifacts/core/events"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/item"
-	"github.com/weaveplatform/artifactweave/internal/artifacts/core/model"
 	layout "github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem/docker"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 )
@@ -44,7 +43,7 @@ type Removal struct {
 // captured on JFrog 7.184.0. kernel.ErrNotFound when the image has no such
 // tag.
 func (s *Service) RemoveTag(ctx context.Context, o Owner, tag string, r Removal) error {
-	ctx = artifactevents.WithActor(ctx, o.By)
+	ctx = s.readNeeded(artifactevents.WithActor(ctx, o.By), o, tag)
 	items := s.items()
 	// A tag's removal is a registry operation (docker.deleted), and so
 	// is Tag Retention's move of a tag it keeps: no item worker guards
@@ -215,12 +214,25 @@ func (s *Service) keep(ctx context.Context, items *item.Service, p Push, dir, to
 	return nil
 }
 
+// readsAhead returns ctx with the lists that storing folders in o's image
+// and applying its retention open parsed (readLists).
+func (s *Service) readsAhead(ctx context.Context, o Owner, folders ...string) context.Context {
+	if slices.ContainsFunc(folders, func(f string) bool { return !layout.IsDigestFolder(f) }) {
+		switch {
+		case setting(o.Repo.MaxUniqueTags, 0) > 0:
+			return s.readLists(ctx, o, true)
+		case setting(o.Repo.DockerTagRetention, repo.DefaultDockerTagRetention) >= 2:
+			return s.readLists(ctx, o, false)
+		}
+	}
+	return s.readNeeded(ctx, o, folders...)
+}
+
 // retain applies the repository's Tag Retention and Max Unique Tags to the
 // pushed image after a push to a tag (decision 0031): each pushed tag
 // keeps at most dockerTagRetention minus one previous manifests, and the
-// image at most maxUniqueTags tags, not counting a tag for one platform of a
-// list (derivedTags), which goes with the list unless this push stored it.
-// The oldest pushed go first, latest included, each with its retained
+// image at most maxUniqueTags tags, as overLimit counts them. The oldest
+// pushed go first, latest included, each with its retained
 // versions, the platform manifests nothing else holds or names and its
 // digest twin (decision 0039). A push by digest adds no tag and checks nothing.
 func (s *Service) retain(ctx context.Context, items *item.Service, p Push) error {
@@ -261,26 +273,14 @@ func (s *Service) retain(ctx context.Context, items *item.Service, p Push) error
 	if err != nil {
 		return fmt.Errorf("registry: tags of %s: %w", p.Name, err)
 	}
-	derived, err := s.derivedTags(ctx, p.Owner)
+	over, err := s.overLimit(ctx, p.Owner, versions, limit)
 	if err != nil {
 		return err
 	}
-	versions = slices.DeleteFunc(versions, func(v model.PackageVersion) bool {
-		return derived[v.Version] != ""
-	})
-	for _, v := range versions[:max(0, len(versions)-limit)] {
-		unit := []string{v.Version}
-		for tag, list := range derived {
-			if list == v.Version && !slices.Contains(tags, tag) {
-				unit = append(unit, tag)
-			}
-		}
-		slices.Sort(unit[1:])
-		for _, tag := range unit {
-			if err := s.removeTag(ctx, items, p.Owner, tag,
-				Removal{Platforms: true, Retained: true, Twin: true}); err != nil {
-				return err
-			}
+	for _, tag := range over {
+		if err := s.removeTag(ctx, items, p.Owner, tag,
+			Removal{Platforms: true, Retained: true, Twin: true}); err != nil {
+			return err
 		}
 	}
 	return nil

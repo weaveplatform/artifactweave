@@ -533,15 +533,37 @@ does.
   `{"dockerRepository","tag"}` deletes a multi-architecture tag and its platform
   manifests. Before 7.118.0 that also deleted manifests and layers other tags shared; from
   7.118.0 "shared manifests and layers are protected from deletion". Research 02 lists it
-  with 200.
+  with 200. Captured on JFrog 7.184.0: 200 `text/plain` with the text `Deletion`. The list's
+  tag goes with the `sha256:<hex>/` folders that no other list names, and a platform's own tag
+  stays. A caller with rights on `<image>/<tag>*/**` alone gets 206 `text/plain`, "Promotion
+  executed successfully; however, there were not enough permissions to delete all artifacts
+  under '<repo>/<image>/<tag>'.": the tag is gone and the folders stay. With Delete on
+  `<image>/sha256*/**` too it is 200 and they go. artifactweave answers the same.
 - **[D] Max Unique Tags** (`maxUniqueTags`) defaults to 0, no limit. When a push takes an
   image over the limit, the oldest tag is removed, first in first out; `latest` is not
   exempt; only the pushed image is checked. Captured on JFrog 7.184.0 with a limit of 1: the
   older of two lists goes with the digest folders that only it names and with its platform's
-  tag, while the kept list keeps its platforms and its platform's tag. So a tag whose
-  manifest a kept list names is not counted **[I]**. With an image as the newest tag every
-  digest folder went, those that nothing had named included. artifactweave removes only those
-  a removed list named, and knows a platform's tag by its name (decision 0031).
+  tag, while the kept list keeps its platforms and its platform's tag. With an image as the
+  newest tag every digest folder went, those that nothing had named included; artifactweave
+  removes only those a removed list named.
+- **What Max Unique Tags counts**, captured on JFrog 7.184.0. A list pushed to `T` names one
+  platform, which the tag `foo` holds as well:
+
+  | Limit | Pushed, in order | Kept |
+  |---|---|---|
+  | 1 | `foo`, `T` | `T`, `foo` |
+  | 1 | `old`, `foo`, `T` | `T`, `foo` |
+  | 1 | `foo`, `T`, `i1` | `i1` |
+  | 2 | `old`, `foo`, `T` | all |
+  | 2 | `foo`, `T`, `i1` | all |
+  | 2 | `foo`, `T`, `i1`, `i2` | `i1`, `i2` |
+  | 1 | `T-linux-amd64`, `T`, another list to `T` | `T` |
+  | 2 | `T-linux-amd64`, `T`, another list to `T`, `i1` | `T`, `i1` |
+
+  What a kept list names is kept and not counted, whatever its tag's name, and every other tag
+  counts by its age. artifactweave does the same (decision 0031, "Package index"). 7.184.0
+  also counts digest folders that no list names, so a push by digest can remove a tag. That is
+  a likely fault, and artifactweave does not count them.
 - **[D] Tag Retention** (`dockerTagRetention`) defaults to 1, keeping no overwritten
   versions. From 2 it keeps that many minus one previous versions of a tag, "renamed by
   their SHA2 hash", first in first out. Removing a tag through Max Unique Tags removes its
@@ -707,9 +729,8 @@ These go to the live-capture list ([#216](https://github.com/weaveplatform/artif
     `list.manifest.json` carries `docker.os` or `docker.architecture` (section 5.2).
 14. Answered on 7.184.0: a list push, buildx's included, adds no descriptive platform tags,
     and the digest folders stay when the list and the platforms' tags are deleted
-    (section 5.1). Open: whether `DELETE /artifactory/api/docker/<repo>/v2/delete` leaves them
-    too, and whether Max Unique Tags counts a tag of any name whose manifest a kept list
-    names (section 5.3).
+    (section 5.1). `DELETE /artifactory/api/docker/<repo>/v2/delete` removes them, and Max
+    Unique Tags does not count a tag whose manifest a kept list names (section 5.3).
 15. The default of `artifactory.docker.filter.catalog.by.user.permission` (section 2.1).
 16. Which host the `auth` endpoints key their entry by when the base URL, the request's host
     and a repository subdomain differ, and whether a port is kept (section 2.1).

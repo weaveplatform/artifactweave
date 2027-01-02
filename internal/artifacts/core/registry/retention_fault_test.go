@@ -218,6 +218,14 @@ func TestAccRetentionFailures(t *testing.T) {
 				del: func(p string) bool { return p == "app/v1/manifest.json" },
 			},
 		},
+		{
+			name: "limit: the image's manifests", run: pushWith(limit, "v2"),
+			faults: retentionFaults{search: manifestsQuery},
+		},
+		{
+			name: "limit: read a list", run: pushWith(limit, "v2"),
+			open: func(sha string) bool { return sha == sum(other) },
+		},
 		{name: "limit: tags", run: pushWith(limit, "v2"), faults: retentionFaults{versions: true}},
 	}
 	for _, tc := range cases {

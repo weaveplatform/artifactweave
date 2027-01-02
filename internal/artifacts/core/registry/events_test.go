@@ -172,7 +172,7 @@ func TestAccMultiArchDeletionEmitsOneDockerEvent(t *testing.T) {
 		if _, err := w.db.Events().RegisterConsumer(t.Context(), origin, "proof"); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := w.svc.DeleteMultiArch(t.Context(), w.owner("app"), "multi"); err != nil {
+		if _, _, err := w.svc.DeleteMultiArch(t.Context(), w.owner("app"), "multi"); err != nil {
 			t.Fatal(err)
 		}
 		all, _, err := w.db.Events().Next(t.Context(), origin, "proof", 1000)

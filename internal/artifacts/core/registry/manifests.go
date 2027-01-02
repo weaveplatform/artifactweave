@@ -164,6 +164,7 @@ func (s *Service) PutManifest(ctx context.Context, p Push) error {
 	if err != nil {
 		return err
 	}
+	ctx = s.readsAhead(ctx, p.Owner, p.Folders...)
 	// Every file the transaction writes was gated above, or is the
 	// registry's own (tags, platforms, the blobs a folder links).
 	err = s.Store.Tx(item.WithCreatesGated(ctx), func(ctx context.Context) error {

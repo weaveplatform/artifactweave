@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"path"
 	"slices"
 	"strings"
@@ -25,7 +26,7 @@ const unknownPlatform = "unknown"
 // of the list m in tag until it stopped, as JFrog 7.184.0 adds none
 // (decision 0031), each with the SHA-256 of the platform manifest it was
 // written for: <tag>-<os>-<architecture> for each entry that names a
-// platform. Only Max Unique Tags still asks for them (derivedTags), since a
+// platform. Only Max Unique Tags still asks for them (addedTags), since a
 // repository keeps those it has. A variant is not part of the name. A name
 // given twice holds the last entry that gives it, and a name outside the tag
 // grammar was never written. An image manifest, and an entry with no platform
@@ -165,11 +166,25 @@ func (s *Service) holdPlatform(
 	return s.landFolder(ctx, items, src, dst, from, to, folder, false)
 }
 
+// MisplacedError is a digest folder Dir that has to make way for its own
+// manifest while it alone holds another, Manifest, that a list names and
+// whose own digest folder holds something else. Only copies and moves through
+// the item API leave folders so. It is an item.ErrConflict.
+type MisplacedError struct{ Dir, Manifest string }
+
+// Error also says how to get out: with Manifest in a tag, Dir is free to go.
+func (e *MisplacedError) Error() string {
+	return fmt.Sprintf("%s holds the manifest %s, which a manifest list needs and whose own folder holds "+
+		"other files. Push %s to a new tag and try again.", e.Dir, e.Manifest, e.Manifest)
+}
+
+func (*MisplacedError) Unwrap() error { return item.ErrConflict }
+
 // clearFolder removes a digest folder of o's image that does not hold its
 // own manifest, as the item API can leave one. Another manifest in it that a
 // list needs moves to its own digest folder when that is free. When it is
 // not, clearing that one as well could go round in a circle, as when two
-// folders hold each other's manifest, so it is a conflict and nothing
+// folders hold each other's manifest, so it is a *MisplacedError and nothing
 // changes.
 func (s *Service) clearFolder(ctx context.Context, items *item.Service, o Owner, folder string) error {
 	dir := o.Name + "/" + folder
@@ -187,8 +202,7 @@ func (s *Service) clearFolder(ctx context.Context, items *item.Service, o Owner,
 			if taken, err := s.isFolder(ctx, o, o.Name+"/"+own); err != nil {
 				return err
 			} else if taken {
-				return fmt.Errorf("registry: %s holds a manifest a list names, and %s other files: %w",
-					dir, own, item.ErrConflict)
+				return &MisplacedError{Dir: dir, Manifest: "sha256:" + m.Actual.SHA256}
 			}
 			if err := s.landFolder(ctx, items, o, o, dir, o.Name+"/"+own, own, false); err != nil {
 				return err
@@ -231,9 +245,12 @@ func (s *Service) keepListed(
 //   - A manifest that another folder holds as well, its digest folder or a
 //     tag, needs nothing.
 //   - A list that a push stored since pushes keep every platform in its
-//     digest folder (storedWhole) needs nothing, and is not read.
-//   - Of the lists from before, the one whose platform tag folder is comes
-//     first. The others are read too, each manifest once: such a list may
+//     digest folder (storedWhole) needs nothing, and is not read. That does
+//     not hold for a manifest in the digest folder of another, which the item
+//     API put there: its own may be what was moved, so every list is read.
+//   - The caller parsed the lists from before ahead of the transaction
+//     (readLists), which then opens none. The one whose platform tag folder
+//     is comes first, and the others follow, since such a list may
 //     name an entry with no platform, a nested index among them, two entries
 //     whose tags had one name, or a platform whose tag was pushed over
 //     since, and only the list itself says so.
@@ -256,12 +273,11 @@ func (s *Service) needed(ctx context.Context, o Owner, folder, hex string) (bool
 		return 1
 	}
 	slices.SortStableFunc(lists, func(a, b aql.Hit) int { return far(a) - far(b) })
-	read := map[string]bool{}
+	misplaced := layout.IsDigestFolder(folder) && folder != layout.DigestFolder(hex)
 	for _, h := range lists {
-		if path.Base(h.Item.Path) == folder || storedWhole(h.Properties) || read[h.Item.Actual.SHA256] {
+		if path.Base(h.Item.Path) == folder || !misplaced && storedWhole(h.Properties, o.Name) {
 			continue
 		}
-		read[h.Item.Actual.SHA256] = true
 		m, err := s.stored(ctx, h)
 		if err != nil {
 			return false, err
@@ -271,15 +287,6 @@ func (s *Service) needed(ctx context.Context, o Owner, folder, hex string) (bool
 		}
 	}
 	return false, nil
-}
-
-// storedWhole reports whether the list with properties p was stored by a
-// push that kept each of its platforms in its digest folder (holdPlatforms).
-// Such a push also gives the list its own media type as
-// layout.ContentTypeProperty, which none did before.
-func storedWhole(p model.Properties) bool {
-	t := first(p, layout.ContentTypeProperty)
-	return t != "" && t == first(p, layout.ManifestTypeProperty)
 }
 
 // folderList parses the list manifest folder of o's image holds; ok is
@@ -307,47 +314,125 @@ func (s *Service) folderList(
 	return m, err == nil, err
 }
 
-// derivedTags returns the tags of o's image that are for one platform of a
-// list another tag holds, each with that tag: <tag>-<os>-<architecture>,
-// holding a manifest for that platform. Max Unique Tags does not count them,
-// and removes them with the list. A repository from before lists got no
-// platform tags has one for each platform, and counting them would make a
-// push remove images the limit had room for. That holds after a new list is
-// pushed to the tag as well, so the tag's own manifest decides, and the list
-// does for an entry whose platform its config does not give.
-func (s *Service) derivedTags(ctx context.Context, o Owner) (map[string]string, error) {
+// overLimit returns the tags of o's image that Max Unique Tags removes at
+// limit, oldest first, versions being its tags in the order they were
+// pushed. As captured on JFrog 7.184.0, a tag whose manifest a list that
+// stays names stays too and is not counted, whatever its name, and every
+// other tag counts by its age. JFrog also counts digest folders that no list
+// names, so that a push by digest can remove a tag; those are never counted
+// here.
+//
+// From the newest tag back, each is kept while there is room. Keeping a list
+// makes room again where it names a tag counted before it [I]. Once a tag
+// finds none, the older ones go as well, but for those a kept list names. A
+// tag that artifactweave itself added for a platform (addedTags) is not
+// counted either and goes with its tag [I].
+func (s *Service) overLimit(
+	ctx context.Context,
+	o Owner,
+	versions []model.PackageVersion,
+	limit int,
+) ([]string, error) {
 	hits, err := layout.ImageManifests(ctx, s.Store.Items(), o.Repo.Key, o.Name)
 	if err != nil {
 		return nil, err //nolint:wrapcheck // the layout names itself
 	}
-	held, lists := map[string]string{}, map[string]bool{}
+	held, lists := map[string]aql.Hit{}, map[string]layout.Manifest{}
 	for _, h := range hits {
-		folder := path.Base(h.Item.Path)
-		held[folder] = h.Item.Actual.SHA256
-		lists[folder] = h.Item.Name == layout.ListManifestFile && !layout.IsDigestFolder(folder)
-	}
-	out := map[string]string{}
-	for _, h := range hits {
-		folder := path.Base(h.Item.Path)
-		if !lists[folder] {
-			of, ok := strings.CutSuffix(folder, "-"+orUnknown(first(h.Properties, layout.OSProperty))+
-				"-"+orUnknown(first(h.Properties, layout.ArchitectureProperty)))
-			if ok && lists[of] {
-				out[folder] = of
-			}
+		if folder := path.Base(h.Item.Path); !layout.IsDigestFolder(folder) {
+			held[folder] = h
+		}
+		sha := h.Item.Actual.SHA256
+		if _, read := lists[sha]; read || h.Item.Name != layout.ListManifestFile {
 			continue
 		}
-		m, err := s.stored(ctx, h)
-		if err != nil {
+		if lists[sha], err = s.stored(ctx, h); err != nil {
 			return nil, err
 		}
-		for tag, hex := range platformTags(m, folder) {
-			if held[tag] == hex {
-				out[tag] = folder
+	}
+	added := addedTags(held, lists)
+
+	named, counted, room := map[string]bool{}, map[string]int{}, limit
+	// under collects what the list sha names and named does not hold yet,
+	// through the indexes it names as well.
+	var under func(sha string, into map[string]bool)
+	under = func(sha string, into map[string]bool) {
+		for _, d := range lists[sha].Children() {
+			if hex, ok := layout.SHA256Hex(d); ok && !named[hex] && !into[hex] {
+				into[hex] = true
+				under(hex, into)
 			}
+		}
+	}
+	over, full := map[string]bool{}, false
+	for _, v := range slices.Backward(versions) {
+		if added[v.Version] != "" {
+			continue
+		}
+		sha := held[v.Version].Item.Actual.SHA256
+		names := map[string]bool{}
+		under(sha, names)
+		freed := 0
+		for hex := range names {
+			freed += counted[hex]
+		}
+		if !named[sha] {
+			if full = full || room+freed < 1; full {
+				over[v.Version] = true
+				continue
+			}
+			counted[sha]++
+			room--
+		}
+		room += freed
+		maps.Copy(named, names)
+	}
+	var goes func(tag string) bool
+	goes = func(tag string) bool {
+		if of := added[tag]; of != "" {
+			return goes(of) && !named[held[tag].Item.Actual.SHA256]
+		}
+		return over[tag]
+	}
+	var out []string
+	for _, v := range versions {
+		if goes(v.Version) {
+			out = append(out, v.Version)
 		}
 	}
 	return out, nil
+}
+
+// addedTags returns the tags in held that artifactweave added for a platform
+// of a list until it stopped, each with the tag the list was pushed to:
+// <tag>-<os>-<architecture>, holding a manifest for that platform that was
+// stored before the change, while anything stands at <tag>. Counting them
+// would make the next push to <tag> remove images the limit had room for,
+// whether it pushes a list or an image [I]. A manifest pushed since has
+// layout.ConfigTypeProperty and is its user's own tag. The platform is the
+// one its config gives, or the one a list still at <tag> gives it.
+func addedTags(held map[string]aql.Hit, lists map[string]layout.Manifest) map[string]string {
+	out := map[string]string{}
+	before := func(tag string) bool {
+		h, ok := held[tag]
+		return ok && h.Item.Name == layout.ManifestFile && first(h.Properties, layout.ConfigTypeProperty) == ""
+	}
+	for tag, h := range held {
+		if h.Item.Name == layout.ListManifestFile {
+			for name, hex := range platformTags(lists[h.Item.Actual.SHA256], tag) {
+				if before(name) && held[name].Item.Actual.SHA256 == hex {
+					out[name] = tag
+				}
+			}
+			continue
+		}
+		of, ok := strings.CutSuffix(tag, "-"+orUnknown(first(h.Properties, layout.OSProperty))+
+			"-"+orUnknown(first(h.Properties, layout.ArchitectureProperty)))
+		if _, stands := held[of]; ok && stands && before(tag) {
+			out[tag] = of
+		}
+	}
+	return out
 }
 
 // removeFolders deletes each folder of o's image through the item service,

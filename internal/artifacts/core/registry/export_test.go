@@ -1,4 +1,4 @@
 package registry
 
-// PlatformTags exposes the names Max Unique Tags leaves out of its count.
+// PlatformTags exposes the names a list's platform tags had.
 var PlatformTags = platformTags
