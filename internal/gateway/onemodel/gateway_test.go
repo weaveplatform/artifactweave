@@ -347,13 +347,13 @@ func TestUnitGraphQLRequest(t *testing.T) {
 // refused with message.
 func refusedSearch(message string) string {
 	return `{"errors":[{"message":"` + message + `","path":["evidence","searchEvidence"],"locations":[{"line":1,"column":14}],` +
-		`"extensions":{"serviceName":"evidence","code":"INVALID_INPUT"}}],"data":null}`
+		`"extensions":{"serviceName":"jfevd","code":"DOWNSTREAM_SERVICE_ERROR"}}],"data":null}`
 }
 
 // TestUnitGraphQLErrors: the errors clients match on. An unknown field's
 // message is exactly 7.x's, also when the library would suggest another
 // name; a search without a repository is the captured body; and each error
-// of the Reader that the caller caused has its code.
+// of the Reader that the caller caused has its text and the one code.
 func TestUnitGraphQLErrors(t *testing.T) {
 	h := served(&fakeReader{records: []evidenceapi.Evidence{fullRecord()}}, nil, io.Discard)
 	for _, field := range []string{"nosuch", "verifed"} {
@@ -372,14 +372,14 @@ func TestUnitGraphQLErrors(t *testing.T) {
 	}
 
 	for _, c := range []struct {
-		err           error
-		message, code string
+		err     error
+		message string
 	}{
-		{kernel.ErrInvalidCursor, "after is not a cursor of this list", "INVALID_INPUT"},
-		{kernel.ErrForbidden, "access denied", "ACCESS_DENIED"},
+		{kernel.ErrInvalidCursor, "after is not a cursor of this list"},
+		{kernel.ErrForbidden, "access denied"},
 	} {
 		h := served(&fakeReader{err: fmt.Errorf("read: %w", c.err)}, nil, io.Discard)
-		extensions := `"extensions":{"serviceName":"evidence","code":"` + c.code + `"}`
+		const extensions = `"extensions":{"serviceName":"jfevd","code":"DOWNSTREAM_SERVICE_ERROR"}`
 		answers(t, h, `{ evidence { searchEvidence(where: { hasSubjectWith: { repositoryKey: "r" } }, after: "x") { totalCount } } }`,
 			`{"errors":[{"message":"`+c.message+`","path":["evidence","searchEvidence"],"locations":[{"line":1,"column":14}],`+extensions+`}],"data":null}`)
 		answers(
@@ -422,7 +422,7 @@ func TestUnitGraphQLFault(t *testing.T) {
 			}
 			for _, entry := range list {
 				e, _ := entry.(map[string]any)
-				if e["message"] != "internal error" || !reflect.DeepEqual(e["extensions"], map[string]any{"serviceName": "evidence"}) ||
+				if e["message"] != "internal error" || !reflect.DeepEqual(e["extensions"], map[string]any{"serviceName": "jfevd"}) ||
 					e["path"] == nil || e["locations"] == nil {
 					t.Errorf("error %v, want internal error with its place and no code", e)
 				}

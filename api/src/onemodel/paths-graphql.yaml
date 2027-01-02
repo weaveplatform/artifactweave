@@ -33,8 +33,9 @@ components:
             description: A response name, or a position in a list counted from 0.
         extensions:
           type: object
-          description: Optional within this object. `serviceName` names the service that failed, and `code` is
-            `INVALID_INPUT` or `ACCESS_DENIED` for a refusal. Absent for a query that is not valid.
+          description: Optional within this object. `serviceName` is `jfevd`, and `code` is
+            `DOWNSTREAM_SERVICE_ERROR` for a refusal; a failure of the server has no `code`. Absent for a query that
+            is not valid.
           additionalProperties: true
     GraphQLRequest:
       type: object

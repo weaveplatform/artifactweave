@@ -25,7 +25,7 @@ type ErrorResponse struct {
 
 // GraphQLError One error of a GraphQL response.
 type GraphQLError struct {
-	// Extensions Optional within this object. `serviceName` names the service that failed, and `code` is `INVALID_INPUT` or `ACCESS_DENIED` for a refusal. Absent for a query that is not valid.
+	// Extensions Optional within this object. `serviceName` is `jfevd`, and `code` is `DOWNSTREAM_SERVICE_ERROR` for a refusal; a failure of the server has no `code`. Absent for a query that is not valid.
 	Extensions *map[string]any `json:"extensions,omitempty"`
 
 	// Locations Optional within this object. The places in the query the error is about.

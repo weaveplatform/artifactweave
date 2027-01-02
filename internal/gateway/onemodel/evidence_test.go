@@ -340,7 +340,7 @@ func TestUnitGetEvidence(t *testing.T) {
 	} {
 		answers(t, h, `{ evidence { `+c.field+`(`+c.args+`) { evidenceId } } }`,
 			`{"errors":[{"message":"`+c.message+`","path":["evidence","`+c.field+`"],"locations":[{"line":1,"column":14}],`+
-				`"extensions":{"serviceName":"evidence","code":"INVALID_INPUT"}}],"data":{"evidence":{"`+c.field+`":null}}}`)
+				`"extensions":{"serviceName":"jfevd","code":"DOWNSTREAM_SERVICE_ERROR"}}],"data":{"evidence":{"`+c.field+`":null}}}`)
 	}
 }
 
@@ -440,7 +440,7 @@ func TestUnitEvidenceConnection(t *testing.T) {
 
 	refused := func(message string) string {
 		return `{"errors":[{"message":"` + message + `","path":["evidence","getEvidenceById","subject","evidenceConnection"],` +
-			`"locations":[{"line":1,"column":52}],"extensions":{"serviceName":"evidence","code":"INVALID_INPUT"}}],` +
+			`"locations":[{"line":1,"column":52}],"extensions":{"serviceName":"jfevd","code":"DOWNSTREAM_SERVICE_ERROR"}}],` +
 			`"data":{"evidence":{"getEvidenceById":{"subject":null}}}}`
 	}
 	const (
