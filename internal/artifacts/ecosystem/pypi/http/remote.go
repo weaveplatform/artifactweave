@@ -353,6 +353,7 @@ func (h handler) remoteArtifact(r *http.Request, p pkgroute.Path) (source.Result
 	suffix := strings.TrimPrefix(path, parent)
 	index, _, err := h.upstreamIndex(r, p.Segments[0], parent)
 	if err != nil {
+		//nolint:wrapcheck // the route's own answer, or the refusal restated for the file
 		return source.Result{}, pkgroute.FillRefusedAt(err, path)
 	}
 	for _, f := range index.files {

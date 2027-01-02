@@ -281,6 +281,8 @@ func (s *remoteSession) endpoint(route string) (string, error) {
 // An anonymous caller is challenged with 401 instead [I]: the NuGet client
 // sends its credentials only after one, so a 404 would end the restore of a
 // user who has the right.
+//
+//nolint:contextcheck // s.r is the request being answered, so its context is the callers'
 func (s *remoteSession) documentError(w http.ResponseWriter, err error) {
 	if p, ok := kernel.FromContext(s.r.Context()); ok && !p.Anonymous && p.Name != "" {
 		err = pkgroute.FillMissed(err)

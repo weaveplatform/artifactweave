@@ -257,6 +257,7 @@ func (h handler) remoteTarball(w http.ResponseWriter, r *http.Request, name, pat
 func (h handler) remoteTarballResult(r *http.Request, name, path string) (source.Result, error) {
 	doc, _, err := h.upstreamPackage(r, name, jsonType, path)
 	if err != nil {
+		//nolint:wrapcheck // the route's own answer, or the refusal restated for the file
 		return source.Result{}, pkgroute.FillRefusedAt(err, path)
 	}
 	var versions map[string]remoteDocument
