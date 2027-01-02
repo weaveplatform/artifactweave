@@ -305,13 +305,16 @@ for every field of that domain, such as `artifact.module.build.name`,
   rows than `search.aql.max_results` fails rather than being trimmed, because a bundle
   must hold exactly what its query selects **[I]**.
 - **Restrictions on non-admins.**
-  - Without a scoped token, a non-admin may query only `items`, and must include `repo`,
-    `path` and `name`.
-  - A token scoped `build:<pattern>:r` may query `builds`, which must include `name`,
-    `number` and `repo`. The rows are the runs the caller may read under the build
-    permission on the run's document path ([0014](0014-build-info.md)), narrowed by the
-    token's pattern on that path. A build scope reaches no artifact.
-  - Its `build.promotions` query answers 200 with no rows, as 7.184.0 answers every caller
+  - A non-admin may query `items`, and must include `repo`, `path` and `name`.
+  - A non-admin may also query `builds`, which must include `name`, `number` and `repo`, with
+    a password or an ordinary token too, as captured on 7.184.0
+    ([#2878](https://github.com/weaveplatform/artifactweave/issues/2878)); JFrog's reference
+    asks for a token scoped `build:<pattern>:r`. The rows, their total and the runs an
+    include nests are the runs the caller may read under the build permission on the run's
+    document path ([0014](0014-build-info.md)). A token's `build:<pattern>:r` narrows them on
+    that path, and reaches no artifact; a token scoped to artifacts alone reads no run.
+  - `build.promotions` still asks for a token scoped `build:<pattern>:r` and answers 400
+    without one **[I]**. With one, the query answers 200 with no rows, as 7.184.0 answers every caller
     but an administrator, a token that covers the promoted run included (captured). The
     promotions that a `builds` query includes come with each run the caller may read **[I]**.
   - Results honour each repository's include and exclude patterns.

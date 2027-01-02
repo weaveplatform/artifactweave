@@ -751,6 +751,15 @@ func buildMatrix() []matrixRow {
 			aqlCaller,
 			200,
 		).seeding(mine),
+		// The builds domain answers the same callers, with the runs each may
+		// read (#2878).
+		row(
+			"POST /artifactory/api/search/aql",
+			"/artifactory/api/search/aql",
+			`builds.find().include("name","number","repo")`,
+			aqlCaller,
+			200,
+		).seeding(mine),
 		// So may the properties and statistics of related rows (#494).
 		row(
 			"POST /artifactory/api/search/aql",
