@@ -56,10 +56,12 @@
 //     needs write permission on the archive's path in the repository the
 //     release lands in. The multipart form carries one source-archive part,
 //     binary or base64, of at most 512 MiB (413), and an optional metadata
-//     JSON object of at most 64 KiB; a signed release is refused (422)
-//     until signatures are validated, an invalid archive, an empty one
-//     included, is refused (422), and a stored release is never replaced
-//     (409).
+//     JSON object of at most 64 KiB, of which a release keeps 900
+//     characters: a longer description is cut, and longer metadata without
+//     it is refused (400), as captured on JFrog 7.184.0; a signed release is
+//     refused (422) until signatures are validated, an invalid archive, an
+//     empty one included, is refused (422), and a stored release is never
+//     replaced (409).
 //   - Release lists show only the releases the caller may read; a stored
 //     release whose archive is gone is not listed.
 //   - A remote filters upstream release lists by the caller's permissions,
@@ -128,7 +130,9 @@
 //     https://github.com/weaveplatform/artifactweave/issues/1235 (an empty
 //     archive).
 //   - https://github.com/weaveplatform/artifactweave/issues/2885 (the
-//     identifier lookup).
+//     identifier lookup) and
+//     https://github.com/weaveplatform/artifactweave/issues/2901 (the
+//     length of metadata).
 //
 // # Status
 //
@@ -157,6 +161,8 @@
 //   - policy_test.go: the download policy on local, remote and virtual
 //     reads: blackout, patterns on one archive, members passed over or
 //     left out, and the virtual repository's own patterns.
+//   - metadata_test.go: metadata of more than 900 characters, shortened or
+//     refused.
 //   - problem_test.go: Content-Version 1 on the errors of the handlers,
 //     the authentication middleware and the request limiter through the
 //     production router, and none on the reindex operation's; an empty

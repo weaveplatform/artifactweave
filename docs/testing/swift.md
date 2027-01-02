@@ -37,7 +37,7 @@ For Git URL dependencies that you want SwiftPM to replace with registry identiti
 
 ## Native operations
 
-The registry serves `GET /<scope>/<name>` (release list), `GET /<scope>/<name>/<version>` (metadata and SHA-256 source checksum), `GET /<scope>/<name>/<version>/Package.swift` (manifest), and `GET /<scope>/<name>/<version>.zip` (source archive). `PUT /<scope>/<name>/<version>` accepts SwiftPM's multipart publication with a `source-archive` part. A second publication of the same version is refused with 409. The generic item DELETE and trash restore paths remove and restore indexed releases. Administrators can queue a local or federated index rebuild with:
+The registry serves `GET /<scope>/<name>` (release list), `GET /<scope>/<name>/<version>` (metadata and SHA-256 source checksum), `GET /<scope>/<name>/<version>/Package.swift` (manifest), and `GET /<scope>/<name>/<version>.zip` (source archive). `PUT /<scope>/<name>/<version>` accepts SwiftPM's multipart publication with a `source-archive` part. Release metadata, sent as the `metadata` part, is stored in at most 900 characters, as captured on JFrog 7.184.0: a longer document has its `description` cut to fit, and one that is too long without its description is refused with 400. The length is that of the compact JSON, in UTF-16 code units [I], and a cut description ends without a mark [I]. A release that an earlier version stored with cut metadata answers an empty `metadata` object [I]. A second publication of the same version is refused with 409. The generic item DELETE and trash restore paths remove and restore indexed releases. Administrators can queue a local or federated index rebuild with:
 
 ```sh
 curl -u USERNAME:TOKEN -X POST \

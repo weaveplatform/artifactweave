@@ -438,8 +438,13 @@ func TestUnitSwiftLocalDoesNotAdvertiseStaleOrUnreadableReleases(t *testing.T) {
 		t.Fatal(err)
 	}
 	rec = f.do(http.MethodGet, base+"acme/Widget/1.0.0", nil, "", "admin")
-	if rec.Code != http.StatusInternalServerError {
-		t.Fatalf("corrupt stored metadata was served: %d %s", rec.Code, rec.Body)
+	var info struct {
+		Metadata  map[string]any   `json:"metadata"`
+		Resources []map[string]any `json:"resources"`
+	}
+	if rec.Code != http.StatusOK || json.Unmarshal(rec.Body.Bytes(), &info) != nil ||
+		info.Metadata == nil || len(info.Metadata) != 0 || len(info.Resources) != 1 {
+		t.Fatalf("a release with cut metadata does not resolve: %d %s", rec.Code, rec.Body)
 	}
 	if _, err := f.db.Items().Delete(t.Context(), "packages", false, path); err != nil {
 		t.Fatal(err)

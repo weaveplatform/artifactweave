@@ -19,8 +19,6 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/middleware"
 )
 
-const maxPublishMetadata = 64 << 10
-
 // invalidArchive refuses a source archive that holds no valid package. The
 // registry specification (4.6.1) gives 422 for a release the server will not
 // publish.
@@ -176,9 +174,8 @@ func (h handler) uploadRelease(w http.ResponseWriter, r *http.Request) (blob.Inf
 						"invalid Swift metadata JSON",
 					)
 				}
-				metadata, err = json.Marshal(value)
-				if err != nil {
-					return blob.Info{}, nil, fmt.Errorf("swift: metadata normalization: %w", err)
+				if metadata, err = storableMetadata(value); err != nil {
+					return blob.Info{}, nil, err
 				}
 			}
 		case "source-archive-signature", "metadata-signature":
