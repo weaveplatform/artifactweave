@@ -1,0 +1,30 @@
+# Temporary: runs the tests a change touches, and is deleted with its branch.
+name: Diagnose reads
+on:
+  push:
+    branches: [ci/diagnose-reads]
+permissions:
+  contents: read
+env:
+  GOWORK: 'off'
+  TESTCONTAINERS_RYUK_DISABLED: 'true'
+jobs:
+  packages:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: stores, run: "-count=5 -run 'BesideTheWriter|ReadTx' ./internal/..."}
+          - {name: stores-full, run: "./internal/access/adapters/sql/... ./internal/app/adapters/sql ./internal/platform/sql/..."}
+          - {name: configuration, run: "-count=3 ./test/server/configuration/..."}
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - run: go test -timeout=50m ${{ matrix.run }}
