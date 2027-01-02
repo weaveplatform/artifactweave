@@ -164,8 +164,17 @@ func packageReads() []sqltest.Read[*appsql.Store] {
 	preview := func(name string, policy retmodel.ArchivePolicy) sqltest.Read[*appsql.Store] {
 		return sqltest.Read[*appsql.Store]{Name: "archive " + name, Prepare: func(t *testing.T, s *appsql.Store) (readFunc, changeFunc) {
 			x := newIndexed(t, s, repo.Local)
+			// A package policy never selects a package's newest version, so
+			// 1.0.0 needs a later one beside it.
+			storekit.Get[artmodel.PackageVersion](t)(s.Packages().PutVersion(t.Context(), artmodel.PackageVersion{
+				PackageID: x.pkg.ID, Version: "2.0.0", Created: storekit.At(2),
+			}))
 			return func(ctx context.Context) (any, error) {
-					return selector(s).Preview(ctx, policy, storekit.At(1).AddDate(0, 0, 30))
+					got, err := selector(s).Preview(ctx, policy, storekit.At(1).AddDate(0, 0, 30))
+					if err == nil && got.Count == 0 {
+						err = errors.New("the policy selects nothing")
+					}
+					return got, err
 				},
 				func(ctx context.Context) error {
 					_, err := x.addFile(ctx, "second.tgz")

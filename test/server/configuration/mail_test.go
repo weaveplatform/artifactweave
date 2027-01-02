@@ -47,6 +47,7 @@ func TestAccMailConfigurationSealedSQLAndCoherentReplacement(t *testing.T) {
 	}, func(t *testing.T, newStore func(*testing.T) *appsql.Store) {
 		t.Run("sealing and clearing", func(t *testing.T) { mailSQLSecrets(t, newStore(t), keys) })
 		t.Run("guarded replacement", func(t *testing.T) { mailSQLReplacement(t, newStore(t)) })
+		t.Run("replacement after a newer value", func(t *testing.T) { mailSQLNewerValue(t, newStore(t)) })
 	}, sqltest.WithPostgres(), sqltest.WithKeyring(keys))
 }
 
@@ -112,8 +113,8 @@ func (s *splitMailDocuments) Get(ctx context.Context, kind configdoc.ConfigKind,
 			return configdoc.ConfigDocument{}, ctx.Err()
 		}
 	}
-	// Model the backend's separate document and secret statements. The root
-	// guard must prevent replacement across this entire local snapshot.
+	// Model the backend's separate document and secret statements. Both must
+	// see the same settings, whatever commits between them.
 	last, err := s.ConfigStore.Get(ctx, kind, key)
 	if err != nil {
 		return configdoc.ConfigDocument{}, err
@@ -129,6 +130,13 @@ type mailDocumentStore struct {
 
 func (s mailDocumentStore) Configs() configdoc.ConfigStore { return s.documents }
 
+// mailSQLReplacement replaces the settings between a reader's two statements:
+// the reader returns the old host with the old password, and the next read the
+// new pair. PostgreSQL's guard row and the single connection of SQLite in
+// memory keep the replacement waiting for the reader. SQLite in a file reads
+// beside the writer (decision 0043), so there the replacement commits while the
+// reader is between its statements, and only the reader's snapshot keeps the
+// pair whole.
 func mailSQLReplacement(t *testing.T, db *appsql.Store) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
@@ -153,12 +161,19 @@ func mailSQLReplacement(t *testing.T, db *appsql.Store) {
 	}
 	plan, err := api.Descriptor.Parse([]byte("mailServer:\n  host: replacement.invalid\n  password: replacement-private\n"), nil)
 	storekit.Must(t, err)
-	blocked, stop := context.WithTimeout(ctx, 200*time.Millisecond)
-	_, err = api.Descriptor.Apply(blocked, plan, time.Now(), false)
-	ended := blocked.Err()
-	stop()
-	if err == nil || !errors.Is(ended, context.DeadlineExceeded) {
-		t.Fatal("mail replacement did not wait for the complete read snapshot", err)
+	beside := db.Dialect().Name == "sqlite" && db.DB().Stats().MaxOpenConnections != 1
+	if beside {
+		if _, err := api.Descriptor.Apply(ctx, plan, time.Now(), false); err != nil {
+			t.Fatal("mail replacement did not commit beside the reader", err)
+		}
+	} else {
+		blocked, stop := context.WithTimeout(ctx, 200*time.Millisecond)
+		_, err = api.Descriptor.Apply(blocked, plan, time.Now(), false)
+		ended := blocked.Err()
+		stop()
+		if err == nil || !errors.Is(ended, context.DeadlineExceeded) {
+			t.Fatal("mail replacement did not wait for the complete read snapshot", err)
+		}
 	}
 	release()
 	select {
@@ -169,10 +184,71 @@ func mailSQLReplacement(t *testing.T, db *appsql.Store) {
 	case <-ctx.Done():
 		t.Fatal("mail reader did not release its transaction")
 	}
-	_, err = api.Descriptor.Apply(ctx, plan, time.Now(), false)
-	storekit.Must(t, err)
+	if !beside {
+		_, err = api.Descriptor.Apply(ctx, plan, time.Now(), false)
+		storekit.Must(t, err)
+	}
 	current, err := api.Mail.Server(ctx)
 	if err != nil || current.Host != "replacement.invalid" || current.Password != "replacement-private" {
 		t.Fatal("subsequent mail read did not refresh current settings", err)
+	}
+}
+
+// attemptedStore reports each transaction that it is asked for, before the
+// store makes it wait.
+type attemptedStore struct {
+	harness.Store
+	attempted func()
+}
+
+func (s attemptedStore) Tx(ctx context.Context, fn func(context.Context) error) error {
+	s.attempted()
+	return s.Store.Tx(ctx, fn) //nolint:wrapcheck // the store's own error
+}
+
+// mailSQLNewerValue changes the host while another transaction holds a newer
+// password that it has not committed. The change waits on every engine and
+// merges into the newer settings: one that merged into what it read before its
+// turn would put the old password back.
+func mailSQLNewerValue(t *testing.T, db *appsql.Store) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	api := configurationAPI(t, db)
+	applyConfiguration(t, api, ctx, "mailServer:\n  host: original.invalid\n  password: original-private\n")
+	attempted := make(chan struct{})
+	later := configurationAPI(t, attemptedStore{Store: db, attempted: sync.OnceFunc(func() { close(attempted) })})
+	plan, err := later.Descriptor.Parse([]byte("mailServer:\n  host: replacement.invalid\n"), nil)
+	storekit.Must(t, err)
+	done := make(chan error, 1)
+	var running sync.WaitGroup
+	defer func() { cancel(); running.Wait() }()
+	storekit.Must(t, db.Tx(ctx, func(tx context.Context) error {
+		applyConfiguration(t, api, tx, "mailServer:\n  password: newer-private\n")
+		running.Go(func() {
+			_, err := later.Descriptor.Apply(ctx, plan, time.Now(), false)
+			done <- err
+		})
+		select {
+		case <-attempted:
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+		select {
+		case err := <-done:
+			t.Fatal("mail replacement did not wait for the newer value", err)
+		case <-time.After(200 * time.Millisecond):
+		}
+		return nil
+	}))
+	select {
+	case err := <-done:
+		storekit.Must(t, err)
+	case <-ctx.Done():
+		t.Fatal("mail replacement did not follow the newer value")
+	}
+	current, err := api.Mail.Server(ctx)
+	if err != nil || current.Host != "replacement.invalid" || current.Password != "newer-private" {
+		t.Fatal("mail replacement overwrote a newer value", err)
 	}
 }

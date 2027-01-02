@@ -1081,6 +1081,10 @@ carries the status the handler chose.
   `TestAccChecksBesideTheWriter`, `TestAccDispatchesBesideTheWriter` and
   `TestAccWarningDeliveryBesideTheWriter` hold the same for the reads that return only a
   verdict or go on to another server.
+- `TestAccMailConfigurationSealedSQLAndCoherentReplacement` replaces the mail server
+  between a reader's two statements, which in a SQLite file no longer waits for the
+  reader: the reader returns the old host with the old password. It also holds a
+  replacement to waiting for an uncommitted newer value and to keeping it.
 - `TestAccReadsWhileTheWriterIsHeld` reads properties over HTTP beside a held writer and
   holds a download past the busy timeout to 503 with `Retry-After: 1`.
   `TestUnitDownloadFromABusyStore` holds another store failure to 500, and

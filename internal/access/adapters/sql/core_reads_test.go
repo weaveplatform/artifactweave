@@ -131,6 +131,9 @@ func TestAccCoreReadsBesideTheWriter(t *testing.T) {
 		}},
 		{Name: "stage Lifecycle", Prepare: func(t *testing.T, s *coreStore) (read, change) {
 			storekit.Must(t, s.Projects().Create(t.Context(), model.Project{Key: "alpha"}))
+			// The built-in stages date from the seed, which needs repositories
+			// that this store does not hold.
+			storekit.Must(t, s.Settings().Put(t.Context(), settings.SettingSeeded, map[string]any{"version": 1, "at": storekit.At(1)}))
 			svc := stages.Service{Store: s}
 			return func(ctx context.Context) (any, error) { return svc.Lifecycle(ctx, "alpha") },
 				func(ctx context.Context) error { return s.Projects().PutLifecycle(ctx, "alpha", []string{}) }
