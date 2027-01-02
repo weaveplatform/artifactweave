@@ -42,11 +42,13 @@
 //
 // # Invariants
 //
-//   - A caller receives a local, federated or remote repository's index
-//     only when they have Read permission on every package it lists. A
-//     virtual index lists only the packages the caller has Read permission
-//     on in the member that holds them, and a package path belongs to the
-//     first member that lists it. A caller reads an index or a package
+//   - Read permission on an index's own path decides it, asked again once
+//     its bytes were read. It may name packages the caller may not
+//     download, as JFrog 7.184.0 serves it, since a signed index cannot be
+//     filtered for each caller; each package's GET keeps its own check. A
+//     virtual index lists every package of each member whose index the
+//     caller may read, and a package path belongs to the first member that
+//     lists it and lets the caller read it. A caller reads an index or a package
 //     through a virtual repository when they may read it there or in a
 //     member the walk reaches (itemkit.Access.VirtualReads; decision 0008,
 //     R3), and one refused is answered 404 "Resource not found" while the

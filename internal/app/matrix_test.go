@@ -1244,8 +1244,9 @@ func trashMatrix() []matrixRow {
 			list, tc+"/libs-b/work?lastModified", "",
 			holdsEither("libs-b", "work/", write, manage), 200,
 		).seeding(trashed("libs-b", "work/b-view-{p}.txt")),
-		// The permissions view is for administrators, and does not apply to
-		// the trash can.
+		// The permissions view does not apply to the trash can, which says so
+		// to administrators alone: Manage opens it in a repository only
+		// (#2878).
 		row(
 			list, tc+"/libs-b/work/b-view-{p}.txt?permissions", "",
 			allOf(holdsEither("libs-b", "work/", write, manage), administrators), 400,

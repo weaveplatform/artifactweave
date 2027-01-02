@@ -193,9 +193,9 @@ func (s opkgItems) serveOpkgIndex(
 		}
 		// The feed path's own Read, asked above and again by revalidate,
 		// decides the feed: it may name packages that the caller may not
-		// download, as JFrog 7.184.0 serves a local and a
-		// remote one, since a signed feed cannot
-		// be filtered for each caller. Each package's GET keeps its check.
+		// download, as JFrog 7.184.0 serves a local and a remote one, since
+		// a signed feed cannot be filtered for each caller. Each package's
+		// GET keeps its check.
 		body, used = view.raw, view.used
 	}
 	w.Header().Set("Content-Type", "application/octet-stream")

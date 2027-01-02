@@ -152,8 +152,8 @@ func TestUnitDebianSourceRequestNamesWhatAptReadsFromAnUpstream(t *testing.T) {
 // TestUnitDebianSourceRequestBoundsOnlyAnIndexCopy: a binary-<arch> or
 // source index's by-hash copy keeps the 64 MiB bound of the route that
 // reads it whole, and is authorized against the repository as the index is
-// (PermissionFolder), so the route's check of each package it lists is not
-// scoped to the copy's own path; any other by-hash file is hashed as it
+// (PermissionFolder), so a check of a package it lists is not scoped to the
+// copy's own path; any other by-hash file is hashed as it
 // streams, may be larger and is read with the permission on its own path.
 // An empty by-hash file is refused, as before.
 func TestUnitDebianSourceRequestBoundsOnlyAnIndexCopy(t *testing.T) {

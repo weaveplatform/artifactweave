@@ -313,6 +313,9 @@ for every field of that domain, such as `artifact.module.build.name`,
     include nests are the runs the caller may read under the build permission on the run's
     document path ([0014](0014-build-info.md)). A token's `build:<pattern>:r` narrows them on
     that path, and reaches no artifact; a token scoped to artifacts alone reads no run.
+    The result cap, sort, offset and limit apply before this filter, as for `items`, so a
+    page can hold fewer runs than its limit while later pages hold more; a scan factor
+    reads further.
   - `build.promotions` still asks for a token scoped `build:<pattern>:r` and answers 400
     without one **[I]**. With one, the query answers 200 with no rows, as 7.184.0 answers every caller
     but an administrator, a token that covers the promoted run included (captured). The

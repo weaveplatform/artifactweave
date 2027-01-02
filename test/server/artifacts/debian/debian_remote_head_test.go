@@ -77,11 +77,9 @@ func TestAccDebianRemoteIndexHeadAnswersItsLength(t *testing.T) {
 
 // TestAccDebianRemoteIndexHeadReadsByItsOwnPath: a caller who may read a
 // remote Debian repository's Packages index by its path, but not the
-// package it lists, is refused the index's GET, 403, which checks every
-// listed package; its HEAD, cold and once cached, answers 200 with the
-// index's length and no body. The HEAD is answered from the index's info,
-// as 7.x reads a remote index by its own path's permission, and sends no
-// package list (#1478). The caller may also fill the cache at the index's
+// package it lists, gets the index's GET whole, as captured on JFrog
+// 7.184.0 (#2878); its HEAD, cold and once cached, answers 200 with the
+// index's length and no body, from the index's info (#1478). The caller may also fill the cache at the index's
 // path (Deploy/Cache), which 7.x asks of a HEAD on a remote that stores
 // what it fetches, since that HEAD downloads the file (#1587).
 func TestAccDebianRemoteIndexHeadReadsByItsOwnPath(t *testing.T) {
