@@ -6,7 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
-	"strings"
+	"slices"
 	"testing"
 
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
@@ -15,7 +15,6 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/artifacts/adapters/http/itemkit/kittest"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/remote/source"
-	"github.com/weaveplatform/artifactweave/internal/kernel"
 )
 
 // zeros reads as an endless run of zero bytes, an upstream body that
@@ -88,27 +87,60 @@ func TestAccDebianIndexRefusals(t *testing.T) {
 	}
 }
 
-// TestAccDebianIndexNeedsReadPermissionOnEveryListedPackage: a caller who
-// may read an index but not a package it lists is refused the index, the
-// permission rule the generic item route cannot apply, as its own file is
-// refused (#1599); 7.x makes no such refusal, so no 7.x text names it [I].
-func TestAccDebianIndexNeedsReadPermissionOnEveryListedPackage(t *testing.T) {
-	w := newOverlayWorld(t)
-	w.debRepos(repo.Config{Key: "deb-local", Class: repo.Local})
-	w.publish("deb-local", packagesIndex("alpha 1.0 "+debAlpha))
-	indexOnly := &accessapitest.Decider{Admin: true, AllowsFunc: func(
-		_ accessapi.ResourceType, _ accessapi.Repo, path string, _ accessapi.Actions,
-	) bool {
-		return !strings.HasPrefix(path, "pool/")
-	}}
-	r := w.request("deb-local", debPackages, "reader")
-	r = r.WithContext(
-		accessapi.WithCaller(r.Context(), kernel.Principal{Name: "reader"}, indexOnly),
+// TestAccDebianIndexServedWithUnreadablePackage: a caller who may read an
+// index but not a package it lists gets the index with that package named,
+// its bytes unchanged from a local or remote repository, and is refused the
+// package alone, as captured on JFrog 7.184.0. A caller without Read on the
+// index path is refused the index, and a virtual repository takes nothing
+// from such a member.
+func TestAccDebianIndexServedWithUnreadablePackage(t *testing.T) {
+	index := packagesIndex("alpha 1.0 "+debAlpha, "beta 1.0 "+debBeta)
+	w := newOverlayWorld(t, withSources(upstream(map[string]func() (source.Result, error){
+		debRelease:  streamed(releaseFor(index), nil),
+		debPackages: streamed(index, nil),
+		debAlpha:    streamed(debBody, nil),
+	})))
+	w.debRepos(
+		repo.Config{Key: "deb-local", Class: repo.Local},
+		repo.Config{Key: "deb-remote", Class: repo.Remote},
+		repo.Config{Key: "deb-over-local", Class: repo.Virtual, Repositories: []string{"deb-local"}},
+		repo.Config{Key: "deb-over-remote", Class: repo.Virtual, Repositories: []string{"deb-remote"}},
 	)
-	rec := httptest.NewRecorder()
-	w.kit.GetItem(rec, r)
-	wantError(t, rec, http.StatusForbidden,
-		debRefusal("deb-local", "deb-local", debPackages, "reader"))
+	w.publish("deb-local", index)
+	w.put("deb-local", debAlpha, false, debBody)
+	without := func(refused string) accessapi.Decider {
+		return &accessapitest.Decider{Admin: true, AllowsFunc: func(
+			_ accessapi.ResourceType, _ accessapi.Repo, path string, _ accessapi.Actions,
+		) bool {
+			return path != refused
+		}}
+	}
+	for key, checked := range map[string]string{"deb-local": "deb-local", "deb-remote": "deb-remote-cache"} {
+		rec := w.getAs(key, debPackages, without(debAlpha))
+		if rec.Code != http.StatusOK || !bytes.Equal(rec.Body.Bytes(), index) {
+			t.Errorf("%s index answered %d %s, want the index as it is", key, rec.Code, rec.Body)
+		}
+		if rec := w.getAs(key, debAlpha, without(debAlpha)); rec.Code != http.StatusForbidden {
+			t.Errorf("%s package answered %d %s, want 403", key, rec.Code, rec.Body)
+		}
+		wantError(t, w.getAs(key, debPackages, without(debPackages)), http.StatusForbidden,
+			debRefusal(key, checked, debPackages, "reader"))
+	}
+	for _, key := range []string{"deb-over-local", "deb-over-remote"} {
+		rec := w.getAs(key, debPackages, without(debAlpha))
+		if rec.Code != http.StatusOK {
+			t.Fatalf("%s index answered %d %s, want 200", key, rec.Code, rec.Body)
+		}
+		if got := filenames(t, rec.Body.Bytes()); !slices.Equal(got, []string{debAlpha, debBeta}) {
+			t.Errorf("%s index lists %v, want both packages", key, got)
+		}
+		if rec := w.getAs(key, debAlpha, without(debAlpha)); rec.Code != http.StatusNotFound {
+			t.Errorf("%s package answered %d %s, want 404", key, rec.Code, rec.Body)
+		}
+		if rec := w.getAs(key, debPackages, without(debPackages)); rec.Code != http.StatusNotFound {
+			t.Errorf("%s index over an unreadable member's answered %d %s, want 404", key, rec.Code, rec.Body)
+		}
+	}
 }
 
 // TestAccDebianIndexKeepsAPackageThePatternsReject: a local or remote

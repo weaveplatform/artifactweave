@@ -132,10 +132,11 @@ func TestAccDebianRemoteIndexHeadReadsByItsOwnPath(t *testing.T) {
 					)
 				}
 			}
-			// The index is refused as its own file is (#1599); 7.x makes
-			// no such refusal, so no 7.x text names it [I].
-			queryRefusal(t, w.Request(http.MethodGet, target, "indexonly", ""),
-				http.StatusForbidden, remoteRefused("remote", p, "indexonly"))
+			// The GET answers by the index's own path too.
+			get := w.Request(http.MethodGet, target, "indexonly", "")
+			if get.Code != http.StatusOK || get.Body.String() != string(files[p]) {
+				t.Errorf("GET: %d %q, want 200 and the index", get.Code, get.Body)
+			}
 		})
 	}
 }

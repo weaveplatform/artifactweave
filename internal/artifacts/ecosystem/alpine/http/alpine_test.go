@@ -246,40 +246,62 @@ func TestAccAlpineRefusesCallersWhoMayNotDownload(t *testing.T) {
 	}
 }
 
-// TestAccAlpineIndexNeedsReadPermissionOnEveryListedPackage: a caller who
-// may read an index but not a package it lists is refused a local index,
-// and a virtual index leaves that package out, the permission rule the
-// generic item route cannot apply.
-func TestAccAlpineIndexNeedsReadPermissionOnEveryListedPackage(t *testing.T) {
-	w := newItemWorld(t)
+// TestAccAlpineIndexServedWithUnreadablePackage: a caller who may read an
+// index but not a package it lists gets the index with that package named,
+// its bytes unchanged from a local or remote repository, and is refused the
+// package alone, as captured on JFrog 7.184.0. A caller without Read on the
+// index path is refused the index, and a virtual index takes nothing from a
+// member whose index the caller may not read.
+func TestAccAlpineIndexServedWithUnreadablePackage(t *testing.T) {
+	index := apkIndex(t, "hello", "world")
+	w := newItemWorld(t, withSource(upstream(map[string]func() (source.Result, error){
+		apkIndexPath: streamed(index, nil),
+		apkHelloPath: streamed(apkBody, nil),
+	})))
 	w.repos(
 		alpineRepo(alpineLocal, repo.Local),
+		alpineRepo(alpineRemote, repo.Remote),
 		alpineRepo(alpineVirtual, repo.Virtual, alpineLocal),
+		alpineRepo("alpine-over-remote", repo.Virtual, alpineRemote),
 	)
-	w.put(alpineLocal, apkIndexPath, apkIndex(t, "hello", "world"))
-	notHello := &accessapitest.Decider{Admin: true, AllowsFunc: func(
-		_ api.ResourceType, _ api.Repo, path string, _ api.Actions,
-	) bool {
-		return path != apkHelloPath
-	}}
-	get := func(key string) *httptest.ResponseRecorder {
-		r := httptest.NewRequestWithContext(t.Context(), http.MethodGet,
-			"/artifactory/"+key+"/"+apkIndexPath, nil)
-		r = r.WithContext(api.WithCaller(r.Context(), kernel.Principal{Name: "reader"}, notHello))
+	w.put(alpineLocal, apkIndexPath, index)
+	w.put(alpineLocal, apkHelloPath, apkBody)
+	getWithout := func(key, path, refused string) *httptest.ResponseRecorder {
+		d := &accessapitest.Decider{Admin: true, AllowsFunc: func(
+			_ api.ResourceType, _ api.Repo, path string, _ api.Actions,
+		) bool {
+			return path != refused
+		}}
+		r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/artifactory/"+key+"/"+path, nil)
+		r = r.WithContext(api.WithCaller(r.Context(), kernel.Principal{Name: "reader"}, d))
 		rec := httptest.NewRecorder()
 		w.kit.GetItem(rec, r)
 		return rec
 	}
-	// The index is refused as its own file is: no 7.x text names this
-	// refusal, which 7.x does not make [I].
-	wantError(t, get(alpineLocal), http.StatusForbidden,
-		alpineIndexRefusal(alpineLocal, alpineLocal, "reader"))
-	rec := get(alpineVirtual)
-	if rec.Code != http.StatusOK {
-		t.Fatalf("virtual index answered %d %s, want 200", rec.Code, rec.Body)
+	for key, checked := range map[string]string{alpineLocal: alpineLocal, alpineRemote: alpineRemote + "-cache"} {
+		rec := getWithout(key, apkIndexPath, apkHelloPath)
+		if rec.Code != http.StatusOK || !bytes.Equal(rec.Body.Bytes(), index) {
+			t.Errorf("%s index answered %d with %d bytes, want the index as it is", key, rec.Code, rec.Body.Len())
+		}
+		if rec := getWithout(key, apkHelloPath, apkHelloPath); rec.Code != http.StatusForbidden {
+			t.Errorf("%s package answered %d %s, want 403", key, rec.Code, rec.Body)
+		}
+		wantError(t, getWithout(key, apkIndexPath, apkIndexPath), http.StatusForbidden,
+			alpineIndexRefusal(key, checked, "reader"))
 	}
-	if got := indexNames(t, rec.Body.Bytes()); !slices.Equal(got, []string{"world"}) {
-		t.Errorf("virtual index lists %v, want only world", got)
+	for _, key := range []string{alpineVirtual, "alpine-over-remote"} {
+		rec := getWithout(key, apkIndexPath, apkHelloPath)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("%s index answered %d %s, want 200", key, rec.Code, rec.Body)
+		}
+		if got := indexNames(t, rec.Body.Bytes()); !slices.Equal(got, []string{"hello", "world"}) {
+			t.Errorf("%s index lists %v, want both packages", key, got)
+		}
+		wantError(t, getWithout(key, apkHelloPath, apkHelloPath), http.StatusNotFound, "Could not find resource")
+		rec = getWithout(key, apkIndexPath, apkIndexPath)
+		if rec.Code != http.StatusOK || len(indexNames(t, rec.Body.Bytes())) != 0 {
+			t.Errorf("%s index over an unreadable member's answered %d, want an empty index", key, rec.Code)
+		}
 	}
 }
 
@@ -494,11 +516,10 @@ func TestAccAlpineLocalIndexFailsClosed(t *testing.T) {
 }
 
 // TestAccAlpineRemoteIndexRechecksAuthority: a remote index is served only
-// once the source has rechecked its authority for the index and for each
-// package the index lists. A refusal at delivery answers 403 as the source's
-// own does on any route; a listed package refused refuses the index as its
-// own file is refused (#1599). A check that cannot be made is a server
-// fault, so the index is never served past a revoked or unknown grant.
+// once the source has rechecked its authority for the index. A refusal at
+// delivery answers 403 and a check that cannot be made 502, as the source's
+// own do on any route, so the index is never served past a revoked or
+// unknown grant.
 func TestAccAlpineRemoteIndexRechecksAuthority(t *testing.T) {
 	index := apkIndex(t, "hello")
 	for _, tc := range []struct {
@@ -513,18 +534,11 @@ func TestAccAlpineRemoteIndexRechecksAuthority(t *testing.T) {
 			status: http.StatusForbidden, message: "Forbidden",
 		},
 		{
-			name:   "listed package refused",
-			check:  func() func(context.Context) error { return failsOnCall(3, source.ErrDenied) },
-			status: http.StatusForbidden,
-			message: alpineIndexRefusal(alpineRemote, alpineRemote+"-cache",
-				kittest.Admin.Name),
-		},
-		{
-			name: "listed package cannot be checked",
+			name: "index cannot be checked at delivery",
 			check: func() func(context.Context) error {
-				return failsOnCall(3, source.ErrUnavailable)
+				return failsOnCall(2, source.ErrUnavailable)
 			},
-			status: http.StatusInternalServerError, message: "internal error",
+			status: http.StatusBadGateway, message: "Bad Gateway",
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

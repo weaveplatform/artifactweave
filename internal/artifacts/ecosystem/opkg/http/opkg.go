@@ -191,19 +191,11 @@ func (s opkgItems) serveOpkgIndex(
 				return
 			}
 		}
-		for _, pkg := range view.packages {
-			allowed, err := opkgPackageReadable(ctx, c, pkg.Path, acc, view.checkPermission)
-			if err != nil {
-				httpkit.WriteErr(w, r, s.ItemError(ctx, "Opkg package read authority", err))
-				return
-			}
-			// The feed is refused as its own file is; 7.x serves it by its
-			// path's permission alone, so no 7.x text names this refusal [I].
-			if !allowed {
-				httpkit.WriteErr(w, r, itemkit.Refused(c, req, p))
-				return
-			}
-		}
+		// The feed path's own Read, asked above and again by revalidate,
+		// decides the feed: it may name packages that the caller may not
+		// download, as JFrog 7.184.0 serves a local and a
+		// remote one, since a signed feed cannot
+		// be filtered for each caller. Each package's GET keeps its check.
 		body, used = view.raw, view.used
 	}
 	w.Header().Set("Content-Type", "application/octet-stream")
@@ -215,11 +207,11 @@ func (s opkgItems) serveOpkgIndex(
 	}
 }
 
-// opkgPackageReadable reports whether the caller has Read permission on a
-// package a feed lists, in c and, through check, at a remote's source. It
-// is permission alone: a feed keeps a package whose file the patterns
-// reject and only that file's GET is refused, as 7.x keeps such a package
-// in a Debian or RPM index (RTFACT-30830, RTFACT-30656).
+// opkgPackageReadable reports whether the caller has Read permission on the
+// IPK a virtual repository is asked for, in its member c and, through
+// check, at a remote's source. It is permission alone: the walk checks the
+// member's patterns. A feed is served without it, as it names every package
+// it lists.
 func opkgPackageReadable(
 	ctx context.Context, c repo.Config, p string, acc itemkit.Access,
 	check func(context.Context, string) error,
@@ -437,14 +429,15 @@ func (s opkgItems) virtualOpkgCandidates(
 }
 
 // memberOpkgPackages reads the packages one member of a virtual repository
-// lists in its feed at indexPath, through the member request mr, filtered
-// by the caller's Read in that member alone: no permission target can name
-// the virtual repository (decision 0006), so the member that serves a row
-// decides it (decision 0008, R3). A member whose feed the caller may not
-// read is passed over as not found. For the virtual feed (ipk "") a row
-// whose file the patterns reject stays, as 7.x's virtual indexes keep it
-// and refuse only its GET (RTFACT-30656); for an IPK GET only that IPK's
-// row is kept.
+// lists in its feed at indexPath, through the member request mr. No
+// permission target can name the virtual repository (decision 0006), so the
+// member decides (decision 0008, R3): one whose feed the caller may not
+// read is passed over as not found. For the virtual feed (ipk "") every row
+// stays, one the caller may not download or whose file the patterns reject
+// included: 7.184.0 has no virtual opkg repository, and its virtual Debian
+// and Alpine indexes keep them and refuse only their GET [I]. For an IPK's
+// GET only that IPK's row is kept, when the caller may read it in the
+// member.
 func (s opkgItems) memberOpkgPackages(
 	mr *http.Request, st itemkit.Store, indexPath, ipk string, p kernel.Principal,
 	acc itemkit.Access,
@@ -465,9 +458,12 @@ func (s opkgItems) memberOpkgPackages(
 	if err != nil {
 		return nil, err
 	}
+	if ipk == "" {
+		return view.packages, nil
+	}
 	var rows []opkg.Package
 	for _, pkg := range view.packages {
-		if ipk != "" && pkg.Path != ipk {
+		if pkg.Path != ipk {
 			continue
 		}
 		allowed, err := opkgPackageReadable(ctx, m, pkg.Path, acc, view.checkPermission)

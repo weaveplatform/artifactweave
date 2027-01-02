@@ -193,6 +193,15 @@ filtered by the patterns before they are paged
 [RTFACT-29600](https://jfrog.atlassian.net/browse/RTFACT-29600) for PyPI,
 [RTFACT-30802](https://jfrog.atlassian.net/browse/RTFACT-30802) for Terraform).
 
+An Alpine, Debian or Opkg index names every package of the members whose index the caller
+may read, one the caller may not download included, whether the repository is local, remote or
+virtual: 7.184.0 answers such an index 200 and refuses only the package's GET (captured,
+[#2878](https://github.com/weaveplatform/artifactweave/issues/2878)). The index is signed or
+named by a signed Release, so it cannot be filtered for each caller. Debian's `Sources` and
+by-hash copies follow `Packages`, and a virtual Opkg feed, which 7.184.0 does not have, the
+other two **[I]**. A Debian snapshot still takes only the packages its caller may read, and its
+indexes are read as before.
+
 Sources: JFrog's [Virtual Repositories](https://docs.jfrog.com/artifactory/docs/virtual-repositories)
 page ("Include and Exclude Patterns apply to all users, including admin users");
 `repo/virtual/ArtifactoryVirtualDownloadStrategy.getInfoFromSearchableRepositories` 158-169;
