@@ -3,6 +3,7 @@ package itemkit
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"net/http/httptest"
 	"strings"
@@ -16,6 +17,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/blob"
 	"github.com/weaveplatform/artifactweave/internal/platform/blob/fs"
+	"github.com/weaveplatform/artifactweave/internal/platform/httpkit"
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/apierror"
 )
 
@@ -183,12 +185,13 @@ func TestUnitPOMCopyMetadataFaults(t *testing.T) {
 		})
 	}
 	k := new(Kit)
+	get := httptest.NewRequest("GET", "/", nil)
 	for _, tc := range []struct {
 		err    error
 		status int
-	}{{kernel.ErrUnauthenticated, 401}, {kernel.ErrForbidden, 403}, {&format.RejectionError{Status: 409}, 409}, {apierror.New(404, "member refusal"), 404}} {
+	}{{fmt.Errorf("begin: %w", kernel.ErrStoreBusy), 503}, {kernel.ErrStore, 404}, {kernel.ErrUnauthenticated, 401}, {kernel.ErrForbidden, 403}, {&format.RejectionError{Status: 409}, 409}, {apierror.New(404, "member refusal"), 404}} {
 		var answer *apierror.Error
-		if !errors.As(k.pomError("Failed to transform pom file", tc.err), &answer) || answer.Status != tc.status {
+		if !errors.As(httpkit.BusyRead(get, k.pomError("Failed to transform pom file", tc.err)), &answer) || answer.Status != tc.status {
 			t.Fatal(tc, answer)
 		}
 	}

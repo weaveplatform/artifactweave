@@ -12,7 +12,7 @@
 // its SQLite runs, and its PostgreSQL run when it asks for one. Test files in
 // any module may import it (dependency rule 1); production code never does.
 // It imports the dialect layer, the SQLite and PostgreSQL drivers,
-// platform/crypt, testcontainers' PostgreSQL module, pkg/containertest and
+// platform/crypt, platform/tx, testcontainers' PostgreSQL module, pkg/containertest and
 // go-cmp.
 //
 // # Inputs
@@ -20,6 +20,8 @@
 //   - For RunModule: the modules whose streams make a store's schema, in the
 //     canonical module order; open, which builds the module's store over a
 //     dialect.Store; the suite; and the options WithPostgres and WithKeyring.
+//   - For RunReads: the modules, open, and for each function a Read that
+//     fills a store and gives the call and a change to what it returns.
 //   - For OpenSQLite: the modules. For Reset: a database, its dialect and the
 //     modules whose tables to empty. For Schema: a database and its
 //     dialect's name; for SchemaGolden, also the golden file.
@@ -40,6 +42,9 @@
 //     connections start in an empty schema of their own.
 //   - Template: a database prepared once, and for each test that asks a
 //     DSN of a copy of it of its own.
+//   - RunReads, with Read: whether a store's function that only reads runs
+//     beside SQLite's writer, returns one state and sees the changes of the
+//     transaction that calls it.
 //   - Reset: the tables of the given modules emptied.
 //   - Exec, Fails, Err, Err3, FailTrigger and DropTable: the fault-test
 //     helpers.
@@ -116,6 +121,9 @@
 //     TestAccRunModuleKeyrings and TestAccRunModuleRunsAfterMigrate run
 //     RunModule over modules of one table each, and TestAccOpenSQLite and
 //     TestAccReset the other two entry points.
+//   - reads_test.go: TestAccRunReads, for a read in ReadTx. The harness test
+//     below holds that RunReads fails one in Tx, one with no transaction and
+//     one of a single statement.
 //   - TestAccHarnessFailsTheTest provokes each failure in a child run of the
 //     test binary and checks that it fails the test with its message.
 //   - TestAccPostgresDSN, TestAccScratchDSN and TestAccTemplate run on the

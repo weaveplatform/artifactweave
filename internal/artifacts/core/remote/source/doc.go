@@ -73,7 +73,8 @@
 //     each disclosed release can keep one whose file is refused, and a read
 //     answers the policy's 404 (#1237). A failure of the server's own
 //     storage (format.ErrStorageFault or trusted kernel.ErrStore) leaves as it is
-//     too, in
+//     too, and a busy store's refusal to begin a transaction
+//     (kernel.ErrStoreBusy) with the storage mark added (#2913), in
 //     the store's words, so a router answers it as a server fault rather
 //     than as ErrUnavailable (#1269, #1692). A *CacheFillDenied and
 //     ErrAssumedOffline leave as they are, for the item route's reasons,

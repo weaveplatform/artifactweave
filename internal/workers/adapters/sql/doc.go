@@ -50,6 +50,11 @@
 //     the any* switches only when set, and the schedule. Migration 0002 adds
 //     the creator and version columns and worker_properties, whose rows a
 //     worker's Create and Update replace in the same transaction.
+//   - The workers' Get, List and Properties, and Chain, Chains and ChainSecrets,
+//     only read, so they run in a read transaction (dialect.Store.ReadTx):
+//     on SQLite they return one state without waiting for the writer, and
+//     in a caller's transaction they join it and see its changes
+//     (https://github.com/weaveplatform/artifactweave/issues/2913).
 //
 // # References
 //
@@ -89,6 +94,8 @@
 //   - clone_test.go: TestAccPrepareClone (scheduled and after-action workers
 //     are disabled and named, before-action and generic ones stay enabled)
 //     on SQLite and PostgreSQL, and TestAccPrepareCloneFails.
+//   - reads_test.go: TestAccReadsBesideTheWriter holds the read transactions to their rule
+//     through sqltest.RunReads.
 //   - sql_test.go: TestAccContract runs the workers contract
 //     (adapters/storetest.Run) on SQLite in memory and in a file through
 //     sqltest.RunModule. The metadata store's contract runs the same cases

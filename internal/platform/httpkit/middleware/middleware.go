@@ -238,8 +238,9 @@ func NormalizeContentType(keep func(*http.Request) bool) func(http.Handler) http
 // BindingError renders request binding and response rendering failures from
 // the generated strict handlers in the right envelope. A MaxBytesError from
 // BodyLimit becomes 413 rather than the generic 400. A handler's refusal
-// passes httpkit.Hidden first, as httpkit.WriteErr's does, so a strict
-// operation answers as hideUnauthorizedResources asks.
+// passes httpkit.Hidden first and then httpkit.BusyRead, as httpkit.WriteErr's
+// does, so a strict operation answers as hideUnauthorizedResources asks and a
+// read that met a busy store answers 503.
 func BindingError(status int) func(w http.ResponseWriter, r *http.Request, err error) {
 	return func(w http.ResponseWriter, r *http.Request, err error) {
 		var timeout *BodyTimeoutError
@@ -257,7 +258,7 @@ func BindingError(status int) func(w http.ResponseWriter, r *http.Request, err e
 			apierror.Write(w, httpkit.ErrorProfile(r), hidden)
 			return
 		}
-		err = hidden
+		err = httpkit.BusyRead(r, hidden)
 		var tooLarge *http.MaxBytesError
 		if errors.As(err, &tooLarge) {
 			apierror.Write(

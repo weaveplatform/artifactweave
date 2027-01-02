@@ -124,6 +124,10 @@
 //     otherwise answered as a file's download, with its own checksums and
 //     the archive's time, and counts as a download of the archive
 //     (https://github.com/weaveplatform/artifactweave/issues/1593).
+//   - A GET or HEAD that fails because the store stayed busy answers 503
+//     with Retry-After in place of its usual answer, a hosted download's
+//     admission included (httpkit.BusyRead;
+//     https://github.com/weaveplatform/artifactweave/issues/2913).
 //   - DeployTarget is where every route that publishes a file through a
 //     virtual repository writes: its local or federated default deployment
 //     repository (core/virtual.DeployTarget), and Write is then checked on
@@ -350,7 +354,8 @@
 // router: the overlay order, the private-path default, the error mapping and
 // the lookup through a virtual repository. answers_test.go tests the
 // download's answers, the download policy's refusal with its path and its
-// trace step among them. access_test.go tests AccessFor,
+// trace step among them. busy_read_test.go tests a download from a busy
+// store. access_test.go tests AccessFor,
 // and Forced, ForceAuthentication's branches and the credentials it counts
 // as none over an in-memory store, and which paths a remote's -cache alias
 // reads through the remote source (aliasRemoteMetadata); remote_fill_test.go

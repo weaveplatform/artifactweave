@@ -260,7 +260,7 @@ func (p pushProgress) CreateItem(ctx context.Context, in model.PushItem) (model.
 
 func (p pushProgress) Item(ctx context.Context, ref model.PushReference, action model.PushAction, path string) (model.PushItem, error) {
 	var out model.PushItem
-	err := p.s.Tx(ctx, func(ctx context.Context) error {
+	err := p.s.ReadTx(ctx, func(ctx context.Context) error {
 		run, err := p.Run(ctx, ref)
 		if err != nil {
 			return err
@@ -339,7 +339,7 @@ func (p pushProgress) Items(ctx context.Context, ref model.PushReference, pendin
 	}
 	var out []model.PushItem
 	var next string
-	err = p.s.Tx(ctx, func(ctx context.Context) error {
+	err = p.s.ReadTx(ctx, func(ctx context.Context) error {
 		run, err := p.Run(ctx, ref)
 		if err != nil {
 			return err

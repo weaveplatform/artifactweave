@@ -170,10 +170,11 @@ func (s *Kit) Content() (Store, error) {
 	return s.Store, nil
 }
 
-// InternalError logs err and returns a 500 that names nothing internal.
+// InternalError logs err and returns a 500 that names nothing internal, or,
+// where a busy store made a GET or HEAD fail, httpkit.BusyRead's 503.
 func (s *Kit) InternalError(ctx context.Context, op string, err error) error {
 	s.Log().ErrorContext(ctx, op, "request_id", httpkit.RequestIDFrom(ctx), "error", err)
-	return apierror.New(http.StatusInternalServerError, "internal error")
+	return httpkit.MarkBusy(err, apierror.New(http.StatusInternalServerError, "internal error")) //nolint:wrapcheck // the answer the route writes
 }
 
 // Log is the configured logger, or slog's default for handlers built

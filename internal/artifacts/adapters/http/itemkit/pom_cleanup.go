@@ -209,7 +209,8 @@ func (s *Kit) pomError(prefix string, err error) error {
 	case errors.Is(err, source.ErrDenied), errors.Is(err, kernel.ErrForbidden):
 		status = http.StatusForbidden
 	}
-	return apierror.New(status, prefix+": "+strings.TrimSpace(err.Error()))
+	//nolint:wrapcheck // the answer the route writes
+	return httpkit.MarkBusy(err, apierror.New(status, prefix+": "+strings.TrimSpace(err.Error())))
 }
 
 func (s *Kit) pomCopyUsage(r *http.Request, st Store, f Found, it model.Item, result source.Result) source.Result {

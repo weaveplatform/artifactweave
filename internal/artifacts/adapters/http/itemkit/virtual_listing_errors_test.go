@@ -31,6 +31,14 @@ func TestUnitListingSourceErrorPreservesLiveCause(t *testing.T) {
 	}
 }
 
+// A store too busy to begin a transaction fails a listing as any failure of the
+// store does, and not as a member to pass over.
+func TestUnitListingStoreFaultIncludesABusyStore(t *testing.T) {
+	if busy := fmt.Errorf("begin: %w", kernel.ErrStoreBusy); !listingStoreFault(busy) {
+		t.Fatal("a busy store was taken for an unavailable member")
+	}
+}
+
 func TestUnitListingSourceErrorHonorsEndedParent(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()

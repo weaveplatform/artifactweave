@@ -128,7 +128,7 @@ func (s VCSAPI) VCSNested(w http.ResponseWriter, r *http.Request) {
 	if list {
 		a, err := s.vcsRepository(r.Context(), key, owner, name)
 		if err != nil {
-			apierror.Write(w, apierror.ProfileArtifactory, err)
+			apierror.Write(w, apierror.ProfileArtifactory, httpkit.BusyRead(r, err))
 			return
 		}
 		if a.repo.VCSGitProvider != "GITLAB" {
@@ -137,7 +137,7 @@ func (s VCSAPI) VCSNested(w http.ResponseWriter, r *http.Request) {
 		}
 		refs, _, err := s.vcsRefs(r.Context(), key, owner, name)
 		if err != nil {
-			apierror.Write(w, apierror.ProfileArtifactory, err)
+			apierror.Write(w, apierror.ProfileArtifactory, httpkit.BusyRead(r, err))
 			return
 		}
 		if op == "refs" {
@@ -164,7 +164,7 @@ func (s VCSAPI) VCSNested(w http.ResponseWriter, r *http.Request) {
 	}
 	a, err := s.vcsRepository(r.Context(), key, owner, name)
 	if err != nil {
-		apierror.Write(w, apierror.ProfileArtifactory, err)
+		apierror.Write(w, apierror.ProfileArtifactory, httpkit.BusyRead(r, err))
 		return
 	}
 	if a.repo.VCSGitProvider != "GITLAB" && strings.Count(owner, "/") > 0 {
@@ -174,7 +174,7 @@ func (s VCSAPI) VCSNested(w http.ResponseWriter, r *http.Request) {
 	if file {
 		served, err := s.vcsFile(r.Context(), key, owner, name, kind, ref, r.URL.Query().Get("ext"))
 		if err != nil {
-			apierror.Write(w, apierror.ProfileArtifactory, err)
+			apierror.Write(w, apierror.ProfileArtifactory, httpkit.BusyRead(r, err))
 			return
 		}
 		r, ok := s.gate(w, r, served)
@@ -205,7 +205,7 @@ func (s VCSAPI) VCSNested(w http.ResponseWriter, r *http.Request) {
 		r.URL.Query().Get("properties"),
 	)
 	if err != nil {
-		apierror.Write(w, apierror.ProfileArtifactory, err)
+		apierror.Write(w, apierror.ProfileArtifactory, httpkit.BusyRead(r, err))
 		return
 	}
 	r, ok := s.gate(w, r, served)

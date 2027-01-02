@@ -144,5 +144,5 @@ func (s *Kit) remoteFolderCompositionError(w http.ResponseWriter, r *http.Reques
 	// as not-found. Keep the original store cause in one log, outside that body;
 	// earlier Source/current-authority failures use the distinct mapping above.
 	s.Log().ErrorContext(r.Context(), "list cached folder", "request_id", httpkit.RequestIDFrom(r.Context()), "error", err)
-	httpkit.WriteErr(w, r, apierror.New(http.StatusNotFound, "Could not find resource"))
+	httpkit.WriteErr(w, r, httpkit.MarkBusy(err, apierror.New(http.StatusNotFound, "Could not find resource")))
 }

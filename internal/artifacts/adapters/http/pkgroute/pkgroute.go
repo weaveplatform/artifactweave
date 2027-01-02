@@ -693,11 +693,15 @@ func (k *Kit) isReserved(rel string) bool {
 
 // Error answers err in the protocol's envelope. An error that is not an
 // *apierror.Error is a fault: it goes to the access log and the client
-// gets a bare 500.
+// gets a bare 500, or a 503 when a busy store made a read fail
+// (httpkit.BusyRead).
 func (k *Kit) Error(w http.ResponseWriter, r *http.Request, err error) {
 	var typed *apierror.Error
-	if !errors.As(err, &typed) && k.o.Fault != nil {
-		k.o.Fault(r, err)
+	if !errors.As(err, &typed) {
+		if k.o.Fault != nil {
+			k.o.Fault(r, err)
+		}
+		err = httpkit.MarkBusy(err, err)
 	}
 	httpkit.WriteErrProfile(w, r, k.p.ErrorProfile, err)
 }

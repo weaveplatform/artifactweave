@@ -48,7 +48,7 @@ func (p executions) effect(ctx context.Context, run model.ExecutionRun, key stri
 
 func (p executions) Effect(ctx context.Context, ref model.ExecutionReference, key string) (model.ExecutionEffect, error) {
 	var out model.ExecutionEffect
-	err := p.s.Tx(ctx, func(ctx context.Context) error {
+	err := p.s.ReadTx(ctx, func(ctx context.Context) error {
 		run, err := p.Run(ctx, ref)
 		if err != nil {
 			return err

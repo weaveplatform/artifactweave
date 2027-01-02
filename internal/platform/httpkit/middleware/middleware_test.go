@@ -16,6 +16,7 @@ import (
 
 	"github.com/google/go-cmp/cmp"
 
+	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit"
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/apierror"
 )
@@ -421,6 +422,25 @@ func TestUnitBindingErrorHides(t *testing.T) {
 		})).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/artifactory/api/x", nil))
 		if rec.Code != tc.status || !strings.Contains(rec.Body.String(), tc.body) || strings.Contains(rec.Body.String(), "settings down") {
 			t.Errorf("%s: %d %s", tc.name, rec.Code, rec.Body)
+		}
+	}
+}
+
+// TestUnitBindingErrorBusyStore: a strict operation that reads answers a busy
+// store's failure as WriteErr does, and one that writes keeps its 500.
+func TestUnitBindingErrorBusyStore(t *testing.T) {
+	failure := httpkit.MarkBusy(kernel.ErrStoreBusy, apierror.New(http.StatusInternalServerError, "internal error"))
+	for method, want := range map[string]struct {
+		status     int
+		retryAfter string
+	}{
+		http.MethodGet: {http.StatusServiceUnavailable, "1"},
+		http.MethodPut: {http.StatusInternalServerError, ""},
+	} {
+		rec := httptest.NewRecorder()
+		BindingError(http.StatusInternalServerError)(rec, httptest.NewRequest(method, "/artifactory/api/x", nil), failure)
+		if rec.Code != want.status || rec.Header().Get("Retry-After") != want.retryAfter {
+			t.Errorf("%s: %d, Retry-After %q; want %d, %q", method, rec.Code, rec.Header().Get("Retry-After"), want.status, want.retryAfter)
 		}
 	}
 }

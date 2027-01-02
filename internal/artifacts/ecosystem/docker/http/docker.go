@@ -521,8 +521,11 @@ func (g *Registry) writeErr(w http.ResponseWriter, r *http.Request, err error) {
 		return
 	}
 	var typed *apierror.Error
-	if !errors.As(err, &typed) && g.fault != nil {
-		g.fault(r, err)
+	if !errors.As(err, &typed) {
+		if g.fault != nil {
+			g.fault(r, err)
+		}
+		err = httpkit.MarkBusy(err, err)
 	}
 	httpkit.WriteErrProfile(w, r, apierror.ProfileOCI, err)
 }

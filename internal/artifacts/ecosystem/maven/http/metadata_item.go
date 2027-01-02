@@ -50,7 +50,7 @@ func TryMavenMetadataItem(
 	delivery := &metadataDelivery{}
 	doc, err := mergeMetadata(k, r, st, c, owner, p, acc, delivery)
 	if err != nil {
-		httpkit.WriteErr(w, r, err)
+		httpkit.WriteErr(w, r, httpkit.MarkBusy(err, err))
 		return true
 	}
 	body := doc.Bytes()
@@ -169,7 +169,7 @@ func metadataLookupError(ctx context.Context, err error) error {
 	if errors.As(err, &content) {
 		return err
 	}
-	if ctx.Err() == nil && (errors.Is(err, kernel.ErrStore) || errors.Is(err, format.ErrStorageFault)) {
+	if ctx.Err() == nil && (errors.Is(err, kernel.ErrStore) || errors.Is(err, kernel.ErrStoreBusy) || errors.Is(err, format.ErrStorageFault)) {
 		return &metadataLookupFault{err}
 	}
 	return err

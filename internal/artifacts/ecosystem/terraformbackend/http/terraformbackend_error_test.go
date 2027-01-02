@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit"
 )
 
@@ -40,5 +41,22 @@ func TestUnitErrorKeepsLiveBackendCancellation(t *testing.T) {
 	handler{}.error(rec, r, fmt.Errorf("state lookup: %w", context.Canceled))
 	if rec.Code != http.StatusInternalServerError || rec.Header().Get("Content-Type") != mediaType {
 		t.Fatal("Terraform backend live failure lost its profile", rec.Code, rec.Header())
+	}
+}
+
+func TestUnitErrorAsksAReadOfABusyStoreToRetry(t *testing.T) {
+	busy := fmt.Errorf("begin: %w", kernel.ErrStoreBusy)
+	for method, want := range map[string]struct {
+		status     int
+		retryAfter string
+	}{
+		http.MethodGet:  {http.StatusServiceUnavailable, "1"},
+		http.MethodPost: {http.StatusInternalServerError, ""},
+	} {
+		rec := httptest.NewRecorder()
+		handler{}.error(rec, httptest.NewRequest(method, Prefix+"/workspaces", nil), busy)
+		if rec.Code != want.status || rec.Header().Get("Retry-After") != want.retryAfter {
+			t.Errorf("%s: %d, Retry-After %q; want %d, %q", method, rec.Code, rec.Header().Get("Retry-After"), want.status, want.retryAfter)
+		}
 	}
 }

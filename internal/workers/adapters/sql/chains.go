@@ -84,7 +84,7 @@ func (w workerStore) Chain(ctx context.Context, key string) (model.Chain, error)
 	// error the callback returns fails a caller's transaction this joins,
 	// and Create Chain asks first whether the key is free.
 	missing := false
-	err := w.s.Tx(ctx, func(ctx context.Context) error {
+	err := w.s.ReadTx(ctx, func(ctx context.Context) error {
 		var err error
 		out, err = scanChain(w.s.Q(ctx).QueryRowContext(ctx, w.s.Dialect().Rebind(chainSelect+" WHERE key = ?"), key))
 		if errors.Is(err, sql.ErrNoRows) {
@@ -123,7 +123,7 @@ func (w workerStore) Chains(ctx context.Context, project string) ([]model.Chain,
 		cond, args = "project_key = ?", []any{project}
 	}
 	out := []model.Chain{}
-	err := w.s.Tx(ctx, func(ctx context.Context) error {
+	err := w.s.ReadTx(ctx, func(ctx context.Context) error {
 		if err := w.s.Rows(ctx, "list chains", chainSelect+" WHERE "+cond+" ORDER BY key", args,
 			func(r *sql.Rows) error {
 				c, err := scanChain(r)
@@ -258,7 +258,7 @@ func (w workerStore) RemoveChainMember(ctx context.Context, chain, worker string
 
 func (w workerStore) ChainSecrets(ctx context.Context, key string) (map[string]string, error) {
 	out := map[string]string{}
-	err := w.s.Tx(ctx, func(ctx context.Context) error {
+	err := w.s.ReadTx(ctx, func(ctx context.Context) error {
 		ok, err := w.s.Exists(ctx, "find chain "+key, "SELECT 1 FROM worker_chains WHERE key = ?", key)
 		if err != nil {
 			return err

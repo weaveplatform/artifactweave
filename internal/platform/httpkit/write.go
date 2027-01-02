@@ -40,7 +40,7 @@ func WriteErrProfile(w http.ResponseWriter, r *http.Request, profile apierror.Pr
 	}
 	// A refusal that hideUnauthorizedResources conceals is decided here, the
 	// one place every handler's answer passes with its request.
-	err = Hidden(r.Context(), err)
+	err = BusyRead(r, Hidden(r.Context(), err))
 	// A disconnected client can cancel a concurrent lookup after another
 	// request was refused. Preserve the cause without inventing a server 500.
 	if errors.Is(err, context.Canceled) && errors.Is(r.Context().Err(), context.Canceled) {

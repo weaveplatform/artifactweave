@@ -439,7 +439,8 @@ has no per-minute window to report.
 
 `Retry-After`, in seconds and at least 1, is on every 429 and 503 that admission
 writes (the rest of the window for a rate refusal, 1 otherwise), on the replay's
-503 and on the authorization step's 503 for a busy store. An operation's own 503
+503, on the authorization step's 503 for a busy store and on that of an item or
+package read ([Store reads beside a writer](#store-reads-beside-a-writer)). An operation's own 503
 that reports a transient condition carries it too. A 503 that reports configuration,
 such as a missing signing key, or a size bound is not a hint to retry. The two
 handler 503s that report a transient condition, a deploy whose content garbage
@@ -950,6 +951,38 @@ When the store is busy for as long as it waits, the authorization step has decid
 nothing about the caller. It answers 503 with `Retry-After: 1` in the request's error
 profile, as admission's storage failures do. Other store failures there stay 500.
 
+### Store reads beside a writer
+
+Store functions that only read, but need one state for several statements, ran in an
+ordinary transaction too and so waited for SQLite's writer
+([#2913](https://github.com/weaveplatform/artifactweave/issues/2913)). They run in
+the same read transaction now:
+
+- an item's properties, its statistics, and the item search of AQL;
+- a worker, the workers' list, a worker's properties, a chain, the chains' list and a
+  chain's secrets;
+- a pull's and a push's item and page of items, a pull's next pending item, and the
+  effect of a replication execution.
+
+Each ended its own transaction before it returned, so no caller outside a transaction
+ever held the writer after such a read. A caller that writes what it decided from one
+already reads inside its own transaction, which the read joins, or compares a version
+when it writes.
+
+A read transaction holds back SQLite's checkpoint instead of its writers. While a long
+search runs, the write-ahead log grows by what others commit, and the next checkpoint
+after the search brings it back. Before, no one could commit in that time. The
+expensive lane's two minutes bound it. PostgreSQL is unchanged.
+
+Writes still wait their turn: the admission of a download from a local or federated
+repository, a download's record and statistics, and a remote's cache entry. When the
+store stays busy past its timeout, a GET or HEAD of an item or package route that has
+not begun its body answers 503 with `Retry-After: 1`, as the authorization step does,
+where it answered 500, 502 for a remote's cache entry, or 503 without the header for
+the admission [I]. Any other failure of the store keeps its answer, and so does a
+write, for which the handler answers 500: its failure does not say whether a retry is
+safe. AQL is a POST and keeps the 500.
+
 ## Retained validation
 
 - `TestAccOverloadAnswersWhilePermitsAreHeld` holds four downloads on SQLite
@@ -1010,6 +1043,14 @@ profile, as admission's storage failures do. Other store failures there stay 500
   a write is refused and that the connection takes the next one.
 - `TestAccAuthenticateBusyStore` holds the authorization step to 503 with
   `Retry-After: 1` for a busy store and 500 for another failure.
+- `sqltest.RunReads` holds each store read named above to returning while a transaction
+  holds the writer, to one state when a change commits after its first statement, and to
+  seeing the changes of a transaction it joins, in a file and in the one-connection
+  in-memory database. Its busy timeout is one millisecond, so a read that asks for the
+  writer fails at once and no clock decides the result.
+- `TestAccReadsWhileTheWriterIsHeld` reads properties over HTTP beside a held writer and
+  holds a download past the busy timeout to 503 with `Retry-After: 1`.
+  `TestUnitDownloadFromABusyStore` holds another store failure to 500.
 
 These checks hold the rules for every operation:
 

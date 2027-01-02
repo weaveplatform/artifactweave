@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
@@ -12,6 +13,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/format"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/remote/source"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
+	"github.com/weaveplatform/artifactweave/internal/platform/httpkit"
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/apierror"
 )
 
@@ -359,6 +361,10 @@ func TestUnitPolicyRefusalNamesThePath(t *testing.T) {
 	wantAnswer(t, lookupRefusal(virtual, ItemRequest{Key: "virt", Path: "a/f.jar"}, other),
 		http.StatusBadRequest, "not the policy's; Path: 'virt:a/f.jar'")
 	wantAnswer(t, containedRefusal(local, file, other), http.StatusNotFound, "Could not find resource")
+	// A busy store says nothing of the item, so a read is asked to try again.
+	get := httptest.NewRequest(http.MethodGet, "/artifactory/libs-local/a/f.jar", nil)
+	busy := containedRefusal(local, file, fmt.Errorf("begin: %w", kernel.ErrStoreBusy))
+	wantAnswer(t, httpkit.BusyRead(get, busy), http.StatusServiceUnavailable, "Storage is temporarily unavailable")
 	wantAnswer(t, containedRefusal(local, ItemRequest{Key: "libs-local", Path: "a/f.jar", member: true},
 		policy), http.StatusNotFound, "Could not find resource")
 

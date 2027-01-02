@@ -348,6 +348,36 @@ var failures = map[string]struct {
 		[]string{"the call succeeded"},
 		false,
 	},
+	"RunReads in Tx": {
+		func(t *testing.T) {
+			sqltest.RunReads(t, []dialect.Module{things}, asIs, twice((*dialect.Store).Tx))
+		},
+		[]string{"reading beside the writer and in its transaction: ", "begin"},
+		false,
+	},
+	"RunReads without a transaction": {
+		func(t *testing.T) {
+			sqltest.RunReads(t, []dialect.Module{things}, asIs,
+				twice(func(_ *dialect.Store, ctx context.Context, fn func(context.Context) error) error { return fn(ctx) }))
+		},
+		[]string{"read while the change commits:", "got [0 1]", "want [0 0]"},
+		false,
+	},
+	"RunReads of one statement": {
+		func(t *testing.T) {
+			reads := twice((*dialect.Store).ReadTx)
+			prepare := reads[0].Prepare
+			reads[0].Prepare = func(t *testing.T, s *dialect.Store) (func(context.Context) (any, error), func(context.Context) error) {
+				_, change := prepare(t, s)
+				return func(ctx context.Context) (any, error) {
+					return s.Exists(ctx, "find", "SELECT 1 FROM things")
+				}, change
+			}
+			sqltest.RunReads(t, []dialect.Module{things}, asIs, reads)
+		},
+		[]string{"the read ran a single statement"},
+		false,
+	},
 	"Template prepare": {
 		func(t *testing.T) {
 			sqltest.Template(t, sqltest.PostgresDSN(t), func(context.Context, string) error {

@@ -62,7 +62,7 @@ func (s ArtifactoryAPI) SmartStatus(w http.ResponseWriter, r *http.Request) {
 		case errors.Is(err, kernel.ErrInvalid), errors.Is(err, source.ErrInvalidRequest):
 			err = httpkit.BadRequestf("one canonical remote repository path is required")
 		default:
-			err = s.InternalError(ctx, "remote status", err)
+			err = httpkit.BusyRead(r, s.InternalError(ctx, "remote status", err))
 		}
 		apierror.Write(w, apierror.ProfileArtifactory, err)
 		return

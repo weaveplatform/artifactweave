@@ -39,7 +39,7 @@ func TryHelmNamespaceItem(
 	r = pk.Bind(r, c)
 	member, path, named, err := h.namespace(r, req.Path)
 	if err != nil {
-		httpkit.WriteErr(w, r, err)
+		httpkit.WriteErr(w, r, httpkit.MarkBusy(err, err))
 		return true
 	}
 	if !named {
