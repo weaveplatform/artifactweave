@@ -88,12 +88,20 @@
 //   - A run's end is recorded again after a short wait while the store
 //     fails, or the item would stay leased to nobody until its lease ends.
 //     Attempts stop when the run no longer holds the item, when its lease
-//     runs out (it is not extended for them), or after a minute; after ten
-//     seconds for a run that EnsureFresh made, whose reader waits. A queue
+//     runs out (it is not extended for them), or after a minute. A queue
 //     that stops makes at most one more attempt. A repeat checks that the
 //     item is still the one the run leased, and does not write otherwise.
 //     A run is logged and counted once, whatever the number of attempts; it
 //     counts as lost when only the answer to an earlier attempt was lost.
+//   - A run that EnsureFresh made has ten seconds for all its attempts, since
+//     its reader waits. That is the time of one attempt: when the store uses
+//     all of it on the first, there is no repeat, and the item stays leased
+//     until its lease ends.
+//   - RunDue hands back the items it held with the same repeats, under one
+//     bound of a minute for all of them, or ten seconds from when the queue
+//     stops.
+//   - A failure's text is stored as valid UTF-8 without NULs, which
+//     PostgreSQL would refuse.
 //   - Kinds are code constants, so the kind label of every metric stays
 //     bounded (decision 0016).
 //   - The meter scope is the package's path after promotion,
@@ -155,7 +163,8 @@
 //     a store that fails.
 //   - settle_test.go: a run's end recorded again over a store that fails, an
 //     item taken over or asked for afresh between two attempts, the bounds
-//     on the attempts, and a queue stopped during them.
+//     on the attempts, a queue stopped during them, RunDue's hand-back over
+//     such a store, and the text stored for a failure.
 //   - types_test.go: TestUnitLeaseHeld.
 //
 // The queue's tests run over the platform's in-memory store. The platform's

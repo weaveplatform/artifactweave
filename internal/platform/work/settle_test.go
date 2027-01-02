@@ -59,6 +59,22 @@ func (q settleQueue) Fail(ctx context.Context, k, key string, gen int64, f work.
 	return q.WorkQueue.Fail(ctx, k, key, gen, f) //nolint:wrapcheck // the test store's error as it is
 }
 
+func (q settleQueue) Release(ctx context.Context, k, key string, gen int64, now time.Time) error {
+	if err := q.s.fault(ctx, key, q.s.calls.Add(1)); err != nil {
+		return err
+	}
+	return q.WorkQueue.Release(ctx, k, key, gen, now) //nolint:wrapcheck // the test store's error as it is
+}
+
+// refuse and hang are the two ways a store fails a call: at once, and by not
+// answering before the caller gives up.
+func refuse(context.Context) error { return errStore }
+
+func hang(ctx context.Context) error {
+	<-ctx.Done()
+	return ctx.Err()
+}
+
 // settleWorld is a world over a settleStore, with the queue's log.
 type settleWorld struct {
 	*world
@@ -125,8 +141,7 @@ func TestUnitSettleRecordsAFailureAgain(t *testing.T) {
 				if n > 1 {
 					return nil
 				}
-				<-ctx.Done()
-				return ctx.Err()
+				return hang(ctx)
 			},
 			func(context.Context, work.WorkItem) error {
 				ran = append(ran, time.Since(began))
@@ -339,28 +354,29 @@ func TestUnitSettleHoldsAReaderBriefly(t *testing.T) {
 // attempt at most, so it ends at once when the store answers, and within one
 // attempt's ten seconds when it does not.
 func TestUnitSettleStops(t *testing.T) {
-	hang := func(ctx context.Context) error {
-		<-ctx.Done()
-		return ctx.Err()
-	}
+	up := func(context.Context) error { return nil }
 	for name, tc := range map[string]struct {
-		down     func(ctx context.Context) error
-		recovers bool
-		within   time.Duration
+		// before and after are the store's answers up to the stop, which comes
+		// during a wait unless the store hangs by then, and from the stop on.
+		before, after func(ctx context.Context) error
+		took          time.Duration
+		recorded      bool
 	}{
-		"the store refuses":       {down: func(context.Context) error { return errStore }},
-		"the store has recovered": {down: func(context.Context) error { return errStore }, recovers: true},
-		"the store hangs":         {down: hang, within: 10 * time.Second},
+		"the store refuses":       {before: refuse, after: refuse},
+		"the store has recovered": {before: refuse, after: up, recorded: true},
+		// The second attempt began after 10.1 of the 15 seconds.
+		"the store hangs":            {before: hang, after: hang, took: 5100 * time.Millisecond},
+		"the store hangs from there": {before: refuse, after: hang, took: 10 * time.Second},
 	} {
 		t.Run(name, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
-				var up atomic.Bool
+				var stopped atomic.Bool
 				w := newSettleWorld(t, work.DefaultLease,
 					func(ctx context.Context, _ string, _ int64) error {
-						if up.Load() {
-							return nil
+						if stopped.Load() {
+							return tc.after(ctx)
 						}
-						return tc.down(ctx)
+						return tc.before(ctx)
 					},
 					func(context.Context, work.WorkItem) error { return nil })
 				w.enqueue("k")
@@ -368,20 +384,177 @@ func TestUnitSettleStops(t *testing.T) {
 				time.Sleep(15 * time.Second)
 				synctest.Wait()
 				before := w.calls.Load()
-				up.Store(tc.recovers)
-				if took := stop(); took > tc.within {
-					t.Errorf("stopping took %s, want at most %s", took, tc.within)
+				stopped.Store(true)
+				if took := stop(); took != tc.took {
+					t.Errorf("stopping took %s, want %s", took, tc.took)
 				}
 				_, err := w.item("k")
-				if recorded := errors.Is(err, kernel.ErrNotFound); recorded != tc.recovers {
-					t.Errorf("recorded %t, want %t: %v", recorded, tc.recovers, err)
+				if recorded := errors.Is(err, kernel.ErrNotFound); recorded != tc.recorded {
+					t.Errorf("recorded %t, want %t: %v", recorded, tc.recorded, err)
 				}
 				// The attempt after the stop is a read, and a write once that is
 				// answered.
-				if more := w.calls.Load() - before; !tc.recovers && more > 1 {
+				if more := w.calls.Load() - before; !tc.recorded && more > 1 {
 					t.Errorf("%d more attempts after the stop", more)
 				}
 			})
 		})
+	}
+}
+
+// A run cut short by the stop is released in one attempt: a store that
+// refuses it does not hold the stop, and the run is logged as not recorded.
+func TestUnitSettleReleasesOnce(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		w := newSettleWorld(t, work.DefaultLease,
+			func(ctx context.Context, _ string, _ int64) error { return refuse(ctx) },
+			func(ctx context.Context, _ work.WorkItem) error { return hang(ctx) })
+		w.enqueue("k")
+		stop := w.start()
+		synctest.Wait()
+		if took := stop(); took != 0 || w.calls.Load() != 1 {
+			t.Errorf("stopping took %s over %d store calls, want one call", took, w.calls.Load())
+		}
+		if it, err := w.item("k"); err != nil || it.State != work.WorkLeased {
+			t.Errorf("the item afterwards: %+v %v", it, err)
+		}
+		if runs, _, _ := w.metrics(); runs["released"] != 1 || len(runs) != 1 {
+			t.Errorf("runs %v, want one released", runs)
+		}
+		w.logged("key=k record_attempts=1 ", 1)
+	})
+}
+
+// newHandBackWorld returns a world with an item for each key that asks for
+// itself once more during its first run, so that a pass makes a run of each and
+// then hands them all back. Its store calls are first one completion for each
+// key, then the releases.
+func newHandBackWorld(t *testing.T, fault settleFault, keys ...string) *settleWorld {
+	t.Helper()
+	var w *settleWorld
+	ran := map[string]bool{}
+	w = newSettleWorld(t, work.DefaultLease, fault, func(ctx context.Context, it work.WorkItem) error {
+		// RunDue runs one item at a time, so ran needs no lock.
+		if ran[it.Key] {
+			return nil
+		}
+		ran[it.Key] = true
+		return w.q.Enqueue(ctx, it.Kind, it.Key, nil)
+	})
+	for _, key := range keys {
+		w.enqueue(key)
+	}
+	return w
+}
+
+// handedBack reports whether key's item is pending with no attempt counted.
+func (w *settleWorld) handedBack(key string) bool {
+	w.t.Helper()
+	it, err := w.item(key)
+	if err != nil {
+		w.t.Fatal(err)
+	}
+	return it.State == work.WorkPending && it.Attempts == 0
+}
+
+// A held item whose release fails once is handed back by the next attempt.
+func TestUnitHandBackRepeats(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		w := newHandBackWorld(t, func(_ context.Context, _ string, n int64) error {
+			if n == 2 {
+				return errStore
+			}
+			return nil
+		}, "a")
+		began := time.Now()
+		if n, err := w.q.RunDue(t.Context(), kind); n != 1 || err != nil {
+			t.Fatalf("the pass: %d runs, %v", n, err)
+		}
+		if took := time.Since(began); took > time.Second || !w.handedBack("a") {
+			t.Errorf("after %s, handed back: %t", took, w.handedBack("a"))
+		}
+	})
+}
+
+// A held item that the store always refuses is given up after a minute and
+// reported, and does not keep the next one from being handed back.
+func TestUnitHandBackGivesUp(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		w := newHandBackWorld(t, func(_ context.Context, key string, n int64) error {
+			if n > 2 && key == "a" {
+				return errStore
+			}
+			return nil
+		}, "a", "b")
+		began := time.Now()
+		if n, err := w.q.RunDue(t.Context(), kind); n != 2 || !errors.Is(err, errStore) {
+			t.Fatalf("the pass: %d runs, %v", n, err)
+		}
+		if took := time.Since(began); took != time.Minute {
+			t.Errorf("gave up after %s, want a minute", took)
+		}
+		if w.handedBack("a") || !w.handedBack("b") {
+			t.Errorf("handed back: a %t, b %t; want only b", w.handedBack("a"), w.handedBack("b"))
+		}
+	})
+}
+
+// A stop leaves ten seconds for all the items still to be handed back, however
+// many they are, over a store that hangs, and one round over one that refuses.
+func TestUnitHandBackStops(t *testing.T) {
+	for name, tc := range map[string]struct {
+		down func(ctx context.Context) error
+		took time.Duration
+	}{
+		"the store refuses": {down: refuse},
+		"the store hangs":   {down: hang, took: 10 * time.Second},
+	} {
+		t.Run(name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				w := newHandBackWorld(t, func(ctx context.Context, _ string, n int64) error {
+					if n > 3 {
+						return tc.down(ctx)
+					}
+					return nil
+				}, "a", "b", "c")
+				ctx, cancel := context.WithCancel(t.Context())
+				defer cancel()
+				done := make(chan error, 1)
+				go func() {
+					_, err := w.q.RunDue(ctx, kind)
+					done <- err
+				}()
+				time.Sleep(15 * time.Second)
+				synctest.Wait()
+				stopped := time.Now()
+				cancel()
+				if err := <-done; err == nil {
+					t.Error("the items not handed back were not reported")
+				}
+				if took := time.Since(stopped); took != tc.took {
+					t.Errorf("stopping took %s, want %s", took, tc.took)
+				}
+			})
+		})
+	}
+}
+
+// A failure whose text holds a NUL or invalid UTF-8, which PostgreSQL refuses
+// to store, is recorded with those replaced, and backs off.
+func TestUnitSettleStoresValidErrorText(t *testing.T) {
+	w := newWorld(t, work.Options{Backoff: func(int) time.Duration { return time.Hour }})
+	if err := w.q.Handle(kind, func(context.Context, work.WorkItem) error {
+		return errors.New("remote said \x00 and \xff, caf\u00e9")
+	}); err != nil {
+		t.Fatal(err)
+	}
+	w.enqueue("k")
+	if n, err := w.q.RunDue(t.Context(), kind); n != 1 || err != nil {
+		t.Fatalf("the pass: %d runs, %v", n, err)
+	}
+	it, err := w.item("k")
+	if err != nil || it.State != work.WorkPending || !it.NotBefore.After(time.Now()) ||
+		it.LastError != "remote said \uFFFD and \uFFFD, caf\u00e9" {
+		t.Fatalf("the failed item: %+v %v", it, err)
 	}
 }

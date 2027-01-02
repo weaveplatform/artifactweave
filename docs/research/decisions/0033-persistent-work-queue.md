@@ -70,13 +70,20 @@ may run it.
   cannot complete, fail or extend the run another worker took over; the store answers
   `ErrConflict`.
 - **Recording a run's end.** A run ends with one store write (complete, fail or release),
-  given ten seconds. While the store fails, the worker writes it again after a short wait
-  that doubles from 100 ms to 5 s; otherwise the item would stay leased to nobody, and could
-  not run, until the lease ends.
+  given ten seconds. While the store fails, the worker writes a completion or a failure
+  again after a short wait that doubles from 100 ms to 5 s; otherwise the item would stay
+  leased to nobody, and could not run, until the lease ends. A run is released only because
+  the queue stops, so that write is not repeated.
   - The attempts stop when the run no longer holds the item, when the lease runs out, or
-    after a minute. The lease is not extended for them: at its end the item is due again.
-    The minute bounds what one item's refused record can take from the worker pool. A run
-    that a reader made in `EnsureFresh` tries for ten seconds, since the reader waits.
+    after a minute. The lease is not extended for them: at its end any worker may run the
+    item. The minute bounds what one item's refused record can take from the worker pool.
+  - A run that a reader made in `EnsureFresh` has ten seconds for all its attempts, since
+    the reader waits. When the store uses all of them on the first attempt, there is no
+    repeat, and the item stays leased until its lease ends.
+  - The items that a `RunDue` pass held are released with the same repeats, in rounds over
+    all of them, under one bound of a minute, or ten seconds from when the queue stops.
+  - A failure's text is stored with each NUL and invalid UTF-8 sequence replaced, since
+    PostgreSQL refuses them and the failure could then never be recorded.
   - The wait before a failed item's next run counts from the end of the run, not from the
     attempt that recorded it.
   - A repeat first checks that the item is the one the run leased, by its generation and the
@@ -256,7 +263,8 @@ These assignments describe planned work, not current runtime support.
 - `internal/platform/work/work_test.go`: the worker pool, retries, parking, panics,
   heartbeats, lost leases, shutdown, `EnsureFresh`, `WaitIdle` and the metrics;
   `periodic_test.go`: periodic kinds, their timer and `RunDue`;
-  `settle_test.go`: a run's end recorded again while the store fails.
+  `settle_test.go`: a run's end and `RunDue`'s hand-back recorded again while the
+  store fails.
 - `internal/artifacts/ecosystem/npm/work_test.go` and
   `test/server/artifacts/npm/npm_operations_test.go`: npm's queued reindex and conversion, a
   conversion that fails and is parked, and its resume.
