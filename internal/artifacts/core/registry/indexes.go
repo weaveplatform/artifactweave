@@ -70,8 +70,9 @@ func (s *Service) Referrers(
 // deleting the multi-architecture tag also removes, as Artifactory does from
 // 7.118.0 (decision 0031), and what tag retention removes with a list
 // manifest. A tag that holds a platform keeps it, whatever the tag's name.
-// A folder holding an image manifest, or nothing, has none. The list's own digest folder, when it was pushed by digest too, is
-// another index that lists them, so its platforms stay.
+// A folder holding an image manifest, or nothing, has none. The list's own
+// digest folder, when it was pushed by digest too, is another index that
+// lists them, so its platforms stay.
 func (s *Service) UnreferencedPlatforms(
 	ctx context.Context,
 	o Owner,
@@ -144,8 +145,8 @@ func (s *Service) unreferenced(
 // sending them to the trash can when it is on (decision 0010), by o.By: 7.x
 // deletes the tag "with all of their sub-architectures". A tag a user pushed
 // for one platform is its own and stays. As with RemoveTag, a manifest a
-// remaining list names stays pullable and a folder the registry kept for a
-// list that is gone goes. It returns the folders removed, the tag first;
+// remaining list names stays pullable. It returns the folders removed, the
+// tag first;
 // kernel.ErrNotFound when the image has no such tag. Delete is asked on every
 // one of those folders, and nothing is removed unless all allow it. DELETE
 // /artifactory/api/docker/<repo>/v2/delete (#226) calls it.
@@ -166,30 +167,26 @@ func (s *Service) DeleteMultiArch(ctx context.Context, o Owner, tag string) ([]s
 		if err != nil {
 			return fmt.Errorf("registry: tag %s: %w", dir, err)
 		}
-		platforms, err := s.UnreferencedPlatforms(ctx, o, tag)
-		if err != nil {
-			return err
-		}
 		manifest, err := s.TagManifest(ctx, o, tag)
 		if err != nil {
 			return err
 		}
-		removed = append([]string{tag}, platforms...)
-		if err := o.checkDelete(ctx, removed...); err != nil {
-			return err
-		}
+		// Kept first, as in removeFolder.
 		items := s.items()
 		if _, err := s.keepListed(ctx, items, o, tag); err != nil {
 			return err
 		}
-		if err := removeFolders(ctx, items, o, removed); err != nil {
-			return err
-		}
-		dropped, err := s.dropHeld(ctx, items, o, manifest.Actual.SHA256)
+		platforms, err := s.UnreferencedPlatforms(ctx, o, tag)
 		if err != nil {
 			return err
 		}
-		removed = append(removed, dropped...)
+		if err := o.checkDelete(ctx, platforms...); err != nil {
+			return err
+		}
+		removed = append([]string{tag}, platforms...)
+		if err := removeFolders(ctx, items, o, removed); err != nil {
+			return err
+		}
 		return s.emitDocker(ctx, artapi.DockerDeleted, o, tag, manifest.Actual.SHA256, nil, false)
 	})
 	if err != nil {

@@ -179,24 +179,15 @@ func (s *Service) PutManifest(ctx context.Context, p Push) error {
 			return err
 		}
 		changed := false
-		var replaced []string
 		for _, folder := range p.Folders {
-			old, holds, err := layout.FolderManifest(ctx, s.Store.Items(), p.Repo.Key, false, p.Name+"/"+folder)
+			_, same, err := s.folderState(ctx, p.Owner, folder, m.Digest)
 			if err != nil {
-				return err //nolint:wrapcheck // the layout names itself
+				return err
 			}
-			if !holds || old.Actual.SHA256 != m.Digest {
-				changed = true
-			}
-			if holds && old.Actual.SHA256 != m.Digest {
-				replaced = append(replaced, old.Actual.SHA256)
-			}
+			changed = changed || !same
 			if err := s.putFolder(ctx, items, p, folder, cfg, found, info); err != nil {
 				return err
 			}
-		}
-		if _, err := s.dropHeld(ctx, items, p.Owner, replaced...); err != nil {
-			return err
 		}
 		if err := s.retain(ctx, items, p); err != nil {
 			return err
@@ -353,12 +344,9 @@ func (s *Service) putFolder(
 	case err != nil:
 		return err
 	case same:
-		if layout.IsDigestFolder(folder) {
-			return s.pushedByDigest(ctx, items, p.Owner, folder)
-		}
 		return nil
 	case exists:
-		if err := s.replace(ctx, items, p, folder, m.IsIndex()); err != nil {
+		if err := s.replace(ctx, items, p, folder); err != nil {
 			return err
 		}
 	}

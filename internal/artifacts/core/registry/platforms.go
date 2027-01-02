@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"path"
 	"slices"
+	"strings"
 
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/aql"
@@ -24,12 +25,11 @@ const unknownPlatform = "unknown"
 // of the list m in tag until it stopped, as JFrog 7.184.0 adds none
 // (decision 0031), each with the SHA-256 of the platform manifest it was
 // written for: <tag>-<os>-<architecture> for each entry that names a
-// platform. They are written no more and go with no list. Only Max Unique
-// Tags still asks for them (derivedTags), since a repository keeps those it
-// has. A variant is not part of the name. A name given twice holds the last
-// entry that gives it, and a name outside the tag grammar was never
-// written. An image manifest, and an entry with no platform or a digest
-// under another algorithm, give none.
+// platform. Only Max Unique Tags still asks for them (derivedTags), since a
+// repository keeps those it has. A variant is not part of the name. A name
+// given twice holds the last entry that gives it, and a name outside the tag
+// grammar was never written. An image manifest, and an entry with no platform
+// or a digest under another algorithm, give none.
 func platformTags(m layout.Manifest, tag string) map[string]string {
 	out := map[string]string{}
 	if !m.IsIndex() || layout.IsDigestFolder(tag) {
@@ -91,7 +91,7 @@ func (s *Service) holdPlatforms(
 		if !ok {
 			continue
 		}
-		_, held, err := s.folderState(ctx, o, layout.DigestFolder(hex), hex)
+		held, err := s.claim(ctx, items, o, hex)
 		if err != nil {
 			return err
 		}
@@ -111,6 +111,30 @@ func (s *Service) holdPlatforms(
 		}
 	}
 	return nil
+}
+
+// claim reports whether the digest folder of the manifest hex in o's image
+// holds it. One that Tag Retention kept for a tag becomes the manifest's own
+// again: a list names it, so trimming the tag's versions must not take it.
+func (s *Service) claim(ctx context.Context, items *item.Service, o Owner, hex string) (bool, error) {
+	folder := layout.DigestFolder(hex)
+	m, ok, err := layout.FolderManifest(ctx, s.Store.Items(), o.Repo.Key, false, o.Name+"/"+folder)
+	if err != nil || !ok || m.Actual.SHA256 != hex {
+		return false, err //nolint:wrapcheck // the layout names itself
+	}
+	props, err := s.Store.Items().Properties(ctx, m.ID)
+	if err != nil {
+		return false, fmt.Errorf("registry: properties of %s: %w", m.FullPath(), err)
+	}
+	if first(props, layout.ManifestProperty) == folder {
+		return true, nil
+	}
+	set := model.Properties{}
+	set.Set(layout.ManifestProperty, folder)
+	if err := items.Annotate(ctx, o.Repo, m, set, nil); err != nil {
+		return false, fmt.Errorf("registry: keep %s: %w", m.FullPath(), err)
+	}
+	return true, nil
 }
 
 // holdPlatform copies the folder from of src's repository, which holds the
@@ -134,20 +158,51 @@ func (s *Service) holdPlatform(
 		if err := dst.checkDelete(ctx, folder); err != nil {
 			return err
 		}
-		if err := s.removeFolder(ctx, items, dst, folder, false); err != nil {
+		if err := s.clearFolder(ctx, items, dst, folder); err != nil {
 			return err
 		}
 	}
 	return s.landFolder(ctx, items, src, dst, from, to, folder, false)
 }
 
+// clearFolder removes a digest folder of o's image that does not hold its
+// own manifest, as the item API can leave one. Another manifest in it that a
+// list needs moves to its own digest folder when that is free. When it is
+// not, clearing that one as well could go round in a circle, as when two
+// folders hold each other's manifest, so it is a conflict and nothing
+// changes.
+func (s *Service) clearFolder(ctx context.Context, items *item.Service, o Owner, folder string) error {
+	dir := o.Name + "/" + folder
+	m, ok, err := layout.FolderManifest(ctx, s.Store.Items(), o.Repo.Key, false, dir)
+	if err != nil {
+		return err //nolint:wrapcheck // the layout names itself
+	}
+	if ok {
+		needed, err := s.needed(ctx, o, folder, m.Actual.SHA256)
+		if err != nil {
+			return err
+		}
+		if needed {
+			own := layout.DigestFolder(m.Actual.SHA256)
+			if taken, err := s.isFolder(ctx, o, o.Name+"/"+own); err != nil {
+				return err
+			} else if taken {
+				return fmt.Errorf("registry: %s holds a manifest a list names, and %s other files: %w",
+					dir, own, item.ErrConflict)
+			}
+			if err := s.landFolder(ctx, items, o, o, dir, o.Name+"/"+own, own, false); err != nil {
+				return err
+			}
+		}
+	}
+	return removeFolders(ctx, items, o, []string{folder})
+}
+
 // keepListed keeps the manifest in folder of o's image pullable by digest
-// when folder is about to go and a list in another folder names it. A tag's
-// manifest is copied to its digest folder unless it is there already, which
-// it is for every list pushed since a push stores the platforms there; a
-// list stored before may name a platform that a tag alone holds. The digest
-// folder itself stays instead, which keepListed reports: it may be a tag's
-// retained version, and then no longer counts as one.
+// when folder is about to go and a list in another folder needs it there.
+// A tag's manifest is copied to its digest folder. The digest folder itself
+// stays instead, which keepListed reports: it is a tag's retained version,
+// and from then on no longer counts as one.
 func (s *Service) keepListed(
 	ctx context.Context,
 	items *item.Service,
@@ -159,43 +214,54 @@ func (s *Service) keepListed(
 		return false, err //nolint:wrapcheck // the layout names itself
 	}
 	hex := m.Actual.SHA256
-	own := layout.DigestFolder(hex)
-	if folder != own {
-		// Asked first: it is one lookup, where listed reads every list.
-		if _, held, err := s.folderState(ctx, o, own, hex); err != nil || held {
-			return false, err
-		}
-	}
-	listed, err := s.listed(ctx, o, folder, hex)
-	if err != nil || !listed {
+	needed, err := s.needed(ctx, o, folder, hex)
+	if err != nil || !needed {
 		return false, err
 	}
-	if folder != own {
-		return false, s.holdPlatform(ctx, items, o, o.keeping(), m.Path, hex)
+	if folder == layout.DigestFolder(hex) {
+		return s.claim(ctx, items, o, hex)
 	}
-	set := model.Properties{}
-	set.Set(layout.ManifestProperty, own)
-	set.Set(layout.HeldPlatformProperty, "true")
-	if err := items.Annotate(ctx, o.Repo, m, set, nil); err != nil {
-		return false, fmt.Errorf("registry: keep %s: %w", m.FullPath(), err)
-	}
-	return true, nil
+	return false, s.holdPlatform(ctx, items, o, o.keeping(), m.Path, hex)
 }
 
-// listed reports whether a list of o's image outside folder names the
-// manifest hex.
-func (s *Service) listed(ctx context.Context, o Owner, folder, hex string) (bool, error) {
-	hits, err := layout.ImageManifests(ctx, s.Store.Items(), o.Repo.Key, o.Name)
+// needed reports whether the image would lose the manifest hex with folder
+// while a list in another folder names it. It runs under the store's write
+// lock, on each removal and overwrite, so it reads as little as it can:
+//
+//   - A manifest that another folder holds as well, its digest folder or a
+//     tag, needs nothing.
+//   - A list that a push stored since pushes keep every platform in its
+//     digest folder (storedWhole) needs nothing, and is not read.
+//   - Of the lists from before, the one whose platform tag folder is comes
+//     first. The others are read too, each manifest once: such a list may
+//     name an entry with no platform, a nested index among them, two entries
+//     whose tags had one name, or a platform whose tag was pushed over
+//     since, and only the list itself says so.
+func (s *Service) needed(ctx context.Context, o Owner, folder, hex string) (bool, error) {
+	folders, err := layout.ManifestFolders(ctx, s.Store.Items(), o.Repo.Key, o.Name, hex)
 	if err != nil {
 		return false, err //nolint:wrapcheck // the layout names itself
 	}
+	if slices.ContainsFunc(folders, func(f string) bool { return f != folder }) {
+		return false, nil
+	}
+	lists, err := layout.ImageLists(ctx, s.Store.Items(), o.Repo.Key, o.Name)
+	if err != nil {
+		return false, err //nolint:wrapcheck // the layout names itself
+	}
+	far := func(h aql.Hit) int {
+		if strings.HasPrefix(folder, path.Base(h.Item.Path)+"-") {
+			return 0
+		}
+		return 1
+	}
+	slices.SortStableFunc(lists, func(a, b aql.Hit) int { return far(a) - far(b) })
 	read := map[string]bool{}
-	for _, h := range hits {
-		if h.Item.Name != layout.ListManifestFile || path.Base(h.Item.Path) == folder ||
-			read[h.Item.Actual.SHA256] {
+	for _, h := range lists {
+		if path.Base(h.Item.Path) == folder || storedWhole(h.Properties) || read[h.Item.Actual.SHA256] {
 			continue
 		}
-		read[h.Item.Actual.SHA256] = true // one list under many tags is read once
+		read[h.Item.Actual.SHA256] = true
 		m, err := s.stored(ctx, h)
 		if err != nil {
 			return false, err
@@ -207,77 +273,13 @@ func (s *Service) listed(ctx context.Context, o Owner, folder, hex string) (bool
 	return false, nil
 }
 
-// dropHeld removes the digest folder of each manifest of hexes, which a
-// folder of o's image held until now, when the registry wrote it to keep a
-// list's platform (layout.HeldPlatformProperty) and no tag holds the
-// manifest and no list names it any more. Nobody pushed that folder, so it
-// would stay for good otherwise. A folder a client pushed by digest stays,
-// as the manifest DELETE by tag leaves it. It asks no Delete on the folder:
-// the caller removed the manifest from the tag it was pushed to [I]. It
-// runs after everything the operation stores, or a list about to land would
-// not count. It returns the folders it removed.
-func (s *Service) dropHeld(
-	ctx context.Context,
-	items *item.Service,
-	o Owner,
-	hexes ...string,
-) ([]string, error) {
-	var gone []string
-	for _, hex := range hexes {
-		folder := layout.DigestFolder(hex)
-		_, held, err := s.heldPlatform(ctx, o, folder)
-		if err != nil {
-			return nil, err
-		}
-		if !held {
-			continue
-		}
-		_, lone, err := s.loneTwin(ctx, o, nil, hex)
-		if err != nil {
-			return nil, err
-		}
-		if !lone {
-			continue
-		}
-		if err := removeFolders(ctx, items, o, []string{folder}); err != nil {
-			return nil, err
-		}
-		gone = append(gone, folder)
-	}
-	return gone, nil
-}
-
-// heldPlatform returns the manifest in folder of o's image, and whether the
-// registry itself wrote the folder to keep a list's platform.
-func (s *Service) heldPlatform(ctx context.Context, o Owner, folder string) (model.Item, bool, error) {
-	m, ok, err := layout.FolderManifest(ctx, s.Store.Items(), o.Repo.Key, false, o.Name+"/"+folder)
-	if err != nil || !ok {
-		return m, false, err //nolint:wrapcheck // the layout names itself
-	}
-	props, err := s.Store.Items().Properties(ctx, m.ID)
-	if err != nil {
-		return m, false, fmt.Errorf("registry: properties of %s: %w", m.FullPath(), err)
-	}
-	return m, len(props[layout.HeldPlatformProperty]) > 0, nil
-}
-
-// pushedByDigest makes folder, which already holds the manifest a client
-// pushes to it by digest, the client's own, which no tag's removal takes
-// along (dropHeld).
-func (s *Service) pushedByDigest(
-	ctx context.Context,
-	items *item.Service,
-	o Owner,
-	folder string,
-) error {
-	m, held, err := s.heldPlatform(ctx, o, folder)
-	if err != nil || !held {
-		return err
-	}
-	if err := items.Annotate(ctx, o.Repo, m, nil, []string{layout.HeldPlatformProperty}); err != nil {
-		return fmt.Errorf("registry: properties of %s: %w", m.FullPath(), err)
-	}
-	return nil
+// storedWhole reports whether the list with properties p was stored by a
+// push that kept each of its platforms in its digest folder (holdPlatforms).
+// Such a push also gives the list its own media type as
+// layout.ContentTypeProperty, which none did before.
+func storedWhole(p model.Properties) bool {
+	t := first(p, layout.ContentTypeProperty)
+	return t != "" && t == first(p, layout.ManifestTypeProperty)
 }
 
 // folderList parses the list manifest folder of o's image holds; ok is
@@ -305,24 +307,34 @@ func (s *Service) folderList(
 	return m, err == nil, err
 }
 
-// derivedTags returns the tags in o's image that still hold the platform a
-// list tag of the image names them for (platformTags). Max Unique Tags does
-// not count them [I]: a repository from before lists got no platform tags
-// has one for each platform, and counting them would make the next push
-// remove images the limit had room for.
-func (s *Service) derivedTags(ctx context.Context, o Owner) (map[string]bool, error) {
+// derivedTags returns the tags of o's image that are for one platform of a
+// list another tag holds, each with that tag: <tag>-<os>-<architecture>,
+// holding a manifest for that platform. Max Unique Tags does not count them,
+// and removes them with the list. A repository from before lists got no
+// platform tags has one for each platform, and counting them would make a
+// push remove images the limit had room for. That holds after a new list is
+// pushed to the tag as well, so the tag's own manifest decides, and the list
+// does for an entry whose platform its config does not give.
+func (s *Service) derivedTags(ctx context.Context, o Owner) (map[string]string, error) {
 	hits, err := layout.ImageManifests(ctx, s.Store.Items(), o.Repo.Key, o.Name)
 	if err != nil {
 		return nil, err //nolint:wrapcheck // the layout names itself
 	}
-	held := map[string]string{}
-	for _, h := range hits {
-		held[path.Base(h.Item.Path)] = h.Item.Actual.SHA256
-	}
-	out := map[string]bool{}
+	held, lists := map[string]string{}, map[string]bool{}
 	for _, h := range hits {
 		folder := path.Base(h.Item.Path)
-		if h.Item.Name != layout.ListManifestFile || layout.IsDigestFolder(folder) {
+		held[folder] = h.Item.Actual.SHA256
+		lists[folder] = h.Item.Name == layout.ListManifestFile && !layout.IsDigestFolder(folder)
+	}
+	out := map[string]string{}
+	for _, h := range hits {
+		folder := path.Base(h.Item.Path)
+		if !lists[folder] {
+			of, ok := strings.CutSuffix(folder, "-"+orUnknown(first(h.Properties, layout.OSProperty))+
+				"-"+orUnknown(first(h.Properties, layout.ArchitectureProperty)))
+			if ok && lists[of] {
+				out[folder] = of
+			}
 			continue
 		}
 		m, err := s.stored(ctx, h)
@@ -331,7 +343,7 @@ func (s *Service) derivedTags(ctx context.Context, o Owner) (map[string]bool, er
 		}
 		for tag, hex := range platformTags(m, folder) {
 			if held[tag] == hex {
-				out[tag] = true
+				out[tag] = folder
 			}
 		}
 	}

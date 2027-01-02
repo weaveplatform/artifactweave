@@ -60,8 +60,8 @@
 //     carries (Properties: ManifestProperty, LabelPropertyPrefix and the
 //     rest, and SubjectProperty and ArtifactTypeProperty, from which the
 //     referrers API is answered), and PushProperties, which adds
-//     ContentTypeProperty to a pushed manifest, and ConfigTypeProperty and
-//     OCIArtifactTypeProperty to an image manifest.
+//     ContentTypeProperty, ConfigTypeProperty, OCIArtifactTypeProperty and
+//     PushedSubjectProperty to a pushed manifest.
 //   - Lookups over the item store: FindBlob and FindBlobs (every copy of a
 //     blob in the image, from which a pull picks one the repository's
 //     patterns accept), FindManifest, FolderManifest, ManifestFolders,

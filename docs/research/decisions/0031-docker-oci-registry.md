@@ -342,15 +342,17 @@ profile; registry errors and format policy refusals keep their codes and envelop
     properties `jf` set on the layers stay, and it needs Delete all the same, as 7.184.0
     refuses it without (amended 2027-01-01). Repeating a push by digest needs only
     Deploy **[I]**.
-  - A list overwritten by an image manifest takes the platform manifests nothing else in
-    the image holds or names along, to the trash can when it is on: "if you decide to overwrite a `list.manifest` with a single manifest, all of the
-    sub-manifests related to the original revision will also be removed"
+  - A list overwritten by an image or by another list leaves its platform manifests in
+    their digest folders, as captured on JFrog 7.184.0 (amended 2027-01-02,
+    [#2881](https://github.com/weaveplatform/artifactweave/issues/2881)), and no right on
+    them is asked. JFrog's page says an image takes "all of the sub-manifests related to the
+    original revision" along
     ([additional-docker-information](https://docs.jfrog.com/artifactory/docs/additional-docker-information.md), "Overwriting List
     Manifests with a Manifest and Vice-Versa";
-    [RTFACT-29681](https://jfrog.atlassian.net/browse/RTFACT-29681)). Under Tag Retention
-    the previous revision is kept whole instead, as the same page says. A list overwritten by
-    a list keeps the previous platform manifests, 7.x's default; the "Complete list manifest
-    image overwrite" setting is not currently offered (DV-084; P28).
+    [RTFACT-29681](https://jfrog.atlassian.net/browse/RTFACT-29681)), which the capture does
+    not show. Under Tag Retention the previous revision is kept whole, as the same page says.
+    The "Complete list manifest image overwrite" setting is not currently offered (DV-084;
+    P28).
   - One tag is reserved and answers 400 `TAG_INVALID`, though the tag grammar allows it:
     `_uploads`, which would collide with the uploads folder, as on Artifactory. A digest
     folder needs no reservation, since no tag may hold a colon, and a tag starting with
@@ -373,18 +375,24 @@ profile; registry errors and format policy refusals keep their codes and envelop
     **[I]**.
   - **A user's tag for one platform** is a tag like any other, whatever its name. It keeps
     its manifest when the list is pushed, overwritten, deleted or promoted.
-  - **No list loses a platform.** A list stored before this amendment may name a platform
-    that a tag alone holds. Before a tag is removed or replaced by the registry, its
-    manifest is stored in its digest folder when a list left in the image names it: on a
-    push, each delete, Max Unique Tags, Tag Retention and a promotion. A retained version
-    that a list names is not trimmed; its folder becomes the platform's.
-  - **Leftovers.** A digest folder the registry wrote itself goes with the last tag that
-    holds the same manifest, once no list names it. One that a client pushed by digest
-    stays. The registry tells them apart by a property of its own on the manifest,
-    `artifactweave.docker.platform`, which a push by digest removes **[I]**. The removal asks
-    no Delete on that folder, since the caller deletes the tag it was pushed to **[I]**.
-  - **Tags written before** stay. Nothing removes them with their list. While such a tag
-    holds a platform of the list `T`, Max Unique Tags does not count it ("Package index").
+  - **No list loses a platform.** A list stored before this amendment may name a manifest
+    that a tag alone holds. When the registry removes or replaces the last folder that holds
+    a manifest, it first stores the manifest in its digest folder if a list left in the image
+    names it: on a push, each delete, Max Unique Tags, Tag Retention and a promotion. A
+    version that Tag Retention kept for a tag is the manifest's own again once a list names
+    it, and is not trimmed.
+  - **What that costs.** A removal runs under the store's write lock. It reads no list that
+    was pushed since this amendment, which its `artifactory.content-type` shows. Lists from
+    before are read, each manifest once, only when the folder removed is the last that holds
+    its manifest; the list whose platform tag it is comes first.
+  - **Digest folders stay** when a list is deleted by tag or by digest, when the tags of its
+    platforms are deleted after it, and when something is pushed over it, also those nothing
+    names any more, as captured. Max Unique Tags, the trimming of Tag Retention, a move and
+    the multi-architecture delete remove the ones that only the removed list named.
+  - **Misplaced folders.** A digest folder that holds another manifest, as the item API can
+    leave it, is put right when it is in the way. Two that hold each other's manifest make
+    the push or delete a conflict, and nothing changes **[I]**.
+  - **Tags written before** stay until Max Unique Tags removes their list ("Package index").
 - **Properties** set on every stored manifest, in the same transaction:
   `docker.manifest` (the folder's name, the tag or `sha256:<hex>`),
   `docker.manifest.digest` (`sha256:<hex>`), `docker.manifest.type` (the media type),
@@ -392,18 +400,16 @@ profile; registry errors and format policy refusals keep their codes and envelop
   labels become `docker.label.<label>` properties. A manifest with a `subject` also gets
   `oci.subject` (the subject digest) and `oci.artifactType` (the descriptor's
   `artifactType` as the referrers API reports it).
-- **Types to search by.** An image manifest pushed to a local repository also gets
-  `docker.config.media.type`, its config's media type, and `oci.artifact.type`, which for a
-  plain image is the config's media type too, as captured on JFrog 7.184.0 (amended
-  2027-01-02, [#2881](https://github.com/weaveplatform/artifactweave/issues/2881)). For a
-  manifest with its own `artifactType`, `oci.artifact.type` is that value **[I]**. A manifest
-  with a `subject` gets no `oci.artifact.type`, as what JFrog writes there was not read
-  **[I]**. Manifests pushed before keep the properties they have.
+- **Types to search by**, set on a push to a local repository as captured on JFrog 7.184.0
+  (amended 2027-01-02, [#2881](https://github.com/weaveplatform/artifactweave/issues/2881)).
+  An image manifest gets `docker.config.media.type`, its config's media type.
+  `oci.artifact.type` is the manifest's own `artifactType` or, without one, its config's media
+  type, on a referrer too; an index gets it only when it gives an `artifactType`. A manifest
+  or index with a `subject` gets `subject`, the subject's digest. Manifests pushed before keep
+  the properties they have.
 - **Content type.** A manifest pushed to a local repository, `manifest.json` or
-  `list.manifest.json`, also gets `artifactory.content-type`, as captured on JFrog 7.184.0
-  for both. It equals `docker.manifest.type`, as 7.161.26's `AbstractMetadataProviderTest`
-  gives a `docker-local` and an `oci-local` `manifest.json` (R23 5.2.1); that a list's value
-  is its media type too is **[I]**. The item route serves the file with that type; the
+  `list.manifest.json`, also gets `artifactory.content-type`, its own media type, as captured
+  on JFrog 7.184.0 for both. The item route serves the file with that type, as there; the
   registry's answer keeps the pushed media type and `Accept` match, and the storage API's
   `mimeType` stays the path's. **[I]** A remote repository's cached manifest gets no such
   property, as no source shows one; a Helm OCI push gets it as an OCI push does (amended
@@ -514,13 +520,16 @@ profile; registry errors and format policy refusals keep their codes and envelop
 
 The following operations apply to local and federated repositories. A virtual refuses manifest and blob deletion and `DeleteDockerTag` as described under DKR-02.
 
-- `DELETE .../manifests/<tag>` removes the tag folder and answers 202.
+- `DELETE .../manifests/<tag>` removes the tag folder and answers 202, for a list as for an
+  image. JFrog 7.184.0 answers 404 for a list's tag, as captured, since it looks for
+  `manifest.json` alone; that is a fault artifactweave does not copy.
 - `DELETE .../manifests/<digest>` removes every tag folder and the digest folder holding
   that manifest and answers 202; an index's platform manifests stay, as they are manifests
   of their own.
 - `DELETE /artifactory/api/docker/<repo>/v2/delete` with `{dockerRepository, tag}` removes a
   multi-architecture tag with the platform manifests no other tag or index in the image
-  references, as Artifactory does from 7.118.0, and answers 200.
+  references, as Artifactory documents it from 7.118.0, and answers 200. Whether 7.184.0
+  leaves the digest folders here too, as its other deletes do, was not captured **[I]**.
 - Every delete needs Delete, sends the removed items to the trash can when it is on
   (decision 0010), and updates the package index in the same transaction.
 
@@ -536,9 +545,9 @@ The following operations apply to local and federated repositories. A virtual re
 | Catalogs | Read on any path of the repository, which lists all of its images |
 | Upload a blob | Deploy on `<name>/` |
 | Push a manifest by digest or to a new tag | Read and Deploy on `<name>/`. Without Read the blob uploads succeed and the manifest is refused with 400 `MANIFEST_INVALID`, `Failed to copy blob <hex> to <name>/<tag>/sha256__<hex>`, directly and through a virtual repository, as captured on JFrog 7.184.0 |
-| Push a manifest to an existing tag | Read and Deploy on `<name>/`, and Delete on the tag's folder and its manifest, as deleting the tag asks, whether or not the tag holds that manifest. Where an image replaces a list, Delete on the platform folders that go with it too **[I]** |
+| Push a manifest to an existing tag | Read and Deploy on `<name>/`, and Delete on the tag's folder and its manifest, as deleting the tag asks, whether or not the tag holds that manifest. Nothing is asked about the digest folders of a list's platforms, whether the list is pushed or replaced |
 | Mount | Read on `<name>/` of the source and Deploy on the target |
-| Delete a tag, a manifest or a multi-architecture tag | Delete on every folder the delete removes, platform manifests included; one that is refused refuses the delete whole **[I]** |
+| Delete a tag, a manifest or a multi-architecture tag | Delete on every folder the delete removes; one that is refused refuses the delete whole **[I]**. Only the multi-architecture delete removes platform manifests, and asks it on them |
 | Promote | Read on every tag and platform folder it copies, and Delete on every one a move removes; Deploy on `<target>/`, Annotate on each target tag, and Delete on a target tag that holds a different manifest. One that is refused refuses the promotion whole, one of every tag included ([research 23](../23-docker-oci-registry.md#permissions-compared-with-71840)). A request that names no tag is asked the source's rights on every tag first, and that refusal names none **[I]** |
 
 The properties the registry sets on manifests need no Annotate. Anonymous callers act as
@@ -571,13 +580,15 @@ answered 404 `NAME_UNKNOWN`. The rest follows from that:
   `targetDockerRepository` and `targetTag`, which default to the source's names. Each tag
   folder is copied with its blobs linked, never copied as bytes; a multi-architecture tag
   takes along each platform manifest the target image does not hold in its digest folder
-  yet, from its digest folder in the source or from a tag that alone holds it, as after an earlier promotion (RTDEV-42905). Answers 200 with a plain-text
-  message, 400 for a malformed body, 404 for an unknown repository, image or tag. Local and
-  federated sources and targets of the same package type.
+  yet, as after an earlier promotion (RTDEV-42905), from its digest folder in the source or
+  from a tag that alone holds it. Answers 200 with a plain-text message, 400 for a malformed
+  body, 404 for an unknown repository, image or tag. Local and federated sources and targets
+  of the same package type.
   - The promotion goes through the item service's copy and move, so the trash can, the
     package index and events follow; a move keeps the items' history, and the platform
     manifests nothing left in the source image names go with it, those the target held
-    already included.
+    already included. One that another source list names is then in both images, as captured
+    on JFrog 7.184.0.
   - A target tag holding a different manifest is replaced as a push replaces it, kept under
     Tag Retention; one holding the same manifest is left as it is. The target image's Max
     Unique Tags then applies.
@@ -586,7 +597,7 @@ answered 404 `NAME_UNKNOWN`. The rest follows from that:
   - No tag is written at the target for a platform, as 7.111.4 stopped renaming
     sub-manifest tags by architecture on promotion (RTDEV-55450,
     [7.111.4](https://docs.jfrog.com/releases/docs/artifactory-self-managed-releases#artifactory-71114-self-managed)),
-    and a move leaves a tag that holds one in the source.
+    and a move leaves a tag that holds one in the source, as captured on JFrog 7.184.0.
   - `targetTag` without `tag` answers 400: promoting every tag keeps their names. A
     promotion onto itself (same repository, image and tag) answers 400.
 - **Parent manifests** (`POST .../v2/parentManifests`): the indexes in the repository that
@@ -600,10 +611,13 @@ Decision [0018](0018-package-index.md) applies with an image as the package, a t
 version, the tag folder's items as the version's files and the push time as the order. Max
 Unique Tags and Tag Retention follow Artifactory's documented rules (R23 5.3):
 - after each push, the pushed image's oldest tags beyond `maxUniqueTags` are removed,
-  `latest` included, with their retained versions. **[I]** A tag
-  `T-<os>-<architecture>` that holds the platform the list `T` names is not counted, so a
-  repository that has those tags from before 2027-01-02 loses no image at its next push.
-  Once the limit removes `T` they count as any tag does, from the next push on;
+  `latest` included, with their retained versions. A tag
+  `T-<os>-<architecture>` whose own manifest is for that platform is not counted while a list
+  stands at `T`, whether or not that list names it, and goes when the limit removes `T`. So a
+  repository that has those tags from before 2027-01-02 loses no image at a push that it
+  would have kept. JFrog 7.184.0 keeps the platform's tag of the list it keeps and removes
+  that of the list it removes, as captured; that the name decides is **[I]**. Once `T` is gone
+  otherwise, such a tag counts as any tag does **[I]**;
 - with `dockerTagRetention` at 2 or more, an overwritten tag's previous manifest stays in
   its digest folder, `<name>/sha256:<hex>/`, and the oldest such versions beyond the
   setting minus one are removed. 7.x copies the tag before the overwrite, "renamed
@@ -611,7 +625,9 @@ Unique Tags and Tag Retention follow Artifactory's documented rules (R23 5.3):
   kept versions by `docker.manifest=<tag>` ordered by modified time and calls them
   "by-digest named tags" (RTFACT-26259, RTFACT-26238) **[J]**. Only the folder name's
   separator is **[I]**, following the digest folders above (R23 8);
-- a list manifest is removed with the platform manifests no other tag references;
+- a list manifest is removed with the platform manifests no other tag references, as
+  captured on JFrog 7.184.0. There every digest folder went when an image was the newest tag,
+  those no removed list had named included; artifactweave leaves those;
 - a tag's digest twin, the digest folder that a push by digest left holding the tag's
   manifest, as Helm 3.18 and later leave one for every chart, goes with the tag that Max
   Unique Tags removes, and becomes the tag's retained version when a push replaces the
@@ -690,8 +706,8 @@ The audit of 2026-10-18 against KB, Jira and client sources ([#378](https://gith
   [docker-repositories](https://docs.jfrog.com/artifactory/docs/docker-repositories.md),
   "Multi-Architecture Tagging", describes from 7.21.2. The capture on 7.184.0 shows none, and
   the push adds none since 2027-01-02; see "Platform tags" above.
-- Overwriting a list-manifest tag with an image manifest removes the old list's platform
-  manifests ([additional-docker-information](https://docs.jfrog.com/artifactory/docs/additional-docker-information.md),
+- Overwriting a list-manifest tag with an image manifest is documented to remove the old
+  list's platform manifests. The capture on 7.184.0 shows that they stay ([additional-docker-information](https://docs.jfrog.com/artifactory/docs/additional-docker-information.md),
   "Overwriting List Manifests with a Manifest and Vice-Versa"); see "Where a manifest lives".
 - The Package Settings option "Complete list manifest image overwrite", off by default
   ([7.125.4](https://docs.jfrog.com/releases/docs/artifactory-self-managed-releases#artifactory-71254-self-managed)),

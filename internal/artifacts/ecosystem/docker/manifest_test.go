@@ -158,10 +158,10 @@ func TestUnitProperties(t *testing.T) {
 }
 
 // A pushed manifest also carries artifactory.content-type, its media type,
-// and an image manifest the type of its config and of the artifact, as JFrog
-// 7.184.0 writes them. The artifact's type is the config's, or the manifest's
-// own artifactType [I]; a manifest with a subject gets none, and an index
-// neither of the two.
+// the type of its config and of the artifact, and its subject, as captured
+// on JFrog 7.184.0. The artifact's type is the manifest's own artifactType or
+// the config's media type, with a subject or without. An index has a type
+// and a subject only when it gives them, and no config type.
 func TestUnitPushProperties(t *testing.T) {
 	const (
 		ociConfig    = "application/vnd.oci.image.config.v1+json"
@@ -174,6 +174,7 @@ func TestUnitPushProperties(t *testing.T) {
 		m        layout.Manifest
 		config   string
 		artifact string
+		subject  string
 	}{
 		"docker image": {
 			m: layout.Manifest{
@@ -199,15 +200,26 @@ func TestUnitPushProperties(t *testing.T) {
 				MediaType: layout.MediaTypeOCIManifest, Config: &layout.Descriptor{MediaType: empty},
 				ArtifactType: signature, Subject: subject,
 			},
-			config: empty,
+			config: empty, artifact: signature, subject: subject.Digest,
+		},
+		"referrer without a type of its own": {
+			m: layout.Manifest{
+				MediaType: layout.MediaTypeOCIManifest, Config: &layout.Descriptor{MediaType: signature},
+				Subject: subject,
+			},
+			config: signature, artifact: signature, subject: subject.Digest,
 		},
 		"no config": {m: layout.Manifest{MediaType: layout.MediaTypeOCIManifest}},
 		"config without a type": {
 			m: layout.Manifest{MediaType: layout.MediaTypeOCIManifest, Config: &layout.Descriptor{}},
 		},
 		"docker list": {m: layout.Manifest{MediaType: layout.MediaTypeDockerList}},
-		"oci index": {
-			m: layout.Manifest{MediaType: layout.MediaTypeOCIIndex, ArtifactType: signature},
+		"oci index":   {m: layout.Manifest{MediaType: layout.MediaTypeOCIIndex}},
+		"index with a type and a subject": {
+			m: layout.Manifest{
+				MediaType: layout.MediaTypeOCIIndex, ArtifactType: signature, Subject: subject,
+			},
+			artifact: signature, subject: subject.Digest,
 		},
 	} {
 		c.m.Digest = "abc"
@@ -218,6 +230,9 @@ func TestUnitPushProperties(t *testing.T) {
 		}
 		if c.artifact != "" {
 			want.Set("oci.artifact.type", c.artifact)
+		}
+		if c.subject != "" {
+			want.Set("subject", c.subject)
 		}
 		got := layout.PushProperties(c.m, "team/app", "v1", layout.Config{OS: "linux"})
 		if diff := cmp.Diff(want, got); diff != "" {
