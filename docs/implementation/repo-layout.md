@@ -96,8 +96,8 @@ internal/
     xzfile/                    # whole-file .xz reader with its lzma2 decoder (decision 0045)
     testkit/                   # test support: fault, repopath, storekit
     kms/                       # placeholder
-  gateway/                     # driving adapters that own no data: onemodel (the evidence queries over
-                               # GraphQL, P23); console is a placeholder
+  gateway/                     # driving adapters that own no data: onemodel (the evidence and release
+                               # bundle queries over GraphQL, P23 and P24); console is a placeholder
   app/                         # composition root: configuration, stores, modules, router, run
     config/                    # strict application YAML, flag > environment > file precedence
     adapters/                  # the composite stores: inmem, sql (sqlite, postgres)

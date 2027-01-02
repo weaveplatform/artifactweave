@@ -3,7 +3,8 @@ info:
   title: OneModel GraphQL API
   version: 0.1.0
   description: >-
-    One GraphQL endpoint over the platform's services, served under /onemodel. It answers the evidence queries.
+    One GraphQL endpoint over the platform's services, served under /onemodel. It answers the evidence and
+    the release bundle queries.
 servers:
   - url: /onemodel
     description: The OneModel service prefix on the single listener.
