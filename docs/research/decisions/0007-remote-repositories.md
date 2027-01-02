@@ -174,7 +174,9 @@ Read and no Deploy/Cache and a file the cache does not hold
   a Composer archive, a Maven `.pom` or `.jar`, a Cargo crate), Maven's
   `maven-metadata.xml`, Helm's `index.yaml`, a Cargo index file and a Docker manifest by
   tag. This overrides JFrog's KB, where installing packages without Deploy "will result in a
-  404 error - even if the artifact exists in the upstream repository".
+  404 error - even if the artifact exists in the upstream repository". For a PyPI file the
+  reason names the path the cache keeps it at, or the path of the request while the project
+  page that gives the first is not cached either [I].
 - 404 without the reason: the npm package document, the PyPI project page
   ([RTFACT-30824](https://jfrog.atlassian.net/browse/RTFACT-30824) shows it too), NuGet's v3
   service index and registration, and Conda's `repodata.json`.

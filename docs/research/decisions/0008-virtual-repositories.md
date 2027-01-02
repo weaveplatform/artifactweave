@@ -198,8 +198,8 @@ may read, one the caller may not download included, whether the repository is lo
 virtual: 7.184.0 answers such an index 200 and refuses only the package's GET (captured,
 [#2878](https://github.com/weaveplatform/artifactweave/issues/2878)). The index is signed or
 named by a signed Release, so it cannot be filtered for each caller. Debian's `Sources` and
-by-hash copies follow `Packages`, and a virtual Opkg feed, which 7.184.0 does not have, the
-other two **[I]**. A Debian snapshot still takes only the packages its caller may read, and its
+by-hash copies follow `Packages`, a virtual Opkg feed, which 7.184.0 does not have, follows the
+other two, and a remote member of a virtual repository follows the remote itself **[I]**. A Debian snapshot still takes only the packages its caller may read, and its
 indexes are read as before.
 
 Sources: JFrog's [Virtual Repositories](https://docs.jfrog.com/artifactory/docs/virtual-repositories)
