@@ -27,7 +27,8 @@
 //   - SystemAPI, built by New over Deps: the system operations; and GetConfiguration and PatchConfiguration.
 //   - SinkHandler, and SinkBodyLimit, the bound of the sinks' bodies.
 //   - The router's contribution: PublicRoutes, the system half of the
-//     routes that answer without credentials (the telemetry sinks).
+//     routes that answer without credentials (the telemetry sinks and the
+//     service id).
 //
 // # Invariants
 //

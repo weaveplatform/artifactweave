@@ -2168,8 +2168,8 @@ paths:
       description: Reads metadata about a file or folder. Without a mode parameter the response is `FileInfo` for
         a file or `FolderInfo` for a folder. Exactly one of `properties`, `lastModified`, `stats`, `permissions`
         or `list` selects another view and changes the response shape and media type accordingly. Needs read permission;
-        `list` additionally refuses anonymous callers, `lastModified` needs deploy permission and `permissions`
-        needs admin. Without a mode and with `properties`, `lastModified` and `permissions` a remote repository's
+        `list` additionally refuses anonymous callers, `lastModified` needs Read and `permissions` needs
+        Read and Manage on the path. Without a mode and with `properties`, `lastModified` and `permissions` a remote repository's
         item is named under its cache's key, `<key>-cache`, whichever key the request used; `list` and `stats`
         keep the key as given. Works on local repositories, remote caches and virtual repositories, and on the trash can
         under the key `auto-trashcan`, whose root holds a folder per repository with deleted items and below it
@@ -2216,13 +2216,13 @@ paths:
             returns only those. With an empty item path it shows the repository's own properties. Cannot be combined
             with another mode.
           type: string
-      - description: Optional query parameter. Selects the last-modified view, which needs deploy permission on
+      - description: Optional query parameter. Selects the last-modified view, which needs Read on
           the path and for a folder reports the newest descendant. Cannot be combined with another mode.
         in: query
         name: lastModified
         required: false
         schema:
-          description: Selects the last-modified view, which needs deploy permission on the path and for a folder
+          description: Selects the last-modified view, which needs Read on the path and for a folder
             reports the newest descendant. Cannot be combined with another mode.
           type: boolean
       - description: Optional query parameter. Selects the download statistics view; a folder or the repository
@@ -2234,13 +2234,14 @@ paths:
           description: Selects the download statistics view; a folder or the repository root answers zero counts.
             Cannot be combined with another mode.
           type: boolean
-      - description: Optional query parameter. Selects the permissions view, admin only. Cannot be combined with
-          another mode.
+      - description: Optional query parameter. Selects the permissions view, which needs Read and Manage on the
+          path. Cannot be combined with another mode.
         in: query
         name: permissions
         required: false
         schema:
-          description: Selects the permissions view, admin only. Cannot be combined with another mode.
+          description: Selects the permissions view, which needs Read and Manage on the path. Cannot be combined
+            with another mode.
           type: boolean
       - description: Optional query parameter. Selects the file listing view for a folder; anonymous callers are
           refused. It leaves out files that the include and exclude patterns of the repository, or of the virtual

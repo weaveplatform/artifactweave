@@ -120,18 +120,23 @@ func (SystemAPI) GetSystemLicense(
 	}, nil
 }
 
-// GetServiceId answers administrators only, as documented
-// (getserviceid-1.md), with the stored instance id. The token service
-// derives its jfac@ issuer from the same record, so the jfrt@<id>:admin
-// scope jf rt atc --grant-admin builds from this body names this instance.
+// GetServiceId answers everyone, without credentials and while anonymous
+// access is off too (systemPublicRoutes), with the stored instance id and
+// nothing else, as captured on JFrog 7.184.0, whatever its reference says
+// (getserviceid-1.md names an administrator). The id is no secret: the token
+// service derives its jfac@ issuer from the same record, so every access
+// token carries it. The jfrt@<id>:admin scope jf rt atc --grant-admin builds
+// from this body names this instance, and only an administrator is issued a
+// token with it.
 func (s SystemAPI) GetServiceId(
 	ctx context.Context,
 	_ artgen.GetServiceIdRequestObject,
 ) (artgen.GetServiceIdResponseObject, error) {
-	if err := httpkit.AdminOnly(ctx); err != nil {
+	st, err := s.content()
+	if err != nil {
 		return nil, err
 	}
-	id, err := s.deps.Store.Instance().Get(ctx)
+	id, err := st.Instance().Get(ctx)
 	if err != nil {
 		return nil, s.internalError(ctx, "instance identity", err)
 	}
@@ -170,8 +175,8 @@ func SinkHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 // systemPublicRoutes answer without credentials even when anonymous access
-// is off: the telemetry sinks every jf command posts to (research 05). The
-// probes' routes are the operations module's (operationshttp.HealthPublicRoutes).
+// is off: the telemetry sinks every jf command posts to (research 05) and
+// the service id (GetServiceId). The probes' routes are the operations module's (operationshttp.HealthPublicRoutes).
 //
 // GET /artifactory/api/system/version is deliberately absent: Artifactory
 // requires a valid user for it and has refused anonymous callers since
@@ -180,6 +185,7 @@ func SinkHandler(w http.ResponseWriter, r *http.Request) {
 // Terraform providers send their credentials with it; the CLI's usage
 // report, which sends none when none are configured, only logs the 401.
 var systemPublicRoutes = map[string]bool{
+	"GET /artifactory/api/system/service_id":        true,
 	"POST /artifactory/api/system/usage":            true,
 	"POST /jfconnect/api/v1/backoffice/metrics/log": true,
 }

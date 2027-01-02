@@ -54,22 +54,30 @@ func TestAccMavenCalculateMetadataQueuesTheFolder(t *testing.T) {
 	}
 }
 
-// TestAccMavenCalculateMetadataNeedsEveryContentAction: calculateMetadata
-// needs Manage, Delete/Overwrite, Deploy/Cache, Annotate and Read on the
-// folder, as JFrog's REST reference lists them; Manage alone, or all of
-// them but one, is refused, and the anonymous user is challenged.
-func TestAccMavenCalculateMetadataNeedsEveryContentAction(t *testing.T) {
+// TestAccMavenCalculateMetadataNeedsDeployAlone: calculateMetadata needs
+// Deploy on the folder and nothing else, as captured on JFrog 7.184.0. Every
+// other action together is refused, an administrator is served and the
+// anonymous user is challenged. The rights are written out here, so that a
+// change of the constant fails.
+func TestAccMavenCalculateMetadataNeedsDeployAlone(t *testing.T) {
 	for _, tc := range []struct {
 		name    string
 		as      *caller
 		status  int
 		message string
 	}{
-		{"every content action", holding(calculateMetadataActions), http.StatusOK, ""},
+		{"administrator", admin, http.StatusOK, ""},
+		{"Deploy alone", holding(accessapi.ActionWrite), http.StatusOK, ""},
+		{"Read alone", holding(accessapi.ActionRead), http.StatusForbidden, "Forbidden"},
 		{"Manage alone", holding(accessapi.ActionManage), http.StatusForbidden, "Forbidden"},
 		{
-			"every content action but Annotate",
-			holding(calculateMetadataActions &^ accessapi.ActionAnnotate),
+			"Read and Annotate",
+			holding(accessapi.ActionRead | accessapi.ActionAnnotate),
+			http.StatusForbidden, "Forbidden",
+		},
+		{
+			"every action but Deploy",
+			holding(accessapi.ActionManage | accessapi.ActionDelete | accessapi.ActionAnnotate | accessapi.ActionRead),
 			http.StatusForbidden, "Forbidden",
 		},
 		{"anonymous user", anonymous, http.StatusUnauthorized, "Authentication is required"},
@@ -84,6 +92,9 @@ func TestAccMavenCalculateMetadataNeedsEveryContentAction(t *testing.T) {
 			}
 			if rec.Code != http.StatusOK {
 				t.Errorf("answered %d %s, want 200", rec.Code, rec.Body)
+			}
+			if rec.Body.Len() != 0 {
+				t.Errorf("the answer names something: %s", rec.Body)
 			}
 		})
 	}

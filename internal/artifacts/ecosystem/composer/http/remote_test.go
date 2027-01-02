@@ -11,6 +11,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/weaveplatform/artifactweave/internal/access/accesstest"
+	"github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/model"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/remote/source"
@@ -366,6 +368,66 @@ func TestAccRemoteComposerSourceFailures(t *testing.T) {
 	b.readError = nil
 	if got := f.request("GET", base+"/dist/acme/widget/1.0.0.zip"); got.Code == 200 {
 		t.Fatal("absent archive served")
+	}
+}
+
+// TestUnitRemoteComposerRefusedFillNeedsReadOnTheArchive: a caller who may
+// not fill the cache is told so for an archive they may read. One who may
+// read another version alone gets the 404 of a version they are not shown,
+// whichever document the fill was refused for (#2878).
+func TestUnitRemoteComposerRefusedFillNeedsReadOnTheArchive(t *testing.T) {
+	refused := func(path string) error {
+		return &source.CacheFillDenied{User: "caller", Repo: "remote", Path: path}
+	}
+	for name, readError := range map[string]map[string]error{
+		"root": {"packages.json": refused("packages.json")},
+		"package": {
+			"p2/acme/widget.json":     refused("p2/acme/widget.json"),
+			"p2/acme/widget~dev.json": refused("p2/acme/widget~dev.json"),
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			b := &sourceBackend{
+				content:   map[string][]byte{"packages.json": []byte(`{"metadata-url":"/p2/%package%.json"}`)},
+				readError: readError,
+			}
+			f := newFixtureWithSource(t, &source.Service{
+				HTTP: b, Cache: b,
+				Resolve: func(context.Context, repo.Config) (model.SourceIdentity, error) {
+					return model.SourceIdentity{
+						Kind: model.ExternalHTTP, Repository: "r1", ID: "s1", Generation: "g1",
+					}, nil
+				},
+			})
+			c := f.create("remote", repo.Remote)
+			c.URL, c.ComposerRegistryURL = "https://up.example", "https://up.example"
+			if err := f.db.Repos().Update(t.Context(), c); err != nil {
+				t.Fatal(err)
+			}
+			for user, path := range map[string]string{
+				"exact": "acme/widget/1.0.0.zip", "other": "acme/widget/2.0.0.zip",
+			} {
+				if err := f.db.Permissions().Create(t.Context(), accesstest.Permission{
+					Name: user,
+					Resources: map[api.ResourceType]accesstest.Resource{api.ResourceArtifact: {
+						Actions: accesstest.Grants{Users: map[string]api.Actions{user: api.ActionRead}},
+						Targets: map[string]accesstest.Target{"remote": {Include: []string{path}}},
+					}},
+				}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			const dist = "/artifactory/api/composer/remote/dist/acme/widget/1.0.0.zip"
+			const reason = "not permitted to deploy 'acme/widget/1.0.0.zip'"
+			if got := f.requestAs(http.MethodGet, dist, "exact"); got.Code != http.StatusForbidden ||
+				!strings.Contains(got.Body.String(), reason) {
+				t.Errorf("Read on the archive: %d %s, want 403 %s", got.Code, got.Body, reason)
+			}
+			if got := f.requestAs(http.MethodGet, dist, "other"); got.Code != http.StatusNotFound ||
+				strings.Contains(got.Body.String(), "not permitted") {
+				t.Errorf("Read on another version: %d %s, want a plain 404", got.Code, got.Body)
+			}
+		})
 	}
 }
 

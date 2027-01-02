@@ -42,8 +42,7 @@
 //     for with a query, served as without one with the upstream asked for
 //     the path alone, or with the query under Propagate Query Params; a
 //     matrix parameter still refused without asking (#1349); and an index's
-//     by-hash copy served once cached to a caller who may read every
-//     package it lists.
+//     by-hash copy served once cached to a caller who may read its path.
 //   - debian_remote_as_fetched_test.go: a remote repository's index that
 //     does not decode served and cached as fetched, on the remote and its
 //     -cache alias, and left out by a virtual over it with one whose digest
@@ -57,7 +56,7 @@
 //     index, cold and warm, on a remote that stores it and one that does
 //     not, answers its GET's length, type and cache headers (#1478); a
 //     caller who may read the index by its path but not a package it lists
-//     gets the HEAD's 200 and length, and the GET's 403.
+//     gets the HEAD's 200 and length, and the GET's 200 and index (#2878).
 //   - debian_repository_config_test.go: ddebSupported taken by a Debian
 //     remote, and ddebSupported and debianTrivialLayout read as false by a
 //     Debian local, federated or remote repository that never set them

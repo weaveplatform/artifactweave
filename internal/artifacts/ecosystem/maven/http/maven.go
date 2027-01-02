@@ -28,11 +28,11 @@ const (
 )
 
 // calculateMetadataActions are what calculateMetadata needs on the folder:
-// "Manage, Delete/Overwrite, Deploy/Cache, Annotate, and Read", as JFrog's
-// REST reference listed them from 4.8 (research 27 section 9). Manage
-// alone is not enough, since a grant may hold it without the others.
-const calculateMetadataActions = api.ActionManage | api.ActionDelete | api.ActionWrite |
-	api.ActionAnnotate | api.ActionRead
+// Deploy alone, without Read too, as captured on JFrog 7.184.0. Its REST
+// reference lists five actions (research 27 section 9), which it does not
+// ask for. The answer has no body, so a caller without Read is told nothing
+// of the files.
+const calculateMetadataActions = api.ActionWrite
 
 // MavenAPI serves the Maven REST operations over the item kit.
 type MavenAPI struct{ *itemkit.Kit }

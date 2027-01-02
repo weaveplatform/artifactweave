@@ -96,18 +96,23 @@
 //     read the Release, which the request checks first, but not a file the
 //     snapshot then reads, or a package an index lists, is refused as that
 //     first check refuses: 403, or 401 to an anonymous caller.
-//   - A Packages or Sources index, stored, cached, in a snapshot or passed
-//     through a virtual repository, and its by-hash copy, reach only a
-//     caller with Read permission on every package it lists, which the
-//     generic item route cannot check. A HEAD of a remote repository's
-//     index is answered from the index's info, without that check, as 7.x
-//     reads a remote index by its own path's permission; it sends the
-//     index's length and no package list (#1478). A remote repository
-//     caches its upstream's index as fetched (RTFACT-27303, #1356); one
-//     that does not decode lists no package the server can read, so it is
-//     read with the permission on its own path [I]. A Debian installer's
-//     Packages index, which a remote repository relays as metadata, is
-//     read so too, as a translation or a Contents index is [I]. The
+//   - Read permission on a Packages index's own path decides it, stored,
+//     cached or passed through a virtual repository, asked again once its
+//     bytes were read. It may name packages the caller may not download, as
+//     JFrog 7.184.0 serves it, since a signed Release gives the digest of
+//     the whole index and it cannot be filtered for each caller; each
+//     package's GET keeps its own check. A Sources index and the by-hash
+//     copies follow it [I]. An index in a snapshot still needs Read on
+//     every package it lists in the recorded source, whose permissions do
+//     not reach the target's readers. A HEAD of a remote repository's index
+//     asks the same permission as its GET and is answered from the index's
+//     info, with its length (#1478). A remote repository caches its
+//     upstream's index as fetched, one that does not decode included
+//     (RTFACT-27303, #1356), and serves it by the same permission; a local
+//     or federated repository's index that does not decode is a fault. A
+//     Debian installer's Packages index, which a remote repository relays
+//     as metadata, is read by its own path too, as a translation or a
+//     Contents index is [I]. The
 //     download policy does not filter or refuse an index for the packages
 //     it lists: a package whose file the include and exclude patterns
 //     reject stays listed and only its download is refused, as in

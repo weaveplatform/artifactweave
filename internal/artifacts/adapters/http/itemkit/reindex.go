@@ -21,8 +21,9 @@ import (
 
 // ReindexOp is how 7.x serves one package type's reindex operation.
 type ReindexOp struct {
-	// isAdminOnly: only an administrator may ask. Otherwise Manage on the
-	// repository is enough.
+	// IsAdminOnly: only an administrator may ask. Otherwise Manage on the
+	// repository is enough, which is what every reindex asks; an operation
+	// beside them that stays with administrators sets it.
 	IsAdminOnly bool
 	// Classes are the repository classes 7.x reindexes and artifactweave
 	// serves. later are those 7.x reindexes that artifactweave does not
@@ -56,9 +57,13 @@ var Hosted = []repo.Class{repo.Local, repo.Federated}
 // ReindexOps are the operations by package type, each from 7.x's REST
 // reference: the archived pages for the permission, the classes and the
 // answer, and the current ones for the classes and the timing. Where the
-// two disagree the current page wins. An archived sample answers one call,
-// with or without async; the other's answer is the same [I]. [I] The order
-// of the checks and the text of each refusal are inferred (#216).
+// two disagree the current page wins. Seven archived pages, those of Cargo,
+// CocoaPods, Pub, Conan, Conda, Swift and Terraform, say "Requires a valid
+// admin user", but 7.184.0 reindexes all seven for a user with Manage on the
+// repository, without Read too, and refuses one with Read or Deploy alone
+// (captured), so every type asks for Manage. An archived sample answers one
+// call, with or without async; the other's answer is the same [I]. [I] The
+// order of the checks and the text of each refusal are inferred (#216).
 var ReindexOps = map[repo.PackageType]ReindexOp{
 	repo.Chef: {
 		Classes: Hosted,
@@ -91,7 +96,6 @@ var ReindexOps = map[repo.PackageType]ReindexOp{
 	// fetches again. It leaves the cached index files and crates as they are
 	// [I] (#216).
 	repo.Cargo: {
-		IsAdminOnly:   true,
 		Classes:       []repo.Class{repo.Local, repo.Federated, repo.Remote},
 		Refused:       "Repository '%s' is not a local cargo repository",
 		Answer:        "Recalculating index for Cargo repository %s scheduled to run.",
@@ -102,10 +106,9 @@ var ReindexOps = map[repo.PackageType]ReindexOp{
 	// sample's request names cocoapods-local and its answer cocoa-local;
 	// the answer names the repository asked for [I].
 	repo.CocoaPods: {
-		IsAdminOnly: true,
-		Classes:     Hosted,
-		Refused:     "Repository '%s' is not a local CocoaPods repository",
-		Answer:      "Reindexing of CocoaPods repository %s was scheduled to run.",
+		Classes: Hosted,
+		Refused: "Repository '%s' is not a local CocoaPods repository",
+		Answer:  "Reindexing of CocoaPods repository %s was scheduled to run.",
 	},
 	// "Requires a valid admin user": the archived
 	// jfrog-rest-apis/calculate-pub-repository-metadata (copy of
@@ -114,11 +117,10 @@ var ReindexOps = map[repo.PackageType]ReindexOp{
 	// release note or issue says what a remote one rebuilds, so a remote
 	// repository and its cache answer 501 [I] (#216).
 	repo.Pub: {
-		IsAdminOnly: true,
-		Classes:     Hosted,
-		later:       []repo.Class{repo.Remote},
-		Refused:     "Repository '%s' is not a local pub repository",
-		Answer:      "Reindex of pub repo %s was scheduled to run.",
+		Classes: Hosted,
+		later:   []repo.Class{repo.Remote},
+		Refused: "Repository '%s' is not a local pub repository",
+		Answer:  "Reindex of pub repo %s was scheduled to run.",
 	},
 	// "Requires a valid admin user" and the sample answer, which is that of
 	// the default, synchronous call: the archived 7.x reference
@@ -126,10 +128,9 @@ var ReindexOps = map[repo.PackageType]ReindexOp{
 	// 2023-06-04 to 2026-01-13). The current page, of 2026-11-12, states
 	// neither.
 	repo.Conan: {
-		IsAdminOnly: true,
-		Classes:     Hosted,
-		Refused:     "Repository '%s' is not a local Conan repository",
-		Answer:      "Recalculating index for Conan repository %s scheduled to run.",
+		Classes: Hosted,
+		Refused: "Repository '%s' is not a local Conan repository",
+		Answer:  "Recalculating index for Conan repository %s scheduled to run.",
 	},
 	// Manage and the sample answer, with its closing full stop: the archived
 	// jfrog-rest-apis/calculate-cran-repository-metadata (copy of
@@ -188,10 +189,9 @@ var ReindexOps = map[repo.PackageType]ReindexOp{
 	// jfrog-rest-apis/calculate-conda-repository-metadata (copy of
 	// 2025-11-18). The current page states neither.
 	repo.Conda: {
-		IsAdminOnly: true,
-		Classes:     Hosted,
-		Refused:     "Repository '%s' is not a local conda repository",
-		Answer:      "Recalculating index for Conda repository %s scheduled to run.",
+		Classes: Hosted,
+		Refused: "Repository '%s' is not a local conda repository",
+		Answer:  "Recalculating index for Conda repository %s scheduled to run.",
 	},
 	// Manage, local repositories only, scheduled, and 7.x's answer word for
 	// word (decision 0034; KB 000005641). Federated ones answer 400, as #293
@@ -229,19 +229,17 @@ var ReindexOps = map[repo.PackageType]ReindexOp{
 	// "Requires a valid admin user" and the sample answer: the archived
 	// jfrog-rest-apis/calculate-swift-index (copy of 2025-12-17).
 	repo.Swift: {
-		IsAdminOnly: true,
-		Classes:     Hosted,
-		Refused:     "Repository '%s' is not a local swift repository",
-		Answer:      "Reindexing of Swift repository %s was scheduled to run.",
+		Classes: Hosted,
+		Refused: "Repository '%s' is not a local swift repository",
+		Answer:  "Reindexing of Swift repository %s was scheduled to run.",
 	},
 	// "Requires a valid admin user", a local repository (the Terraform
 	// page: "re-indexing of a local Terraform repository"), and the sample
 	// answer.
 	repo.Terraform: {
-		IsAdminOnly: true,
-		Classes:     Hosted,
-		Refused:     "Repository '%s' is not a local terraform repository",
-		Answer:      "Reindexing of Terraform repository %s was scheduled to run.",
+		Classes: Hosted,
+		Refused: "Repository '%s' is not a local terraform repository",
+		Answer:  "Reindexing of Terraform repository %s was scheduled to run.",
 	},
 }
 

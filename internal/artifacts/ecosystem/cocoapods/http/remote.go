@@ -479,14 +479,23 @@ func (h handler) remoteArchive(w http.ResponseWriter, r *http.Request, name, ver
 	// The archive's own path takes the remote's policy before the spec it
 	// is found through is read, so a refusal names the archive (R10), once
 	// the caller may read it: read permission comes first (DV-057).
-	if p := sourcePath(name, version, ext); h.k.Can(r, p, api.ActionRead) {
-		if err := h.k.CheckDocument(r, p); err != nil {
+	archive := sourcePath(name, version, ext)
+	readable := h.k.Can(r, archive, api.ActionRead)
+	if readable {
+		if err := h.k.CheckDocument(r, archive); err != nil {
 			h.k.Error(w, r, err)
 			return
 		}
 	}
 	specResult, err := h.remoteResult(r, podfmt.SpecPath(name, version), true)
 	if err != nil {
+		// A caller who may not read the archive is not told which right its
+		// fill lacks: the spec is a miss to them.
+		if readable {
+			err = pkgroute.FillRefusedAt(err, archive)
+		} else {
+			err = pkgroute.FillMissed(err)
+		}
 		h.k.Error(w, r, err)
 		return
 	}

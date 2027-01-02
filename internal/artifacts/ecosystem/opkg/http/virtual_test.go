@@ -1,6 +1,7 @@
 package opkghttp
 
 import (
+	"bytes"
 	"context"
 	"net/http"
 	"net/http/httptest"
@@ -81,11 +82,27 @@ func TestAccOpkgVirtualWalksNestedMembersOnce(t *testing.T) {
 
 // TestAccOpkgVirtualFeedPassesOverMembers: a member that cannot serve the
 // feed is passed over and the feed lists the others' packages: one of
-// another package type (R11), a remote whose upstream misses or fails,
-// which 7.x passes over as any unfound resource (R3) [I], and a remote the
-// caller may not read.
+// another package type (R11), a remote whose upstream misses or fails, or
+// cannot check the caller's authority on the feed once it is read, which
+// 7.x passes over as any unfound resource (R3) [I], and a remote the caller
+// may not read.
 func TestAccOpkgVirtualFeedPassesOverMembers(t *testing.T) {
 	index, ipk := opkgUpstreamFixture(t)
+	// A feed of other packages than the local member's, so that a member
+	// wrongly kept shows.
+	other := bytes.ReplaceAll(bytes.ReplaceAll(index, []byte("464xlat"), []byte("other")), []byte("6in4"), []byte("more"))
+	unchecked := func(ctx context.Context, q source.Request, p source.Permit) (source.Result, error) {
+		result, err := feedOf(t, other, ipk)(ctx, q, p)
+		calls := 0
+		// The source makes the first check itself, and the overlay the second.
+		result.Revalidate = func(context.Context) error {
+			if calls++; calls == 2 {
+				return source.ErrUnavailable
+			}
+			return nil
+		}
+		return result, err
+	}
 	for _, tc := range []struct {
 		name   string
 		tune   func(*Config)
@@ -95,7 +112,8 @@ func TestAccOpkgVirtualFeedPassesOverMembers(t *testing.T) {
 		{name: "member of another package type", tune: func(*Config) {}, member: "generic-local"},
 		{name: "remote whose upstream misses", tune: failingSource(kernel.ErrNotFound), member: "opkg-remote"},
 		{name: "remote whose upstream fails", tune: failingSource(source.ErrUnavailable), member: "opkg-remote"},
-		{name: "remote the caller may not read", tune: withSource(feedOf(t, index, ipk)), member: "opkg-remote", reader: true},
+		{name: "remote whose feed cannot be checked once read", tune: withSource(unchecked), member: "opkg-remote"},
+		{name: "remote the caller may not read", tune: withSource(feedOf(t, other, ipk)), member: "opkg-remote", reader: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			w := newItemWorld(t, tc.tune)
@@ -108,14 +126,15 @@ func TestAccOpkgVirtualFeedPassesOverMembers(t *testing.T) {
 			if err := w.db.Repos().Create(t.Context(), *repo.Defaults(&generic)); err != nil {
 				t.Fatal(err)
 			}
-			w.put("generic-local", opkgFeed, index)
+			w.put("generic-local", opkgFeed, other)
 			w.put("opkg-local", opkgFeed, index)
 			rec := w.do(http.MethodGet, "/artifactory/opkg-virtual/"+opkgFeed, "admin", "")
 			if tc.reader {
 				rec = w.readAs("opkg-virtual", opkgFeed, "reader", "opkg-local")
 			}
-			if got := feedPaths(t, rec); len(got) != 2 {
-				t.Errorf("feed lists %v, want the local member's two packages", got)
+			want := []string{"feed/464xlat_13_x86_64.ipk", "feed/6in4_29_all.ipk"}
+			if got := feedPaths(t, rec); !slices.Equal(got, want) {
+				t.Errorf("feed lists %v, want the local member's %v", got, want)
 			}
 		})
 	}

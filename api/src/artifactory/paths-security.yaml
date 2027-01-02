@@ -2906,7 +2906,8 @@ paths:
       description: Returns this instance's service id as plain text, `jfrt@` followed by a UUID, with no trailing
         newline. The UUID is generated when the instance first starts and never changes; the access tokens the instance
         issues carry it after `jfac@` in their issuer and subject, and `POST /api/security/token` accepts the scope
-        `<service id>:admin` for administrator permissions. Admin only.
+        `<service id>:admin` for administrator permissions, from an administrator alone. Answers every caller,
+        without credentials and while anonymous access is off too.
       operationId: getServiceId
       responses:
         '200':

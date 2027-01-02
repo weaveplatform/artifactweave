@@ -91,14 +91,13 @@ func DebianSourceRequest(q source.Request) (source.Request, error) {
 		}
 		// The index route (TryDebianItem) reads a binary-<arch> or source
 		// index's copy whole, so that copy keeps the route's 64 MiB bound,
-		// and checks every package it lists as it does for the index, so
-		// the source authorizes it against the repository as it does the
-		// index (PermissionFolder). Without that, the route's check of each
-		// listed package was scoped to the copy's own path and refused every
-		// caller, an administrator too, once the copy was fetched. Any other
-		// copy, of a Contents index for one, is hashed as it streams,
-		// bounded only as every remote file is, and read with the permission
-		// on its own path.
+		// and the source authorizes it against the repository as it does the
+		// index (PermissionFolder). Without that, a check of a package the
+		// copy lists would be scoped to the copy's own path and refuse every
+		// caller, an administrator too. The route itself asks Read on the
+		// copy's path. Any other copy, of a Contents index for one, is hashed
+		// as it streams, bounded only as every remote file is, and read with
+		// the permission on its own path.
 		limit := int64(0)
 		if _, index := debian.ByHashMetadataPath(p); index {
 			limit = 64 << 20

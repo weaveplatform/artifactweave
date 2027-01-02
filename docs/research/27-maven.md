@@ -580,8 +580,12 @@ highest in version order, whatever the upload order.
   Delete/Overwrite, Deploy/Cache, Annotate, and Read", and before 4.8 an administrator ([D] the
   [Internet Archive copy](http://web.archive.org/web/20260216142936/https://jfrog.com/help/r/jfrog-rest-apis/calculate-maven-metadata)
   of 2026-02-16). No source names generatePom's **[I]**.
+- **Captured on JFrog 7.184.0** (2027-01-01): `calculateMetadata` needs Deploy on the folder
+  alone, whatever the reference says. It answers 200 to a user with Deploy, without Read too;
+  403 to one with no right, Read alone, Manage alone, or Read and Annotate; and 401 to an
+  anonymous caller ([#2878](https://github.com/weaveplatform/artifactweave/issues/2878)).
 - **artifactweave** serves both ([#282](https://github.com/weaveplatform/artifactweave/issues/282),
-  decision 0036). `calculateMetadata` needs those five actions on the folder and answers 200
+  decision 0036). `calculateMetadata` needs Deploy on the folder and answers 200
   with an empty body, "Empty." in its specification (`api/src/artifactory/paths-packagetypes.yaml`).
   `generatePom` needs Read on the jar and Deploy where the POM goes, and takes the embedded POM
   for the jar's own coordinates, where 6.20's helper takes the first it meets.
@@ -617,9 +621,8 @@ These go to the live-comparison list ([#216](https://github.com/weaveplatform/ar
 6. The default `suppressPomConsistencyChecks` of a Gradle, Ivy or SBT repository created over
    REST without the field (section 6).
 7. Settled by the 7.x check: a POM check failure answers 409 (section 6).
-8. Settled by the audit: `calculateMetadata` needs Manage, Delete/Overwrite, Deploy/Cache,
-   Annotate and Read, as JFrog's REST reference said from 4.8 (section 9). The current page
-   names no permission, so a live 7.x should confirm it.
+8. **Answered** on 7.184.0: `calculateMetadata` needs Deploy on the folder alone, not the five
+   actions JFrog's REST reference named from 4.8 (section 9).
 9. `generatePom` on 7.x: the permission it needs (artifactweave: Read on the jar and Deploy on
    the POM's path), its answer when the POM exists (200 here), when the jar is missing (404),
    is a folder or has no coordinates in the layout (400), or has no embedded POM (a default
@@ -743,11 +746,11 @@ and every other type ([#396](https://github.com/weaveplatform/artifactweave/issu
   snapshots parameter works](https://jfrog.com/help/r/artifactory-how-does-the-max-unique-snapshots-parameter-work-in-artifactory/how-does-this-feature-work),
   modified 2025-05-15). artifactweave keeps the marks in the persistent work queue and runs
   them every `maven.snapshot_cleanup_interval`, five minutes by default (section 7).
-- `calculateMetadata` needs Manage, Delete/Overwrite, Deploy/Cache, Annotate and Read, as
-  JFrog's REST reference required from 4.8 ([D] the
+- `calculateMetadata` needed Manage, Delete/Overwrite, Deploy/Cache, Annotate and Read in
+  JFrog's REST reference from 4.8 ([D] the
   [Internet Archive copy](http://web.archive.org/web/20260216142936/https://jfrog.com/help/r/jfrog-rest-apis/calculate-maven-metadata)
-  of 2026-02-16; the current page names no permission), and artifactweave asks for the same
-  on the folder (section 9).
+  of 2026-02-16; the current page names no permission). JFrog 7.184.0 asks for Deploy alone,
+  and so does artifactweave (section 9).
 
 **Unconfirmed for 7.x:** every other **[S]** claim, which the 6.20 source alone supports:
 - the snapshot adapters and build numbering (2.2, 2.3);

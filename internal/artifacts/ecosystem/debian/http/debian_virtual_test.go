@@ -303,9 +303,9 @@ func TestAccDebianVirtualMetadataFailsClosed(t *testing.T) {
 // cannot serve leaves the member out, as the walk passes over a member
 // that fails (decision 0008, R3) [I], so with no other member the
 // distribution is not found; a stream that fails is a server fault; a
-// cached Release is read from the cache. A listed package the source
-// refuses is left out of the index, and a member whose listed package the
-// source cannot check is passed over as one that fails [I].
+// cached Release is read from the cache. An index whose right the source
+// finds revoked once it was read is left out, and a member whose index the
+// source cannot check then is passed over as one that fails [I].
 func TestAccDebianVirtualMetadataFromARemoteMember(t *testing.T) {
 	index := packagesIndex("alpha 1.0 "+debAlpha, "beta 1.0 "+debBeta)
 	release := streamed(releaseFor(index), nil)
@@ -358,13 +358,13 @@ func TestAccDebianVirtualMetadataFromARemoteMember(t *testing.T) {
 			status:   http.StatusOK, listed: []string{debAlpha, debBeta},
 		},
 		{
-			name:     "listed package refused",
+			name:     "index refused once read",
 			release:  func(*overlayWorld) func() (source.Result, error) { return release },
 			packages: streamed(index, checkFails(source.ErrDenied)),
-			status:   http.StatusOK, listed: []string{debBeta},
+			status:   http.StatusNotFound, message: "Could not find resource",
 		},
 		{
-			name:     "listed package cannot be checked",
+			name:     "index cannot be checked once read",
 			release:  func(*overlayWorld) func() (source.Result, error) { return release },
 			packages: streamed(index, checkFails(source.ErrUnavailable)),
 			status:   http.StatusNotFound, message: "Could not find resource",

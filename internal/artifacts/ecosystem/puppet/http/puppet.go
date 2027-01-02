@@ -687,7 +687,7 @@ func (h handler) archive(w http.ResponseWriter, r *http.Request) {
 	}
 	releases, err := h.lookup(r, name, download)
 	if err != nil {
-		h.k.Error(w, r, err)
+		h.k.Error(w, r, pkgroute.FillRefusedAt(err, path))
 		return
 	}
 	listed := false
@@ -714,7 +714,7 @@ func (h handler) archive(w http.ResponseWriter, r *http.Request) {
 	if !listed {
 		rel, found, err := h.upstreamRecord(r, name, version, download)
 		if err != nil {
-			h.k.Error(w, r, err)
+			h.k.Error(w, r, pkgroute.FillRefusedAt(err, path))
 			return
 		}
 		if found {

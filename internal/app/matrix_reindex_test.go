@@ -8,9 +8,7 @@ import (
 
 // reindexMatrixPart is the reindex operations' share of the matrix:
 // Manage on the repository, which only the administrators hold on
-// reindexRepos here, and an administrator for Terraform's and
-// formatReindexes' admin ones. The status table's reindexer holds Manage
-// alone.
+// reindexRepos here. The status table's reindexer holds Manage alone.
 var reindexMatrixPart = matrixPart{
 	rows: func() []matrixRow {
 		const (
@@ -30,16 +28,12 @@ var reindexMatrixPart = matrixPart{
 			row(reindexHelm, helm+"reindex-helm/reindex", "", manages("reindex-helm"), 200),
 			row(reindexHelmPath, helm+"reindex-helm/charts/team/reindex", "",
 				manages("reindex-helm"), 200),
-			row(reindexTerraform, terraform+"reindex-terraform/reindex", "", administrators, 200),
+			row(reindexTerraform, terraform+"reindex-terraform/reindex", "", manages("reindex-terraform"), 200),
 			row(reindexYum, yum+"reindex-rpm", "", manages("reindex-rpm"), 200),
 			row(reindexDebian, deb+"reindex-debian", "", manages("reindex-debian"), 200),
 		}
 		for _, r := range formatReindexes {
-			who := manages(r.key())
-			if r.admin {
-				who = administrators
-			}
-			rows = append(rows, row(r.route, r.path(r.key()), "", who, 200))
+			rows = append(rows, row(r.route, r.path(r.key()), "", manages(r.key()), 200))
 		}
 		return rows
 	},
