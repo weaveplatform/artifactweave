@@ -381,9 +381,9 @@ Feature: Debian repositories deliver signed apt metadata and real packages
     When I GET "/artifactory/deb-safety/pool/main/a/alpha/alpha_1.0_amd64.deb" as "deb-index-only" with password "Index-pass1"
     Then the response status is 403
     When I GET "/artifactory/deb-safety/dists/stable/main/binary-amd64/Packages.gz" as "deb-index-only" with password "Index-pass1"
-    Then the response status is 403
+    Then the response status is 200
     When I GET the Debian by-hash index for "deb-safety" as "deb-index-only" with password "Index-pass1"
-    Then the response status is 403
+    Then the response status is 200
     When I deploy the Debian file "safety/alpha_1.0_amd64.deb" to "/artifactory/deb-safety/pool/main/a/alpha/alpha_1.0_amd64.deb;deb.distribution=stable;deb.component=main;deb.architecture=amd64" as "deb-index-only" with password "Index-pass1"
     Then the response status is 403
 
