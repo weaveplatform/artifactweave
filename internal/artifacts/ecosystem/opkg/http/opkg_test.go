@@ -1037,7 +1037,9 @@ func TestAccOpkgFeedKeepsAPackageThePatternsReject(t *testing.T) {
 // unchanged from a local or remote repository, as captured on JFrog 7.184.0,
 // and is refused the IPK alone. A virtual feed, which 7.184.0 does not have,
 // does the same [I]. A caller without Read on the feed's path is refused the
-// feed, and a virtual feed takes nothing from such a member.
+// feed. A virtual repository refuses a path that the caller may read in no
+// member (decision 0008, R3), and where another member is readable takes
+// nothing from the one that is not.
 func TestAccOpkgIndexServedWithUnreadablePackage(t *testing.T) {
 	index, ipk := opkgUpstreamFixture(t)
 	w := newItemWorld(t, withSource(feedOf(t, index, ipk)))
@@ -1046,14 +1048,23 @@ func TestAccOpkgIndexServedWithUnreadablePackage(t *testing.T) {
 		repo.Config{Key: "opkg-remote", Class: repo.Remote},
 		repo.Config{Key: "opkg-over-local", Class: repo.Virtual, Repositories: []string{"opkg-local"}},
 		repo.Config{Key: "opkg-over-remote", Class: repo.Virtual, Repositories: []string{"opkg-remote"}},
+		repo.Config{Key: "opkg-open", Class: repo.Local},
+		repo.Config{
+			Key: "opkg-over-open", Class: repo.Virtual,
+			Repositories: []string{"opkg-local", "opkg-remote", "opkg-open"},
+		},
 	)
 	w.put("opkg-local", opkgFeed, index)
 	w.put("opkg-local", opkgXlat, ipk)
-	getWithout := func(key, path, refused string) *httptest.ResponseRecorder {
+	// The open member's feed lists one package that no other member has.
+	first, _, _ := strings.Cut(string(index), "\n\n")
+	w.put("opkg-open", opkgFeed, []byte(strings.ReplaceAll(first, "464xlat", "open")+"\n\n"))
+	// getWithout refuses the path refused in every repository but those open.
+	getWithout := func(key, path, refused string, open ...string) *httptest.ResponseRecorder {
 		d := &accessapitest.Decider{Admin: true, AllowsFunc: func(
-			_ accessapi.ResourceType, _ accessapi.Repo, path string, _ accessapi.Actions,
+			_ accessapi.ResourceType, r accessapi.Repo, path string, _ accessapi.Actions,
 		) bool {
-			return path != refused
+			return path != refused || slices.Contains(open, r.Key)
 		}}
 		r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/artifactory/"+key+"/"+path, nil)
 		r = r.WithContext(accessapi.WithCaller(r.Context(), kernel.Principal{Name: "reader"}, d))
@@ -1077,13 +1088,18 @@ func TestAccOpkgIndexServedWithUnreadablePackage(t *testing.T) {
 		if rec.Code != http.StatusOK || !slices.Contains(feedPaths(t, rec), opkgXlat) {
 			t.Errorf("%s feed answered %d %s, want the unreadable IPK listed", key, rec.Code, rec.Body)
 		}
-		if rec := getWithout(key, opkgXlat, opkgXlat); rec.Code != http.StatusNotFound {
-			t.Errorf("%s IPK answered %d %s, want 404", key, rec.Code, rec.Body)
+		for _, path := range []string{opkgXlat, opkgFeed} {
+			wantError(t, getWithout(key, path, path), http.StatusForbidden, "Forbidden")
 		}
-		rec = getWithout(key, opkgFeed, opkgFeed)
-		if rec.Code != http.StatusOK || rec.Body.Len() != 0 {
-			t.Errorf("%s feed over an unreadable member's answered %d %s, want an empty feed", key, rec.Code, rec.Body)
-		}
+	}
+	// The readable member lets the caller past the virtual repository's own
+	// check, so each answer is the walk's.
+	got := feedPaths(t, getWithout("opkg-over-open", opkgFeed, opkgFeed, "opkg-open"))
+	if want := []string{"feed/open_13_x86_64.ipk"}; !slices.Equal(got, want) {
+		t.Errorf("feed over two unreadable feeds lists %v, want the readable member's %v", got, want)
+	}
+	if rec := getWithout("opkg-over-open", opkgXlat, opkgXlat, "opkg-open"); rec.Code != http.StatusNotFound {
+		t.Errorf("IPK no readable member lists answered %d %s, want 404", rec.Code, rec.Body)
 	}
 }
 

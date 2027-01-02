@@ -91,8 +91,9 @@ func TestAccDebianIndexRefusals(t *testing.T) {
 // index but not a package it lists gets the index with that package named,
 // its bytes unchanged from a local or remote repository, and is refused the
 // package alone, as captured on JFrog 7.184.0. A caller without Read on the
-// index path is refused the index, and a virtual repository takes nothing
-// from such a member.
+// index path is refused the index. A virtual repository refuses a path that
+// the caller may read in no member (decision 0008, R3), and where another
+// member is readable takes nothing from the one that is not.
 func TestAccDebianIndexServedWithUnreadablePackage(t *testing.T) {
 	index := packagesIndex("alpha 1.0 "+debAlpha, "beta 1.0 "+debBeta)
 	w := newOverlayWorld(t, withSources(upstream(map[string]func() (source.Result, error){
@@ -105,14 +106,22 @@ func TestAccDebianIndexServedWithUnreadablePackage(t *testing.T) {
 		repo.Config{Key: "deb-remote", Class: repo.Remote},
 		repo.Config{Key: "deb-over-local", Class: repo.Virtual, Repositories: []string{"deb-local"}},
 		repo.Config{Key: "deb-over-remote", Class: repo.Virtual, Repositories: []string{"deb-remote"}},
+		repo.Config{Key: "deb-open", Class: repo.Local},
+		repo.Config{
+			Key: "deb-over-open", Class: repo.Virtual,
+			Repositories: []string{"deb-local", "deb-remote", "deb-open"},
+		},
 	)
 	w.publish("deb-local", index)
 	w.put("deb-local", debAlpha, false, debBody)
-	without := func(refused string) accessapi.Decider {
+	const debOpen = "pool/open_1.0_amd64.deb"
+	w.publish("deb-open", packagesIndex("open 1.0 "+debOpen))
+	// without refuses the path refused in every repository but those open.
+	without := func(refused string, open ...string) accessapi.Decider {
 		return &accessapitest.Decider{Admin: true, AllowsFunc: func(
-			_ accessapi.ResourceType, _ accessapi.Repo, path string, _ accessapi.Actions,
+			_ accessapi.ResourceType, r accessapi.Repo, path string, _ accessapi.Actions,
 		) bool {
-			return path != refused
+			return path != refused || slices.Contains(open, r.Key)
 		}}
 	}
 	for key, checked := range map[string]string{"deb-local": "deb-local", "deb-remote": "deb-remote-cache"} {
@@ -134,13 +143,21 @@ func TestAccDebianIndexServedWithUnreadablePackage(t *testing.T) {
 		if got := filenames(t, rec.Body.Bytes()); !slices.Equal(got, []string{debAlpha, debBeta}) {
 			t.Errorf("%s index lists %v, want both packages", key, got)
 		}
-		if rec := w.getAs(key, debAlpha, without(debAlpha)); rec.Code != http.StatusNotFound {
-			t.Errorf("%s package answered %d %s, want 404", key, rec.Code, rec.Body)
-		}
-		if rec := w.getAs(key, debPackages, without(debPackages)); rec.Code != http.StatusNotFound {
-			t.Errorf("%s index over an unreadable member's answered %d %s, want 404", key, rec.Code, rec.Body)
+		for _, path := range []string{debAlpha, debPackages} {
+			wantError(t, w.getAs(key, path, without(path)), http.StatusForbidden, "Forbidden")
 		}
 	}
+	// The readable member lets the caller past the virtual repository's own
+	// check, so each answer is the walk's.
+	rec := w.getAs("deb-over-open", debPackages, without(debPackages, "deb-open"))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("index over two unreadable indexes answered %d %s, want 200", rec.Code, rec.Body)
+	}
+	if got := filenames(t, rec.Body.Bytes()); !slices.Equal(got, []string{debOpen}) {
+		t.Errorf("index over two unreadable indexes lists %v, want the readable member's alone", got)
+	}
+	wantError(t, w.getAs("deb-over-open", debAlpha, without(debAlpha, "deb-open")),
+		http.StatusNotFound, "Could not find resource")
 }
 
 // TestAccDebianIndexKeepsAPackageThePatternsReject: a local or remote

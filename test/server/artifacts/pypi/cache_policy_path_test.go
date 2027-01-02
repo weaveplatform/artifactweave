@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"path"
 	"slices"
+	"strings"
 	"sync/atomic"
 	"testing"
 
@@ -147,7 +148,9 @@ func TestAccPypiRedirectedFileKeepsItsPolicyPath(t *testing.T) {
 }
 
 // Deploy at a file's canonical path fills the cache for a host other than
-// pypi.org's too, and Deploy elsewhere does not.
+// pypi.org's too. Deploy elsewhere does not: 403 with the missing right, as
+// captured on JFrog 7.184.0 for a wheel (#2878), which names the path 7.x
+// keeps the file at, the upstream's (source.AuthorizeFill).
 func TestAccPypiFillAtTheCanonicalPath(t *testing.T) {
 	w := virtualPythonWorld(t)
 	ctx := t.Context()
@@ -175,8 +178,16 @@ func TestAccPypiFillAtTheCanonicalPath(t *testing.T) {
 	// The index page is a cache entry of its own.
 	harness.WantStatus(t, w.Request(http.MethodGet, "/artifactory/api/pypi/remote/simple/demo/", "admin", ""), http.StatusOK)
 	route := "/artifactory/api/pypi/remote/" + file
-	harness.WantStatus(t, w.Request(http.MethodGet, route, "elsewhere", ""), http.StatusNotFound)
-	r := w.Request(http.MethodGet, route, "filler", "")
+	const upstream = "files/demo-1.0-py3-none-any.whl"
+	reason := "User elsewhere is not permitted to deploy '" + upstream + "' into 'remote-cache:" + upstream + "'."
+	r := w.Request(http.MethodGet, route, "elsewhere", "")
+	if r.Code != http.StatusForbidden || !strings.Contains(r.Body.String(), reason) {
+		t.Errorf("Deploy elsewhere: %d %s, want 403 %s", r.Code, r.Body, reason)
+	}
+	if _, err := w.Runtime.Store.Items().Get(ctx, "remote", true, file); !errors.Is(err, kernel.ErrNotFound) {
+		t.Errorf("Deploy elsewhere filled the cache: %v", err)
+	}
+	r = w.Request(http.MethodGet, route, "filler", "")
 	if r.Code != http.StatusOK || !bytes.Equal(r.Body.Bytes(), data) {
 		t.Fatalf("Deploy at the canonical path: %d %s", r.Code, r.Body)
 	}

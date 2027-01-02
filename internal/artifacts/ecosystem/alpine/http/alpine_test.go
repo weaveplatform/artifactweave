@@ -250,8 +250,9 @@ func TestAccAlpineRefusesCallersWhoMayNotDownload(t *testing.T) {
 // index but not a package it lists gets the index with that package named,
 // its bytes unchanged from a local or remote repository, and is refused the
 // package alone, as captured on JFrog 7.184.0. A caller without Read on the
-// index path is refused the index, and a virtual index takes nothing from a
-// member whose index the caller may not read.
+// index path is refused the index. A virtual repository refuses a path that
+// the caller may read in no member (decision 0008, R3), and where another
+// member is readable takes nothing from the one that is not.
 func TestAccAlpineIndexServedWithUnreadablePackage(t *testing.T) {
 	index := apkIndex(t, "hello", "world")
 	w := newItemWorld(t, withSource(upstream(map[string]func() (source.Result, error){
@@ -263,14 +264,18 @@ func TestAccAlpineIndexServedWithUnreadablePackage(t *testing.T) {
 		alpineRepo(alpineRemote, repo.Remote),
 		alpineRepo(alpineVirtual, repo.Virtual, alpineLocal),
 		alpineRepo("alpine-over-remote", repo.Virtual, alpineRemote),
+		alpineRepo("alpine-open", repo.Local),
+		alpineRepo("alpine-over-open", repo.Virtual, alpineLocal, alpineRemote, "alpine-open"),
 	)
 	w.put(alpineLocal, apkIndexPath, index)
 	w.put(alpineLocal, apkHelloPath, apkBody)
-	getWithout := func(key, path, refused string) *httptest.ResponseRecorder {
+	w.put("alpine-open", apkIndexPath, apkIndex(t, "open"))
+	// getWithout refuses the path refused in every repository but those open.
+	getWithout := func(key, path, refused string, open ...string) *httptest.ResponseRecorder {
 		d := &accessapitest.Decider{Admin: true, AllowsFunc: func(
-			_ api.ResourceType, _ api.Repo, path string, _ api.Actions,
+			_ api.ResourceType, r api.Repo, path string, _ api.Actions,
 		) bool {
-			return path != refused
+			return path != refused || slices.Contains(open, r.Key)
 		}}
 		r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/artifactory/"+key+"/"+path, nil)
 		r = r.WithContext(api.WithCaller(r.Context(), kernel.Principal{Name: "reader"}, d))
@@ -297,12 +302,18 @@ func TestAccAlpineIndexServedWithUnreadablePackage(t *testing.T) {
 		if got := indexNames(t, rec.Body.Bytes()); !slices.Equal(got, []string{"hello", "world"}) {
 			t.Errorf("%s index lists %v, want both packages", key, got)
 		}
-		wantError(t, getWithout(key, apkHelloPath, apkHelloPath), http.StatusNotFound, "Could not find resource")
-		rec = getWithout(key, apkIndexPath, apkIndexPath)
-		if rec.Code != http.StatusOK || len(indexNames(t, rec.Body.Bytes())) != 0 {
-			t.Errorf("%s index over an unreadable member's answered %d, want an empty index", key, rec.Code)
+		for _, path := range []string{apkHelloPath, apkIndexPath} {
+			wantError(t, getWithout(key, path, path), http.StatusForbidden, "Forbidden")
 		}
 	}
+	// The readable member lets the caller past the virtual repository's own
+	// check, so each answer is the walk's.
+	rec := getWithout("alpine-over-open", apkIndexPath, apkIndexPath, "alpine-open")
+	if got := listed(t, rec); !slices.Equal(got, []string{"open"}) {
+		t.Errorf("index over two unreadable indexes lists %v, want the readable member's [open]", got)
+	}
+	wantError(t, getWithout("alpine-over-open", apkHelloPath, apkHelloPath, "alpine-open"),
+		http.StatusNotFound, "Could not find resource")
 }
 
 // TestAccAlpineIndexKeepsAPackageThePatternsReject: a stored local index or

@@ -1,6 +1,7 @@
 package artifacts_test
 
 import (
+	"errors"
 	"log/slog"
 	"net/http"
 	"strings"
@@ -71,8 +72,10 @@ func fillRefusedWorld(t *testing.T, pt repo.PackageType) *harness.RemoteWorld {
 // TestAccPackageFileRefusedWithoutCacheRight (#2878): a package file, a
 // Docker manifest and an index that the upstream holds and the cache does
 // not answer a caller with Read alone 403 with the missing right, as
-// captured on JFrog 7.184.0, and download nothing. A caller without Read
-// learns nothing of it, and a file the upstream lacks stays 404.
+// captured on JFrog 7.184.0, and keep nothing. The upstream is asked about the
+// file alone, with a HEAD, or for a registry with one GET whose body is closed
+// unread. A caller without Read learns nothing of it, and a file the upstream
+// lacks stays 404.
 func TestAccPackageFileRefusedWithoutCacheRight(t *testing.T) {
 	const item = "/artifactory/remote/"
 	for _, c := range []struct {
@@ -175,8 +178,19 @@ func TestAccPackageFileRefusedWithoutCacheRight(t *testing.T) {
 					t.Errorf("anonymous: %d %s, want a challenge", rec.Code, rec.Body)
 				}
 			}
-			if n := w.Upstream.Count(http.MethodGet, c.upstream); n != 0 {
-				t.Errorf("a caller who may not fill the cache downloaded it %d times", n)
+			// The registry transport sends a GET for every exchange
+			// (docker.RegistryContent), the one that only asks about the file
+			// too, so one GET is that exchange and a second is a download.
+			gets := 0
+			if c.pt == repo.Docker {
+				gets = 1
+			}
+			if n := w.Upstream.Count(http.MethodGet, c.upstream); n != gets {
+				t.Errorf("a caller who may not fill the cache sent the upstream %d GETs, want %d: %v",
+					n, gets, w.Upstream.Requests())
+			}
+			if _, err := w.Runtime.Store.Items().Get(t.Context(), "remote", true, c.path); !errors.Is(err, kernel.ErrNotFound) {
+				t.Errorf("a caller who may not fill the cache left the file in it: %v", err)
 			}
 			asked := len(w.Upstream.Requests())
 			for _, hide := range []bool{false, true} {
